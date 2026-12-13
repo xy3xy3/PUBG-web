@@ -7,7 +7,7 @@ const chinese:Record<string,string>={
   Jeep:'吉普','Sports coupe':'双人跑车',Sedan:'轿车',Buggy:'蹦蹦',
   Handbrake:'手刹','Handbrake on':'手刹已拉起',Braking:'制动中',Accelerating:'加速中',Rolling:'翻滚中',Overturned:'已翻车',
   'Right vehicle':'扶正载具','Recovery blocked':'车内有人或空间不足','Brake':'脚刹',
-  'Light machine gun':'轻机枪','Compact LMG':'紧凑型轻机枪','Burst pistol':'连发手枪','Heavy pistol':'重型手枪',Knife:'匕首',
+  'Burst pistol':'连发手枪','Heavy pistol':'重型手枪',Knife:'匕首',
   'Vertical grip':'垂直握把','Thumb grip':'拇指握把','Half grip':'半截握把','Tilted grip':'倾斜握把','Light grip':'轻型握把',
   'Cheek pad':'托腮板','Ammo loops':'子弹袋',Choke:'收束器',Duckbill:'鸭嘴枪口','Quickdraw mag':'快速弹匣','Extended quickdraw mag':'快速扩容弹匣',
   Compensator:'补偿器','Muzzle brake':'制退器','Flash hider':'消焰器',

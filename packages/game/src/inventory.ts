@@ -1,6 +1,7 @@
 import type { State, Vec, Player, Loot, Command, Weapon, StartingKit, StartingGear } from './types.js'
 import { items, guns, weight, capacity, packRoom, packCapacity, magSize, maxZoom, fits, weapon, throwables, nearby, attachmentTarget, drawTime, stowTime } from './items.js'
 import {gearMax} from './balance.js'
+import {twoSlotKit} from './kitProfiles.js'
 import { task, effect, point } from './events.js'
 
 const counters=new WeakMap<State,number>()
@@ -102,12 +103,19 @@ export function take(s:State,p:Player,l:Loot,count=l.count,slot:number|'pack'=0,
     if(!n)return false
   } else if (def.kind==='weapon') {
     const g=guns[id]
+    // Pre-equipped loot bypasses the usual per-item attach path.
+    let incoming=l.weapon
+    if(incoming&&twoSlotKit(id)){
+      if(incoming.id!==id||!Array.isArray(incoming.mods))return false
+      incoming={...incoming,mods:weapon(id,incoming.mods).mods}
+      incoming.ammo=Math.min(incoming.ammo,magSize(incoming))
+    }
     if (slot && slot!==g.slot && !(g.slot===1 && slot===2))return false
     const target=g.slot===1 ? (slot===1 || slot===2 ? slot : !p.slots[1]?1:!p.slots[2]?2:p.slot===2?2:1) : g.slot
     const old=p.slots[target]
     if (auto && old) return false
     if (old) spawnLoot(s,p,old.id,1,undefined,old)
-    const w=p.slots[target]=l.weapon ?? weapon(id)
+    const w=p.slots[target]=incoming ?? weapon(id)
     for (const mod of Object.keys(p.bag)) if (attach(s,p,w,mod)) consume(p,mod)
     if (!auto || !p.slot || p.slot>2 && target<=2) {
       if(p.slot===target)p.slot=0

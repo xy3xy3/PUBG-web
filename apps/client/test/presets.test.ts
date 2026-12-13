@@ -82,3 +82,22 @@ test('storage denial is reported without disabling the armory defaults',()=>{
   rememberModel('pulse')
   assert.equal(lastModel('echo'),'echo')
 })
+
+test('the two narrowed kits migrate known retired items without dropping the compatible selection',()=>{
+  for(const id of ['storm','atlas']){
+    const key='riftfall.armory.'+id
+    localStorage.setItem(key,'["scope","brake","half","heavy"]')
+    assert.equal(tdmKit(id),id+'.heavy')
+    assert.equal(localStorage.getItem(key),'["scope","brake","half","heavy"]')
+    localStorage.setItem(key,'["dot","grip"]')
+    assert.equal(tdmKit(id),id+'.none')
+    assert.ok(savePreset(id,['stock','combo']))
+    assert.equal(savePreset(id,['stock','scope']),false)
+    assert.equal(tdmKit(id),id+'.stock.combo')
+    for(const bad of ['["dot","quick"]','["scope","unknown"]','["dot","scope"]','["stock","heavy"]','[null]']){
+      localStorage.setItem(key,bad)
+      assert.equal(loadPreset(id),undefined)
+      assert.equal(localStorage.getItem(key),bad)
+    }
+  }
+})

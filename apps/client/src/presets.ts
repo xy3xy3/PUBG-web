@@ -1,4 +1,4 @@
-import {defaultKit,guns,validKit,validSetup,type StartingKit} from '@rift/game'
+import {defaultKit,guns,items,validKit,validSetup,type StartingKit} from '@rift/game'
 
 const prefix='riftfall.armory.'
 
@@ -30,12 +30,33 @@ export function matchKit(value:StartingKit):StartingKit{
   return {...value,primary:tdmKit(value.primary),secondary:tdmKit(value.secondary)}
 }
 
+// Only these local presets used to accept the removed sockets. Do not
+// silently repair arbitrary server requests or other models' saved data.
+const retired=new Set(['dot','holo','scope','suppressor','compensator','brake','shroud','grip','thumb','half','tilted','light'])
+function migrateTwoSlotPreset(id:string,mods:unknown){
+  if((id!=='storm'&&id!=='atlas')||!Array.isArray(mods)||mods.length>5)return
+  const seen=new Set<string>()
+  const kept:string[]=[]
+  for(const key of mods){
+    if(typeof key!=='string'||!Object.hasOwn(items,key))return
+    const socket=items[key].socket
+    if(!socket||seen.has(socket))return
+    seen.add(socket)
+    if(key==='stock'||key==='heavy')kept.push(key)
+    else if(!retired.has(key))return
+  }
+  if(!validSetup(id,kept))return
+  // A preview must not destroy an old selection. Write only on explicit save.
+  return kept
+}
+
 export function loadPreset(id:string):string[]|undefined{
   try{
     const raw=localStorage.getItem(prefix+id)
     if(raw===null)return
     const mods:unknown=JSON.parse(raw)
     if(validSetup(id,mods))return mods
+    return migrateTwoSlotPreset(id,mods)
   }catch{
     // Storage can be disabled or contain data from an older release.
   }

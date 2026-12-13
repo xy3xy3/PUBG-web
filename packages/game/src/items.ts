@@ -1,6 +1,6 @@
 import type { Player, Weapon, State, Loot } from './types.js'
 import { reachable } from './collision.js'
-import {kitProfile} from './kitProfiles.js'
+import {kitProfile,twoSlotKit} from './kitProfiles.js'
 
 export type Family='Assault'|'SMG'|'DMR'|'Sniper'|'Shotgun'|'LMG'|'Pistol'|'Melee'
 export type Gun = {
@@ -35,8 +35,10 @@ export const guns:Record<string,Gun> = {
   frost: {name:'S12K',category:'Shotgun',ammo:'shard',mag:5,extended:8,modes:['single'],slot:1,damage:23,interval:60/210,reload:3,partial:2.3,speed:350,recoil:.022,spread:.084,pellets:9},
   twin: {name:'S686',category:'Shotgun',ammo:'shard',mag:2,modes:['single'],slot:1,damage:26,interval:60/320,reload:3,partial:2.25,speed:370,recoil:.034,spread:.074,pellets:9},
   scatter: {name:'S1897',category:'Shotgun',ammo:'shard',mag:5,modes:['single'],slot:1,damage:26,interval:60/80,reload:5,partial:1,speed:360,recoil:.03,spread:.073,pellets:9},
-  storm: {name:'Light machine gun',category:'LMG',ammo:'cell',mag:72,modes:['auto'],slot:1,damage:29,interval:.09,reload:5.96,partial:5,speed:300,recoil:.01,spread:.034},
-  atlas: {name:'Compact LMG',category:'LMG',ammo:'cell',mag:60,modes:['auto'],slot:1,damage:32,interval:.107,reload:5.2,partial:4.4,speed:330,recoil:.012,spread:.038},
+  // Historical PC game capacities: https://pubg.com/zh-cn/news/4713 and
+  // https://pubg.com/en/news/10885. Other animation and pacing values are local.
+  storm: {name:'M249',category:'LMG',ammo:'cell',mag:75,extended:150,modes:['auto'],slot:1,damage:29,interval:.09,reload:5.96,partial:5,speed:300,recoil:.01,spread:.034},
+  atlas: {name:'RPD',category:'LMG',ammo:'core',mag:50,extended:110,modes:['auto'],slot:1,damage:32,interval:.107,reload:5.2,partial:4.4,speed:330,recoil:.012,spread:.038},
   bolt: {name:'Burst pistol',category:'Pistol',ammo:'spark',mag:12,extended:18,modes:['single','burst'],slot:3,damage:21,interval:.15,reload:1.8,partial:1.3,speed:200,recoil:.009,spread:.021},
   nova: {name:'Heavy pistol',category:'Pistol',ammo:'core',mag:9,extended:12,modes:['single'],slot:3,damage:34,interval:.26,reload:2.2,partial:1.65,speed:225,recoil:.015,spread:.026},
   blade: {name:'Knife',category:'Melee',ammo:'',mag:0,modes:['swing'],slot:4,damage:65,interval:.65,reload:0,partial:0,speed:0,recoil:0,spread:0}
@@ -144,6 +146,18 @@ export function fits(w:Weapon,mod:string) {
   return id!=='twin'&&id!=='scatter'
 }
 export function weapon(id:string, mods:string[]=[]):Weapon {
+  // Direct previews may still supply a pre-migration list. Network requests
+  // must pass validSetup independently, before a loadout is constructed.
+  if(mods.length&&twoSlotKit(id)){
+    const allowed=kitProfile(id)!
+    const seen=new Set<string>()
+    mods=mods.filter(key=>{
+      const socket=items[key]?.socket
+      if(!socket||!allowed.has(key)||seen.has(socket))return false
+      seen.add(socket)
+      return true
+    })
+  }
   const w={id, ammo:0, mode:guns[id].modes[0], mods}
   w.ammo=magSize(w)
   return w

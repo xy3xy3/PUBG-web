@@ -1,3 +1,4 @@
+import {fragRadius,fragDamage,zoneSeconds,throwableZoneRadius,fireSeconds,fireStartRadius,flameRadius} from './throwableArea.js'
 import { Ray,Vector3 } from 'three'
 import {isArena,mapId,type State,type Player,type Vec,type Projectile,type Input,type HitZone} from './types.js'
 import { guns, modType, throwables, MELEE_IDS } from './items.js'
@@ -502,11 +503,11 @@ function explode(s:State,q:Projectile) {
       if(kind==='frag'){
         const chest={x:p.x,y:p.y+height(p)*.55,z:p.z}
         const d=distance(q,chest)
-        if(d>=8.5||!(visible(chest)||visible(t)||visible({...chest,y:p.y+.12})))continue
-        damage(s,p,150*clamp((8.5-d)/5,0,1),owner,kind)
+        if(d>=fragRadius||!(visible(chest)||visible(t)||visible({...chest,y:p.y+.12})))continue
+        damage(s,p,fragDamage(d),owner,kind)
         if(p.alive){
-          p.ringing=Math.max(p.ringing??0,1.8*(1-d/8.5))
-          p.shock=Math.max(p.shock??0,.35*(1-d/8.5))
+          p.ringing=Math.max(p.ringing??0,1.8*(1-d/fragRadius))
+          p.shock=Math.max(p.shock??0,.35*(1-d/fragRadius))
         }
       }else{
         const d=distance(q,t)
@@ -528,9 +529,9 @@ function explode(s:State,q:Projectile) {
     const y=floor(s,q.x,q.z,q.y,.02)
     const wood=architecture(mapId(s.config)).some(b=>(b.style==='lodge'||b.style==='store')&&
       Math.abs(b.x-q.x)<b.w/2+.35&&Math.abs(b.z-q.z)<b.d/2+.35)
-    s.areas.push({...point(q),y,kind,owner,radius:2.5,time:6,wood})
+    s.areas.push({...point(q),y,kind,owner,radius:fireStartRadius,time:fireSeconds,wood})
   }else if(kind==='rift'){
-    s.areas.push({...point(q),kind,owner,radius:0,time:10.5})
+    s.areas.push({...point(q),kind,owner,radius:0,time:zoneSeconds})
   }else if(kind==='smoke'){
     s.areas.push({...point(q),kind,owner,radius:SMOKE_RADIUS,time:SMOKE_SECONDS})
   }
@@ -545,12 +546,12 @@ function updateAreas(s:State,dt:number){
     a.time=Math.max(0,a.time-dt)
     if(a.kind==='smoke')expireSmokeGaps(a,s.time)
     else if(a.kind==='rift'){
-      a.radius=Math.min(10,(10.5-a.time)*2,a.time*20)
+      a.radius=throwableZoneRadius(a.time)
       if(Math.ceil(before*2-1e-6)===Math.ceil(a.time*2-1e-6))continue
-      for(const p of s.players)if(p.alive&&distance(p,a)<=a.radius)damage(s,p,5,a.owner,a.kind)
+      for(const p of s.players)if(a.radius>0&&p.alive&&distance(p,a)<=a.radius)damage(s,p,5,a.owner,a.kind)
     }else if(a.kind==='fire'){
       if(covered(a)){a.time=0;continue}
-      a.radius=2.5+Math.min(1,(6-a.time)/1.5)*(a.wood?2.5:1.5)
+      a.radius=flameRadius(a.time,!!a.wood)
       if(a.wood)for(const b of solids(s,a.x,a.z,a.radius)){
         if(b.kind!=='door'||distance(a,b)>a.radius+b.w/2)continue
         s.doors[b.id]=true

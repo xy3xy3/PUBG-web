@@ -75,7 +75,7 @@ test('timed zone waits for the ground, expands, ticks through cover and collapse
   assert.ok(p.hp<100&&p.hp%5===0)
   advance(153)
   assert.ok(s.areas[0].radius<10)
-  advance(16)
+  advance(Math.ceil(s.areas[0].time*30)+2)
   assert.equal(s.areas.length,0)
 })
 

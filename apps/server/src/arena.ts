@@ -54,7 +54,7 @@ class Peer {
     // press/release pair into one tick changes the result of the action machine.
     if (this.queue.length > 4) {
       const index = this.queue.findIndex(({input}, i) => {
-        if (i === this.queue.length-1 || input.actions.length || input.commands.length || input.waypoint!==undefined) return false
+        if (i === this.queue.length-1 || input.actions.length || input.commands.length || input.waypoint!==undefined || input.tactical) return false
         const last = i ? this.queue[i-1].input : this.previous
         return last.fire === input.fire && last.focusKey === input.focusKey
       })
@@ -70,7 +70,7 @@ class Peer {
       this.misses = 0
       // RTT is measured by this server. Include the remote interpolation delay.
       const lag = Math.min(.25, this.ping / 2000 + INTERPOLATION_TIME + this.queue.length / NETWORK_HZ)
-      this.previous = { ...frame.input, lag, actions: [], commands: [],waypoint:undefined,seatRequest:undefined }
+      this.previous = { ...frame.input, lag, actions: [], commands: [],waypoint:undefined,tactical:undefined,seatRequest:undefined }
       return { ...frame.input, lag }
     }
     // WebSockets deliver late input in order. Coast through a brief gap rather
@@ -90,11 +90,16 @@ class Peer {
 }
 
 // Filter squad-only data on keyframes, reconnects and incremental snapshots.
-function squadState(s:State,team:number){
-  const markers:State['markers']={}
-  for(const p of s.players)if(p.team===team&&s.markers[p.id])markers[p.id]=s.markers[p.id]
-  return {...s,markers}
+function squadData(s:State,team:number){
+  const markers:State['markers']={},tactics:State['tactics']={}
+  for(const p of s.players){
+    if(p.team!==team)continue
+    if(s.markers[p.id])markers[p.id]=s.markers[p.id]
+    if(s.tactics[p.id])tactics[p.id]=s.tactics[p.id]
+  }
+  return {markers,tactics}
 }
+const squadState=(s:State,team:number)=>({...s,...squadData(s,team)})
 
 class Match {
   peers: Peer[] = []
@@ -167,7 +172,7 @@ class Match {
       const { ack, ping } = peer
       const team=peer.member.team
       if (!delta || peer.forceFull) peer.send({ type:'state', ack, ping, state:squadState(state,team) })
-      else peer.send({ type:'delta', ack, ping, delta:delta.markers?{...delta,markers:squadState(state,team).markers}:delta })
+      else peer.send({ type:'delta', ack, ping, delta:delta.markers||delta.tactics?{...delta,...squadData(state,team)}:delta })
       peer.forceFull = false
     }
     this.previous = structuredClone(state)

@@ -616,3 +616,56 @@ test('a duplicate online jump kick is acknowledged once and returns to neutral o
   assert.equal(actor().aim,'hip')
   assert.equal(state.events.filter(e=>e.kind==='melee'&&e.item==='kick').length,1)
 })
+
+test('tactical intent is sanitized; no client target, item, path array or sender is trusted',()=>{
+  const packet=(tactical:unknown)=>parseInput({...neutral(),tactical} as Input)?.tactical
+  assert.deepEqual(packet({op:'ping',kind:'enemy',id:'rival',item:'aid',x:4,y:5,z:6}),{op:'ping'})
+  assert.deepEqual(packet({op:'waypoint',x:3,z:4,path:Array(12).fill(1),owner:'rival'}),{op:'waypoint',x:3,z:4})
+  assert.deepEqual(packet({op:'clear',owner:'ally'}),{op:'clear'})
+  for(const bad of [{op:'enemy'},{op:'marker',x:NaN,z:1},{op:'waypoint',x:'a',z:4},[],null,{}])
+    assert.equal(packet(bad),undefined)
+})
+
+test('route and ping deltas, both reconnect keyframes and clear are filtered by squad', {timeout:12000},async t=>{
+  const connect=await start(t)
+  const a=await connect(),b=await connect(),c=await connect()
+  a.send({type:'create',name:'Leader',private:true,config})
+  const code=(await a.read('room')).room!.code
+  b.send({type:'join',name:'Ally',code})
+  await b.read('room')
+  b.send({type:'team',team:0})
+  await b.read('room',p=>p.room!.members[1].team===0)
+  c.send({type:'join',name:'Opponent',code})
+  assert.notEqual((await c.read('room')).room!.members[2].team,0)
+  for(const peer of [a,b,c])peer.send({type:'ready',value:true})
+  for(const peer of [a,b,c])assert.deepEqual((await peer.read('state')).state.tactics,{})
+  await a.read('delta',m=>m.delta.phase==='playing')
+  const send=(seq:number,tactical:Input['tactical'])=>a.send({type:'input',seq,input:{...neutral(),tactical}})
+  send(1,{op:'marker',x:15,z:-3})
+  send(2,{op:'waypoint',x:7,z:12})
+  send(3,{op:'waypoint',x:9,z:13})
+  send(4,{op:'ping'})
+  const owner=a.hello.id
+  const sent=await a.read('delta',m=>m.ack===4)
+  const tactics=sent.delta.tactics!
+  assert.deepEqual(tactics[owner].path,[{x:7,z:12},{x:9,z:13}])
+  assert.ok(tactics[owner].ping||tactics[owner].loot)
+  assert.deepEqual((await b.read('delta',m=>m.delta.time===sent.delta.time)).delta.tactics,tactics)
+  const rivalDelta=(await c.read('delta',m=>m.delta.time===sent.delta.time)).delta
+  assert.deepEqual(rivalDelta.tactics,{})
+  assert.deepEqual(rivalDelta.markers,{})
+  b.socket.close()
+  c.socket.close()
+  await a.read('room',m=>m.room!.members.filter(v=>v.connected).length===1)
+  const ally=await connect(b.hello.token),rival=await connect(c.hello.token)
+  for(let i=0;i<2;i++){
+    assert.deepEqual((await ally.read('state')).state.tactics,tactics)
+    const state=(await rival.read('state')).state
+    assert.deepEqual(state.tactics,{})
+    assert.deepEqual(state.markers,{})
+  }
+  send(5,{op:'clear'})
+  const clear=(await ally.read('delta',m=>!!m.delta.tactics)).delta
+  assert.deepEqual(clear.tactics,{})
+  assert.deepEqual(clear.markers,{})
+})

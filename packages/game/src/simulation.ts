@@ -16,6 +16,7 @@ import { reviverFor } from './revive.js'
 import { MAX_AIR, submerged } from './swim.js'
 import {useBoostTime} from './boost.js'
 import {terrainHeight} from './terrain.js'
+import {updateTactics} from './tactics.js'
 
 export const SCORE_LIMIT=30
 export const timeLimit=(mode:Mode)=>mode==='br'?300:isArena(mode)?240:0
@@ -252,6 +253,7 @@ export function forfeit(s:State,p:Player) {
   if(s.phase==='over'||p.respawn===-1) return
   eliminatePlayer(s,p,p.knockedBy || '','forfeit')
   p.respawn=-1
+  updateTactics(s,{})
   if(isArena(s.config.mode)) {
     const teams=new Set(s.players.filter(v=>v.respawn!==-1).map(v=>v.team))
     if(teams.size<=1) {
@@ -309,20 +311,12 @@ function respawn(s:State,p:Player) {
 
 export function step(s:State,inputs:Record<string,Input>,dt:number) {
   if (s.phase==='over') return
-  for(const p of s.players){
-    const point=inputs[p.id]?.waypoint
-    if(!p.alive||p.bot||point===null)delete s.markers[p.id]
-    else if(point&&Number.isFinite(point.x)&&Number.isFinite(point.z)){
-      const r=world(mapId(s.config)).radius
-      if(Math.max(Math.abs(point.x),Math.abs(point.z))<=r)s.markers[p.id]={x:point.x,z:point.z}
-    }
-  }
   s.time+=dt
   if (s.phase==='countdown') {
     if (isArena(s.config.mode)) for(const p of s.players) {
       for(const c of inputs[p.id]?.commands || []) if (c.op==='loadout'&&loadout(p,c.id))respawn(s,p)
     }
-    if (s.time<-.00001) return
+    if (s.time<-.00001) {updateTactics(s,inputs);return}
     s.time=0
     s.phase='playing'
   }
@@ -352,6 +346,7 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
   }
   settleVehicles(s,inputs,dt)
   ordnance(s,dt)
+  updateTactics(s,inputs)
   for(const c of s.cars)if(c.hp<=0&&c.trunk)delete c.trunk
   if (s.events.length>96) s.events.splice(0,s.events.length-96)
   checkEnd(s)

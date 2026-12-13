@@ -32,6 +32,10 @@ function clamp(v: number, max = 1) {
 export function parseInput(data: Input): Input | null {
   if (!data || !Array.isArray(data.actions) || !Array.isArray(data.commands)) return null
   const input = neutral()
+  const action=data.tactical
+  if(action?.op==='ping'||action?.op==='clear')input.tactical={op:action.op}
+  else if((action?.op==='marker'||action?.op==='waypoint')&&Number.isFinite(action.x)&&Number.isFinite(action.z))
+    input.tactical={op:action.op,x:action.x,z:action.z}
   const marker=data.waypoint
   if(marker===null)input.waypoint=null
   else if(marker&&Number.isFinite(marker.x)&&Number.isFinite(marker.z))

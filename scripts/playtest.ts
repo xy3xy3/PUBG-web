@@ -1200,6 +1200,7 @@ async function island(p:Page){
   await wait(p,'rift.me.motion==="fall"')
   await p.locator('#flightHud').waitFor()
   assert.match(await p.innerText('#flightHud'),/\d+ m\b[\s\S]*\d+ km\/h/)
+  assert.match(await p.innerText('#flightHud .flightSea'),/Altitude [\d.]+ m/)
   await snap(p,'fall')
   await p.keyboard.press('f')
   await wait(p,'rift.me.motion==="chute"')

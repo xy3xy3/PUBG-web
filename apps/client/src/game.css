@@ -161,6 +161,7 @@ th{color:var(--faded)}
 .flightGauge span{display:block;color:var(--ink);font-size:14px;letter-spacing:.06em}
 .flightGauge strong{font:clamp(30px,4.2dvh,48px)/1.2 var(--poster)}
 .flightGauge small,#flightHud .drift{text-transform:none;font-size:15px}
+#flightHud .flightSea{font:700 14px/1 var(--fit);text-transform:none}
 #flightHud .drift{margin-top:-9px;padding-right:21px}
 #flightHud .drift b{color:#9bf5f5}
 .flightScale{
@@ -176,7 +177,7 @@ th{color:var(--faded)}
 @media(max-width:720px),(max-height:550px){
   #flightHud{right:max(9px,env(safe-area-inset-right));gap:10px}
   .flightGauge{height:clamp(52px,9dvh,76px);padding:0 4px 0 7px;gap:9px}
-  .flightGauge span,.flightGauge small{font-size:12px;letter-spacing:0}
+  .flightGauge span,.flightGauge small,#flightHud .flightSea{font-size:12px;line-height:1;letter-spacing:0}
   .flightGauge strong{font-size:24px}
   .flightScale b,#flightHud .drift{display:none}
 }

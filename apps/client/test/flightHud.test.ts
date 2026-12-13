@@ -13,9 +13,9 @@ function flight(){
 
 test('flight gauges separate vertical speed from horizontal drift and ignore ascent',()=>{
   const {s,p}=flight()
-  assert.deepEqual(flightReadout(s,p),{height:'135',descent:180,horizontal:47})
+  assert.deepEqual(flightReadout(s,p),{height:'135',altitude:'135',descent:180,horizontal:47})
   Object.assign(p,{motion:'chute',vy:-4.9,vx:0,vz:0})
-  assert.deepEqual(flightReadout(s,p),{height:'135',descent:18,horizontal:0})
+  assert.deepEqual(flightReadout(s,p),{height:'135',altitude:'135',descent:18,horizontal:0})
   p.vy=4
   assert.equal(flightReadout(s,p)?.descent,0)
 })
@@ -27,8 +27,12 @@ test('clearance resolves roofs, bridge decks and water, never the ceiling above 
     Object.assign(p,{x,z,y:landingHeight(s,x,z)+5.42})
     assert.equal(flightReadout(s,p)?.height,'5.4')
   }
+  Object.assign(p,{x:inletBridge.x,z:inletBridge.z,y:inletBridge.y+4})
+  assert.equal(flightReadout(s,p)?.height,'4.0')
+  assert.equal(flightReadout(s,p)?.altitude,'12')
   Object.assign(p,{x:inletBridge.x,z:inletBridge.z,y:6})
   assert.equal(flightReadout(s,p)?.height,'6.0')
+  assert.equal(flightReadout(s,p)?.altitude,'6.0')
   Object.assign(p,{x:410,z:0,y:-.1})
   assert.equal(flightReadout(s,p)?.height,'0.0')
 })

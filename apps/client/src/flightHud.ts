@@ -4,20 +4,22 @@ import {language,t} from './i18n.js'
 // Scale limits affect the needles, never the numeric readouts. The island
 // route starts at 180 m; the steepest dive approaches 230 km/h.
 const heightScale=200,speedScale=240
+const metres=(n:number)=>n<10?n.toFixed(1):String(Math.round(n))
 
 export function flightReadout(s:State,p:Player){
   if(!p.alive||(p.motion!=='fall'&&p.motion!=='chute'&&!(p.motion==='air'&&p.chuteReleased)))return null
   const height=Math.max(0,p.y-landingHeight(s,p.x,p.z,p.y))
   return {
-    height:height<10?height.toFixed(1):String(Math.round(height)),
+    height:metres(height),
+    altitude:metres(Math.max(0,p.y)),
     descent:Math.round(Math.max(0,-p.vy)*3.6),
     horizontal:Math.round(Math.hypot(p.vx,p.vz)*3.6)
   }
 }
 
-function gauge(id:string,label:string,unit:string,max:number){
+function gauge(id:string,label:string,unit:string,max:number,detail=''){
   return `<div class="flightGauge ${id}">
-    <div><span>${t(label)}</span><strong></strong> <small>${unit}</small></div>
+    <div><span>${t(label)}</span><strong></strong> <small>${unit}</small>${detail}</div>
     <div class="flightScale" aria-hidden="true"><b>${max}</b><i></i><b>0</b></div>
   </div>`
 }
@@ -25,11 +27,12 @@ function gauge(id:string,label:string,unit:string,max:number){
 // Leave the gauge nodes in place between frames, including during inflation.
 // Keep numeric readings in normal reading order, not a rapid-fire live region.
 export function showFlightHud(panel:HTMLElement,reading:ReturnType<typeof flightReadout>){
-  panel.hidden=!reading
+  if(panel.hidden!==!reading)panel.hidden=!reading
   if(!reading)return
   if(panel.lang!==language){
     panel.lang=language
-    panel.innerHTML=gauge('clearance','Above ground','m',heightScale)+
+    const sea=`<div class="flightSea">${t('Altitude')} <b></b> m</div>`
+    panel.innerHTML=gauge('clearance','Above ground','m',heightScale,sea)+
       gauge('descent','Descent','km/h',speedScale)+
       `<div class="drift">${t('Horizontal speed')} <b></b> km/h</div>`
   }
@@ -38,6 +41,7 @@ export function showFlightHud(panel:HTMLElement,reading:ReturnType<typeof flight
     if(node.textContent!==text)node.textContent=text
   }
   set('.clearance strong',reading.height)
+  set('.flightSea b',reading.altitude)
   set('.descent strong',String(reading.descent))
   set('.drift b',String(reading.horizontal))
   panel.style.setProperty('--height-level',Math.min(1,Number(reading.height)/heightScale)*100+'%')

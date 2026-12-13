@@ -59,6 +59,19 @@ th{color:var(--faded)}
 #vitals .focusGauge.spent{color:#ff876d}
 #vitals .focusGauge i{position:absolute;bottom:0;left:0;height:3px;background:currentColor}
 #hud:has(#stick) .focusGauge:not(.held,.spent){display:none}
+/* The lower corners close in on the health bar in narrow portrait views.
+   Keep the entire prompt above both panels, including the exhausted label. */
+@media(max-width:540px) and (orientation:portrait){
+  #vitals .focusGauge{bottom:30dvh;max-width:93vw;gap:5px;font-size:13px}
+  #vitals .focusGauge kbd{display:inline-block;max-width:25vw;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+}
+@media(max-width:540px) and (orientation:landscape){
+  #vitals .focusGauge{gap:4px;font-size:12px}
+  #vitals .focusGauge b,#vitals .focusGauge.spent kbd{display:none}
+}
+@media(max-height:465px) and (orientation:landscape){
+  #hud:not(:has(#stick)):has(.focusGauge) #prompt{bottom:calc(4% + 89px)}
+}
 #vitals .gear{position:relative;padding-bottom:2px}
 #vitals .gear i{height:2px;position:absolute;bottom:0;left:0;box-shadow:0 1px 3px #12181488}
 #vitals .bar:last-child{position:relative}

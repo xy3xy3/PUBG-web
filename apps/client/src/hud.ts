@@ -287,7 +287,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     const {closing,done,seconds,phase}=zonePlan(s.config.seed,s.time)
     const exposure=p.alive?p.zoneExposure:undefined
     el('zone').classList.toggle('blue-exposed',!!exposure)
-    const timer=done?t('Final zone'):closing?t('Shrinking'):t('Waiting')
+    const timer=done?t('Final zone'):closing?t('Shrinking'):t('Zone waiting')
     html('zone',`<strong>${done?'':clock(seconds)}</strong><span>${done?timer:`${phase+1} · ${timer}`}</span>${exposure?`<b title="${t('Blue zone damage')}">×${zoneMultiplier(exposure).toFixed(1)}</b>`:''}`)
   }else html('zone','')
   const status=mode==='ffa'?`<b>#${arenaRanks(s).findIndex(v=>v.id===me.id)+1}</b> &nbsp; ${clock(s.remaining)}`:

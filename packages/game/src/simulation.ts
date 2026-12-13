@@ -152,6 +152,21 @@ export function createGame(config:Config,humans:Human[]):State {
       spawnLoot(s,point,pick(pool))
     }
   }
+  // Append only after the normal roll so existing seeded drops and IDs stay intact.
+  // Every six reachable BR anchors get three mods and one common medical item;
+  // alternate healing and boost supplies without increasing rare consumables.
+  if(br){
+    const mods=pool.filter(id=>items[id].kind==='mod')
+    const cycle=[
+      ['bandage','aid'],mods,null,mods,null,mods,
+      ['drink','pain'],mods,null,mods,null,mods
+    ]
+    const offset=Math.floor(rng()*cycle.length)
+    for(const [n,pos] of map.loot.entries()){
+      const extra=cycle[(n+offset)%cycle.length]
+      if(extra)spawnLoot(s,{...pos,y:ground(layout,pos.x,pos.z)},pick(extra))
+    }
+  }
   return s
 }
 

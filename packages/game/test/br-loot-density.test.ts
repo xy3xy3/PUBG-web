@@ -1,0 +1,54 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createGame,ground,items,nearby,world,type Mode} from '../src/index.js'
+import {clear} from '../src/collision.js'
+
+const game=(seed:number,mode:Mode='br')=>createGame(
+  {mode,seed,difficulty:'normal',teamSize:1,bots:false},[{id:'p',name:'Pilot',team:0}]
+)
+// The original 216 anchors roll two general items each and 144 also get a gear pair.
+const baseCount=720
+const seeds=[1,12,42,2026,12013]
+
+test('BR supplements are seeded, limited to common supplies and spread over the original loot anchors',()=>{
+  const map=world('br')
+  for(const seed of seeds){
+    const s=game(seed)
+    assert.deepEqual(s.loot,game(seed).loot)
+    assert.equal(new Set(s.loot.map(l=>l.id)).size,s.loot.length)
+    const extra=s.loot.slice(baseCount)
+    assert.equal(extra.length,144)
+    assert.equal(extra.filter(l=>items[l.item].kind==='mod').length,108)
+    assert.equal(extra.filter(l=>['bandage','aid'].includes(l.item)).length,18)
+    assert.equal(extra.filter(l=>['drink','pain'].includes(l.item)).length,18)
+    assert.equal(new Set(extra.map(l=>l.x+','+l.z)).size,extra.length)
+    for(const place of map.places){
+      const local=extra.filter(l=>Math.hypot(l.x-place.x,l.z-place.z)<64)
+      for(const kind of ['heal','boost','mod'])
+        assert.ok(local.some(l=>items[l.item].kind===kind),place.name+' lacks '+kind+' for seed '+seed)
+    }
+  }
+})
+
+test('new BR drops are visible to ground pickup without a container',()=>{
+  const s=game(42),p=s.players[0]
+  p.motion='ground'
+  for(const loot of s.loot.slice(baseCount)){
+    const {x,y,z}=loot
+    assert.equal(loot.container,undefined)
+    assert.equal(y,ground('br',x,z))
+    assert.ok(world('br').loot.some(pos=>pos.x===x&&pos.z===z))
+    assert.ok(clear(s,x,y,z,1.82,.22))
+    Object.assign(p,{x,y,z})
+    assert.ok(nearby(s,p).includes(loot))
+  }
+})
+
+test('arena and training keep their normal loot budgets',()=>{
+  for(const mode of ['tdm','ffa'] as const)assert.equal(game(42,mode).loot.length,world('tdm').loot.length*2)
+  const range=game(42,'training')
+  for(const [id,item] of Object.entries(items)){
+    if(item.kind==='mod'||item.kind==='heal'||item.kind==='boost')
+      assert.equal(range.loot.filter(l=>l.item===id).length,1,id)
+  }
+})

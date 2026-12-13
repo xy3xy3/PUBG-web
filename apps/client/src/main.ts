@@ -459,7 +459,7 @@ function mouseButton(e:MouseEvent){
 window.addEventListener('mousedown',mouseButton)
 window.addEventListener('mouseup',mouseButton)
 window.addEventListener('auxclick',sideButton)
-window.addEventListener('contextmenu',e=>{if(inGame()||view==='settings')e.preventDefault()})
+window.addEventListener('contextmenu',e=>{if(inGame()||view==='map'||view==='settings')e.preventDefault()},{capture:true})
 window.addEventListener('touchmove',e=>{
   if(inGame()&&e.cancelable)e.preventDefault()
 },{passive:false})

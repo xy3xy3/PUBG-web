@@ -3,6 +3,7 @@ import { world, roadDistance } from './world.js'
 import {terrainHeight,terrainRoadHeight} from './terrain.js'
 import { seatMount, vehicleSpec } from './vehicles.js'
 import {tireGrip} from './tires.js'
+import {fuelLevel,spendFuel} from './fuel.js'
 import { clear, clearLean, floor, height, solids, obstructed, trace, touchesCar, carPoint, seatPose } from './collision.js'
 import { clamp, task, point, effect, distance } from './events.js'
 import { damage, release } from './combat.js'
@@ -176,8 +177,9 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     return
   }
   const speed=Math.abs(c.speed)
-  const throttle=i?.moveZ || 0
-  const braking=c.handbrake || i?.brake || c.speed*throttle<0
+  const request=i?.moveZ||0
+  const throttle=fuelLevel(c)>0?request:0
+  const braking=c.handbrake || i?.brake || c.speed*request<0
   c.boosting=!!i?.sprint&&throttle>0&&!braking&&c.speed>=0
   const spec=vehicleSpec(c)
   const {flats,front,pull}=tireGrip(c)
@@ -197,6 +199,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     const verge=spec.offroad===1?0:clamp((roadDistance(mapId(s.config),c.x,c.z)-3)/3,0,1)
     const traction=1-verge*(1-spec.offroad)
     const drive=throttle>0?(c.boosting?spec.boost:spec.drive)*traction:7
+    spendFuel(c,throttle,dt)
     const acceleration=drive*throttle*(1-.17*flats)-.011*c.speed*speed-7*Math.sin(c.pitch||0)
     c.speed=clamp(c.speed+acceleration*dt,-10,c.boosting?spec.max:Math.max(spec.cruise,c.speed-3*dt))
   }

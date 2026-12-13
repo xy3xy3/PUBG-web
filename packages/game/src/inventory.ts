@@ -100,7 +100,7 @@ function gear(id:string) {
 export function take(s:State,p:Player,l:Loot,count=l.count,slot:number|'pack'=0,auto=false) {
   const {item:id}=l, def=items[id]
   // A human explicitly selects items in a cache; bots have no inventory panel.
-  if(auto&&(discardedBy.get(l)===p.id||l.container&&!p.bot))return false
+  if(auto&&(def.kind==='fuel'||discardedBy.get(l)===p.id||l.container&&!p.bot))return false
   let n=1
   if(slot==='pack'){
     if(def.kind!=='mod')return false

@@ -82,7 +82,7 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
   const taken=Math.min(amount,p.hp)
   if (k && k!==p) k.damage+=taken
   if (k && item!=='fire' || amount>=3) effect(s,'hit',owner,p,{target:p.id,item,value:taken,...(guns[item]?{zone,travel}:{})})
-  if (['heal','boost','revive'].includes(p.task?.kind || '')) p.task=null
+  if (['heal','boost','revive','refuel'].includes(p.task?.kind || '')) p.task=null
   p.hp-=taken
   if (p.hp>0) return
   if (p.task?.kind==='cook') release(s,p,true)

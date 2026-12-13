@@ -16,6 +16,7 @@ import {canCutChute} from './flight.js'
 import {hasPendingPickup,queuePickup,updatePickups} from './pickup.js'
 import {sighted,updateFocus} from './focus.js'
 import {vehicleInventory} from './vehicleInventory.js'
+import {refuel} from './fuel.js'
 import {transferTrunk} from './trunk.js'
 
 function interaction(s:State,p:Player,perform=false,predicted=false):string {
@@ -381,6 +382,10 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
       actions(s,p,{...i,actions:allowed,commands:[],autoPickup:false},dt,predicted)
       if (p.aim==='shoulder') p.aim='hip'
     }
+  }
+  if(refuel(s,p,i,dt,predicted,vehicle)){
+    p.trigger=i.fire
+    return vehicle
   }
   if(!predicted&&vehicle&&i.commands.length)vehicleInventory(s,p,vehicle,i.commands)
   if(previous==='drive'&&vehicle&&p.seat&&!vehicle.flip&&!p.down&&p.alive){

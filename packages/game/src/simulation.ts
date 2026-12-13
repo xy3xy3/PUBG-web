@@ -4,6 +4,7 @@ import { ARENA_CAPACITY, isArena, neutral, mapId, type Config, type Input, type 
 import {clear} from './collision.js'
 import { ground, world } from './world.js'
 import { fleet, vehicleTypes } from './vehicles.js'
+import {initialFuel,spawnGasCans,settleRefueling} from './fuel.js'
 import {aircraftAt,flightPlan} from './flight.js'
 import { guns, items, maxZoom, weapon, throwables, MEDICINE_IDS, MELEE_IDS, packCapacity } from './items.js'
 import { defaultMods, loadout, spawnLoot, defaultKit, validKit, startingMedicines, primarySetup } from './inventory.js'
@@ -144,9 +145,9 @@ export function createGame(config:Config,humans:Human[]):State {
   }
   for (const [n,pos] of map.vehicles.entries()) {
     const kind=vehicleTypes[n%vehicleTypes.length]
-    s.cars.push({...pos,kind,y:ground(layout,pos.x,pos.z),id:'car'+n,yaw:0,speed:0,hp:fleet[kind].hp,tires:newTires({kind})})
+    s.cars.push({...pos,kind,y:ground(layout,pos.x,pos.z),id:'car'+n,yaw:0,speed:0,hp:fleet[kind].hp,tires:newTires({kind}),fuel:initialFuel(config.seed,n)})
   }
-  const pool=Object.keys(items).filter(id=>!['ammo','weapon'].includes(items[id].kind))
+  const pool=Object.keys(items).filter(id=>!['ammo','weapon','fuel'].includes(items[id].kind))
   for(const [n,pos] of map.loot.entries()) {
     const point={...pos,y:ground(layout,pos.x,pos.z)}
     if (training) {
@@ -190,6 +191,7 @@ export function createGame(config:Config,humans:Human[]):State {
     const id=MELEE_IDS[br?1+n%3:n]
     spawnLoot(s,{...pos,y:ground(layout,pos.x,pos.z)},id)
   }
+  spawnGasCans(s)
   return s
 }
 
@@ -346,6 +348,7 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
   }
   settleVehicles(s,inputs,dt)
   ordnance(s,dt)
+  settleRefueling(s)
   updateTactics(s,inputs)
   for(const c of s.cars)if(c.hp<=0&&c.trunk)delete c.trunk
   if (s.events.length>96) s.events.splice(0,s.events.length-96)

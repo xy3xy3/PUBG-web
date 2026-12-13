@@ -26,6 +26,18 @@ export function supplies(type:string){
     }
     return b
   }
+  if(type==='fuel'){
+    const red=0xc84a22,shadow=0x8c321f
+    b.part(soft,red,0,.204,0,.329,.386,.173)
+      .part(tube,graphite,-.106,.405,0,.086,.062,.086)
+      .part(soft,red,.043,.463,0,.185,.033,.071)
+    for(const s of [-1,1]){
+      b.box(shadow,0,.201,.087*s,.341,.026,.012,0,0,s*.86)
+      b.box(red,.043+s*.077,.422,0,.031,.08,.067)
+      b.box(bone,0,.205,.09*s,.109,.109,.013,0,0,.785)
+    }
+    return b
+  }
   if(type==='boost'){
     b.part(tube,steel,0,.117,0,.123,.23,.123)
     b.part(tube,0x24879a,0,.123,0,.124,.193,.124)

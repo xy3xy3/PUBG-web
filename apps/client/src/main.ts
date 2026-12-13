@@ -20,7 +20,7 @@ import {canPractice,createGame,step,nearby,isArena,mapId,mapNames,NETWORK_HZ,typ
 import {LocalFrames} from './frames.js'
 import {initHud,hud} from './hud.js'
 import {openTactical} from './tactical.js'
-import {accessibleTrunk} from '@rift/game'
+import {accessibleTrunk,refuelTarget} from '@rift/game'
 import {inventory,loadouts} from './panels.js'
 import {opensContainer} from './lootGroups.js'
 import {Observer,canReport,record,updateRecord,result} from './standings.js'
@@ -250,7 +250,10 @@ function refreshInventory(s:State,p:Player){
     if(!split.closest('details:not([open])')&&current===Number(count))return
     split.remove()
   }
-  const version=JSON.stringify([p.bag,p.slots,p.slot,p.throwable,p.loadout,p.car,car?.id,car?.kind,car?.trunk,car&&!!p.task,local,p.pack,p.helmet,p.armor])
+  // A network snapshot replaces the player/vehicle captured by inventory().
+  // Refresh only when availability changes, not on every speed or fuel update.
+  const service=p.bag.gasCan&&refuelTarget(s,p)?.id
+  const version=JSON.stringify([p.bag,p.slots,p.slot,p.throwable,p.loadout,p.car,car?.id,car?.kind,car?.trunk,(car||p.bag.gasCan)&&!!p.task,service,local,p.pack,p.helmet,p.armor])
   if(version===inventoryVersion&&el('backpack'))return
   inventoryVersion=version
   inventory(s,p)

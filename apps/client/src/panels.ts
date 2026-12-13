@@ -4,7 +4,7 @@ import {t} from './i18n.js'
 import {controls} from './settings.js'
 import {itemArt} from './itemArt.js'
 import {inventoryCharacter} from './inventoryCharacter.js'
-import {accessibleTrunk,trunkRoom} from '@rift/game'
+import {accessibleTrunk,trunkRoom,refuelTarget} from '@rift/game'
 import {trunkPanel} from './trunk.js'
 import {fitsInPack,lootGroups,splitAction} from './lootGroups.js'
 
@@ -110,6 +110,13 @@ export function inventory(s:State,p:Player){
   }
   function activate(c:Command){
     if(c.trunk&&c.op!=='take'){send({...c,op:'drop'});return}
+    if(c.op==='use'&&c.id==='gasCan'){
+      if(p.task){toast('Finish current action first');return}
+      if(!refuelTarget(s,p)){toast('Stop in or beside a vehicle with room for fuel');return}
+      send(c)
+      controls.ui('inventory') // reveal the normal timed-action HUD
+      return
+    }
     if(c.op==='use'&&items[c.id]?.kind==='mod'){
       const match=attachmentTarget(p,c.id,training)
       if(!match){

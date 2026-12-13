@@ -156,7 +156,7 @@ class Arm extends Chain {
     this.upper.scale.x=side
     this.tip.scale.x=-side
   }
-  pose(p:Player,body:BodyMotion,chest:T.Object3D,grip:ArmGoal,loaded:boolean,carry=false,swap=0) {
+  pose(p:Player,body:BodyMotion,chest:T.Object3D,grip:ArmGoal,loaded:boolean,carry=false,swap=0,cast=0) {
     const {walk,phase,sprint,swimming,falling,prone,mantle,chute,armed,healing}=body
     const s=this.side,cycle=phase*PI*2+(s===1?0:PI)
     const tuckedArm=s<0?max(0,-body.lean):0
@@ -205,13 +205,24 @@ class Arm extends Chain {
       reach.lerp(target.add(shoulder),weight)
       pole.lerp(new V(s*.5,-1,.25),weight)
     }
+    if(cast)reach.lerp(grip.point,cast)
     this.solve(shoulder,reach,pole)
+    this.upper.scale.y=this.lower.scale.y=1
+    // In an extreme stance or during a correction the animated shoulder can
+    // lag the simulation. Keep both sleeve segments joined at the wrist.
+    if(cast&&this.tip.position.distanceToSquared(reach)>1e-10){
+      const scale=shoulder.distanceTo(reach)/shoulder.distanceTo(this.tip.position)
+      this.upper.scale.y=this.lower.scale.y=scale
+      this.lower.position.sub(shoulder).multiplyScalar(scale).add(shoulder)
+      this.tip.position.copy(reach)
+    }
     this.tip.rotation.set((carry?-.83:-1.13)+.31*arc-.49*swap,s*(.25+.08*arc),s*(.11-.19*arc))
     this.tip.quaternion.slerp(grip.rotation,clamp((loaded?armed:0)+healing,0,1))
     if(gesture){
       const rotation=s>0?new T.Euler(gesture.tilt,.28,gesture.roll):new T.Euler(-.8,-.35,.22)
       this.tip.quaternion.slerp(new T.Quaternion().setFromEuler(rotation),gesture.weight)
     }
+    if(cast)this.tip.quaternion.slerp(grip.rotation,cast)
     if(s<0&&body.pickup)this.tip.quaternion.slerp(palmDown,body.pickup)
   }
 }
@@ -381,7 +392,7 @@ export class BodyMotion {
     this.neck.quaternion.setFromUnitVectors(up,axis.normalize())
     for(const leg of this.legs)leg.pose(p,this.mode,this.hip,this,state)
   }
-  reach(p:Player,chest:T.Mesh,tool:T.Group,aid:T.Group,loaded:boolean,reload:number,slot=p.slot,swap=0) {
+  reach(p:Player,chest:T.Mesh,tool:T.Group,aid:T.Group,loaded:boolean,reload:number,slot=p.slot,swap=0,cast=0) {
     const right=transformPoint(tool,.017,-.084,.014)
     const cycle=cyclePose(p)
     if(cycle)right.lerp(transformPoint(tool,.084,.018,.074+.07*cycle),cycle)
@@ -394,7 +405,8 @@ export class BodyMotion {
       rot.slerp(aid.quaternion,this.healing)
     }
     this.arms[0].pose(p,this,chest,{point:left,rotation:rot},loaded&&(slot<3||reload>.01))
-    this.arms[1].pose(p,this,chest,{point:right,rotation:rot},loaded&&!carry,carry,carry?swap:0)
+    this.arms[1].pose(p,this,chest,{point:cast?tool.position:right,rotation:cast?tool.quaternion:rot},
+      loaded&&!carry&&!cast,carry,carry?swap:0,cast)
     if(carry){
       // Keep the item attached to the actual solved palm, even at full extension.
       const palm=this.arms[1].tip

@@ -4,6 +4,7 @@ import {radial,quad,tube} from './geometry.js'
 import {Models,podColors} from './pilot.js'
 import {flare,plume} from './plumes.js'
 import {supplies,canopy} from './supplies.js'
+import {preparingThrow} from './throwVisual.js'
 import {ImpactMarks} from './impactMarks.js'
 
 const {sin,cos,min,max}=Math
@@ -157,7 +158,8 @@ export class Effects {
       count.set(site,i+1)
     }
     for(const [i,q] of s.projectiles.entries()) {
-      if(guns[q.kind]) this.draw('spark',q.x,q.y,q.z,.073,.17)
+      if(q.thrown&&guns[q.kind]?.slot===4)this.loot('prop:'+q.kind+':'+i,q.kind,q,0,(q.travel??0)*.88,true)
+      else if(guns[q.kind])this.draw('spark',q.x,q.y,q.z,.073,.17)
       else this.loot('shot'+i,q.kind,q,0,q.time*6,true)
     }
     for(const [k,obj] of this.active)if(!obj.visible){
@@ -169,14 +171,14 @@ export class Effects {
       if(u.alive&&u.burn&&u.id!==p.id)for(let i=0;i<5;i++)
         this.draw('fire',u.x+.22*sin(i*4),u.y+.55+.17*i,u.z+.2*cos(i*4),.38,.63+.19*sin(s.time*12+i))
     }
-    if(p.slot===5&&p.task?.kind==='cook'&&p.alive){
+    if(preparingThrow(p)){
       const path=trajectory(s,p)
       for(let i=1;i<path.length;i++){
         const u=path[i-1],v=path[i]
         const size=.067+camera.position.distanceTo(v)*.005
         for(let j=0;j<2;j++){
           const t=j*.5
-          this.draw('path',v.x+(u.x-v.x)*t,v.y+(u.y-v.y)*t,v.z+(u.z-v.z)*t,size)
+          this.draw('path',u.x+(v.x-u.x)*t,u.y+(v.y-u.y)*t,u.z+(v.z-u.z)*t,size)
         }
         if(i===path.length-1)this.draw('path',v.x,v.y,v.z,size*4.5)
       }

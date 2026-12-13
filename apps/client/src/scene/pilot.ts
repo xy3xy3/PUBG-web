@@ -10,6 +10,7 @@ import {Batch,hoop,padded,tube,wear} from './geometry.js'
 import {kitModel,kitCell} from './kitModels.js'
 import {handProp} from './handProps.js'
 import type {State} from '@rift/game'
+import {throwPose,foregroundGrip} from './throwVisual.js'
 import {meleePose} from './meleePose.js'
 
 const lining=0x181e22, edge=0x555b5b, steel=0x818889
@@ -261,7 +262,13 @@ export class Pilot {
       tool.rotation.set(p.wallPose*wallPitch,0,-.14*p.wallPose)
     }
     tool.visible=tool.visible&&launched<.22
-    this.body.reach(p,this.chest,tool,aid,loaded,reload,slot,swap)
+    const cast=state&&throwPose(state,p)
+    if(cast){
+      tool.position.copy(cast.origin).sub(this.root.position).applyQuaternion(this.root.quaternion.clone().invert())
+      tool.quaternion.copy(cast.rotation)
+      tool.visible=cast.ready
+    }
+    this.body.reach(p,this.chest,tool,aid,loaded,reload,slot,swap,cast?.weight)
     if(fly&&!this.canopy){
       this.canopy=new Parafoil(this.lib)
       this.root.add(this.canopy.root)
@@ -334,7 +341,8 @@ export class ViewModel {
     this.scene.add(key,rim)
   }
 
-  render(renderer:Pick<T.WebGLRenderer,'clearDepth'|'render'>,p:Player,aspect:number,ads:number,elapsed:number,time:number) {
+  render(renderer:Pick<T.WebGLRenderer,'clearDepth'|'render'>,p:Player,aspect:number,ads:number,elapsed:number,time:number,
+    state?:State,worldCamera?:T.PerspectiveCamera) {
     if(p.down||p.zoom>1.7&&ads>.8){this.observer=undefined;return}
     // TPP skips this render pass. Don't carry a stale pose across a long gap,
     // a new spectator target, or the simulation clock restarting.
@@ -537,11 +545,31 @@ export class ViewModel {
       leftRotation=leftRotation.clone().slerp(new T.Quaternion().setFromEuler(new T.Euler(-.54,-.25,.36)),pickup)
       showLeft=true
     }
-    this.left.pose(left,leftRotation,showLeft,aspect,framedWeight)
-    this.right.pose(right,rot,showRight,aspect,framedWeight)
     this.camera.zoom=1-.31*(1-width)*framedWeight
     this.camera.aspect=aspect
     this.camera.updateProjectionMatrix()
+    const cast=state&&worldCamera&&throwPose(state,p)
+    if(cast&&state&&worldCamera){
+      const point=foregroundGrip(state,cast.origin,worldCamera,this.camera)
+      // The object belongs to the world as soon as it is released. Only the
+      // empty sleeve follows through, even if the next item is already selected.
+      showLeft=false
+      model.visible=!!point&&cast.ready
+      showRight=!!point&&cast.weight>0
+      if(point){
+        model.position.copy(point)
+        model.quaternion.copy(cast.rotation)
+        if(task?.target==='pan'||task?.target==='pickaxe'){
+          // Keep wide silhouettes in the portrait frame without moving the grip.
+          model.rotateY(1.22*(1-handWidth))
+          model.rotateOnWorldAxis(new T.Vector3(0,0,1),.56*(1-handWidth))
+        }
+        right.set(.24*handWidth,-.46,-.36).lerp(point,cast.weight)
+        rot.copy(model.quaternion)
+      }
+    }
+    this.left.pose(left,leftRotation,showLeft,aspect,framedWeight)
+    this.right.pose(right,rot,showRight,aspect,framedWeight)
     renderer.clearDepth()
     renderer.render(this.scene,this.camera)
   }

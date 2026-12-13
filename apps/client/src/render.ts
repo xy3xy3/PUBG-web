@@ -313,7 +313,7 @@ export class Renderer {
     this.coverDot=contact?coverMarker(s,camera,contact,this.match.people.get(p.id)!.helmet,h):null
     this.match.landscape.reflect(webgl,camera,v.quality==='high',s.time)
     webgl.clear()
-    const draw=first&&(p.motion!=='drive'||p.aim!=='hip')?()=>this.match!.viewModel.render(webgl,p,camera.aspect,this.ads,elapsed,s.time):undefined
+    const draw=first&&(p.motion!=='drive'||p.aim!=='hip')?()=>this.match!.viewModel.render(webgl,p,camera.aspect,this.ads,elapsed,s.time,s,camera):undefined
     if(v.post||v.aa){
       const composer=this.compose(this.match.scene,v,W,H)
       this.foreground.draw=draw

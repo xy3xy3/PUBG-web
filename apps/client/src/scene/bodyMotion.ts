@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {diveAngle,ground,guns,leanPose,type MapId,type Player} from '@rift/game'
+import {diveAngle,ground,guns,surfaceSidearm,leanPose,type MapId,type Player} from '@rift/game'
 import * as suit from './flightSuit.js'
 import {fitHead} from './headClearance.js'
 import type {State} from '@rift/game'
@@ -140,7 +140,7 @@ class Arm extends Chain {
     reach.lerp(new V(.332*s,1.857-.37*pull,-.179),chute)
     const tuck=max(0,body.dive)
     reach.lerp(new V((.812-.48*tuck)*s,1.152-.17*tuck,-.15+.39*tuck),falling)
-    reach.lerp(new V(.303*s,1.283+.39*sin(cycle),-.45+.556*cos(cycle)),swimming)
+    reach.lerp(new V(.303*s,1.283+.39*sin(cycle),-.45+.556*cos(cycle)),swimming*(1-armed))
     reach.lerp(new V(.66*s-.14*body.side,1.38+.19*s,.31*body.front),body.launched)
     if(s<0&&p.flash>0&&!p.down)reach.lerp(transformPoint(chest,-.023,.745,-.23),min(1,p.flash*2))
     const pole=new V(s*(.41+.31*sprint-.38*tuckedArm),-1,.24)
@@ -248,7 +248,7 @@ export class BodyMotion {
     this.dive=blend(this.dive,diveAngle(p.pitch,p.sprint)*this.falling,12)
     this.mantle=blend(this.mantle,motion==='vault'?envelope(actionTime(p),.14):0,22)
     this.chute=blend(this.chute,open)
-    this.armed=blend(this.armed,onFoot&&loaded&&!p.down&&!use,19)
+    this.armed=blend(this.armed,(onFoot||surfaceSidearm(p))&&loaded&&!p.down&&!use,19)
     this.healing=blend(this.healing,use?envelope(actionTime(p)):0,21)
     this.shoulder=blend(this.shoulder,p.aim!=='hip',16)
     this.pace=strideLength(speed,this.side,this.crouch)
@@ -259,7 +259,8 @@ export class BodyMotion {
     this.swing=cos(gait+.24)*this.walk
     const sway=sin(gait-.4)*this.walk
     const strafe=this.walk*this.side
-    const proneBody=this.falling+this.swimming+this.prone
+    // Keep the leg kick while the upper body rises to tread water.
+    const proneBody=this.falling+this.swimming*(1-.8*this.armed)+this.prone
     const bounce=cos(gait*2-.49)*this.walk*(.02+.023*this.run+.016*this.sprint)*(1-.39*this.crouch)
     let height=.928-.429*this.crouch-.174*this.landing+.009*sin(time*2.1)-bounce-.038*this.sprint-.069*this.walk*(1-this.crouch)
     height=lerp(height,.173,this.prone)

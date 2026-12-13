@@ -1,10 +1,9 @@
 import type {Player,State} from './types.js'
 import {distance} from './events.js'
 import {reachable} from './collision.js'
+import {submerged} from './swim.js'
 
-// Share the same submersion threshold as the oxygen clock.
-export const SUBMERGED_Y=-1.78
-const stable=(p:Player)=>!p.launched && (p.motion==='ground' || p.motion==='swim' && p.y>=SUBMERGED_Y)
+const stable=(p:Player)=>!p.launched && (p.motion==='ground' || p.motion==='swim' && !submerged(p) && p.vy>=0)
 
 export function canRevive(s:State,helper:Player,ally:Player){
   return helper.alive && !helper.down && ally.alive && ally.down &&

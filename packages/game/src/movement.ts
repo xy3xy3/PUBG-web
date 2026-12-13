@@ -5,6 +5,7 @@ import { clamp, task, point, effect, distance } from './events.js'
 import { damage, release } from './combat.js'
 import { canCutChute,endFlight,steerFlight } from './flight.js'
 import { guns } from './items.js'
+import { MAX_AIR, hasSidearm, submerged } from './swim.js'
 
 function traverse(s:State,p:Player) {
   const dirX=Math.sin(p.yaw),dirZ=-Math.cos(p.yaw)
@@ -401,7 +402,10 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   const held=p.slots[p.slot]
   const loaded=held&&guns[held.id].slot===1&&guns[held.id].category!=='SMG'
   const crouching=p.stance==='crouch'
-  const speed=swim?3.5:p.down?.9:consuming?(p.stance==='prone'?.6:crouching?1:1.35):p.stance==='prone'?1.05:
+  const surfaceAim=swim && !p.down && !p.task && !i.dive && !submerged(p) &&
+    i.aim==='ads' && p.slot===3 && hasSidearm(p)
+  const swimSpeed=p.down?.9:surfaceAim?1.25:3.5
+  const speed=swim?swimSpeed:p.down?.9:consuming?(p.stance==='prone'?.6:crouching?1:1.35):p.stance==='prone'?1.05:
     p.sprint?(loaded?5.98:6.24):busy?1.35:i.walk?(crouching?1.25:1.6):
     crouching?1.95:p.aim==='ads'?1.85:p.aim==='shoulder'?2.45:loaded?3:3.15
   const scale=speed/Math.max(1,moving)*(p.boost>60?1.09:1)
@@ -443,8 +447,8 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     p.vy=i.dive?-2.2:jumping?4:2.2
     p.stance='stand'
     p.y=clamp(p.y+p.vy*dt,base,-1.22)
-    p.air=p.air??15
-    p.aim='hip'
+    p.air=p.air??MAX_AIR
+    p.aim=surfaceAim?'ads':'hip'
     p.lean=0
     p.sprint=false
     return

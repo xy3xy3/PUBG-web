@@ -216,6 +216,8 @@ progress{width:100%;accent-color:var(--accent)}
 #stick{width:98px;height:98px;background:#11182057;border:2px solid #ffffff88;left:3%;bottom:24%;border-radius:50%;align-items:center;justify-content:center}
 #stick i{width:46px;height:46px;border-radius:50%;background:#fafafa99}
 #touchMenu{top:16%;left:0}
+#hud:not(.swimming) #touchQuick [data-touch=dive],
+#hud.swimming #touchQuick :is([data-touch=crouch],[data-touch=heal],[data-touch=cycle],[data-touch=slot1]){display:none}
 #touchQuick{bottom:12%;left:50%;transform:translateX(-50%);max-width:100%}
 #touchAction{right:2%;bottom:24%;display:grid;grid-template-columns:1fr 1fr}
 #hud:not(.inCar) #touchAction button:nth-child(n+5),

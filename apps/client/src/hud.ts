@@ -3,7 +3,7 @@ import {icon,el,esc,modes} from './ui.js'
 import {t,promptLabel} from './i18n.js'
 import {controls} from './settings.js'
 import {FrameRate} from './diagnostics.js'
-import {reviverFor} from '@rift/game'
+import {reviverFor,MAX_AIR,SUBMERGED_Y,hasSidearm,surfaceSidearm} from '@rift/game'
 import {short} from './controls.js'
 import {arenaRanks,SCORE_LIMIT,throwables} from '@rift/game'
 import {itemArt} from './itemArt.js'
@@ -276,10 +276,18 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     html('ammo',`<div>${status}</div>${equipped}<div class="cluster"><div class="seatPlan">${seats}</div><div>${car.speed<-.1?'R ':''}<strong>${Math.round(Math.abs(car.speed)*3.6)}</strong> km/h</div></div>
       <div class="bar"><i style="width:${Math.max(0,car.hp/4.2)}%;background:${car.hp<120?'#ff7350':'#8fead8'}"></i></div>`)
   }else if(p.motion==='swim'){
-    const depth=Math.max(0,-p.y-1.66),air=p.air??15
-    html('ammo',`<div>${depth>.1?icon('ChevronDown',16)+' '+depth.toFixed(1)+' m':t('Surface')}</div>
+    const depth=Math.max(0,SUBMERGED_Y-p.y),air=p.air??MAX_AIR
+    const key=(id:'dive'|'slot3')=>{
+      const code=controls.prefs.bind[id].keys.find(Boolean)
+      return code&&!navigator.maxTouchPoints?`<kbd>${esc(short(code))}</kbd> `:''
+    }
+    const ready=surfaceSidearm(p)
+    const equipment=ready&&w&&g?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${p.bag[g.ammo]??0}</div>`:
+      !depth&&p===me&&!p.down&&!p.task&&p.slot!==3&&hasSidearm(p)?`<div>${key('slot3')}${t(guns[p.slots[3]!.id].name)}</div>`:''
+    const dive=p===me&&!p.down&&!depth?`${key('dive')}${t('Dive')}`:t('Surface')
+    html('ammo',`<div>${depth?icon('ChevronDown',16)+' '+depth.toFixed(1)+' m':dive}</div>${equipment}
       <div class="breath" style="color:${air<5?'#ff896d':'#ccfaff'}">${t('Air')} <strong>${Math.ceil(air)}</strong> s</div>
-      <div class="bar"><i style="width:${100*air/15}%;background:${air<5?'#ff704a':'#81e5ed'}"></i></div>`)
+      <div class="bar"><i style="width:${100*air/MAX_AIR}%;background:${air<5?'#ff704a':'#81e5ed'}"></i></div>`)
   }else if(p.motion==='plane'||p.motion==='fall'||p.motion==='chute'){
     const height=Math.max(0,Math.round(p.y-landingHeight(s,p.x,p.z)))
     const pin=s.markers[p.id]
@@ -311,11 +319,12 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const hurt=recent.some(e=>(e.kind==='hit'&&e.target===p.id||e.kind==='crash'&&car&&Math.hypot(car.x-e.x,car.z-e.z)<4)&&s.time-e.time<.38)
   el('damage').style.opacity=hurt?'1':warning?'.5':'0'
   exposure(s,p)
+  el('hud').classList.toggle('swimming',p.motion==='swim')
   const reticle=el('reticle')
   reticle.className=p.wallPose?'dot obstructed'+(p.wallPose>0?' raised':''):(hit?'hit ':'')+(p.aim==='ads'?(p.zoom>=2?'scope':'dot'):'')
   if((g?.category==='Sniper'||g?.category==='DMR')&&reticle.classList.contains('scope'))reticle.classList.add('openView')
   html('reticle',p.wallPose?icon('ChevronDown',21):'')
-  reticle.hidden=['plane','fall','chute','swim'].includes(p.motion)||!!car&&p.aim==='hip'||!p.alive
+  reticle.hidden=['plane','fall','chute'].includes(p.motion)||p.motion==='swim'&&!surfaceSidearm(p)||!!car&&p.aim==='hip'||!p.alive
   const dot=el('coverDot')
   dot.hidden=reticle.hidden||!contact
   if(contact){

@@ -2,6 +2,7 @@ import {mapId,type State,type Input,type Player} from './types.js'
 import { world } from './world.js'
 import { task, effect, distance, clamp } from './events.js'
 import {canRevive,rescueTarget} from './revive.js'
+import {hasSidearm,submerged,surfaceSidearm} from './swim.js'
 import { command, consume, setSlot, startUse, take, refillTraining, practice } from './inventory.js'
 import { magSize, guns, maxZoom, throwables, nearby, items, reloadPlan } from './items.js'
 import { fire, prepareThrow, release } from './combat.js'
@@ -199,10 +200,22 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
       return
     }
   }
-  // Surface rescue is the only on-foot interaction swimmers can perform.
   if (p.motion==='swim') {
-    if (!predicted && !i.dive && !i.moveX && !i.moveZ && a.includes('interact')) interaction(s,p,true)
-    return
+    // A rescue press cannot also select or use an item in the same frame.
+    if (a.includes('interact')) {
+      p.burst=0
+      p.aim='hip'
+      if (!predicted && !i.moveX && !i.moveZ) interaction(s,p,true)
+      return
+    }
+    if (slot===3 && p.slot!==3 && hasSidearm(p)) {
+      setSlot(p,3)
+      return
+    }
+    if (!surfaceSidearm(p) || p.aim!=='ads' && (i.moveX || i.moveZ)) {
+      p.burst=0
+      return
+    }
   }
   if (slot>=0) setSlot(p,slot)
   if(choice){p.throwable=choice;setSlot(p,5)}
@@ -279,9 +292,19 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   else move(s,p,i,dt,predicted)
   if (p.motion==='swim') {
     if (p.task?.kind==='cook') release(s,p,true,predicted)
-    if (p.task?.kind!=='revive') p.task=null
-    if (p.alive && !p.down && !p.launched && (p.task || i.actions.includes('interact')))
-      actions(s,p,i,dt,predicted)
+    // Keep the selected slot across a dive but never queue inputs for later.
+    // Filter the authoritative command channel too, not just keyboard shortcuts.
+    if (previous!=='swim' || !p.alive || p.down || p.launched || i.dive || submerged(p)) {
+      p.task=null
+      p.burst=0
+    } else {
+      const switching=p.task?.kind==='switch' && p.slot===3 && hasSidearm(p)
+      const reloading=p.task?.kind==='reload' && surfaceSidearm(p) && !i.moveX && !i.moveZ
+      if (!switching && !reloading && p.task?.kind!=='revive') p.task=null
+      const allowed=i.actions.filter(a=>a==='interact'||a==='cancel'||a==='slot3'||a==='reload'||a==='mode')
+      actions(s,p,{...i,actions:allowed,commands:[],autoPickup:false},dt,predicted)
+      if (p.aim==='shoulder') p.aim='hip'
+    }
   }
   if(previous==='drive'&&vehicle&&p.seat&&!vehicle.flip&&!p.down&&p.alive){
     const passenger={...i,fire:p.aim!=='hip'&&i.fire,actions:i.actions.filter(a=>!['interact','slot4','slot5','cycle','heal','boost','toss'].includes(a)),commands:[]}

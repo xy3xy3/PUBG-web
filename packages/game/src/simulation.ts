@@ -11,7 +11,8 @@ import { botInput } from './ai.js'
 import { control } from './controller.js'
 import { settleVehicles,advanceLaunch } from './movement.js'
 import { clamp, effect } from './events.js'
-import { reviverFor, SUBMERGED_Y } from './revive.js'
+import { reviverFor } from './revive.js'
+import { MAX_AIR, submerged } from './swim.js'
 
 export const SCORE_LIMIT=30
 export const timeLimit=(mode:Mode)=>mode==='br'?300:isArena(mode)?240:0
@@ -235,10 +236,10 @@ function vitals(s:State,p:Player,dt:number) {
   }
   if (s.config.mode==='br' && Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>=s.zone.radius)
     damage(s,p,dt*(3+Math.floor(s.time/60)*3),'','zone')
-  if (p.motion==='swim' && p.y<SUBMERGED_Y) {
-    p.air=Math.max(0,(p.air??15)-dt)
+  if (submerged(p)) {
+    p.air=Math.max(0,(p.air??MAX_AIR)-dt)
     if (!p.air) damage(s,p,dt*16,'','water')
-  } else p.air=15
+  } else p.air=p.motion==='swim'?Math.min(MAX_AIR,(p.air??MAX_AIR)+dt*5):MAX_AIR
 }
 
 function respawn(s:State,p:Player) {

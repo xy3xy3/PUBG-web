@@ -13,7 +13,7 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
     <div id="touchMenu">${button('pause','CirclePause')}${button('inventory','Backpack')}${button('map','MapPin')}${button('pov','Eye')}${fullscreenTool()}</div>
     <div id="stick"><i></i></div>
     <div id="touchAction">${button('jump','ChevronRight')}${button('interact','Check')}${button('ads','Crosshair')}${button('fire','Target')}${button('seat','Users')}${button('brake','CirclePause')}${button('handbrake','CircleParking')}</div>
-    <div id="touchQuick">${button('reload','RotateCcw')}${button('heal','HeartPulse')}${button('cycle','Bomb')}${button('slot1','Aperture')}${button('slot3','CircleDot')}${button('crouch','ChevronDown')}</div>
+    <div id="touchQuick">${button('reload','RotateCcw')}${button('heal','HeartPulse')}${button('cycle','Bomb')}${button('slot1','Aperture')}${button('slot3','CircleDot')}${button('crouch','ChevronDown')}${button('dive','ChevronDown')}</div>
     </div>`)
   const pad=el('touchPad')
   const resets:(()=>void)[]=[]

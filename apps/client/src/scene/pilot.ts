@@ -5,7 +5,7 @@ import {textile} from './tailoring.js'
 import {detail} from './expedition.js'
 import {BodyMotion,actionTime,cyclePose,envelope,strideLength,transformPoint} from './bodyMotion.js'
 import {Parafoil,fabric} from './parafoil.js'
-import {type Player,type Weapon,type MapId,throwables,modType,tuning,leanPose,wallPitch} from '@rift/game'
+import {surfaceSidearm,type Player,type Weapon,type MapId,throwables,modType,tuning,leanPose,wallPitch} from '@rift/game'
 import {Batch,hoop,padded,soft,tube,wear} from './geometry.js'
 import {kitModel,kitCell} from './kitModels.js'
 import type {State} from '@rift/game'
@@ -223,7 +223,7 @@ export class Pilot {
     this.tool.update(p,slot)
     const tool=this.tool.group
     const {armed,lean,walk,sprint,prone,shoulder,phase,launched}=body
-    tool.visible=tool.visible&&armed>.27&&!p.down
+    tool.visible=tool.visible&&armed>.27&&!p.down&&(motion!=='swim'||slot===3&&surfaceSidearm(p))
     const progress=actionTime(p)
     const reloading=task?.kind==='reload'
     const cycle=reloading&&task.rounds?(progress*task.rounds)%1:progress
@@ -331,7 +331,7 @@ export class ViewModel {
     const {task,motion}=p
     const progress=actionTime(p)
     const vault=motion==='vault'
-    const swim=motion==='swim'
+    const swim=motion==='swim' && (slot!==3 || !surfaceSidearm(p))
     this.reload=damp(this.reload,task?.kind==='reload'?envelope(progress):0,20,dt)
     const speed=Math.hypot(p.vx,p.vz)
     const stepping=motion==='ground'

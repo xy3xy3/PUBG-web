@@ -1,4 +1,4 @@
-import {mapId, eye, roadDistance, trace, type Effect, type Player, type State, type Vec } from '@rift/game'
+import {mapId, submerged, eye, roadDistance, trace, type Effect, type Player, type State, type Vec } from '@rift/game'
 import {forecast} from './scene/weather.js'
 import {cycleCues,shotCues,spriteSeconds} from './shotCues.js'
 
@@ -266,7 +266,7 @@ class Mixer {
     target(this.ambient.gain,ambient,t)
     target(this.world.gain,effects,t)
     const stun=Math.max(p.flash,p.ringing??0)
-    const muffled=stun>.1 || p.motion==='swim' && p.y<-1.65
+    const muffled=stun>.1 || submerged(p)
     target(this.damp.frequency,muffled ? 450 : 19000,t,muffled?.015:.16)
     target(this.ring.gain,Math.min(.04,stun*.015)*effects,t)
     target(this.timer.gain,p.task?.kind==='cook'&&p.task.armed?.042+.013*Math.sin(t*43):0,t)

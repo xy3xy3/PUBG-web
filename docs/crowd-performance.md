@@ -52,3 +52,24 @@ camera, skinning/pose updates fell from 24 to 9, with identical sampled frames.
 When everyone is in frame all 24 still update. The matched scene update plus
 matrix P95 was 1.240 to 0.770 ms over 300 alternating pairs. These are CPU scene
 measurements, not full-frame FPS or a Windows gaming benchmark.
+
+## Real WebSocket spot checks
+
+Two local, reversed-order before/after pairs used 24 real subscriptions to the
+same 24-seat room, with 23 seats initially controlled by NPCs. Each condition
+measured 240 ticks after warming for 1.5 seconds. Both versions acknowledged
+the input stream and restored the probe across reconnect. P95 times in ms:
+
+| Pair | Room tick before → after | Room broadcast before → after | Cumulative input ACK before → after |
+| --- | ---: | ---: | ---: |
+| Before then after | 19.266 → 16.474 | 14.572 → 8.524 | 101.129 → 128.141 |
+| After then before | 16.881 → 8.764 | 16.857 → 5.168 | 85.805 → 146.649 |
+
+The server work decreased in both pairs. The local input-ACK tail was higher
+in both after samples, and the loopback RTT fluctuated as well. These short
+samples do not establish lower end-to-end latency or a general network
+regression. The observer received about 175 KiB/s in either revision. Fixing
+ACK tail spikes or decreasing map-state traffic requires a separate follow-up.
+A reversed, zero-NPC-only engine check gave P95 0.304/0.620/0.318 ms before
+and 0.258/0.344/0.297 ms after, so the small low-load regression in the
+first engine pass was not reproduced.

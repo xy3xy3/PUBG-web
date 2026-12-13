@@ -116,7 +116,7 @@ function terrain(s:State,c:Car) {
   c.y=(fl+fr+bl+br)*.25
   c.pitch=Math.atan2(fl+fr-bl-br,5.24)
   c.roll=Math.atan2(fr+br-fl-bl,3.4)
-  return Math.min(fl,fr,bl,br)>-.48 && Math.abs(c.pitch)<.78 && Math.abs(c.roll)<.7
+  return Math.min(fl,fr,bl,br)>-.48
 }
 
 function rollover(c:Car,direction:number){
@@ -199,6 +199,16 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     return
   }
   if (!c.speed) return
+  const island=s.config.mode==='br'
+  if(island){
+    // The old pitch/roll cutoff was treated as a wall. On a continuous
+    // island slope, bleed speed with the grade before reaching the limit.
+    const grade=Math.max(Math.abs(c.pitch||0)/.78,Math.abs(c.roll||0)/.7)
+    const steep=clamp((grade-.68)/.53,0,1)
+    const limit=spec.cruise*(1-.74*steep)
+    if(Math.abs(c.speed)>limit)
+      c.speed=Math.sign(c.speed)*Math.max(limit,Math.abs(c.speed)-(9+11*steep)*dt)
+  }
   const travel=c.speed*dt
   const steps=Math.ceil(Math.abs(travel)/.24)
   for (let n=0;n<steps;n++) {
@@ -207,8 +217,22 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     const test={...c,yaw:c.yaw+turn,
       x:c.x+Math.sin(c.yaw+turn*.5)*dist,
       z:c.z-Math.cos(c.yaw+turn*.5)*dist}
-    if (Math.max(Math.abs(test.x),Math.abs(test.z))>world(mapId(s.config)).radius-2.4 ||
-        !terrain(s,test) || obstructed(s,test)) {
+    const edge=Math.max(Math.abs(test.x),Math.abs(test.z))>world(mapId(s.config)).radius-2.4
+    const land=terrain(s,test)
+    const rise=Math.abs(test.pitch||0),bank=Math.abs(test.roll||0)
+    const level=rise<.78&&bank<.7
+    const slope=Math.max(rise/.97,bank/.89)
+    const before=Math.max(Math.abs(c.pitch||0)/.97,Math.abs(c.roll||0)/.89)
+    // Permit only less steep steps when recovering from an already tilted
+    // spawn/settled car. Steep ground and water still cannot be driven through.
+    const supported=land&&(island?(slope<1||before>=1&&slope<before-1e-5):level)
+    const solid=!edge&&obstructed(s,test)
+    if(!supported&&island&&!edge&&!solid){
+      c.speed=0
+      c.boosting=false
+      break
+    }
+    if (edge || !supported || solid) {
       const impact=Math.abs(c.speed)
       c.speed=impact>4?-c.speed*.14:0
       if(impact>6) {

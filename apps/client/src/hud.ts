@@ -82,8 +82,8 @@ export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,s
     ctx.rect(-r,-r,2*r,2*r)
     ctx.fillStyle='#2a80f396'
     ctx.fill('evenodd')
-    const {next}=zonePlan(s.config.seed,s.time)
-    if(next.radius>0){
+    const {next,pending}=zonePlan(s.config.seed,s.time)
+    if(!pending&&next.radius>0){
       ctx.beginPath()
       ctx.arc(next.x,next.z,next.radius,0,Math.PI*2)
       ctx.strokeStyle='#fff'
@@ -284,11 +284,11 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   html('compass',`<div style="transform:translateX(${(Math.round(bearing/15)*15-bearing)*3}px)">${ticks}</div><b>${bearing}</b>`)
   const alive=s.players.filter(v=>v.alive)
   if(mode==='br'){
-    const {closing,done,seconds,phase}=zonePlan(s.config.seed,s.time)
+    const {closing,done,pending,seconds,phase}=zonePlan(s.config.seed,s.time)
     const exposure=p.alive?p.zoneExposure:undefined
     el('zone').classList.toggle('blue-exposed',!!exposure)
-    const timer=done?t('Final zone'):closing?t('Shrinking'):t('Zone waiting')
-    html('zone',`<strong>${done?'':clock(seconds)}</strong><span>${done?timer:`${phase+1} · ${timer}`}</span>${exposure?`<b title="${t('Blue zone damage')}">×${zoneMultiplier(exposure).toFixed(1)}</b>`:''}`)
+    const timer=done?t('Final zone'):pending?t('First zone'):closing?t('Shrinking'):t('Zone waiting')
+    html('zone',`<strong>${done?'':clock(seconds)}</strong><span>${done||pending?timer:`${phase+1} · ${timer}`}</span>${exposure?`<b title="${t('Blue zone damage')}">×${zoneMultiplier(exposure).toFixed(1)}</b>`:''}`)
   }else html('zone','')
   const status=mode==='ffa'?`<b>#${arenaRanks(s).findIndex(v=>v.id===me.id)+1}</b> &nbsp; ${clock(s.remaining)}`:
     mode==='tdm'?`<b>${s.scores[0]}</b> / ${s.scores[1]} &nbsp; ${clock(s.remaining)}`:mode==='br'?`${alive.length} ${t('alive')} &nbsp; &middot; &nbsp; ${icon('CircleDot',16)} ${Math.ceil(s.zone.radius)}m`:modes[mode].title

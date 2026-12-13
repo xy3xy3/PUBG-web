@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {createGame,step,zonePlan} from '../src/simulation.js'
-import {BLUE_ZONE_CLOSE_TIME,BLUE_ZONE_PHASES,zoneDamage,zoneMultiplier} from '../src/zone.js'
+import {BLUE_ZONE_CLOSE_TIME,BLUE_ZONE_PHASES,BLUE_ZONE_REVEAL_TIME,zoneDamage,zoneMultiplier} from '../src/zone.js'
 import {ground} from '../src/world.js'
 import {makeDelta,applyDelta} from '../src/protocol.js'
 import {damage} from '../src/combat.js'
 
-test('eight phases separate wait and shrink, announce the exact nested next circle and close at 5:00',()=>{
-  assert.equal(BLUE_ZONE_PHASES.length,8)
+test('nine phases separate wait and shrink, announce the exact nested next circle and close at 5:00',()=>{
+  assert.equal(BLUE_ZONE_PHASES.length,9)
   assert.equal(BLUE_ZONE_CLOSE_TIME,300)
   for(const seed of [0,31,96345]){
-    let t=0, previousDamage=0
+    assert.equal(zonePlan(seed,0).seconds,16)
+    assert(zonePlan(seed,15.99).pending)
+    assert(!zonePlan(seed,16).pending)
+    let t=BLUE_ZONE_REVEAL_TIME, previousDamage=0
     for(const [phase,p] of BLUE_ZONE_PHASES.entries()){
       const waiting=zonePlan(seed,t), closing=zonePlan(seed,t+p.wait)
       assert.equal(waiting.phase,phase)
@@ -55,7 +58,7 @@ test('continuous exposure damage ramps after 8s and caps at 2.5x; integration is
 function match(mode:'br'|'training'='br'){
   const s=createGame({mode,bots:false,difficulty:'normal',seed:771,teamSize:1},[
     {id:'a',name:'A',team:0},{id:'b',name:'B',team:1}])
-  Object.assign(s,{phase:'playing',time:55})
+  Object.assign(s,{phase:'playing',time:96})
   for(const p of s.players)Object.assign(p,{x:0,z:0,y:ground(mode,0,0),motion:'ground',protection:0})
   return s
 }
@@ -70,7 +73,7 @@ test('real BR steps count exposure independent of distance, carry across phases,
     p.y=ground('br',p.x,0)
     for(let i=0;i<16*30;i++)step(s,{},dt)
     assert.ok(p.zoneExposure!>15.99)
-    assert.ok(p.hp<87)
+    assert.ok(p.hp<83)
   }
   assert.ok(Math.abs(near.players[0].hp-far.players[0].hp)<1e-7)
   const p=near.players[0], before=structuredClone(near)

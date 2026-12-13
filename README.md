@@ -165,21 +165,22 @@ The bake uses a loopback-only server and Three.js. Run `pnpm build` followed by 
 
 ### Island blue zone (Battle Royale)
 
-The compact island closes in approximately five minutes. Each row starts with the
-displayed waiting countdown, then moves the blue boundary toward the next white
-ring. The bottom/right minimap timer switches to the shrinking countdown. The
-current phase's base damage applies both while waiting and while shrinking.
+The compact island closes in five minutes. The first white ring is announced
+after 16 seconds. Each phase then waits, before moving the blue boundary toward the
+next white ring. The minimap timer distinguishes announcement, wait and shrink.
+The phase's base damage applies both while waiting and while shrinking.
 
 | Phase | Wait | Shrink | Next radius (game m) | Base HP per second |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 30s | 40s | 300 | 0.75 |
-| 2 | 19s | 35s | 205 | 1.25 |
-| 3 | 15s | 29s | 138 | 2.5 |
-| 4 | 12s | 24s | 88 | 4 |
-| 5 | 10s | 20s | 54 | 6 |
-| 6 | 8s | 16s | 30 | 9 |
-| 7 | 7s | 15s | 13 | 13 |
-| 8 | 6s | 14s | 0 | 18 |
+| 1 | 41s | 47s | 300 | 0.75 |
+| 2 | 14s | 17s | 205 | 1.25 |
+| 3 | 14s | 17s | 138 | 2.5 |
+| 4 | 14s | 18s | 90 | 4 |
+| 5 | 14s | 13s | 57 | 6 |
+| 6 | 11s | 10s | 33 | 8 |
+| 7 | 7s | 11s | 17 | 11 |
+| 8 | 5s | 10s | 7 | 15 |
+| 9 | 5s | 16s | 0 | 18 |
 | Closed | | | | 24 |
 
 From the ninth second of continuous exposure, damage rises by 5 percentage
@@ -188,4 +189,5 @@ safe zone clears the exposure immediately; changing phases outside does not.
 Healing and boost items can still finish if you survive the global zone
 ticks. The smaller blue grenade field and underwater air remain independent.
 The time-based mechanic follows the [PUBG PC 42.1 design](https://pubg.com/en/news/10280);
-all numbers above are Riftfall tuning, not PUBG's 8×8 values.
+its Normal Match timing is proportionally shortened from 28:50 to 5:00.
+Damage, radii and exposure thresholds are Riftfall tuning, not PUBG values.

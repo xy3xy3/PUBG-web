@@ -6,11 +6,12 @@ import {detail} from './expedition.js'
 import {BodyMotion,actionTime,armBeat,cyclePose,envelope,pickupPose,strideLength,transformPoint} from './bodyMotion.js'
 import {Parafoil,fabric} from './parafoil.js'
 import {isScope,surfaceSidearm,type Player,type Weapon,type MapId,throwables,modType,tuning,leanPose,wallPitch} from '@rift/game'
-import {Batch,hoop,padded,soft,tube,wear} from './geometry.js'
+import {Batch,hoop,padded,tube,wear} from './geometry.js'
 import {kitModel,kitCell} from './kitModels.js'
+import {handProp} from './handProps.js'
 import type {State} from '@rift/game'
 
-const lining=0x181e22, cloth=0x393f43, edge=0x555b5b, steel=0x818889
+const lining=0x181e22, edge=0x555b5b, steel=0x818889
 const {sin,cos,min,PI}=Math, {damp,lerp}=T.MathUtils
 export const podColors:Record<string,number>={frag:0xfb8231,flash:0xffeaa8,smoke:0xe2dcc6,fire:0xff3309,rift:0x34bfff}
 
@@ -24,14 +25,7 @@ function item(id:string,mods:string[],separate=false) {
     for(let i=-1;i<2;i++) a.box(lining,i*.02,-.022,0,.011,.048,.098)
     return a
   }
-  if(id==='blade') {
-    a.part(tube,cloth,0,0,0,.047,.18,.047)
-      .part(soft,steel,0,.09,0,.06,.04,.104)
-      .box(0x8fdae1,0,.215,-.021,.019,.24,.059)
-      .box(steel,0,.209,.007,.026,.215,.035)
-    return a
-  }
-  return kitModel(id,mods,separate)
+  return handProp(id)??kitModel(id,mods,separate)
 }
 
 export class Models {
@@ -425,6 +419,10 @@ export class ViewModel {
         -.182+.039*swing+.017*carry-.32*swap-.46*use-.067*landing-air-bob*.46,
         -.495-(.055+.03*carry)*swing+.116*swap)
       model.rotation.set(-.69+.143*swing-.69*swap,.42+.085*swing,(-.18+.14*swing)*handWidth)
+      // Turn the wider silhouettes partially edge-on in portrait without
+      // changing the world projection or detaching them from the glove.
+      const id=p.slots[slot]?.id
+      if(id==='pan'||id==='pickaxe')model.rotateY(.98*(1-handWidth))
     }
     if(p.wallPose){
       model.position.set(.21*narrow,-.084-p.wallPose*.088,-.51)

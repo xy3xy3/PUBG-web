@@ -11,6 +11,10 @@ const cross=(c:string)=>path('M28 22h8v9h9v8h-9v9h-8v-9h-9v-8h9z',c)
 const ribs=(n:number,x:number,y:number,w:number,dy:number,c=dark)=>Array.from({length:n},(_,i)=>box(x,y+i*dy,w,2,c,1)).join('')
 const label=(s:string,x:number,y:number)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="bold" fill="#fff">${s}</text>`
 const art:Record<string,string>={
+  blade:turn(39,box(28,38,8,25,dark)+ribs(4,28,43,8,5,'#85a7a5')+box(23,35,18,4)+path('M26 35L27 13 34 2 38 15 38 35Z')+path('M26 35L27 13 34 2 30 15 30 35Z',linen)+box(33,27,3,6,'#71cec0')),
+  pan:turn(37,box(28,31,8,32,'#87969b')+box(29,42,6,19,dark)+box(29,55,6,3,gold)+oval(32,21,20,20)+oval(32,21,17,17,dark)+oval(32,21,12,12,'#d89149')+oval(32,21,10,10,'#4a555c')+oval(32,21,6,6,'#354047')),
+  crowbar:turn(35,path('M23 59L28 45V15C28 0 49 0 49 15L45 24 40 23 42 14C42 8 35 8 35 15V47L29 62Z','#c9563e')+path('M23 59L27 49 33 52 29 62Z')+path('M42 16L49 17 45 24 40 23Z')+box(27,33,9,14,dark)+ribs(2,27,34,9,9,'#71cec0')+ribs(2,28,18,7,5,gold)),
+  pickaxe:turn(31,box(28,12,8,51,'#c28a54')+ribs(4,27,43,10,5,dark)+path('M4 23Q16 6 34 7L54 11 59 23 36 17 19 17Z')+path('M4 23L17 11 20 15Z',linen)+path('M51 11L54 11 59 23 54 21Z',linen)+box(26,6,12,14,dark)+oval(32,13,4,4,gold)),
   aid:turn(-9,box(7,14,50,42,'#939174',8)+box(8,12,48,39,'#e5d3a6',7)+box(13,15,38,34,'#f9edd2',5)+cross('#b94439')+box(8,20,5,25,'#776747')),
   med:turn(6,box(22,5,20,14)+box(26,8,12,6,dark)+box(4,13,56,43,'#832c26',5)+box(5,14,54,37,'#da4436',5)+box(5,19,54,4,'#ff8b61')+box(12,13,5,42,dark)+box(47,13,5,42,dark)+cross('#fff')),
   bandage:turn(-24,box(6,38,50,10,'#b49a73')+box(9,24,42,19,linen)+oval(30,25,21,11,'#fff7db')+oval(30,25,13,7,'#c3ac89')+oval(30,25,10,5,linen)+oval(30,25,6,3,'#67472c')+box(18,35,12,10,'#a16848')),
@@ -62,7 +66,7 @@ export function itemArt(id:string){
   const saved=cache.get(id)
   if(saved)return saved
   const kit=items[id].kind==='weapon'
-  const image=kit||items[id].kind==='gear'?'/kits/'+id+'.webp':'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>
+  const image=(kit&&!art[id])||items[id].kind==='gear'?'/kits/'+id+'.webp':'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>
     <linearGradient id="alloy"><stop stop-color="#4e595e"/><stop offset=".32" stop-color="#acbec2"/><stop offset=".64" stop-color="#728089"/><stop offset="1" stop-color="#404b54"/></linearGradient>
     <linearGradient id="light" x2=".28" y2="1"><stop stop-color="#fff" stop-opacity=".21"/><stop offset=".55" stop-opacity="0"/><stop offset="1" stop-opacity=".31"/></linearGradient>
     <mask id="shape" mask-type="alpha">${art[id]}</mask></defs>${art[id]}<rect width="64" height="64" fill="url(#light)" mask="url(#shape)"/></svg>`)

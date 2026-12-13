@@ -289,6 +289,10 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     return
   }
   if (p.sprint) { p.burst=0; return }
+  if(p.slot===0||p.slot===4){
+    if(slot<0&&!a.includes('cancel')&&!i.commands.length)fire(s,p,i,predicted)
+    return
+  }
   const w=p.slots[p.slot]
   if (!w) return
   const g=guns[w.id]
@@ -303,6 +307,11 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
 }
 
 export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
+  if(p.melee){
+    if(p.melee.time<=dt+1e-7||p.motion!=='ground'||p.down||p.launched||p.car)delete p.melee
+    else p.melee={...p.melee,time:p.melee.time-dt}
+  }
+  if((p.slot===0||p.slot===4)&&i.aim!=='hip')i={...i,aim:'hip'}
   if(p.wallPose)delete p.wallPose
   const held=p.slots[p.slot]
   const sniper=held&&guns[held.id].category==='Sniper'
@@ -334,6 +343,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   if (p.motion==='drive') vehicle=drive(s,p,i,dt,predicted)
   else move(s,p,i,dt,predicted)
   if(!predicted)updatePickups(s,p,i.actions.includes('cancel'))
+  if(p.melee&&p.motion!=='ground')delete p.melee
   const previousFocus=p.focus
   updateFocus(p,i.focusKey??i.sprint,dt)
   if (p.motion==='swim') {

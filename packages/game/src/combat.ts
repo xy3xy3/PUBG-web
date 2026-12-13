@@ -1,6 +1,6 @@
 import { Ray,Vector3 } from 'three'
 import {isArena,mapId,type State,type Player,type Vec,type Projectile,type Input,type HitZone} from './types.js'
-import { guns, modType, throwables } from './items.js'
+import { guns, modType, throwables, MELEE_IDS } from './items.js'
 import { point, clamp, effect, distance, task } from './events.js'
 import { atCar, beam, eye, floor, height, hitBox, hitCar, trace, solids } from './collision.js'
 import { dropAll, consume } from './inventory.js'
@@ -27,6 +27,7 @@ export function remember(s:State) {
 function eliminate(s:State,p:Player,killer:string,item:string) {
   if(p.task?.kind==='cook')release(s,p,true)
   p.alive=false
+  delete p.melee
   delete p.focus
   p.down=false
   p.deaths++
@@ -87,6 +88,7 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
   const allies=s.players.filter(v=>v!==p && v.alive && v.team===p.team)
   if (s.config.mode==='br' && !p.down && allies.some(v=>!v.down)) {
     p.down=true
+    delete p.melee
     p.stance='prone'
     p.knockedBy=owner
     p.hp=80
@@ -97,6 +99,7 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
 }
 
 export function fire(s:State,p:Player,i:Input,predicted=false) {
+  if(p.slot===0||p.slot===4)return swing(s,p,i,predicted)
   const w=p.slots[p.slot]
   if(!w||p.sprint||p.task)return
   const pose=wallPose(s,p,w)
@@ -170,8 +173,36 @@ function contact(ray:Ray,b:Pose,melee:boolean){
   return {distance,zone}
 }
 
+const hands={
+  punch:{damage:26,interval:.42,speed:0},
+  kick:{damage:36,interval:.7,speed:0}
+}
+
+// One contact per button edge. Resolve it in the same simulation tick, not
+// through a frame-rate-dependent moving projectile. Only the authority touches
+// the world; prediction owns the short-lived gesture and recovery clock.
+function swing(s:State,p:Player,i:Input,predicted:boolean){
+  if(p.motion!=='ground'||p.car||p.down||p.launched||!p.alive||p.task||p.sprint||p.cooldown>0||p.melee)return
+  const kick=p.slot===0&&i.actions.includes('kick')
+  if(!kick&&(!i.fire||p.trigger))return
+  const id=p.slot===0?(kick?'kick':'punch'):p.slot===4?MELEE_IDS.find(id=>id===p.slots[4]?.id):undefined
+  if(!id)return
+  const stats=id==='punch'||id==='kick'?hands[id]:guns[id]
+  p.melee={id,duration:stats.interval,time:stats.interval}
+  p.cooldown=stats.interval
+  p.aim='hip'
+  p.protection=0
+  p.burst=0
+  if(predicted)return
+  const start=eye(p),reach=id==='punch'?1.55:id==='kick'?1.9:2.4
+  const horizontal=reach*Math.cos(p.pitch)
+  const end={x:start.x+Math.sin(p.yaw)*horizontal,y:start.y+Math.sin(p.pitch)*reach,z:start.z-Math.cos(p.yaw)*horizontal}
+  effect(s,'melee',p.id,start,{item:id,end,value:stats.interval})
+  impact(s,{...start,kind:id,owner:p.id,vx:0,vy:0,vz:0,time:0,lag:clamp(i.lag??0,0,.25)},end)
+}
+
 function impact(s:State,q:Projectile,to:Vec) {
-  const g=guns[q.kind]
+  const g=q.kind==='punch'||q.kind==='kick'?hands[q.kind]:guns[q.kind]
   const range=distance(q,to)
   const contactInfo:{surface?:string}={}
   let nearest=trace(s,q,to,0,contactInfo)

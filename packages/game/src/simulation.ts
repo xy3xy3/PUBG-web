@@ -4,7 +4,7 @@ import {clear} from './collision.js'
 import { ground, world } from './world.js'
 import { fleet, vehicleTypes } from './vehicles.js'
 import {aircraftAt,flightPlan} from './flight.js'
-import { guns, items, maxZoom, weapon, throwables, MEDICINE_IDS, packCapacity } from './items.js'
+import { guns, items, maxZoom, weapon, throwables, MEDICINE_IDS, MELEE_IDS, packCapacity } from './items.js'
 import { defaultMods, loadout, spawnLoot, defaultKit, validKit, startingMedicines, primarySetup } from './inventory.js'
 import {gearMax} from './balance.js'
 import { remember, damage, ordnance, eliminatePlayer } from './combat.js'
@@ -179,6 +179,15 @@ export function createGame(config:Config,humans:Human[]):State {
       if(extra)spawnLoot(s,{...pos,y:ground(layout,pos.x,pos.z)},pick(extra))
     }
   }
+  // Append tools after all seeded loot so older item IDs and rolls stay stable.
+  // Practice locations are the four front racks, just outside the spawn pad.
+  const anchors=training?map.loot.filter(pos=>Math.abs(pos.x)===3.4&&pos.z>18):map.loot
+  const count=br?18:MELEE_IDS.length
+  for(let n=0;n<count&&anchors.length;n++){
+    const pos=anchors[Math.floor(n*anchors.length/count)]
+    const id=MELEE_IDS[br?1+n%3:n]
+    spawnLoot(s,{...pos,y:ground(layout,pos.x,pos.z)},id)
+  }
   return s
 }
 
@@ -283,6 +292,7 @@ function respawn(s:State,p:Player) {
   delete p.eliminatedAt
   delete p.eliminatedBy
   delete p.holsteredSlot
+  delete p.melee
   delete p.scopeHold
   delete p.impactCar
   delete p.launched

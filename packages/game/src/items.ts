@@ -21,6 +21,12 @@ export type Item = {
 // Flux uses a shorter empty animation inspired by the direction of PC 30.1.
 // Partial is a game estimate for a non-empty
 // refill, per round for the two progressive actions (scatter and zenith).
+export const MELEE_IDS=['blade','pan','crowbar','pickaxe'] as const
+const tool=(name:string,damage:number,interval:number):Gun=>({
+  name,category:'Melee',ammo:'',mag:0,modes:['swing'],slot:4,
+  damage,interval,reload:0,partial:0,speed:0,recoil:0,spread:0
+})
+
 export const guns:Record<string,Gun> = {
   pulse: {name:'M416',category:'Assault',ammo:'cell',mag:30,extended:40,modes:['auto','burst','single'],slot:1,damage:40,interval:60/700,reload:2.1,partial:1.6,speed:780,recoil:.008,spread:.024},
   helix: {name:'AUG',category:'Assault',ammo:'cell',mag:30,extended:40,modes:['auto','single'],slot:1,damage:41,interval:60/700,reload:3.66,partial:2.86,speed:890,recoil:.0089,spread:.027},
@@ -44,7 +50,11 @@ export const guns:Record<string,Gun> = {
   atlas: {name:'RPD',category:'LMG',ammo:'core',mag:50,extended:110,modes:['auto'],slot:1,damage:32,interval:.107,reload:5.2,partial:4.4,speed:330,recoil:.012,spread:.038},
   bolt: {name:'Burst pistol',category:'Pistol',ammo:'spark',mag:12,extended:18,modes:['single','burst'],slot:3,damage:21,interval:.15,reload:1.8,partial:1.3,speed:200,recoil:.009,spread:.021},
   nova: {name:'Heavy pistol',category:'Pistol',ammo:'core',mag:9,extended:12,modes:['single'],slot:3,damage:34,interval:.26,reload:2.2,partial:1.65,speed:225,recoil:.015,spread:.026},
-  blade: {name:'Knife',category:'Melee',ammo:'',mag:0,modes:['swing'],slot:4,damage:65,interval:.65,reload:0,partial:0,speed:0,recoil:0,spread:0}
+  // Original, game-only timing and scoring. Hand actions are not loot.
+  blade:tool('Knife',65,.65),
+  pan:tool('Frying pan',72,.8),
+  crowbar:tool('Crowbar',60,.62),
+  pickaxe:tool('Pickaxe',68,.85)
 }
 
 export const MEDICINE_IDS=['med','aid','bandage','drink','pain','stim'] as const

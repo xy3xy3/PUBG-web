@@ -40,7 +40,9 @@ function stash(s:State,p:Player,id:string,count=1) {
 }
 
 export function setSlot(p:Player,slot:number,practiceSwap=false) {
+  if(slot===4&&!p.slots[4])slot=0
   if (p.slot===slot || (slot!==0 && slot!==5 && !p.slots[slot])) return
+  delete p.melee
   const fromSlot=p.slot,current=p.slots[fromSlot],next=p.slots[slot]
   if(!slot)p.holsteredSlot=fromSlot
   else delete p.holsteredSlot
@@ -114,7 +116,10 @@ export function take(s:State,p:Player,l:Loot,count=l.count,slot:number|'pack'=0,
     const target=g.slot===1 ? (slot===1 || slot===2 ? slot : !p.slots[1]?1:!p.slots[2]?2:p.slot===2?2:1) : g.slot
     const old=p.slots[target]
     if (auto && old) return false
-    if (old) spawnLoot(s,p,old.id,1,undefined,old)
+    if (old) {
+      const dropped=spawnLoot(s,p,old.id,1,undefined,old)
+      if(target===4)discardedBy.set(dropped,p.id)
+    }
     const w=p.slots[target]=incoming ?? weapon(id)
     for (const mod of Object.keys(p.bag)) if (attach(s,p,w,mod)) consume(p,mod)
     if (!auto || !p.slot || p.slot>2 && target<=2) {
@@ -159,6 +164,7 @@ export function dropAll(s:State,p:Player) {
   p.bag={}
   p.slots=[null,null,null,null,null,null]
   delete p.holsteredSlot
+  delete p.melee
   p.slot=p.pack=0
   p.helmet={hp:0,level:0}
   p.armor={hp:0,level:0}
@@ -339,7 +345,8 @@ export function command(s:State,p:Player,c:Command) {
     if (kind==='weapon') {
       if (w?.id!==id) return
       const removed=slot||p.slot
-      spawnLoot(s,p,id,1,undefined,w)
+      const dropped=spawnLoot(s,p,id,1,undefined,w)
+      if(removed===4)discardedBy.set(dropped,p.id)
       if (!slot || p.slot===slot) setSlot(p,0)
       p.slots[removed]=null
       if(p.holsteredSlot===removed)delete p.holsteredSlot

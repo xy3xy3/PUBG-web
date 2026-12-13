@@ -11,7 +11,7 @@ export type Point = { x:number; z:number }
 export type Vec = Point & { y:number }
 export type Box = Vec & {id:string; w:number; h:number; d:number; kind:string} // center X,Z, bottom Y; full dimensions
 export type World = {radius:number; boxes:Box[]; spawns:Point[]; loot:Point[]; vehicles:Point[]; places:(Point & {name:string})[]}
-export type Action = 'jump'|'vault'|'crouchPress'|'interact'|'reload'|'mode'|'seat'|'handbrake'|'holster'|'slot1'|'slot2'|'slot3'|'slot4'|'slot5'|'cycle'|'toss'|'cancel'|'heal'|'boost'|'zoomIn'|'zoomOut'
+export type Action = 'jump'|'vault'|'crouchPress'|'interact'|'reload'|'mode'|'seat'|'handbrake'|'holster'|'slot1'|'slot2'|'slot3'|'slot4'|'slot5'|'cycle'|'toss'|'cancel'|'heal'|'boost'|'zoomIn'|'zoomOut'|'kick'
 export type PickupMethod = 'key'|'drag'|'menu'
 export type Command = {op:'take'|'drop'|'use'|'equip'|'detach'|'loadout'|'swap'|'transfer'|'practice'; id:string; count?:number; slot?:number; from?:number; pack?:boolean; pickup?:PickupMethod}
 export type Input = {
@@ -50,6 +50,7 @@ export type Player = Vec & {
   wing?:{turn:number;bank:number;swing:number;rate:number;trim:number}
   task:Task|null; car:string; seat:number; bag:Record<string,number>; slots:(Weapon|null)[]; slot:number; // 1-based, slots[1] = primary, slot 0 holster
   holsteredSlot?:number
+  melee?:{id:typeof import('./items.js').MELEE_IDS[number]|'punch'|'kick';time:number;duration:number}
   wallPose?:1|-1
   throwable:string; lowToss:boolean; loadout:string; loadoutMods?:string[]; flash:number; recoil:number; cooldown:number;
   startingGear?:StartingGear

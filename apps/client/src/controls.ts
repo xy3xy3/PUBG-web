@@ -116,6 +116,7 @@ export class Controls{
   private downAt=new Map<Key,number>()
   private queue:Action[]=[]
   seatRequest?:number
+  private meleePress=false
   private sharedAim?:{code:string;start:number;tap:'ads'|'shoulder';hold:'ads'|'shoulder'}
   private following=''
   private driving=false
@@ -149,6 +150,7 @@ export class Controls{
     this.sharedAim=undefined
     this.wheel=undefined
     this.impulses.clear()
+    this.meleePress=false
     for(const k of this.last.keys())if(!keepMovement||!inventoryMovement.includes(k))this.last.delete(k)
     for(const k of this.downAt.keys())if(!keepMovement||!inventoryMovement.includes(k))this.downAt.delete(k)
     this.queue=[]
@@ -234,6 +236,14 @@ export class Controls{
       if(seat&&k!==seat&&!['forward','back','left','right','sprint'].includes(k))continue
       if(down&&(this.following&&footKeys.includes(k)||!this.driving&&drivingKeys.includes(k)))continue
       if(!down&&!this.downAt.has(k)&&!this.sharedAim)continue
+      if(k==='fire'&&down)this.meleePress=false
+      if(k==='ads'){
+        const p=this.player()
+        if(p&&(p.slot===0||p.slot===4)){
+          if(down&&!p.slot&&p.alive&&!p.down&&!p.car&&!p.launched&&!p.task&&p.motion==='ground')this.queue.push('kick')
+          continue
+        }
+      }
       if(k==='ads'&&this.player()?.slot===5){
         if(down)this.queue.push('toss')
         this.sharedAim=undefined
@@ -387,7 +397,7 @@ export class Controls{
       this.active.delete('ads')
       if(this.sharedAim?.hold==='ads')this.sharedAim=undefined
     }
-    if(p?.slot===5){
+    if(p&&(p.slot===5||p.slot===0||p.slot===4)){
       this.sharedAim=undefined
       this.active.delete('ads')
       this.active.delete('shoulder')
@@ -419,6 +429,10 @@ export class Controls{
       }
       i.aim=this.on('ads')?'ads':this.on('shoulder')?'shoulder':'hip'
       i.fire=this.on('fire')
+      // A held swing cannot turn into automatic fire on the next draw.
+      if(!i.fire)this.meleePress=false
+      else if(p&&(p.slot===0||p.slot===4))this.meleePress=true
+      else if(this.meleePress)i.fire=false
     }
     this.impulses.clear()
     return i

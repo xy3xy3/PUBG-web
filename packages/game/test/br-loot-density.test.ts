@@ -16,7 +16,8 @@ test('BR supplements are seeded, limited to common supplies and spread over the 
     const s=game(seed)
     assert.deepEqual(s.loot,game(seed).loot)
     assert.equal(new Set(s.loot.map(l=>l.id)).size,s.loot.length)
-    const extra=s.loot.slice(baseCount)
+    const extra=s.loot.slice(baseCount,baseCount+144)
+    assert.equal(s.loot.length,baseCount+144+18)
     assert.equal(extra.length,144)
     assert.equal(extra.filter(l=>items[l.item].kind==='mod').length,108)
     assert.equal(extra.filter(l=>['bandage','aid'].includes(l.item)).length,18)
@@ -44,8 +45,8 @@ test('new BR drops are visible to ground pickup without a container',()=>{
   }
 })
 
-test('arena and training keep their normal loot budgets',()=>{
-  for(const mode of ['tdm','ffa'] as const)assert.equal(game(42,mode).loot.length,world('tdm').loot.length*2)
+test('arena and training retain their regular supplies alongside the four tool drops',()=>{
+  for(const mode of ['tdm','ffa'] as const)assert.equal(game(42,mode).loot.length,world('tdm').loot.length*2+4)
   const range=game(42,'training')
   for(const [id,item] of Object.entries(items)){
     if(item.kind==='mod'||item.kind==='heal'||item.kind==='boost')

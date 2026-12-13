@@ -17,10 +17,13 @@ export function meleePose(p:Player){
   const sweep=smoothstep(t,.18,.57)
   const arc=Math.sin(Math.PI*sweep)
   // Slower items trace a broad curve, while the empty hand goes straight out.
-  const base={id,weight,press}
+  // Handedness is replicated, never toggled while rendering. Older snapshots
+  // and every one-handed prop keep the original right-handed pose.
+  const hand=id==='punch'&&m.side==='left'?-1:1
+  const base={id,weight,press,hand}
   switch(id){
     case 'kick':return {...base,x:.26,y:-.07,z:-.23,tilt:-.65,roll:.32}
-    case 'punch':return {...base,x:.18-.14*press,y:-.035+.06*press,z:-.29-.35*press,tilt:-1.37,roll:.22}
+    case 'punch':return {...base,x:.18-.14*press,y:-.035+.06*press,z:-.29-.35*press,tilt:-.31,roll:.15}
     case 'blade':return {...base,x:.29-.46*sweep,y:.07-.23*sweep,z:-.34-.24*arc,tilt:-1.18-.26*arc,roll:-.64+1.32*sweep}
     case 'pan':return {...base,x:.44-.66*sweep,y:-.11+.08*arc,z:-.21-.33*arc,tilt:-.74-.35*arc,roll:-1.18+2.35*sweep}
     case 'crowbar':return {...base,x:.29-.34*sweep,y:-.22+.41*arc,z:-.21-.34*press,tilt:-.92+.52*arc,roll:-.65+1.19*sweep}

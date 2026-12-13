@@ -515,15 +515,26 @@ export class ViewModel {
       ?new T.Quaternion().setFromEuler(new T.Euler(-.45-.21*swing,-.44,.22)):rot
     this.boot.visible=this.shin.visible=gesture?.id==='kick'
     if(gesture){
-      const {id,weight,press}=gesture
-      if(!showLeft)left.set(-.22*handWidth,-.45,-.4)
-      left.lerp(new T.Vector3(-.22*handWidth,-.19-.063*press,-.47),weight)
-      leftRotation=leftRotation.clone().slerp(new T.Quaternion().setFromEuler(new T.Euler(-.64,-.36,.17)),weight)
+      const {id,weight,press,hand}=gesture
+      // Each wrist already owns its mirrored glove (thumb on local +X).
+      // Mirror yaw and roll, not pitch or mesh scale, when switching hands.
+      const poseHand=(target:T.Vector3,rotation:T.Quaternion,side:number,visible:boolean)=>{
+        if(!visible)target.set(side*.224*handWidth,-.45,-.4)
+        const lead=side===hand
+        const goal=lead
+          ?new T.Vector3(side*gesture.x*handWidth,-.142+.06*press,gesture.z-.176)
+          :new T.Vector3(side*.22*handWidth,-.19-.063*press,-.47)
+        const turn=lead
+          ?new T.Euler(gesture.tilt,side*.28,side*gesture.roll)
+          :new T.Euler(-.64,side*.36,-side*.17)
+        target.lerp(goal,weight)
+        rotation.slerp(new T.Quaternion().setFromEuler(turn),weight)
+      }
+      leftRotation=leftRotation.clone()
+      poseHand(left,leftRotation,-1,showLeft)
       showLeft=true
       if(id==='punch'||id==='kick'){
-        if(!showRight)right.set(.23*handWidth,-.45,-.4)
-        right.lerp(new T.Vector3(gesture.x*handWidth,-.142+.06*press,gesture.z-.176),weight)
-        rot.slerp(new T.Quaternion().setFromEuler(new T.Euler(gesture.tilt,.17,gesture.roll)),weight)
+        poseHand(right,rot,1,showRight)
         showRight=true
       }
       if(id==='kick'){

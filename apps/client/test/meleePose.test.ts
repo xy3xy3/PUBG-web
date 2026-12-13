@@ -92,3 +92,46 @@ test('first person keeps the glove attached and the kick visible across portrait
     else assert.equal(parts.glove[1].visible,false)
   }
 })
+
+test('both perspectives mirror the lead and guard and keep each thumb curled inward',()=>{
+  // Centres of the two thumb pads in expedition.glove and flightSuit.glove.
+  const thumbs=[
+    [new T.Vector3(.036,.031,.011),new T.Vector3(.04,.054,-.019)],
+    [new T.Vector3(.034,.032,.013),new T.Vector3(.043,.052,-.017)],
+  ]
+  for(const first of [false,true]){
+    const {p,parts,lib,pose}=fixture('punch')
+    const chest=new T.Mesh(),head=new T.Mesh(),tool=new T.Group(),aid=new T.Group()
+    const body=first?undefined:new BodyMotion(lib,new T.Group(),'training')
+    const view=first?new ViewModel(lib):undefined
+    const frame=(t:number,side?:'left'|'right')=>{
+      pose(t)
+      if(side)p.melee!.side=side
+      body?.update(p,1/60,3,chest,head,false)
+      body?.reach(p,chest,tool,aid,false,0)
+      view?.render({clearDepth(){},render(){}},p,16/9,0,1/60,3)
+      return parts.glove.map((hand,i)=>{
+        assert.ok(hand.visible)
+        const s=i===0?-1:1
+        for(const [base,tip] of thumbs){
+          const point=(v:T.Vector3)=>v.clone().multiply(hand.scale).applyQuaternion(hand.quaternion).x*s
+          assert.ok(point(tip)<point(base)&&point(base)<0,`outward thumb: ${first}, ${t}, ${side}, ${s}`)
+        }
+        return hand.position.clone()
+      })
+    }
+    assert.deepEqual(frame(.39),frame(.39,'right'))
+    for(const t of [.03,.15,.25,.39,.58,.73,.89,.98]){
+      const right=frame(t,'right'),left=frame(t,'left')
+      for(let i=0;i<2;i++){
+        const mirror=left[1-i].clone()
+        mirror.x*=-1
+        assert.ok(mirror.distanceTo(right[i])<.0001)
+      }
+      if(t===.39){
+        assert.ok(right[1].z<right[0].z-.25)
+        assert.ok(left[0].z<left[1].z-.25)
+      }
+    }
+  }
+})

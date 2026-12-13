@@ -201,7 +201,7 @@ class Arm extends Chain {
     const gesture=body.gesture
     if(gesture){
       const {x,y,z,weight,press}=gesture
-      const target=s>0?new V(x-.21,y,z):new V(-.045,-.13-.1*press,-.27+.12*press)
+      const target=s===gesture.hand?new V(s*(x-.21),y,z):new V(s*.045,-.13-.1*press,-.27+.12*press)
       reach.lerp(target.add(shoulder),weight)
       pole.lerp(new V(s*.5,-1,.25),weight)
     }
@@ -219,7 +219,9 @@ class Arm extends Chain {
     this.tip.rotation.set((carry?-.83:-1.13)+.31*arc-.49*swap,s*(.25+.08*arc),s*(.11-.19*arc))
     this.tip.quaternion.slerp(grip.rotation,clamp((loaded?armed:0)+healing,0,1))
     if(gesture){
-      const rotation=s>0?new T.Euler(gesture.tilt,.28,gesture.roll):new T.Euler(-.8,-.35,.22)
+      const rotation=s===gesture.hand
+        ?new T.Euler(gesture.tilt,s*.28,s*gesture.roll)
+        :new T.Euler(-.8,s*.35,-s*.22)
       this.tip.quaternion.slerp(new T.Quaternion().setFromEuler(rotation),gesture.weight)
     }
     if(cast)this.tip.quaternion.slerp(grip.rotation,cast)

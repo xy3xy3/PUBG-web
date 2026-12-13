@@ -108,3 +108,11 @@ test('global Blue Zone permits medical items; local hazards still interrupt',()=
   damage(s,p,1,'','rift')
   assert.equal(p.task,null)
 })
+
+test('server tick accumulation does not delay a phase or countdown by one frame',()=>{
+  let time=0
+  for(let tick=0;tick<=300*30;tick++){
+    if(tick%30===0)assert.deepEqual(zonePlan(31,time),zonePlan(31,tick/30))
+    time+=1/30
+  }
+})

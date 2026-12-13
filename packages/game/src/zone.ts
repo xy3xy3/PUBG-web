@@ -15,7 +15,10 @@ const ends=BLUE_ZONE_PHASES.reduce<number[]>((all,p)=>[...all,(all.at(-1)??0)+p.
 export const BLUE_ZONE_CLOSE_TIME=ends.at(-1)!
 const INITIAL_RADIUS=450, FINAL_DPS=24
 export function zonePlan(seed:number,time:number){
-  const elapsed=Math.max(0,time)
+  const clamped=Math.max(0,time)
+  const second=Math.round(clamped)
+  // Match server accumulator ticks to exact authored second boundaries.
+  const elapsed=Math.abs(clamped-second)<1e-8?second:clamped
   const found=ends.findIndex(end=>elapsed<end)
   const phase=found<0?BLUE_ZONE_PHASES.length:found
   const circle=(radius:number)=>{

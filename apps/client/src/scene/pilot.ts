@@ -13,6 +13,7 @@ import {handProp} from './handProps.js'
 import type {State} from '@rift/game'
 import {throwPose,foregroundGrip} from './throwVisual.js'
 import {meleePose} from './meleePose.js'
+import {FreeArms} from './freeArms.js'
 
 const lining=0x181e22, edge=0x555b5b, steel=0x818889
 const {sin,cos,min,PI}=Math, {damp,lerp}=T.MathUtils
@@ -292,11 +293,12 @@ class Sleeve {
     lib.tailor(this.wrist,true)
     scene.add(this.wrist,this.arm)
   }
-  pose(goal:T.Vector3,rotation:T.Quaternion,visible:boolean,aspect:number,tuck:number) {
+  pose(goal:T.Vector3,rotation:T.Quaternion,visible:boolean,aspect:number,tuck:number,elbow?:T.Vector3) {
     this.arm.visible=this.wrist.visible=visible
     if(!visible)return
     const span=lerp(.33,this.side<0?.132:.26,tuck)
     const origin=this.arm.position.set(this.side*min(span,aspect*.42),-.339-.115*tuck,.034)
+    if(elbow)origin.copy(elbow)
     const arm=goal.clone().sub(origin)
     this.wrist.position.copy(goal)
     this.wrist.quaternion.copy(rotation)
@@ -315,6 +317,8 @@ export class ViewModel {
   private shin:T.Mesh
   private supply:Supply
   private shoulder=0
+  private freeArms=new FreeArms()
+  private elbows=[new T.Vector3(),new T.Vector3()]
   private gait=0
   private carry=0
   private step=0
@@ -416,6 +420,14 @@ export class ViewModel {
       lerp(restZ,z+.046,ads)+.066*use-.23*toss+.13*throwWind+.018*walk*sway+kickBack)
     model.rotation.set(.036*(1-ads)+.34*reload-.13*carry+kickPitch+.18*throwWind-.33*swap,
       (.205-.031*framedWeight-.042*shoulder)*width*(1-ads)-.036*lift*width+.64*carry,-.038*(1-ads)-.72*reload-.084*carry)
+    // The lower carry follows the chest half a beat behind the hands.
+    // Keep this small and local to sprinting; never offset the sight plane.
+    if(framed&&stepping&&p.aim==='hip'&&!task&&!p.wallPose){
+      const load=carry*this.step*(1-ads)*(1-this.shoulder)
+      model.position.z+=.012*load*cos(this.gait-.21)
+      model.position.y+=.006*load*sin(2*this.gait-.36)
+      model.rotation.z+=.017*load*cos(this.gait-.31)
+    }
     const cycling=cyclePose(p)
     model.rotation.z-=.34*cycling
     model.position.z+=.055*cycling
@@ -431,6 +443,8 @@ export class ViewModel {
     // Empty hands have no prop mesh: their visibility must follow locomotion.
     const free=slot===0&&stepping&&!p.wallPose&&!p.down&&!task
     const gesture=meleePose(p)
+    const unarmed=free&&(!gesture||gesture.id==='punch')
+    this.freeArms.update(speed,side,p.melee?.id==='punch'&&p.melee.time>0,resumed||!unarmed,dt)
     const run=T.MathUtils.smoothstep(speed,1.6,3.6)
     const swing=armBeat(this.gait,run,carry)*this.step*(1-swap)
     if(held){
@@ -467,7 +481,7 @@ export class ViewModel {
     if(cycling)right.lerp(transformPoint(model,.071,.018,.048+.075*cycling),cycling)
     let showLeft=(slot<3||reloading)&&model.visible,showRight=model.visible
     if(held)right.copy(model.position)
-    if(held||free){
+    if(held||free&&gesture?.id==='kick'){
       // Raise the resting wrists early, even at walking pace; speed still
       // controls arc length, not whether the return stroke leaves the frame.
       const rise=T.MathUtils.smoothstep(this.step,.02,.49)*(1-swap)
@@ -520,7 +534,11 @@ export class ViewModel {
     let leftRotation=(held||free)&&!aid.visible
       ?new T.Quaternion().setFromEuler(new T.Euler(-.45-.21*swing,-.44,.22)):rot
     this.boot.visible=this.shin.visible=gesture?.id==='kick'
-    if(gesture){
+    if(unarmed){
+      const t=p.melee?1-p.melee.time/p.melee.duration:0
+      showLeft=this.freeArms.pose(left,leftRotation,this.elbows[0],-1,aspect,this.gait,gesture,t)
+      showRight=this.freeArms.pose(right,rot,this.elbows[1],1,aspect,this.gait,gesture,t)
+    }else if(gesture){
       const {id,weight,press,hand}=gesture
       // Each wrist already owns its mirrored glove (thumb on local +X).
       // Mirror yaw and roll, not pitch or mesh scale, when switching hands.
@@ -539,11 +557,9 @@ export class ViewModel {
       leftRotation=leftRotation.clone()
       poseHand(left,leftRotation,-1,showLeft)
       showLeft=true
-      if(id==='punch'||id==='kick'){
+      if(id==='kick'){
         poseHand(right,rot,1,showRight)
         showRight=true
-      }
-      if(id==='kick'){
         // Reuse the avatar's boot and shin. Grow the foreground segment from
         // below the viewport so it enters and exits without a visibility pop.
         const lift=gesture.jumpKick?.027:0
@@ -586,8 +602,8 @@ export class ViewModel {
         rot.copy(model.quaternion)
       }
     }
-    this.left.pose(left,leftRotation,showLeft,aspect,framedWeight)
-    this.right.pose(right,rot,showRight,aspect,framedWeight)
+    this.left.pose(left,leftRotation,showLeft,aspect,framedWeight,unarmed?this.elbows[0]:undefined)
+    this.right.pose(right,rot,showRight,aspect,framedWeight,unarmed?this.elbows[1]:undefined)
     renderer.clearDepth()
     renderer.render(this.scene,this.camera)
   }

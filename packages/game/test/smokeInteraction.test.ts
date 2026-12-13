@@ -33,17 +33,18 @@ test('a game frag creates a localized gap, the original smoke continues its own 
 })
 test('a moving vehicle creates bounded and temporary gaps only near a cloud',()=>{
   const {s,a,y,z}=fixture()
+  const gaps=()=>a.gaps
   const slow=()=>disperseSmokeFromVehicle(s,{x:-2,y,z},{x:-1.6,y,z},3,'car0')
   slow()
   assert.equal(a.gaps,undefined)
   disperseSmokeFromVehicle(s,{x:100,y,z},{x:101,y,z},25,'car0')
   assert.equal(a.gaps,undefined)
   disperseSmokeFromVehicle(s,{x:-2,y,z},{x:-1.6,y,z},18,'car0')
-  assert.equal(a.gaps?.length,1)
-  const mine=a.gaps![0]
+  assert.equal(gaps()?.length,1)
+  const mine=gaps()![0]
   for(let i=0;i<20;i++)disperseSmokeFromVehicle(s,{x:-1.9,y,z},{x:-1.6,y,z},18,'car0')
-  assert.equal(a.gaps?.length,1)
-  assert.equal(a.gaps![0],mine)
+  assert.equal(gaps()?.length,1)
+  assert.equal(gaps()![0],mine)
   assert.equal(smokeClearedAt(a,{x:-1.6,y:y+1.4,z},12),true)
   assert.equal(smokeClearedAt(a,{x:4.8,y:y+1.4,z},12),false)
 })

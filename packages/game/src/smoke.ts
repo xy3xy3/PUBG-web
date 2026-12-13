@@ -50,21 +50,31 @@ export function smokeHorizon(s:State,from:Vec,to:Vec){
   const d=distance(from,to)
   if(d<1e-8)return d
   const dx=(to.x-from.x)/d,dy=(to.y-from.y)/d,dz=(to.z-from.z)/d
+  const interval=(v:Vec,radius:number)=>{
+    const x=v.x-from.x,y=v.y-from.y,z=v.z-from.z
+    const mid=x*dx+y*dy+z*dz
+    const sq=radius*radius-(x*x+y*y+z*z-mid*mid)
+    if(sq<=0)return
+    const half=Math.sqrt(sq)
+    return [mid-half,mid+half] as const
+  }
   let visible=d
   for(const a of s.areas){
     if(a.kind!=='smoke'||a.time<=0||a.radius<=0)continue
-    const x=a.x-from.x,y=a.y+1.8-from.y,z=a.z-from.z
-    const mid=x*dx+y*dy+z*dz
-    const half=Math.sqrt(Math.max(0,a.radius**2-(x*x+y*y+z*z-mid*mid)))
-    const start=Math.max(0,mid-half),end=Math.min(visible,mid+half)
-    if(half===0||start>=end)continue
+    const bounds=interval({...a,y:a.y+1.8},a.radius)
+    if(!bounds)continue
+    const start=Math.max(0,bounds[0]),end=Math.min(visible,bounds[1])
+    if(start>=end)continue
     if(!a.gaps?.length){visible=start;continue}
-    const samples=Math.max(1,Math.ceil((end-start)/.45))
-    for(let i=0;i<samples;i++){
-      const t=start+(end-start)*(i+.5)/samples
-      const p={x:from.x+dx*t,y:from.y+dy*t,z:from.z+dz*t}
-      if(!smokeClearedAt(a,p,s.time)){visible=start+(end-start)*i/samples;break}
+    const holes=a.gaps.map(g=>interval(g,smokeGapRadius(g,s.time))).filter(i=>i!==undefined)
+    holes.sort((x,y)=>x[0]-y[0])
+    let covered=start
+    for(const [lo,hi] of holes){
+      if(lo>covered+1e-7)break
+      covered=Math.max(covered,hi)
+      if(covered>=end)break
     }
+    if(covered<end)visible=covered
   }
   return visible
 }

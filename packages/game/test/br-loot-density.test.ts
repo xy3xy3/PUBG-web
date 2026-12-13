@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,ground,items,nearby,world,type Mode} from '../src/index.js'
+import {createGame,ground,items,MELEE_IDS,nearby,world,type Mode} from '../src/index.js'
 import {clear} from '../src/collision.js'
 
 const game=(seed:number,mode:Mode='br')=>createGame(
@@ -46,8 +46,8 @@ test('new BR drops are visible to ground pickup without a container',()=>{
   }
 })
 
-test('arena and training retain their regular supplies alongside the four tool drops',()=>{
-  for(const mode of ['tdm','ffa'] as const)assert.equal(game(42,mode).loot.length,world('tdm').loot.length*2+4)
+test('arena and training retain their regular supplies alongside the available tool drops',()=>{
+  for(const mode of ['tdm','ffa'] as const)assert.equal(game(42,mode).loot.length,world('tdm').loot.length*2+MELEE_IDS.length)
   const range=game(42,'training')
   for(const [id,item] of Object.entries(items)){
     if(item.kind==='mod'||item.kind==='heal'||item.kind==='boost')

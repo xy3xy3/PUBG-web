@@ -1,6 +1,6 @@
 import {allyColors,drawSignals,teamSignals} from './mapSignals.js'
 import {boostPerks} from '@rift/game'
-import {mapId,ground,roadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,type MapId,type State,type Player,type Vec} from '@rift/game'
+import {mapId,ground,roadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,zoneMultiplier,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {PersonalNotices} from './combatNotice.js'
 import {icon,el,esc,modes} from './ui.js'
 import {t,promptLabel} from './i18n.js'
@@ -285,7 +285,10 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const alive=s.players.filter(v=>v.alive)
   if(mode==='br'){
     const {closing,done,seconds,phase}=zonePlan(s.config.seed,s.time)
-    html('zone',`<strong>${clock(seconds)}</strong>${closing?icon('ChevronsRight',15):''}<span>${done?t('Final zone'):t('Phase {0}',phase+1)}</span>`)
+    const exposure=p.alive?p.zoneExposure:undefined
+    el('zone').classList.toggle('blue-exposed',!!exposure)
+    const timer=done?t('Final zone'):closing?t('Shrinking'):t('Waiting')
+    html('zone',`<strong>${done?'':clock(seconds)}</strong><span>${done?timer:`${phase+1} · ${timer}`}</span>${exposure?`<b title="${t('Blue zone damage')}">×${zoneMultiplier(exposure).toFixed(1)}</b>`:''}`)
   }else html('zone','')
   const status=mode==='ffa'?`<b>#${arenaRanks(s).findIndex(v=>v.id===me.id)+1}</b> &nbsp; ${clock(s.remaining)}`:
     mode==='tdm'?`<b>${s.scores[0]}</b> / ${s.scores[1]} &nbsp; ${clock(s.remaining)}`:mode==='br'?`${alive.length} ${t('alive')} &nbsp; &middot; &nbsp; ${icon('CircleDot',16)} ${Math.ceil(s.zone.radius)}m`:modes[mode].title

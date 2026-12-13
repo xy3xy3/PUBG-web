@@ -25,4 +25,6 @@ export { promptFor, predict } from './controller.js'
 export { previewMotion } from './movement.js'
 export { step, createGame, forfeit, arenaRanks, SCORE_LIMIT, timeLimit, zonePlan } from './simulation.js'
 
+export {zoneMultiplier,BLUE_ZONE_PHASES,BLUE_ZONE_CLOSE_TIME} from './zone.js'
+
 export {smokeClearedAt,smokeGapRadius} from './smoke.js'

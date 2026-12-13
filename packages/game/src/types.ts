@@ -75,6 +75,7 @@ export type Player = Vec & {
   impactCar?:string
   stanceShift?:number
   pickupAt?:number
+  zoneExposure?:number // uninterrupted seconds outside the BR safe zone
 }
 export type Loot = Vec & {id:string;item:string;count:number;container?:string;weapon?:Weapon;hp?:number}
 export type Car = Vec & {

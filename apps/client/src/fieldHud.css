@@ -21,6 +21,8 @@
 }
 #zone strong{font-size:1.14em;font-variant-numeric:tabular-nums}
 #zone span{margin-left:auto}
+#zone b{font-variant-numeric:tabular-nums;color:#c0e8ff}
+#zone.blue-exposed:not(:empty){background:#103c5de8}
 #mini[hidden]~#zone{bottom:var(--floor)}
 #metrics{
   left:var(--inset-l);top:max(env(safe-area-inset-top),3%);display:flex;gap:8px;

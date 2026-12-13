@@ -20,8 +20,11 @@ import {useBoostTime} from './boost.js'
 import {terrainHeight} from './terrain.js'
 import {updateTactics} from './tactics.js'
 
+import {BLUE_ZONE_CLOSE_TIME,zonePlan,zoneDamage} from './zone.js'
+export {zonePlan} from './zone.js'
+
 export const SCORE_LIMIT=30
-export const timeLimit=(mode:Mode)=>mode==='br'?300:isArena(mode)?240:0
+export const timeLimit=(mode:Mode)=>mode==='br'?BLUE_ZONE_CLOSE_TIME:isArena(mode)?240:0
 const aliases=['Vesper','Omen','Delta','Wisp','Atlas','Crux','Rook','Comet','Polaris','Fable','Sol','Mercury','Halo','Reef','Juno','Apex','Echo','Janus','Quartz','Mira','Aster','Zephyr','Nova','Arrow']
 const primary=Object.keys(guns).filter(id=>guns[id].slot===1)
 const catalog=Object.keys(guns).filter(id=>guns[id].mag)
@@ -195,26 +198,11 @@ export function createGame(config:Config,humans:Human[]):State {
   return s
 }
 
-const radii=[450,300,173,83,35,0]
-export function zonePlan(seed:number,time:number){
-  const elapsed=Math.max(0,time)
-  const phase=Math.min(radii.length-1,Math.floor(elapsed/60))
-  const age=elapsed-phase*60
-  const done=phase===radii.length-1
-  const closing=!done&&age>=18
-  const circle=(radius:number)=>{
-    const drift=(1-radius/450)*36
-    return {x:drift*Math.sin(seed),z:drift*Math.cos(seed),radius}
-  }
-  const next=circle(radii[phase+1]??0)
-  const current=circle(radii[phase]+(next.radius-radii[phase])*clamp((age-18)/42,0,1))
-  return {phase,closing,done,current,next,seconds:done?0:Math.ceil((closing?60:18)-age)}
-}
-
 function island(s:State,dt:number) {
   const elapsed=s.time
   if(elapsed<s.flight.duration+1)s.plane=aircraftAt(s.flight,elapsed)
-  s.zone=zonePlan(s.config.seed,elapsed).current
+  const plan=zonePlan(s.config.seed,elapsed)
+  s.zone=plan.current
   const radius=s.zone.radius
   for(const mark of [60,135,200]) if (elapsed>=mark && elapsed-dt<mark) {
     const angle=s.config.seed+mark
@@ -225,6 +213,7 @@ function island(s:State,dt:number) {
     effect(s,'drop','',point,{target:id})
   }
   for (const l of s.loot) if (l.container?.startsWith('drop')) l.y=Math.max(terrainHeight(s,l.x,l.z),l.y-6*dt)
+  return plan.dps
 }
 
 function checkEnd(s:State) {
@@ -268,7 +257,7 @@ export function forfeit(s:State,p:Player) {
   } else if(s.config.mode==='br') checkEnd(s)
 }
 
-function vitals(s:State,p:Player,dt:number) {
+function vitals(s:State,p:Player,dt:number,blueDps:number) {
   p.protection=Math.max(0,p.protection-dt)
   p.flash=Math.max(0,p.flash-dt)
   if(p.ringing)p.ringing=Math.max(0,p.ringing-dt)
@@ -281,8 +270,11 @@ function vitals(s:State,p:Player,dt:number) {
     p.boost=bonus.remaining
     p.hp=Math.min(100,p.hp+bonus.recovered)
   }
-  if (s.config.mode==='br' && Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>=s.zone.radius)
-    damage(s,p,dt*(3+Math.floor(s.time/60)*3),'','zone')
+  if (blueDps>0 && Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>=s.zone.radius) {
+    const prior=p.zoneExposure??0
+    p.zoneExposure=prior+dt
+    damage(s,p,zoneDamage(blueDps,prior,dt),'','zone')
+  } else if(p.zoneExposure!==undefined) delete p.zoneExposure
   p.air=remainingAir(p,dt)
   if (!p.air) {
     // Damage can detach a knocked occupant. Put them beside the hull, not
@@ -337,7 +329,7 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
   }
   const { mode }=s.config
   s.remaining=Math.max(0,timeLimit(mode)-s.time)
-  if (mode==='br') island(s,dt)
+  const blueDps=mode==='br'?island(s,dt):0
   remember(s)
   for(const p of s.players) {
     const input=inputs[p.id]
@@ -347,7 +339,7 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
       if (p.respawn>0 && (p.respawn-=dt)<=0) respawn(s,p)
       continue
     }
-    vitals(s,p,dt)
+    vitals(s,p,dt,blueDps)
     if (!p.alive) continue
     if (mode==='training' && p.bot) {
       if(p.launched){advanceLaunch(s,p,dt);continue}

@@ -57,6 +57,9 @@
   background-image:radial-gradient(closest-side,transparent 82%,#f6ffff26 83%,transparent 88%)
 }
 #touchAction [data-touch=ads]{grid-area:aim}
+#touchAction [data-touch=sprint]{grid-area:aim}
+#touchAction [data-touch=walk]{grid-area:prone}
+#hud:not(.piloting) #touchPad :is([data-touch=walk],[data-touch=sprint]){display:none}
 #touchAction [data-touch=interact]{grid-area:interact}
 #touchAction :is([data-touch=jump],[data-touch=seat]){grid-area:jump}
 #touchAction :is([data-touch=crouch],[data-touch=dive],[data-touch=handbrake]){grid-area:crouch}

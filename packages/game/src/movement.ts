@@ -1,6 +1,7 @@
 import {mapId,type State,type Player,type Input,type Car} from './types.js'
 import { world, roadDistance } from './world.js'
 import {terrainHeight,terrainRoadHeight} from './terrain.js'
+import {flyGlider} from './glider.js'
 import { seatMount, vehicleSpec } from './vehicles.js'
 import {advanceBoat} from './motorboat.js'
 import {floodedAt,sink} from './waterVehicles.js'
@@ -61,7 +62,8 @@ function mantle(p:Player,dt:number) {
 export function ride(s:State,p:Player,c:Car,seat:number) {
   if(!Number.isInteger(seat)||seat<0||seat>=vehicleSpec(c).seats||c.flip||c.flooded||!c.hp)return false
   if (s.players.some(v=>v.id!==p.id && v.alive && v.car===c.id && v.seat===seat)) return false
-  if(c.kind==='buggy'&&(p.car!==c.id||p.seat!==seat)){
+  if(c.airborne&&p.car!==c.id)return false
+  if((c.kind==='buggy'||c.kind==='glider')&&(p.car!==c.id||p.seat!==seat)){
     p.yaw=c.yaw+seatMount(seat,c.kind).facing
     p.pitch=0
   }
@@ -93,10 +95,11 @@ function seated(p:Player,c:Car) {
   p.y=y-1.66
   p.vx=Math.sin(c.yaw)*c.speed
   p.vz=-Math.cos(c.yaw)*c.speed
-  p.vy=Math.sin(c.pitch||0)*c.speed
+  p.vy=c.climb??Math.sin(c.pitch||0)*c.speed
 }
 
 export function exitPoint(s:State,p:Player,c:Car) {
+  if(c.airborne)return
   if (!c.flooded&&(Math.abs(c.speed)>8||c.flip&&Math.abs(c.flip)<Math.PI)) return
   const side=p.seat%2?1:-1, row=seatMount(p.seat,c.kind).forward
   // Try both doors and the tailgate. A clear destination behind a thin wall is not a valid exit.
@@ -114,7 +117,7 @@ export function exitPoint(s:State,p:Player,c:Car) {
     // Leave at the current depth. Under a bridge, the deck is not an exit.
     const bed=terrainHeight(s,x,z)
     const atSea=c.flooded||c.kind==='boat'||c.y<-.3
-    const y=atSea?(bed<-1.25?clamp(p.y,bed,-1.22):bed):terrainRoadHeight(s,x,z)
+    const y=atSea?(bed<-1.25?clamp(p.y,bed,-1.22):bed):c.kind==='glider'?floor(s,x,z,c.y+.5):terrainRoadHeight(s,x,z)
     if (!atSea&&y<-.9 || Math.abs(y-c.y)>1.6 || Math.max(Math.abs(x),Math.abs(z))>world(mapId(s.config)).radius-.35) continue
     if (!clear(s,x,y,z,1.82) || s.players.some(v=>v.id!==p.id && v.alive && !v.car && Math.hypot(v.x-x,v.z-z)<.68)) continue
     const to={x,y:y+1,z}
@@ -183,6 +186,7 @@ function contact(s:State,c:Car,driver:Player|undefined,predicted:boolean){
 }
 
 function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:number,predicted=false) {
+  if(c.kind==='glider'&&!c.flooded&&!floodedAt(s,c))return flyGlider(s,c,driver?i:undefined,dt)
   if (!c.hp) { c.speed=0; return }
   if(c.kind==='boat'){advanceBoat(s,c,i,dt);return}
   if(c.flooded||floodedAt(s,c)){sink(s,c,dt);return}
@@ -282,7 +286,7 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
   if (!current) { p.car=''; p.motion='ground';p.seat=0;p.aim='hip'; return }
   const c=predict?{...current}:current
   // Latch controls before changing seats so a simultaneous park + exit sticks.
-  if(!p.seat&&c.hp&&!c.flip&&!c.flooded){
+  if(!p.seat&&c.hp&&!c.flip&&!c.flooded&&!c.airborne){
     if(i.actions.includes('handbrake'))c.handbrake=!c.handbrake
   }
   if (i.actions.includes('interact')) {
@@ -325,7 +329,7 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
 export function settleVehicles(s:State,inputs:Record<string,Input>,dt:number) {
   for(const c of s.cars) {
     const driver=s.players.find(v=>v.car===c.id && !v.seat)
-    if(!driver && !c.speed && !c.steer&&!c.flip&&!c.boosting&&!c.flooded&&!floodedAt(s,c)) continue
+    if(!driver && !c.airborne && !c.speed && !c.steer&&!c.flip&&!c.boosting&&!c.flooded&&!floodedAt(s,c)) continue
     const smoked=s.areas.some(a=>a.kind==='smoke')
     const from=smoked?point(c):null
     const speed=Math.abs(c.speed)

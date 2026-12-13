@@ -9,6 +9,7 @@ import {Models} from './pilot.js'
 import * as suit from './flightSuit.js'
 import {hood,Outfit} from './gear.js'
 import {Fleet,black,blue,iron,orange,bone,aluminium,sides,PI,sin,cos} from './fleet.js'
+import {sailCockpit,sailRotor} from './skySail.js'
 import {Transport} from './transport.js'
 import {forecast} from './weather.js'
 
@@ -17,7 +18,7 @@ const axle=PI/2
 export function cabinView(seat:number,kind?:VehicleType) {
   const {eyeX,eyeY,forward}=seatPose(seat,false,0,kind)
   if(kind==='boat')return seat<2?new T.Vector3(eyeX,1.408,-.372):new T.Vector3(eyeX*.49,1.585,.55)
-  if(kind==='buggy'&&seat===1)return new T.Vector3(eyeX,eyeY,-forward)
+  if(kind==='glider'||kind==='buggy'&&seat===1)return new T.Vector3(eyeX,eyeY,-forward)
   return seat<2 ? new T.Vector3(eyeX,1.391,-.333)
     : new T.Vector3(eyeX*.59,1.485,.547)
 }
@@ -63,6 +64,7 @@ function tire(kind:VehicleType) {
 
 export function cabin(kind:VehicleType){
   if(kind==='boat')return boatCabin()
+  if(kind==='glider')return sailCockpit()
   const b=new Batch()
   if(kind!=='buggy')b.part(soft,black,0,.813,-1.09,1.743,.512,.314)
     .part(padded,iron,0,1.017,-1.082,1.62,.127,.356)
@@ -128,6 +130,7 @@ class RoadVehicle {
   private wheels:T.Mesh[]=[]
   private seats=new Map<number,Rider>()
   private previousSpeed=0
+  private rotor?:T.Mesh
   private spin=0
   private destroyed=false
   constructor(scene:T.Scene,private fleet:Fleet,private models:Models,private kind:VehicleType){
@@ -138,7 +141,7 @@ class RoadVehicle {
     this.group.add(this.lod)
     this.chassis=fleet.get('frame:'+kind,()=>kind==='rover'?roverFrame():variantFrame(kind))
     this.lights=fleet.get('lights:'+kind,()=>kind==='rover'?roverLights():variantLights(kind),fleet.lamps)
-    if(kind!=='buggy'&&kind!=='boat'){
+    if(kind!=='buggy'&&kind!=='glider'&&kind!=='boat'){
       this.shell=fleet.get('glass:'+kind,()=>kind==='rover'?roverGlass():variantGlass(kind),fleet.glass)
       this.body.add(this.shell)
     }
@@ -147,12 +150,19 @@ class RoadVehicle {
     this.steering.position.set(driver,1.089,-.76)
     this.needle=fleet.get('needle',()=>new Batch().box(orange,0,.026,0,.005,.063,.003),fleet.lamps)
     this.needle.position.set(driver-.11,1.117,-.812)
-    this.body.add(this.chassis,fleet.get('cabin:'+(kind==='buggy'||kind==='boat'?kind:specs[kind].seats),()=>cabin(kind),fleet.rubber),this.steering,this.needle,this.lights)
+    this.body.add(this.chassis,fleet.get('cabin:'+(kind==='buggy'||kind==='boat'||kind==='glider'?kind:specs[kind].seats),()=>cabin(kind),fleet.rubber),this.steering,this.needle,this.lights)
     if(kind==='rover')this.body.add(fleet.get('plate',()=>new Batch()
       .part(quad,bone,0,.882,1.98,.334,.078)
       .part(quad,bone,-.956,.857,-.525,.433,.104,1,0,-axle)
       .part(quad,bone,.956,.857,-.525,.433,.104,1,0,axle),fleet.stencil))
-    if(kind==='boat')return
+    if(kind==='glider'){
+      this.rotor=fleet.get('sailRotor',sailRotor,fleet.rubber)
+      this.rotor.position.set(0,1.43,1.6)
+      this.body.add(this.rotor)
+      this.steering.position.set(0,.998,-.97)
+      this.needle.visible=false
+    }
+    if(kind==='boat'||kind==='glider')return
     for(const {x,z} of hubs){
       const m=fleet.get('tire:'+kind,()=>tire(kind),fleet.rubber)
       this.wheels.push(m)
@@ -179,7 +189,7 @@ class RoadVehicle {
       const root=new T.Group(),torso=new T.Group(),raised=new T.Group()
       const head=this.models.get('hood',hood)
       head.position.y=.71
-      const open=this.kind==='buggy'||this.kind==='boat'
+      const open=this.kind==='buggy'||this.kind==='boat'||this.kind==='glider'
       const arms=this.fleet.get((i?'folded':'driver')+(open?':open':''),()=>{
         const b=new Batch()
         for(const s of sides){
@@ -266,7 +276,7 @@ class RoadVehicle {
       root.position.set(hipX,hipY,-forward)
       torso.position.set((eyeX-hipX)*.67,eyeY-hipY-.725,0)
       torso.rotation.y=out?turn:0
-      legs.visible=out||c.kind==='buggy'||c.kind==='boat'
+      legs.visible=out||c.kind==='buggy'||c.kind==='boat'||c.kind==='glider'
       raised.visible=out
       arms.visible=!out
       head.rotation.y=out?0:clamp(facing?Math.atan2(sin(turn),cos(turn)):turn,-.83,.83)
@@ -281,6 +291,11 @@ class RoadVehicle {
         rider.held.position.set(.09,.09,-.36)
         raised.add(rider.held)
       }
+    }
+    if(this.rotor){
+      this.rotor.rotation.z=(this.rotor.rotation.z+dt*((c.power??0)*38+c.speed*.12))%(2*PI)
+      this.steering.rotation.z=roll-steer
+      return
     }
     const accel=(c.speed-this.previousSpeed)/Math.max(dt,.01)
     this.previousSpeed=c.speed

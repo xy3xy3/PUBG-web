@@ -29,6 +29,7 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
         ${button('fire','fire')}${button('ads','Crosshair')}${button('interact','Check')}
         ${button('jump','jump')}${button('crouch','crouch')}${button('prone','prone')}
         ${button('reload','RotateCcw')}${button('dive','ChevronDown')}
+        ${button('sprint','Plus','Increase throttle')}${button('walk','Minus','Decrease throttle')}
         ${button('seat','Users')}${button('brake','CirclePause')}${button('handbrake','CircleParking')}
       </div>
       <div id="touchQuick">${button('inventory','Backpack')}${button('heal','HeartPulse','Tap to heal · Hold for wheel')}${button('cycle','Bomb')}</div>
@@ -83,13 +84,15 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
     const x=e.clientX-rect.x-rect.width/2,y=e.clientY-rect.y-rect.height/2
     const input=thumbstick(x,y,rect.width)
     controls.stick={x:input.x,z:input.z}
-    controls.route('touch:sprint',input.sprint)
-    stick.classList.toggle('sprinting',input.sprint)
+    if(!controls.piloting)controls.route('touch:sprint',input.sprint)
+    stick.classList.toggle('sprinting',!controls.piloting&&input.sprint)
     knob.style.transform='translate('+input.limit*input.x+'px,'+-input.limit*input.z+'px)'
   }
   track(stick,{start:move,move,end:cancelled=>{
-    if(cancelled)controls.cancelTouch('sprint')
-    else controls.route('touch:sprint',false)
+    if(!controls.piloting){
+      if(cancelled)controls.cancelTouch('sprint')
+      else controls.route('touch:sprint',false)
+    }
     controls.stick={x:0,z:0}
     stick.classList.remove('sprinting')
     knob.style.transform=''

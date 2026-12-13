@@ -132,6 +132,7 @@ export class Controls{
   private following=''
   private seatFacing=0
   private driving=false
+  piloting=false
   private wingTurn=0
   private lookGrace=0
   private heading=0
@@ -270,6 +271,7 @@ export class Controls{
         if(k!==seat)continue
       }else if(!b.keys.includes(code)&&code!=='touch:'+k)continue
       if(seat&&k!==seat&&!['forward','back','left','right','sprint'].includes(k))continue
+      if(down&&this.piloting&&(k==='walk'||k==='sprint'))continue
       if(down&&(this.following&&footKeys.includes(k)||!this.driving&&drivingKeys.includes(k)))continue
       if(down&&(k==='walk'&&swimming || k==='dive'&&!swimming&&(current||code!=='touch:dive')))continue
       if(!down&&!this.downAt.has(k)&&!this.sharedAim)continue
@@ -350,6 +352,12 @@ export class Controls{
   }
   follow(car:Car|undefined,dt:number,seat=0){
     this.driving=!!car&&!seat
+    const pilot=this.driving&&car?.kind==='glider'&&!car.flooded
+    if(this.piloting!==pilot){
+      this.cancelTouch('sprint')
+      this.cancelTouch('walk')
+    }
+    this.piloting=pilot
     if(!this.driving){
       this.active.delete('brake')
       this.impulses.delete('brake')
@@ -432,6 +440,12 @@ export class Controls{
       const pressed=this.prefs.bind.sprint.keys.some(code=>this.held.has(code))
       if(pressed||i.sprint)i.focusKey=pressed
       i.walk=!swimming&&this.on('walk')
+      if(this.piloting){
+        // Adjust the lever only while physically held, not from a stored
+        // sprint/walk toggle, a joystick auto-run or an old footstep.
+        i.sprint=pressed||this.held.has('touch:sprint')
+        i.walk=this.held.has('touch:walk')||this.prefs.bind.walk.keys.some(code=>this.held.has(code))
+      }
     }
     if(!paused){
       i.lean=Number(this.on('leanR'))-Number(this.on('leanL'))

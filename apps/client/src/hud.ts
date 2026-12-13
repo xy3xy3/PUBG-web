@@ -1,6 +1,6 @@
 import {allyColors,drawSignals,teamSignals} from './mapSignals.js'
 import {boostPerks} from '@rift/game'
-import {mapId,ground,roadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,zoneMultiplier,type MapId,type State,type Player,type Vec} from '@rift/game'
+import {mapId,ground,roadHeight,terrainRoadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,zoneMultiplier,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {PersonalNotices} from './combatNotice.js'
 import {icon,el,esc,modes} from './ui.js'
 import {t,promptLabel} from './i18n.js'
@@ -322,6 +322,8 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const car=s.cars.find(c=>c.id===p.car)
   el('hud').classList.toggle('inCar',!!car)
   el('hud').classList.toggle('atWheel',!!car&&!p.seat)
+  const piloting=car?.kind==='glider'&&!p.seat&&p===me&&!car.flooded&&car.hp>0
+  el('hud').classList.toggle('piloting',piloting)
   const motion=car?p.seat?'Passenger':'Driver':p.motion==='ground'?p.stance:p.motion
   const perks=boostPerks(p.boost)
   const pace=Number(((perks.speed-1)*100).toFixed(1))
@@ -344,11 +346,14 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     const seats=Array.from({length:spec.seats},(_,n)=>
       `<i class="${n===p.seat?'current':occupied.has(n)?'taken':''}"></i>`
     ).join('')
-    const status=car.flooded?t('Flooded'):car.flip?t(Math.abs(car.flip)<Math.PI?'Rolling':'Overturned'):car.handbrake?t('Handbrake on'):
+    const glide=car.kind==='glider'&&!car.flooded
+    const height=glide?Math.max(0,Math.round(car.y-Math.max(0,terrainRoadHeight(s,car.x,car.z)))):0
+    const status=glide&&!car.handbrake?`${t('Throttle')} ${Math.round((car.power??0)*100)}% · ${height}m`:
+      car.flooded?t('Flooded'):car.flip?t(Math.abs(car.flip)<Math.PI?'Rolling':'Overturned'):car.handbrake?t('Handbrake on'):
       !p.seat&&p===me&&controls.on('brake')?t('Braking'):car.boosting?t('Accelerating'):''
     el('hud').classList.toggle('parked',!!car.handbrake)
     const equipped=!car.flooded&&p.seat&&w&&g?.mag?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${p.bag[g.ammo]??0}</div>`:''
-    html('ammo',`<div>${t(spec.name)} ${occupied.size}/${spec.seats}${status?' · '+status:''}</div>${equipped}<div class="cluster">${vehicleMeters(car)}<div class="seatPlan${car.kind==='buggy'?' tandem':''}">${seats}</div><div>${car.speed<-.1?'R ':''}<strong>${Math.round(Math.abs(car.speed)*3.6)}</strong> km/h</div></div>
+    html('ammo',`<div>${t(spec.name)} ${occupied.size}/${spec.seats}${status?' · '+status:''}</div>${equipped}<div class="cluster">${vehicleMeters(car)}<div class="seatPlan${car.kind==='buggy'||glide?' tandem':''}">${seats}</div><div>${car.speed<-.1?'R ':''}<strong>${Math.round(Math.abs(car.speed)*3.6)}</strong> km/h</div></div>
       <div class="bar"><i style="width:${Math.max(0,100*car.hp/spec.hp)}%;background:${car.hp<.28*spec.hp?'#ff7350':'#8fead8'}"></i></div>`)
   }else if(p.motion==='swim'){
     const depth=Math.max(0,SUBMERGED_Y-p.y),air=p.air??MAX_AIR
@@ -381,7 +386,14 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     task?.kind==='switch'&&task.stow!==undefined?(task.duration-task.time<task.stow?'Stow':'Drawing weapon'):task?.kind
   const label=task?.kind==='revive'?t(phase!,name(rescuer?.id??task.target)):t(phase??'')
   const prompt=['cook','meleeThrow'].includes(task?.kind??'')||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`${touch?'':'<kbd>'+esc(key)+'</kbd> '}${esc(promptLabel(interact))}`:''
-  html('prompt',task?.kind==='reload'?'':prompt)
+  if(piloting&&!task){
+    const binding=(id:'sprint'|'walk'|'forward'|'back'|'left'|'right'|'brake')=>esc(short(controls.prefs.bind[id].keys.find(Boolean)||''))
+    const lever=touch?'＋/−':binding('sprint')+'/'+binding('walk')
+    const instruction=car.airborne
+      ? touch?t('Pitch / Bank'):`${binding('forward')}/${binding('back')} ${t('Pitch')} · ${binding('left')}/${binding('right')} ${t('Bank')}`
+      : touch?'↓ '+t('Lift'):`${binding('back')} ${t('Lift')} · ${binding('brake')} ${t('Brake')}`
+    html('prompt',`<small>${lever} ${t('Throttle')} · ${instruction}</small>${!car.airborne&&Math.abs(car.speed)<=8?'<br>'+prompt:''}`)
+  }else html('prompt',task?.kind==='reload'?'':prompt)
   html('reloadNotice',task?.kind==='reload'?prompt:'')
   const warning=mode==='br'&&p.alive&&!!p.zoneExposure
   html('notice',s.phase==='countdown'?String(Math.ceil(-s.time)):!me.alive&&mode!=='br'?t('Respawn')+' '+Math.max(0,Math.ceil(me.respawn)):p.down?t('Downed'):warning?t('Outside zone'):p.protection>0?t('Protected')+' '+Math.ceil(p.protection):'')

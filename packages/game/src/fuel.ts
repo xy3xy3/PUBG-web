@@ -41,7 +41,7 @@ export function refuelTarget(s:State,p:Player,target?:string){
   if(s.phase!=='playing'||!p.alive||p.down||p.launched||!(p.bag.gasCan>=1))return
   let best:Car|undefined,nearest=3.4
   for(const c of s.cars){
-    if(target&&target!==c.id||!c.hp||c.flip||c.flooded||Math.abs(c.speed)>.1||fuelLevel(c)>=100)continue
+    if(target&&target!==c.id||!c.hp||c.flip||c.flooded||c.airborne||Math.abs(c.speed)>.1||fuelLevel(c)>=100)continue
     if(s.players.some(q=>q.id!==p.id&&q.task?.kind==='refuel'&&q.task.target===c.id))continue
     if(p.car){
       if(p.motion==='drive'&&p.car===c.id)return c

@@ -52,7 +52,10 @@ export function parseInput(data: Input): Input | null {
     if (!c || !operations.includes(c.op) || typeof c.id !== 'string' ||
         !/^[a-z0-9:_.-]{1,64}$/i.test(c.id) || Object.hasOwn(Object.prototype, c.id)) continue
     const cmd: Command = { op: c.op, id: c.id }
-    if(c.op==='take'&&c.pack===true)cmd.pack=true
+    if(c.op==='take'){
+      if(c.pack===true)cmd.pack=true
+      cmd.pickup=c.pickup==='key'||c.pickup==='drag'?c.pickup:'menu'
+    }
     if (c.op==='transfer'){
       if (c.from===undefined||c.slot===undefined||![1,2,3].includes(c.from)||![1,2,3].includes(c.slot))continue
       cmd.from=c.from

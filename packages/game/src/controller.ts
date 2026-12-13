@@ -11,6 +11,7 @@ import { move, drive, ride, exitPoint } from './movement.js'
 import { reachable, overlapsCar, obstructed, touchesCar } from './collision.js'
 import {recover} from './balance.js'
 import {canCutChute} from './flight.js'
+import {hasPendingPickup,queuePickup,updatePickups} from './pickup.js'
 
 function interaction(s:State,p:Player,perform=false,predicted=false):string {
   if (p.motion==='plane') return 'Jump'
@@ -61,7 +62,14 @@ function interaction(s:State,p:Player,perform=false,predicted=false):string {
   if (loot.length) {
     const source=loot[0].container
     if(source&&!p.bot)return source.startsWith('drop')?'Open airdrop':'Open cache'
-    if (perform) for (const l of loot) if ((!l.container||p.bot)&&take(s,p,l)) break
+    if(perform){
+      if(p.bot){
+        for(const l of loot)if(take(s,p,l))break
+      }else{
+        const [first,...alternates]=loot.filter(l=>!l.container&&!hasPendingPickup(p,l.id))
+        if(first)queuePickup(s,p,{op:'take',id:first.id,pickup:'key'},loot,alternates.map(l=>l.id))
+      }
+    }
     const {name,group}=items[loot[0].item]
     return 'Take '+name+(group?' ('+group+')':'')
   }
@@ -107,7 +115,8 @@ function applyCommands(s:State,p:Player,i:Input) {
       if(!key||items[key]?.kind!=='mod')continue
       if(p.task.kind!=='switch'&&p.task.kind!=='reload'&&c.op!=='detach'&&c.op!=='drop')continue
     }
-    command(s,p,c)
+    if(c.op==='take'&&c.pickup)queuePickup(s,p,c)
+    else command(s,p,c)
   }
 }
 
@@ -232,7 +241,7 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     applyCommands(s,p,i)
     if (p.task) return
     if (a.includes('interact')) { interaction(s,p,true); return }
-    if (i.autoPickup && p.motion==='ground')
+    if (i.autoPickup && p.motion==='ground'&&!hasPendingPickup(p)&&p.pickupAt!==s.time)
       for (const l of nearby(s,p)) if (take(s,p,l,l.count,0,true)) break
   }
   if (p.task) { p.burst=0; return }
@@ -293,6 +302,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   let vehicle
   if (p.motion==='drive') vehicle=drive(s,p,i,dt,predicted)
   else move(s,p,i,dt,predicted)
+  if(!predicted)updatePickups(s,p,i.actions.includes('cancel'))
   if (p.motion==='swim') {
     if (p.task?.kind==='cook') release(s,p,true,predicted)
     // Keep the selected slot across a dive but never queue inputs for later.

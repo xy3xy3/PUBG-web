@@ -413,7 +413,7 @@ function route(e:Event,code:string,down:boolean){
     e.preventDefault()
     // A closed group should never donate an invisible item. Respect the split dialog.
     const id=down&&!el('splitStack')&&document.querySelector<HTMLElement>('#nearby details[open] [data-loot]')?.dataset.loot
-    if(id)controls.commands.push({op:'take',id})
+    if(id)controls.commands.push({op:'take',id,pickup:'key'})
     return
   }
   if(!playing()&&!rangeShortcut&&!(inventoryKey&&controls.inventoryKey(code))&&!allowed.some(k=>controls.prefs.bind[k].keys.includes(code)))return

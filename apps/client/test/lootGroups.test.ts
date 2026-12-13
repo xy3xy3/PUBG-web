@@ -81,10 +81,14 @@ test('partial pack limit agrees with the server, never falls through to a differ
   assert.equal(nearby(s,p)[0],loose)
   assert.equal(opensContainer(s,p),false)
   tick({actions:['interact']})
+  tick({})
+  tick({})
   assert.equal(other.count,1)
   assert.equal(p.bag.bandage,45)
   p.bag={}
   tick({actions:['interact']})
+  tick({})
+  tick({})
   assert.equal(p.bag.med,1)
 })
 

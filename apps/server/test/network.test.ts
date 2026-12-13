@@ -484,9 +484,13 @@ test('explicit ground and pack destinations survive input parsing, auto-pickup a
   assert.equal(ground.item,'dot')
   const store={op:'take',id:ground.id,pack:true} as const
   tick([store])
+  for(let i=0;i<6;i++)tick()
   assert.equal(s.loot.length,before+1)
   p.bag={bandage:151}
   tick([store,store])
+  for(let i=0;i<5;i++)tick()
+  assert.equal(p.bag.dot,undefined)
+  tick()
   assert.equal(p.bag.dot,1)
   assert.equal(s.loot.length,before)
   assert.deepEqual(p.slots[1]?.mods,[])

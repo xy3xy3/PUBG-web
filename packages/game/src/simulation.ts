@@ -258,6 +258,7 @@ function respawn(s:State,p:Player) {
   delete p.impactCar
   delete p.launched
   delete p.stanceShift
+  delete p.pickupAt
   delete p.burn
   delete p.burnOwner
   delete p.ringing

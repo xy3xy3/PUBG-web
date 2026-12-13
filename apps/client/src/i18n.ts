@@ -74,6 +74,7 @@ const chinese:Record<string,string>={
   Eliminations:'淘汰',Revives:'救援',Deaths:'死亡',Allies:'我方',Final:'最终比分','First to {0}':'先得 {0} 分',Rivals:'敌方',Down:'倒地',Active:'存活',Respawning:'重生中',Out:'已淘汰',teams:'支队伍',Rank:'排名',Team:'队伍',Status:'状态',
   K:'淘汰',D:'死亡',Rev:'救援',DMG:'伤害',Eliminated:'已淘汰',Victory:'胜利',Defeat:'失败',Draw:'平局','Team eliminated':'全队淘汰','Opponent forfeited':'对手弃权','Time expired':'时间结束','Score limit reached':'达到目标分数','Match complete':'比赛结束',
   Spectate:'观战','Play again':'再来一局',Lobby:'返回大厅','Match results':'对局结果',Summary:'概览',Survived:'生存时间',Duration:'时长','Eliminated by':'淘汰者','Watching ally':'正在观战队友',Spectating:'观战中',
+  'Being revived by {0}':'{0} 正在救援你','Reviving {0}':'正在救援 {0}',
   Matches:'对局',Victories:'胜场','Recent matches':'近期对局',Map:'地图',Result:'结果',Time:'时间','No completed matches':'暂无对局记录'
 }
 for(let z=2;z<=6;z++)chinese[z+'x optic']=z+' 倍镜'

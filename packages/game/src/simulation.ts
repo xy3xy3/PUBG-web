@@ -11,6 +11,7 @@ import { botInput } from './ai.js'
 import { control } from './controller.js'
 import { settleVehicles,advanceLaunch } from './movement.js'
 import { clamp, effect } from './events.js'
+import { reviverFor, SUBMERGED_Y } from './revive.js'
 
 export const SCORE_LIMIT=30
 export const timeLimit=(mode:Mode)=>mode==='br'?300:isArena(mode)?240:0
@@ -225,14 +226,16 @@ function vitals(s:State,p:Player,dt:number) {
   p.flash=Math.max(0,p.flash-dt)
   if(p.ringing)p.ringing=Math.max(0,p.ringing-dt)
   if(p.shock)p.shock=Math.max(0,p.shock-dt)
-  if (p.down) damage(s,p,dt*2.7,'','bleed')
-  else if (p.boost>0) {
+  if (p.down) {
+    // Stabilization freezes passive bleed only; environmental damage still applies.
+    if (!reviverFor(s,p)) damage(s,p,dt*2.7,'','bleed')
+  } else if (p.boost>0) {
     p.boost=Math.max(0,p.boost-dt*.65)
     p.hp=Math.min(100,p.hp+dt*(p.boost>60?1.15:.58))
   }
   if (s.config.mode==='br' && Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>=s.zone.radius)
     damage(s,p,dt*(3+Math.floor(s.time/60)*3),'','zone')
-  if (p.motion==='swim' && p.y<-1.78) {
+  if (p.motion==='swim' && p.y<SUBMERGED_Y) {
     p.air=Math.max(0,(p.air??15)-dt)
     if (!p.air) damage(s,p,dt*16,'','water')
   } else p.air=15

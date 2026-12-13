@@ -1,6 +1,7 @@
 import {mapId,type State,type Input,type Player} from './types.js'
 import { world } from './world.js'
 import { task, effect, distance, clamp } from './events.js'
+import {canRevive,rescueTarget} from './revive.js'
 import { command, consume, setSlot, startUse, take, refillTraining, practice } from './inventory.js'
 import { magSize, guns, maxZoom, throwables, nearby, items, reloadPlan } from './items.js'
 import { fire, prepareThrow, release } from './combat.js'
@@ -18,12 +19,13 @@ function interaction(s:State,p:Player,perform=false,predicted=false):string {
     if(Math.abs(c.speed)>8) return 'Slow down to exit'
     return exitPoint(s,p,c)?'Exit vehicle':'Exit blocked'
   }
-  if (p.motion!=='ground' || p.down || !p.alive) return ''
-  const ally=s.players.find(v=>v!==p && v.down && v.team===p.team && distance(p,v)<2.5 && reachable(s,p,v))
+  if (p.motion!=='ground' && p.motion!=='swim' || p.down || !p.alive) return ''
+  const ally=rescueTarget(s,p)
   if (ally) {
     if (perform) task(p,'revive',4,ally.id)
     return 'Revive '+ally.name
   }
+  if (p.motion==='swim') return ''
   const car=s.cars.find(c=>c.hp>0 && Math.abs(c.speed)<=8 && distance(c,p)<3.4 && reachable(s,p,c,1)
     && s.players.filter(v=>v.car===c.id && v.id!==p.id).length<4)
   if (car) {
@@ -77,7 +79,7 @@ function finish(s:State,p:Player,predicted:boolean) {
     const stat=kind==='heal'?'hp':'boost'
     if (p[stat]<def.cap! && consume(p,target)) p[stat]=Math.min(def.cap!,p[stat]+def.amount!)
   } else if (kind==='revive' && !predicted) {
-    const ally=s.players.find(v=>v.id===target && v.down && distance(v,p)<2.5 && reachable(s,p,v))
+    const ally=s.players.find(v=>v.id===target && canRevive(s,p,v))
     if (ally) {
       ally.down=false
       ally.hp=33
@@ -167,11 +169,11 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     if(p.task.kind==='switch'&&!p.slot&&slot>0)setSlot(p,slot)
     const locked=p.task.kind==='land' || p.task.kind==='switch' || p.task.kind==='throw'
     const cancel=p.sprint || a.includes('cancel') || slot!==-1 || choice || i.fire ||
-      (p.task.kind==='revive' && (i.moveX || i.moveZ || !s.players.some(v=>v.id===p.task?.target &&
-        v.down && distance(v,p)<2.5 && reachable(s,p,v))))
+      (p.task.kind==='revive' && (i.moveX || i.moveZ || (p.motion==='swim' && i.dive) ||
+        !s.players.some(v=>v.id===p.task?.target && canRevive(s,p,v))))
     if (!locked && cancel) p.task=null
     else {
-      if(!predicted)applyCommands(s,p,i)
+      if(!predicted && p.motion!=='swim')applyCommands(s,p,i)
       bufferThrow(p,i)
       const action=p.task
       const previous=action.time
@@ -192,6 +194,11 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
       }
       return
     }
+  }
+  // Surface rescue is the only on-foot interaction swimmers can perform.
+  if (p.motion==='swim') {
+    if (!predicted && !i.dive && !i.moveX && !i.moveZ && a.includes('interact')) interaction(s,p,true)
+    return
   }
   if (slot>=0) setSlot(p,slot)
   if(choice){p.throwable=choice;setSlot(p,5)}
@@ -268,7 +275,9 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   else move(s,p,i,dt,predicted)
   if (p.motion==='swim') {
     if (p.task?.kind==='cook') release(s,p,true,predicted)
-    p.task=null
+    if (p.task?.kind!=='revive') p.task=null
+    if (p.alive && !p.down && !p.launched && (p.task || i.actions.includes('interact')))
+      actions(s,p,i,dt,predicted)
   }
   if(previous==='drive'&&vehicle&&p.seat&&!vehicle.flip&&!p.down&&p.alive){
     const passenger={...i,fire:p.aim!=='hip'&&i.fire,actions:i.actions.filter(a=>!['interact','slot4','slot5','cycle','heal','boost','toss'].includes(a)),commands:[]}

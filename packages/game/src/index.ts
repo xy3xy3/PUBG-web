@@ -1,5 +1,6 @@
 export * from './types.js'
 export * from './protocol.js'
+export { reviverFor } from './revive.js'
 export * from './world.js'
 export * from './flight.js'
 export * from './lean.js'

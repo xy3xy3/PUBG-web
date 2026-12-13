@@ -3,6 +3,7 @@ import {icon,el,esc,modes} from './ui.js'
 import {t,promptLabel} from './i18n.js'
 import {controls} from './settings.js'
 import {FrameRate} from './diagnostics.js'
+import {reviverFor} from '@rift/game'
 import {short} from './controls.js'
 import {arenaRanks,SCORE_LIMIT,throwables} from '@rift/game'
 import {itemArt} from './itemArt.js'
@@ -288,13 +289,15 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   }else{
     html('ammo',`<div>${icon('Bomb',16)} ${grenade}</div>${p.slot===5?t(p.lowToss?'Low toss':'High toss'):w&&g?`<div>${t(g.name)} &nbsp; ${t(w.mode)} ${p.aim==='ads'?p.zoom+'x':''}</div>${g.mag?`<strong>${w.ammo}</strong> / ${p.bag[g.ammo]||0}`:''}`:t('Holstered')}`)
   }
-  const task=p.task
+  const rescuer=p.down?reviverFor(s,p):undefined
+  const task=rescuer?.task??p.task
   throwHud(p)
   const interact=p===me&&me.alive&&(!car||p.aim==='hip')?promptFor(s,p):''
   const key=short(controls.prefs.bind.interact.keys.find(Boolean)||'')
-  const phase=task?.kind==='reload'?(task.rounds?'Loading rounds':task.empty?'Empty reload':'Partial reload'):
+  const phase=rescuer?'Being revived by {0}':task?.kind==='revive'?'Reviving {0}':task?.kind==='reload'?(task.rounds?'Loading rounds':task.empty?'Empty reload':'Partial reload'):
     task?.kind==='switch'&&task.stow!==undefined?(task.duration-task.time<task.stow?'Stow':'Drawing weapon'):task?.kind
-  html('prompt',task?.kind==='cook'||controls.wheel?'':task?`${t(phase!)} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`<kbd>${key}</kbd> ${esc(promptLabel(interact))}`:'')
+  const label=task?.kind==='revive'?t(phase!,name(rescuer?.id??task.target)):t(phase??'')
+  html('prompt',task?.kind==='cook'||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`<kbd>${key}</kbd> ${esc(promptLabel(interact))}`:'')
   const warning=mode==='br'&&Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>s.zone.radius
   html('notice',s.phase==='countdown'?String(Math.ceil(-s.time)):!me.alive&&mode!=='br'?t('Respawn')+' '+Math.max(0,Math.ceil(me.respawn)):p.down?t('Downed'):warning?t('Outside zone'):p.protection>0?t('Protected')+' '+Math.ceil(p.protection):'')
   const hit=recent.some(e=>e.kind==='hit'&&e.owner===p.id&&s.time-e.time<.22)

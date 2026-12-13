@@ -67,10 +67,11 @@ function spawn(s:State,team:number,order:number,id:string,name:string,bot:boolea
   const primaryWeapon=br?null:weapon(kit,mods)
   const second=gear&&primarySetup(gear.secondary)
   const secondary=second?weapon(second.id,second.mods??defaultMods(second.id)):train?weapon('surge',['scope']):null
-  const slots=[null,primaryWeapon,secondary,weapon('bolt'),null,null]
-  const slot=br?3:1
+  const emptyDrop=br&&bot
+  const slots=[null,primaryWeapon,secondary,emptyDrop?null:weapon('bolt'),null,null]
+  const slot=emptyDrop?0:br?3:1
   const pack=br?0:gear?.pack??(train?3:1)
-  const bag:Record<string,number>=br?{spark:24,bandage:2}:{}
+  const bag:Record<string,number>=br&&!emptyDrop?{spark:24,bandage:2}:{}
   if(primaryWeapon){
     let room=packCapacity(pack)
     const add=(key:string,count:number)=>{

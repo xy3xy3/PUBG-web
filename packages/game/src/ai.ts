@@ -310,7 +310,11 @@ function observe(s: State, p: Player, m: Memory) {
 function useful(p: Player,l: Loot) {
   const id=l.item
   switch (items[id].kind) {
-    case 'weapon': return guns[id].slot===1 && (!p.slots[1] || !p.slots[2]) && !p.slots.some(w=>w?.id===id)
+    case 'weapon': {
+      const g=guns[id]
+      return !['Utility','Melee','Throwable'].includes(g.category) &&
+        (g.slot===1 ? (!p.slots[1]||!p.slots[2])&&!p.slots.some(w=>w?.id===id) : g.slot===3&&!p.slots[3])
+    }
     case 'gear': return Number(id.at(-1))>(id.startsWith('helmet')?p.helmet.level:id.startsWith('armor')?p.armor.level:p.pack)
     case 'ammo': return (p.bag[id]||0)<50 && p.slots.some(w=>w && guns[w.id].ammo===id)
     case 'heal': case 'boost': case 'throwable': return !p.bag[id]
@@ -320,12 +324,13 @@ function useful(p: Player,l: Loot) {
 
 function patrol(s: State,p: Player,m: Memory): Goal {
   const br=s.config.mode==='br'
+  const unarmed=br&&!p.slots.slice(1,4).some(w=>w&&!['Utility','Melee','Throwable'].includes(guns[w.id].category))
   const leader=br && s.players.find(v=>v.team===p.team && v.alive && !v.down)
   if (leader && leader!==p && leader.motion!=='chute' && leader.motion!=='fall') {
     const d=distance(leader,p)
     if (d>13) m.regroup=true
     if (d<7) m.regroup=false
-    if (m.regroup && horizontal(leader,s.zone)<s.zone.radius) {
+    if (!unarmed && m.regroup && horizontal(leader,s.zone)<s.zone.radius) {
       m.investigate=undefined
       return leader
     }
@@ -338,11 +343,12 @@ function patrol(s: State,p: Player,m: Memory): Goal {
     for (const l of s.loot) {
       if (Math.abs(l.x-p.x)>17 || Math.abs(l.z-p.z)>17 || !useful(p,l)) continue
       const d = distance(l,p)
-      if (d<2 || d>=best || d>17 || !reachable(s,p,l)) continue
-      best=d
+      const priority=unarmed&&items[l.item].kind==='weapon'?d-18:d
+      if (d<1.25 || priority>=best || d>17 || !reachable(s,p,l)) continue
+      best=priority
       goal=point(l)
     }
-    if (!goal && !p.slots[1]) {
+    if (!goal && unarmed) {
       const sites=world(mapId(s.config)).loot
       let nearest=Infinity
       for (const l of sites) {

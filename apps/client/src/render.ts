@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {mapId,trace,eye,leanPose,tuning,type MapId,type State,type Player,type Vec} from '@rift/game'
+import {mapId,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {Landscape} from './scene/landscape.js'
 import {cameraEye,cameraReach,coverContact,coverMarker,leftShoulderWeight,pivotHeight} from './camera.js'
 import {graphicsInfo} from './diagnostics.js'
@@ -230,7 +230,7 @@ export class Renderer {
       center.x+=lean.head*Math.cos(p.yaw)
       center.z+=lean.head*Math.sin(p.yaw)
       center.y+=(vehicle?2.2:lerp(this.height-lean.lower,1.08,this.gliding)+1.82*this.spread)+step
-      if(p.chain&&p.sinceShot<.1)center.y+=.012*(mods?.shake??1)*Math.sin(65*p.sinceShot)*(1-10*p.sinceShot)
+      if(p.chain&&held&&mods)center.y+=viewPulse(held.id,p.sinceShot)*mods.shake
     }
     if(p.motion==='ground')center.y=pivotHeight(s,origin,center.y)
     const aerialBack=lerp(4.1,Math.max(8.4,7.65/cam.aspect)+Math.abs(pitch)*1.35,this.spread)

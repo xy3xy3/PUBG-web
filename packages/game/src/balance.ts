@@ -61,6 +61,32 @@ const aimProfile={
   shoulder:{kick:1.22,spread:.48},
   ads:{kick:.88,spread:.047}
 }
+// Authored Riftfall feedback, not measured patterns. The three tracks are
+// independent of network tick rate, kit labels and magazine capacity.
+// lift: opening pair, settling plateau, late chain. The lateral oscillator
+// has its own rhythm; the render-only pulse is never added to game aim.
+type Rhythm={
+  lift:[number,number,number,number];phase:number;beat:number;swing:number
+  hold:number;reset:number;returnY:number;returnX:number
+  pulse:number;duration:number
+}
+const rhythms:Partial<Record<string,Rhythm>>={
+  pulse:{lift:[1.82,1.28,.94,1.06],phase:.41,beat:.73,swing:.27,
+    hold:.18,reset:.31,returnY:6.8,returnX:8,pulse:.010,duration:.095},
+  forge:{lift:[2.09,1.48,1,1.19],phase:-.87,beat:.56,swing:.39,
+    hold:.23,reset:.37,returnY:5.8,returnX:6.3,pulse:.015,duration:.118},
+  prism:{lift:[1.56,1.14,.91,.98],phase:.27,beat:1.68,swing:.19,
+    hold:.105,reset:.28,returnY:9.6,returnX:11,pulse:.009,duration:.085}
+}
+
+export function viewPulse(id:string,elapsed:number){
+  const rhythm=rhythms[id]
+  if(elapsed<=0||elapsed>=(rhythm?.duration??.1))return 0
+  if(!rhythm)return .012*Math.sin(65*elapsed)*(1-10*elapsed)
+  const t=elapsed/rhythm.duration
+  return rhythm.pulse*Math.sin(t*2*Math.PI)*(1-t)
+}
+
 type Pose=Pick<Player,'aim'|'stance'|'vx'|'vz'|'motion'|'chain'>
 export function response(w:Weapon,p:Pose){
   const g=guns[w.id],profile=aimProfile[p.aim],mod=tuning(w)
@@ -68,12 +94,20 @@ export function response(w:Weapon,p:Pose){
   const gait=(p.motion==='air'?2.1:1)+Math.hypot(p.vx,p.vz)*(p.motion==='drive'?.044:.27)
   const pattern=g.pellets?.42+.47*profile.spread:profile.spread
   const spread=g.spread*stability*gait*pattern*mod.spread*(p.aim==='hip'?mod.hipSpread:1)
-  // A burst opens with two distinct vertical steps. Keep horizontal movement
-  // independent so starting a burst doesn't multiply the sideways shake.
-  const opening=p.chain===0?2*mod.first:p.chain===1?1.4:1
   const impulse=g.recoil*1.72*profile.kick*stability
-  // Predict the same lateral impulse on both peers, independent of random
-  // dispersion, frame rate, and whether the previous shot hit anything.
+  const rhythm=rhythms[w.id]
+  if(rhythm){
+    const {lift,phase,beat,swing}=rhythm
+    // Ease from a short, stable opening into the sustained part of the curve.
+    const t=clamp((p.chain-4)/14,0,1)
+    const rise=p.chain===0?lift[0]*mod.first:p.chain===1?lift[1]:
+      lift[2]+(lift[3]-lift[2])*t*t*(3-2*t)
+    const step=p.chain*beat
+    const wave=Math.sin(phase+step)+.46*Math.sin(phase*2+step*2.37)
+    return {spread,kick:impulse*mod.vertical*rise,side:impulse*mod.horizontal*swing*wave}
+  }
+  // Preserve the existing response for kits outside the tuned set.
+  const opening=p.chain===0?2*mod.first:p.chain===1?1.4:1
   const phase=w.id.charCodeAt(0)*.53+g.mag
   const wave=Math.sin(phase+p.chain*.77)+.64*Math.sin(phase*.49+p.chain*2.47)
   return {spread,kick:impulse*mod.vertical*opening,side:impulse*mod.horizontal*.34*wave}
@@ -86,13 +120,24 @@ export function handling(p:Player){
 type Kick=Pick<Player,'recoil'|'drift'|'sinceShot'|'chain'>
 export function recover(p:Kick,w:Weapon|null,dt:number){
   if(!p.chain&&!p.recoil&&!p.drift)return
+  const start=p.sinceShot
   p.sinceShot+=dt
   const speed=w?tuning(w).recovery:1
-  const idle=p.sinceShot>.21
-  const decay=Math.exp(-dt*speed*(idle?6.2:.45))
-  p.recoil*=decay
-  p.drift*=decay
-  if(p.sinceShot>.33)p.chain=0
+  const rhythm=w&&rhythms[w.id]
+  if(rhythm){
+    // Split a tick straddling the hold boundary, so the 60 Hz preview and
+    // fixed-step peers integrate exactly the same amount of recovery.
+    const held=clamp(rhythm.hold-start,0,dt)
+    const idle=dt-held
+    p.recoil*=Math.exp(-speed*(held*.45+idle*rhythm.returnY))
+    p.drift*=Math.exp(-speed*(held*.64+idle*rhythm.returnX))
+    if(p.sinceShot+1e-9>=rhythm.reset)p.chain=0
+  }else{
+    const decay=Math.exp(-dt*speed*(p.sinceShot>.21?6.2:.45))
+    p.recoil*=decay
+    p.drift*=decay
+    if(p.sinceShot>.33)p.chain=0
+  }
   if(Math.abs(p.drift)<.00005)p.drift=0
   if(p.recoil<.00005)p.recoil=0
 }

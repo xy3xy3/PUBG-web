@@ -100,7 +100,15 @@ export function exitPoint(s:State,p:Player,c:Car) {
   const side=p.seat%2?1:-1, row=seatMount(p.seat,c.kind).forward
   // Try both doors and the tailgate. A clear destination behind a thin wall is not a valid exit.
   const from={x:c.x,y:c.y+1.05,z:c.z}
-  for (const [right,forward] of [[1.85*side,row],[-1.85*side,row],[1.85*side,-row],[-1.85*side,-row],[0,-2.9]]) {
+  const exits=[[1.85*side,row],[-1.85*side,row],[1.85*side,-row],[-1.85*side,-row],[0,-2.9]]
+  // A tilted wreck on the bank can obstruct two doors at once. Spread
+  // swimmers over both ends and wider side positions, still testing every
+  // route against the shore, bridge supports, hulls and previous occupants.
+  if(c.flooded)for(const sign of [side,-side]){
+    for(const z of [0,1.25,-1.25])exits.push([2.45*sign,z])
+    for(const x of [0,.92,-.92])exits.push([x,3.15*sign])
+  }
+  for (const [right,forward] of exits) {
     const {x,z}=offset(c,right,forward)
     // Leave at the current depth. Under a bridge, the deck is not an exit.
     const bed=terrainHeight(s,x,z)

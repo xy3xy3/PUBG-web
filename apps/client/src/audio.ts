@@ -282,6 +282,7 @@ class Mixer {
     let speed=0,intensity=0,pan=0,rolling=0
     for (const car of s.cars) {
       const aboard=car.id===p.car,d=Math.max(1,distance(p,car))
+      if(car.flooded)continue
       if(car.flip||!car.hp){
         rolling=Math.max(rolling,Math.min(1,6/d)*Math.min(1,Math.abs(car.speed)/24))
         continue

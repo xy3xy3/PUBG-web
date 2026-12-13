@@ -88,3 +88,25 @@ test('shallow banks do not disable a land vehicle and empty flooded cars continu
   assert.ok(c.y<before-1)
   assert.ok(s.cars.includes(c))
 })
+
+test('all four occupants can leave the same tilted hull on a sloping shore in one tick',()=>{
+  const ids=['a','b','c','d','rival']
+  const s=createGame({mode:'br',seed:34,bots:false,difficulty:'normal',teamSize:4},
+    ids.map((id,i)=>({id,name:id,team:i===4?1:0})))
+  s.time=1
+  s.phase='playing'
+  const c=s.cars[0],yaw=7*Math.PI/36,x=390*Math.sin(yaw),z=-390*Math.cos(yaw)
+  Object.assign(c,{x,z,y:ground('br',x,z),yaw,speed:12})
+  const riders=s.players.slice(0,4)
+  riders.forEach((p,seat)=>assert.ok(ride(s,p,c,seat)))
+  for(let j=0;j<180&&!c.flooded;j++)step(s,{a:{...neutral(),moveZ:1}},dt)
+  assert.ok(c.flooded)
+  for(let j=0;j<120;j++)step(s,{},dt)
+  const exit:Input={...neutral(),actions:['interact']}
+  step(s,{a:exit,b:exit,c:exit,d:exit},dt)
+  for(const p of riders){
+    assert.equal(p.car,'')
+    assert.ok(clear(s,p.x,p.y,p.z,1.82))
+    for(const q of riders)if(p!==q)assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>=.68)
+  }
+})

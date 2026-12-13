@@ -245,7 +245,7 @@ class RoadVehicle {
       this.chassis.material=paint
       this.destroyed=true
     }
-    this.lights.visible=!!c.hp&&!c.flip&&(!!c.speed||this.fleet.metal.roughness<.4)
+    this.lights.visible=!!c.hp&&!c.flooded&&!c.flip&&(!!c.speed||this.fleet.metal.roughness<.4)
     for(const rider of this.seats.values())rider.root.visible=false
     for(const p of s.players) {
       if(p.car!==c.id||!p.alive||inside&&p.id===id)continue

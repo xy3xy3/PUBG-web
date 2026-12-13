@@ -3,6 +3,7 @@ import type {Building,Box} from '@rift/game'
 import {Batch,painted,quad,random,tube} from './geometry.js'
 import {Surfaces} from './surfaces.js'
 import {dressRooms} from './interiors.js'
+import {windowTrim} from './windowTrim.js'
 
 const ink=0x202932,steel=0x49575c,linen=0xf9edd2,pine=0xb18b61,slate=0x36424a
 const signs=['RELAY WEST','EXPRESS','NORTH QUAY','PARCEL','MARKET','PHARMACY','LODGE','RADIO','STATION','OUTPOST','DEPOT 12','FREIGHT','REPAIR','SUPPLY','WORKS','GARAGE']
@@ -122,10 +123,10 @@ export class DistrictBatch {
           m.box(steel,a,j+.083,k,u+.026,.16,v+.026)
         }
         if(kind==='sill') {
-          m.box(slate,a,j+t-.024,k,u+.17,.069,v+.17)
           const side=u<v
-          for(const dir of [-1,1]){
-            f.box(ink,a+(side?0:dir*u*.5),j+t+.83,k+(side?dir*v*.5:0),side?.34:.078,1.67,side?.078:.34)
+          for(const [i,trim] of windowTrim(part).entries()){
+            const batch=i===0?m:f
+            batch.box(i===0?slate:ink,trim.x,trim.y+trim.h/2,trim.z,trim.w,trim.h,trim.d)
           }
           f.box(ink,a,j+t+1.62,k,u+.059,.11,v+.059)
           this.panes.box(0x8aa8ba,a,j+t+1.45,k,side?.022:u,.24,side?v:.022)

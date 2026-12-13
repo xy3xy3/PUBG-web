@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Box3,Mesh,MeshBasicMaterial,Vector3} from 'three'
 import {createGame,eye,world,type Box,type Player} from '@rift/game'
 import {clearLean} from '../../../packages/game/src/collision.js'
+import {windowTrim} from '../src/scene/windowTrim.js'
 import {hood} from '../src/scene/gear.js'
 import {Models,Pilot} from '../src/scene/pilot.js'
 
@@ -63,6 +64,7 @@ test('both lean directions keep actual animated hoods and shells clear of the ja
       const before=eye(p)
       const local=pose(p,2),remote=pose(structuredClone(p),42)
       assert.equal(penetrates(local,b),false,[b.id,stance,side,pitch,level].join('/'))
+      if(b===sill||b===jamb)for(const trim of windowTrim(sill))assert.equal(penetrates(local,trim),false)
       assert.deepEqual(remote.matrixWorld.elements,local.matrixWorld.elements)
       assert.deepEqual(eye(p),before)
       const center=local.getWorldPosition(new Vector3())
@@ -77,5 +79,17 @@ test('nothing is hidden or pulled back when the head clears the sill or moves aw
     const head=pose(p,2)
     assert.equal(head.visible,true)
     assert.deepEqual(head.matrixWorld.elements,pose(p,2,false).matrixWorld.elements)
+  }
+})
+
+test('the extended window lip and jambs also clear head equipment when looking along the opening',()=>{
+  const other=boxes.find(b=>b.kind==='sill'&&b.d>b.w)!
+  for(const window of [sill,other])for(const side of [-1,1])for(const pitch of [-.4,0,.4]){
+    const p=helper(window,'crouch',side,pitch,3)
+    const axis=window.w>window.d?'x':'z'
+    const edge=window[axis]+side*Math.max(window.w,window.d)/2
+    p[axis]+=edge-eye(p)[axis]
+    const head=pose(p,2)
+    for(const trim of windowTrim(window))assert.equal(penetrates(head,trim),false)
   }
 })

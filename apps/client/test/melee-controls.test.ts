@@ -74,3 +74,23 @@ test('readying a tool follows the secondary binding; overlay, blur and touch can
     assert.deepEqual(tap('KeyQ').actions,[])
   }
 })
+
+test('secondary binding stays out of ADS in a jump, on a forced launch and during a cut chute',()=>{
+  const {p,tap}=setup()
+  p.slot=0
+  p.motion='air'
+  assert.deepEqual(tap('Mouse2').actions,[])
+  p.jumping=true
+  const kick=tap('Mouse2')
+  assert.equal(kick.aim,'hip')
+  assert.deepEqual(kick.actions,['kick'])
+  assert.deepEqual(tap('touch:ads').actions,['kick'])
+  p.launched=.45
+  assert.deepEqual(tap('Mouse2').actions,[])
+  delete p.launched
+  p.chuteReleased=true
+  assert.deepEqual(tap('Mouse2').actions,[])
+  delete p.chuteReleased
+  p.slot=4
+  assert.deepEqual(tap('Mouse2').actions,[])
+})

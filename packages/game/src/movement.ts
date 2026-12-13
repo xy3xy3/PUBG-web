@@ -144,6 +144,7 @@ function contact(s:State,c:Car,driver:Player|undefined,predicted:boolean){
       if(p.task?.kind==='cook')release(s,p,true)
       effect(s,'bodyContact',driver?.id??'',p,{target:p.id,item:'vehicle',value:speed})
       p.impactCar=c.id
+      delete p.jumping
       delete p.stanceShift
       p.motion='air'
       p.task=null
@@ -328,7 +329,7 @@ export function advanceLaunch(s:State,p:Player,dt:number){
     if(y<=floorY){
       p.motion='ground'
       p.vy=0
-      if(p.alive&&!p.down)task(p,'land',.23)
+      if(p.alive&&!p.down&&!(s.config.mode==='training'&&p.bot))task(p,'land',.23)
     }
   }
 }
@@ -343,7 +344,10 @@ function slide(s:State,p:Player,dt:number,glide:boolean) {
       const old=p[axis]
       p[axis]=clamp(old+travel/n,-bound,bound)
       const y=Math.max(p.y,terrainHeight(s,p.x,p.z))
-      if (!glide && y-p.y>.48 || !clear(s,p.x,y+step,p.z,h-step,.32,p.impactCar)) {
+      // A hand-gesture stagger uses the vehicle sweep, but must stop at the
+      // water's edge. A bridge is a solid floor even above deep water.
+      const deep=p.launched&&!p.impactCar&&floor(s,p.x,p.z,p.y,.05)<-1.25
+      if (deep || !glide && y-p.y>.48 || !clear(s,p.x,y+step,p.z,h-step,.32,p.impactCar)) {
         p[axis]=old
         p[v]=0
         break
@@ -373,6 +377,7 @@ export function previewMotion(s:State,p:Player,input:Input,dt:number,car?:Car){
 
 export function move(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   stepMotion(s,p,i,dt,predicted)
+  if(p.motion!=='air'||p.launched||p.chuteReleased)delete p.jumping
   if(p.sprint||p.down||p.stance==='prone'||p.motion!=='ground'){
     p.lean=0
     return
@@ -433,6 +438,7 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     if (p.task?.kind!=='cook'&&actions.includes('vault') && traverse(s,p)) return
     if (jumping && p.stance!=='prone') {
       if(p.task?.kind!=='cook')p.task=null
+      p.jumping=true
       p.vy=5.7
       p.motion='air'
       if (!predicted) effect(s,'jump',p.id,p)

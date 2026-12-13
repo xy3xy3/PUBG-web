@@ -301,7 +301,7 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     if(!a.includes('cancel'))prepareThrow(s,p,i.fire&&!p.trigger,a.includes('reload'),predicted)
     return
   }
-  if (p.sprint) { p.burst=0; return }
+  if (p.sprint&&!(p.jumping&&!p.slot&&a.includes('kick'))) { p.burst=0; return }
   if(p.slot===0||p.slot===4){
     if(slot<0&&!a.includes('cancel')&&!i.commands.length){
       if(p.slot===4&&a.includes('readyThrow'))handleToolThrow(s,p,i,predicted)
@@ -322,9 +322,11 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   fire(s,p,i,predicted)
 }
 
+const gesturePose=(p:Player)=>p.motion==='ground'||p.motion==='air'&&p.jumping&&p.melee?.airborne
+
 export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   if(p.melee){
-    if(p.melee.time<=dt+1e-7||p.motion!=='ground'||p.down||p.launched||p.car)delete p.melee
+    if(p.melee.time<=dt+1e-7||!gesturePose(p)||p.down||p.launched||p.car)delete p.melee
     else p.melee={...p.melee,time:p.melee.time-dt}
   }
   if((p.slot===0||p.slot===4)&&i.aim!=='hip')i={...i,aim:'hip'}
@@ -360,7 +362,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   if (p.motion==='drive') vehicle=drive(s,p,i,dt,predicted)
   else move(s,p,i,dt,predicted)
   if(!predicted)updatePickups(s,p,i.actions.includes('cancel'))
-  if(p.melee&&p.motion!=='ground')delete p.melee
+  if(p.melee&&!gesturePose(p))delete p.melee
   if(p.task?.kind==='meleeThrow'&&p.motion!=='ground')p.task=null
   const previousFocus=p.focus
   updateFocus(p,i.focusKey??i.sprint,dt)

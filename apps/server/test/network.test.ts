@@ -594,3 +594,25 @@ test('online fourth-slot ready survives a brief gap, cancels on timeout, and rel
   assert.equal(state.loot.length,previous+1)
   assert.equal(state.loot.at(-1)?.item,'blade')
 })
+
+test('a duplicate online jump kick is acknowledged once and returns to neutral on landing', {timeout:6000},async t=>{
+  const client=await (await start(t))()
+  client.send({type:'quick',name:'Pilot',config:{...config,mode:'training',teamSize:1}})
+  let {state}=await client.read('state')
+  const actor=()=>state.players[0]
+  async function update(){
+    const packet=await client.read('delta')
+    state=applyDelta(state,packet.delta)
+    return packet.ack
+  }
+  client.send({type:'input',seq:1,input:{...neutral(),actions:['holster']}})
+  while(actor().slot||actor().task)await update()
+  for(let i=0;i<2;i++)client.send({type:'input',seq:2,input:{...neutral(),actions:['jump','kick','kick']}})
+  while(await update()<2){}
+  assert.ok(actor().jumping)
+  assert.equal(actor().melee?.airborne,true)
+  while(actor().melee||actor().jumping)await update()
+  assert.equal(actor().motion,'ground')
+  assert.equal(actor().aim,'hip')
+  assert.equal(state.events.filter(e=>e.kind==='melee'&&e.item==='kick').length,1)
+})

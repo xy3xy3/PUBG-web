@@ -242,9 +242,9 @@ export class Controls{
       if(k==='ads'){
         const p=this.player()
         if(p&&(p.slot===0||p.slot===4)){
-          if(down&&p.alive&&!p.down&&!p.car&&!p.launched&&p.motion==='ground'){
-            if(!p.slot&&!p.task)this.queue.push('kick')
-            if(p.slot===4&&p.slots[4]&&(!p.task||p.task.kind==='meleeThrow'))this.queue.push('readyThrow')
+          if(down&&p.alive&&!p.down&&!p.car&&!p.launched){
+            if(!p.slot&&!p.task&&(p.motion==='ground'||p.motion==='air'&&p.jumping&&!p.chuteReleased))this.queue.push('kick')
+            if(p.slot===4&&p.motion==='ground'&&p.slots[4]&&(!p.task||p.task.kind==='meleeThrow'))this.queue.push('readyThrow')
           }
           continue
         }

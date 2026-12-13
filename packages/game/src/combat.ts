@@ -27,6 +27,7 @@ export function remember(s:State) {
 function eliminate(s:State,p:Player,killer:string,item:string) {
   if(p.task?.kind==='cook')release(s,p,true)
   p.alive=false
+  delete p.jumping
   delete p.melee
   delete p.nextPunch
   delete p.focus
@@ -89,6 +90,7 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
   const allies=s.players.filter(v=>v!==p && v.alive && v.team===p.team)
   if (s.config.mode==='br' && !p.down && allies.some(v=>!v.down)) {
     p.down=true
+    delete p.jumping
     delete p.melee
     p.stance='prone'
     p.knockedBy=owner
@@ -183,13 +185,15 @@ const hands={
 // through a frame-rate-dependent moving projectile. Only the authority touches
 // the world; prediction owns the short-lived gesture and recovery clock.
 function swing(s:State,p:Player,i:Input,predicted:boolean){
-  if(p.motion!=='ground'||p.car||p.down||p.launched||!p.alive||p.task||p.sprint||p.cooldown>0||p.melee)return
   const kick=p.slot===0&&i.actions.includes('kick')
+  const airborne=kick&&p.motion==='air'&&p.jumping&&!p.chuteReleased
+  if(!airborne&&(p.motion!=='ground'||p.sprint)||p.car||p.down||p.launched||!p.alive||p.task||p.cooldown>0||p.melee)return
   if(!kick&&(!i.fire||p.trigger))return
   const id=p.slot===0?(kick?'kick':'punch'):p.slot===4?MELEE_IDS.find(id=>id===p.slots[4]?.id):undefined
   if(!id)return
   const stats=id==='punch'||id==='kick'?hands[id]:guns[id]
   p.melee={id,duration:stats.interval,time:stats.interval}
+  if(airborne)p.melee.airborne=true
   // Advance on accepted punches only, before the prediction/authority split.
   if(id==='punch'){
     p.melee.side=p.nextPunch??'right'
@@ -201,10 +205,13 @@ function swing(s:State,p:Player,i:Input,predicted:boolean){
   p.burst=0
   if(predicted)return
   const start=eye(p),reach=id==='punch'?1.55:id==='kick'?1.9:2.4
+  // Match the boot animation instead of sweeping from eye height above
+  // the other avatar when a jump reaches the top of its arc.
+  if(kick)start.y=p.y+height(p)*.37
   const horizontal=reach*Math.cos(p.pitch)
   const end={x:start.x+Math.sin(p.yaw)*horizontal,y:start.y+Math.sin(p.pitch)*reach,z:start.z-Math.cos(p.yaw)*horizontal}
   effect(s,'melee',p.id,start,{item:id,end,value:stats.interval})
-  impact(s,{...start,kind:id,owner:p.id,vx:0,vy:0,vz:0,time:0,lag:clamp(i.lag??0,0,.25)},end)
+  impact(s,{...start,kind:id,owner:p.id,vx:0,vy:0,vz:0,time:0,lag:kick?0:clamp(i.lag??0,0,.25)},end)
 }
 
 function scanContact(s:State,q:Projectile,to:Vec) {
@@ -238,6 +245,32 @@ function scanContact(s:State,q:Projectile,to:Vec) {
   return {g,range,nearest,ray,victim,zone,car,contactInfo}
 }
 
+function kickContact(s:State,owner:string,target:Player){
+  const actor=s.players.find(p=>p.id===owner)
+  if(!actor||actor.team===target.team||target.protection>0||target.down||target.car||target.launched||
+     target.motion!=='ground'&&!(target.motion==='air'&&target.jumping))return false
+  damage(s,target,hands.kick.damage,owner,'kick')
+  if(!target.alive||target.down)return true
+  if(target.task?.kind==='cook')release(s,target,true)
+  // Reuse advanceLaunch + slide. Never send a position or force over
+  // the wire, ignore a vehicle collider, or replay an interruption twice.
+  target.task=null
+  delete target.jumping
+  delete target.impactCar
+  delete target.melee
+  delete target.scopeHold
+  delete target.stanceShift
+  target.aim='hip'
+  target.lean=target.burst=0
+  target.sprint=false
+  target.motion='air'
+  target.launched=.48
+  target.vx=4.8*Math.sin(actor.yaw)
+  target.vz=-4.8*Math.cos(actor.yaw)
+  target.vy=2.7
+  return true
+}
+
 function impact(s:State,q:Projectile,to:Vec) {
   const {g,range,nearest,ray,victim,zone,car,contactInfo}=scanContact(s,q,to)
   if (nearest>=range) {
@@ -245,7 +278,9 @@ function impact(s:State,q:Projectile,to:Vec) {
     return false
   }
   const at=ray.at(nearest,new Vector3())
-  if (victim) damage(s,victim,g.damage,q.owner,q.kind,zone,(q.travel??0)+nearest)
+  if(q.kind==='kick'){
+    if(victim&&!kickContact(s,q.owner,victim))return true
+  }else if (victim) damage(s,victim,g.damage,q.owner,q.kind,zone,(q.travel??0)+nearest)
   else if (car && car.hp>0) {
     car.hp=Math.max(0,car.hp-g.damage)
     if (!car.hp) {

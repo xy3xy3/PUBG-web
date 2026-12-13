@@ -132,7 +132,8 @@ class RoadVehicle {
   private previousSpeed=0
   private rotor?:T.Mesh
   private spin=0
-  private destroyed=false
+  private contact?:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>
+  private wreckPaint?:T.MeshStandardMaterial
   constructor(scene:T.Scene,private fleet:Fleet,private models:Models,private kind:VehicleType){
     scene.add(this.group)
     this.group.add(this.close)
@@ -177,7 +178,7 @@ class RoadVehicle {
       spare.scale.setScalar(.811)
       this.body.add(spare)
     }
-    const contact=new T.Mesh(new T.PlaneGeometry(2.95,5.7),
+    const contact=this.contact=new T.Mesh(new T.PlaneGeometry(2.95,5.7),
       new T.MeshBasicMaterial({map:radial(),opacity:.61,color:0x18151c,depthWrite:false,transparent:true}))
     contact.position.y=.04
     contact.rotation.x=-axle
@@ -243,6 +244,15 @@ class RoadVehicle {
     }
     return rider
   }
+  matches(c:Car){return this.kind===(c.kind??'rover')&&(!this.wreckPaint||!c.hp)}
+  detach(){
+    this.group.removeFromParent()
+    // Fleet and Models own all other materials and geometries.
+    this.wreckPaint?.dispose()
+    this.contact?.material.map?.dispose()
+    this.contact?.material.dispose()
+    this.contact?.geometry.dispose()
+  }
   update(s:State,c:Car,camera:T.Camera,dt:number,id:string,first:boolean) {
     const pitch=c.pitch??0,roll=c.roll??0,steer=c.steer??0
     this.group.position.copy(chassis(c))
@@ -253,11 +263,10 @@ class RoadVehicle {
     if(!this.close.visible)return
     const inside=first&&s.players.some(p=>p.id===id&&p.car===c.id)
     if(this.shell)this.shell.visible=!inside&&!!c.hp
-    if(!c.hp&&!this.destroyed){
-      const paint=this.fleet.metal.clone()
-      paint.color.setHex(0x493635)
-      this.chassis.material=paint
-      this.destroyed=true
+    if(!c.hp&&!this.wreckPaint){
+      this.wreckPaint=this.fleet.metal.clone()
+      this.wreckPaint.color.setHex(0x493635)
+      this.chassis.material=this.wreckPaint
     }
     this.lights.visible=!!c.hp&&!c.flooded&&!c.flip&&(!!c.speed||this.fleet.metal.roughness<.4)
     for(const rider of this.seats.values())rider.root.visible=false
@@ -331,11 +340,19 @@ export class Rides {
     this.time=s.time
     for(const c of s.cars) {
       let car=this.cars.get(c.id)
-      if(!car){
+      if(!car?.matches(c)){
+        car?.detach()
         car=new RoadVehicle(this.scene,this.fleet,this.lib,c.kind??'rover')
         this.cars.set(c.id,car)
       }
       car.update(s,c,camera,elapsed,id,first)
+    }
+    if(this.cars.size>s.cars.length){
+      const active=new Set(s.cars.map(c=>c.id))
+      for(const [key,car] of this.cars)if(!active.has(key)){
+        car.detach()
+        this.cars.delete(key)
+      }
     }
   }
 }

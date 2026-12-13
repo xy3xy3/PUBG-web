@@ -3,7 +3,7 @@ import {
   type Car, type ClientPacket, type Config, type Input, type InputFrame, type Player,
   type Room, type ServerPacket, type State, type Vec, type StartingKit
 } from '@rift/game'
-import {blendWing} from './frames.js'
+import {blendWing,vehicleSample} from './frames.js'
 
 const storageKey = 'riftfall.reconnect'
 const tick = 1 / NETWORK_HZ
@@ -238,8 +238,8 @@ export class Network {
           roll:mix(q.roll??0,b.roll??0,alpha),pitch:mix(q.pitch??0,b.pitch??0,alpha),
           flip:mix(q.flip??0,b.flip??0,alpha),steer:mix(q.steer??0,b.steer??0,alpha)}
       }
-      const a = prev.cars[i], b = next.cars[i]
-      return a && b && a.id === c.id ? { ...c, ...blend(a,b,t), yaw:turn(a.yaw,b.yaw,t),
+      const a = vehicleSample(prev.cars,c,i), b = vehicleSample(next.cars,c,i)
+      return a && b ? { ...c, ...blend(a,b,t), yaw:turn(a.yaw,b.yaw,t),
         flip:c.flip?mix(a.flip??0,b.flip??0,t):0,roll:mix(a.roll??0,b.roll??0,t),pitch:mix(a.pitch??0,b.pitch??0,t) } : c
     })
     const plane=blend(prev.plane,next.plane,t)

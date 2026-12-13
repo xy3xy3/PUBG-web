@@ -5,6 +5,13 @@ const turn=(a:number,b:number,t:number)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a
 const position=(a:Vec,b:Vec,t:number)=>({x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),z:mix(a.z,b.z,t)})
 type Pose=Pick<Player,'id'|'x'|'y'|'z'|'yaw'|'pitch'|'lean'|'alive'|'deaths'|'car'|'seat'|'motion'|'wing'|'deploy'>
 
+// Deploying or folding a vehicle changes array indices. Keep the common
+// stable-order path constant-time, but match identities on both sides of a splice.
+export function vehicleSample(cars:Car[],current:Car,index:number){
+  const c=cars[index]?.id===current.id?cars[index]:cars.find(v=>v.id===current.id)
+  return c&&c.kind===current.kind?c:undefined
+}
+
 export function blendWing(a:Pose,b:Pose,t:number){
   if(!a.wing||!b.wing)return
   return {deploy:mix(a.deploy??1,b.deploy??1,t),wing:{
@@ -37,8 +44,8 @@ export class LocalFrames {
       return {...p,...position(from,p,t),...blendWing(from,p,t),lean,yaw:turn(from.yaw,p.yaw,k),pitch:mix(from.pitch,p.pitch,k)}
     })
     const cars=s.cars.map((car,i)=>{
-      const from=before.cars[i]
-      if(!from||from.id!==car.id)return car
+      const from=vehicleSample(before.cars,car,i)
+      if(!from)return car
       return {...car,...position(from,car,t),yaw:turn(from.yaw,car.yaw,t),
         flip:car.flip?mix(from.flip??0,car.flip,t):0,
         roll:mix(from.roll??0,car.roll??0,t),pitch:mix(from.pitch??0,car.pitch??0,t),

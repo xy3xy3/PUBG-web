@@ -46,6 +46,7 @@ class Memory {
   interactAt = 0
   investigate?: Goal
   lootGoal?: string
+  bypass?: {id:string;until:number}
   wanderUntil = 0
   offset = Math.random() * 8
   driftX = 0
@@ -323,9 +324,11 @@ function useful(p: Player,l: Loot) {
   }
 }
 
+const needsGear=(p:Player)=>!p.slots.slice(1,4).some(w=>w&&guns[w.id].mag&&guns[w.id].category!=='Utility')
+
 function patrol(s: State,p: Player,m: Memory): Goal {
   const br=s.config.mode==='br'
-  const unarmed=br&&!p.slots.slice(1,4).some(w=>w&&!['Utility','Melee','Throwable'].includes(guns[w.id].category))
+  const unarmed=br&&needsGear(p)
   const leader=br && s.players.find(v=>v.team===p.team && v.alive && !v.down)
   if (leader && leader!==p && leader.motion!=='chute' && leader.motion!=='fall') {
     const d=distance(leader,p)
@@ -335,6 +338,14 @@ function patrol(s: State,p: Player,m: Memory): Goal {
       m.investigate=undefined
       return leader
     }
+  }
+  const previous=m.lootGoal
+  // Do not keep pushing a sealed doorway or walk back to a stack just
+  // taken by someone else. Retry a blocked stack after the detour.
+  if(unarmed&&previous&&m.stuck>=2){
+    m.bypass={id:previous,until:s.time+6}
+    m.wanderUntil=0
+    m.stuck=0
   }
   if (m.investigate && s.time<m.wanderUntil &&
       (horizontal(p,m.investigate)>1.25 || Math.abs(p.y-(m.investigate.y??p.y))>1.7) &&
@@ -348,6 +359,7 @@ function patrol(s: State,p: Player,m: Memory): Goal {
     const radius=unarmed?45:17
     for (const l of s.loot) {
       if (Math.abs(l.x-p.x)>radius || Math.abs(l.z-p.z)>radius || !useful(p,l)) continue
+      if(unarmed&&m.bypass?.id===l.id&&s.time<m.bypass.until)continue
       const d = distance(l,p)
       const first=unarmed&&items[l.item].kind==='weapon'&&Math.abs(l.y-p.y)<12
       const priority=first?d-45:d
@@ -356,6 +368,7 @@ function patrol(s: State,p: Player,m: Memory): Goal {
       goal=point(l)
       m.lootGoal=l.id
     }
+    if(unarmed&&previous!==m.lootGoal)m.replan=0
     if (!goal && unarmed) {
       const sites=world(mapId(s.config)).loot
       let nearest=Infinity
@@ -418,25 +431,50 @@ function chooseSlot(p: Player,d: number) {
 type DropPlan={district:Point;offset:Point;landing:Point;marker?:Point;review:number}
 const drops=new WeakMap<Player,DropPlan>()
 
-// Limit the initial choices to towns within gliding range. Teams sharing
-// a town use different streets, without querying opposing players.
+// One deterministic ordering per flight. Spread entry approaches by their
+// distance from previously assigned approaches, without reading enemy
+// positions or the generated contents of a room.
+const districts=new WeakMap<State,Point[]>()
+function approaches(s:State){
+  const cached=districts.get(s)
+  if(cached)return cached
+  const entrances=architecture('br').map(b=>({x:b.x,z:b.z+b.front*(b.d/2+2.5)}))
+    .filter(a=>horizontal(a,aircraftAt(s.flight,closestPass(s.flight,a)))<238)
+  const result:Point[]=[]
+  if(!entrances.length)return world('br').places
+  let index=Math.abs(Math.floor(s.config.seed))%entrances.length
+  const nearest=entrances.map(()=>Infinity)
+  while(entrances.length){
+    const chosen=entrances.splice(index,1)[0]
+    nearest.splice(index,1)
+    result.push(chosen)
+    let farthest=-1
+    for(let k=0;k<entrances.length;k++){
+      const d=nearest[k]=Math.min(nearest[k],horizontal(entrances[k],chosen))
+      if(d>farthest){farthest=d;index=k}
+    }
+  }
+  districts.set(s,result)
+  return result
+}
+
 function dropPlan(s:State,p:Player):DropPlan {
-  const towns=world('br').places.filter(site=>
-    horizontal(site,aircraftAt(s.flight,closestPass(s.flight,site)))<170)
-  const site=towns[(Math.abs(Math.floor(s.config.seed))+p.team)%towns.length]
-  const street=Math.floor(p.team/towns.length)
-  const radius=street===0 ? 0 : street<5 ? 18 : 31
-  const district={x:site.x+Math.round(Math.cos(street*Math.PI/2))*radius,
-    z:site.z+Math.round(Math.sin(street*Math.PI/2))*radius}
+  const sites=approaches(s)
   const team=s.players.filter(v=>v.team===p.team)
-  const angle=team.indexOf(p)*Math.PI*2/team.length
+  const center=sites[p.team%sites.length]
+  const member=team.indexOf(p)
+  const local=member?sites.filter(a=>horizontal(a,center)<46).sort((a,b)=>horizontal(a,center)-horizontal(b,center)):undefined
+  const angle=member*Math.PI*2/team.length
   const spread=team.length===1 ? 0 : 5.5
   const offset={x:Math.cos(angle)*spread,z:Math.sin(angle)*spread}
+  // At the edge of the flight corridor, prefer a nearby squad offset
+  // over assigning the final member an entrance in a different town.
+  const district=member===0?center:local?.[member]??{x:center.x+offset.x,z:center.z+offset.z}
   return {district,offset,landing:district,review:-Infinity}
 }
 
 function landingSite(s:State,p:Player,plan:DropPlan,goal:Point):Point {
-  let x=goal.x+plan.offset.x,z=goal.z+plan.offset.z
+  let {x,z}=goal
   const d=Math.hypot(x-p.x,z-p.z)
   if (p.motion!=='plane' && d>15) {
     const range=Math.max(6,(p.y-ground('br',x,z))*1.96)
@@ -468,7 +506,8 @@ function descend(s: State,p: Player,i: Input) {
   const follow=leader && leader.motion!=='plane' && !marker
   if (plan.review===-Infinity || marker!==plan.marker ||
       (!inPlane && s.time>=plan.review && p.y-ground('br',p.x,p.z)>8)) {
-    const aim=marker ?? (follow ? leader : plan.district)
+    const rallyPoint=marker ?? (follow ? leader : undefined)
+    const aim=rallyPoint?{x:rallyPoint.x+plan.offset.x,z:rallyPoint.z+plan.offset.z}:plan.district
     plan.landing=landingSite(s,p,plan,aim)
     plan.marker=marker
     plan.review=s.time+.55
@@ -482,7 +521,8 @@ function descend(s: State,p: Player,i: Input) {
   if (d>.35) {
     i.yaw=direction(p,plan.landing)
     i.moveZ=Math.min(1,d*.36)
-    i.sprint=p.motion==='chute' && d>19
+    // Keep the canopy gliding until a steeper descent still reaches the street.
+    i.sprint=p.motion==='chute' && d>19 && d<.94*(p.y-ground('br',plan.landing.x,plan.landing.z))
     i.walk=p.motion==='chute' && d<6
   }
   if (p.motion==='fall' && (d>72 || follow && leader.motion==='chute')) i.actions.push('interact')
@@ -572,7 +612,8 @@ export function botInput(s: State,p: Player,dt: number): Input {
       (w.mode==='auto' || !p.trigger)
     return i
   }
-  const destination=zone ? s.zone : m.cover && s.time<m.coverUntil ? m.cover : m.clue ?? patrol(s,p,m)
+  const destination=zone ? s.zone : s.config.mode==='br'&&needsGear(p) ? patrol(s,p,m) :
+    m.cover && s.time<m.coverUntil ? m.cover : m.clue ?? patrol(s,p,m)
   move(s,p,m,destination,i,dt)
   if (m.clue===destination && horizontal(p,destination)<1.3 &&
       (m.clue.y===undefined || Math.abs(p.y-m.clue.y)<1.8)) m.clue=undefined

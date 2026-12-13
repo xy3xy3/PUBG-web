@@ -3,6 +3,7 @@ import {modal,icon,el,tool,toast,esc} from './ui.js'
 import {t} from './i18n.js'
 import {controls} from './settings.js'
 import {itemArt} from './itemArt.js'
+import {inventoryCharacter} from './inventoryCharacter.js'
 import {fitsInPack,lootGroups,splitAction} from './lootGroups.js'
 
 export function inventory(s:State,p:Player){
@@ -27,28 +28,61 @@ export function inventory(s:State,p:Player){
       ${cmd.op==='use'?tool('discard:'+i,'Minus','Drop'):''}
       ${n>1?tool('split:'+i,'MoveRight','Split stack'):''}</div>`
   }
-  const slots=p.slots.map((w,i)=>i===0?'':`<div class="slot ${i===p.slot?'equipped':''}" data-target="${i}">
-    <strong>${i}</strong>
-    ${i===5?(p.bag[p.throwable]?entry(p.throwable,p.bag[p.throwable],{id:p.throwable,op:'use'}):t('Empty')):w?
-      entry(w.id,1,{op:'use',id:w.id,slot:i})+`<span>${guns[w.id].mag?w.ammo:''}</span><div class="mods">${['optic','tip','grip','stock','mag'].map(sock=>{
-        const id=w.mods.find(k=>items[k].socket===sock)
-        if(!id&&!Object.keys(items).some(k=>items[k].socket===sock&&fits(w,k)))return ''
-        return `<div data-mount="${sock}">${id?entry(id,1,{op:'detach',id,slot:i}):`<small>${t(sock)}</small>`}</div>`
-      }).join('')}</div>`:t('Empty')}</div>`).join('')
-  modal('Inventory',`<div class="inventory"><section id="nearby" data-target="ground"><h3>${t('Nearby')}</h3>
-    ${groups.length?`<small class="lootTip">${t('Right-click: take · Shift: half · Ctrl: choose')}</small>`:''}
-    ${groups.map(g=>`<details class="lootSource" data-source="${esc(g.id)}" ${collapsed.has(g.id)?'':'open'}>
-      <summary><span>${t(g.label)}${g.owner?' · '+esc(g.owner):''}</span><b>${g.rows.length}</b></summary>
-      ${g.rows.map(l=>entry(l.item,l.count,{op:'take',id:l.id},l.hp,fitsInPack(p,l))).join('')}
-    </details>`).join('')||`<p>${t('Empty')}</p>`}</section>
-    <section id="backpack" data-target="pack"><h3>${t('Pack')} &nbsp; ${Math.ceil(weight(p))} / ${capacity(p)}</h3>
-      <meter min="0" max="${capacity(p)}" value="${weight(p)}" aria-label="${t('Pack capacity')}"></meter>
-      ${Object.entries(p.bag).map(([key,n])=>entry(key,n,{op:'use',id:key})).join('')}</section>
+  const labels=['','Primary I','Primary II','Sidearm','Melee','Throwable']
+  const slots=p.slots.map((w,i)=>{
+    if(!i)return ''
+    const throwable=i===5&&p.bag[p.throwable]?p.throwable:undefined
+    const key=throwable||w?.id
+    const def=w&&guns[w.id]
+    const ammo=w&&def?.mag?`<span class="slot-ammo"><small>${t(items[def.ammo].name)}</small><b>${w.ammo}</b> / ${p.bag[def.ammo]??0}</span>`:''
+    const sockets=w?['optic','tip','grip','stock','mag'].map(sock=>{
+      const id=w.mods.find(k=>items[k].socket===sock)
+      if(!id&&!Object.keys(items).some(k=>items[k].socket===sock&&fits(w,k)))return ''
+      return `<div data-mount="${sock}">${id?entry(id,1,{op:'detach',id,slot:i}):`<small>${t(sock)}</small>`}</div>`
+    }).join(''):''
+    const content=throwable?entry(throwable,p.bag[throwable],{id:throwable,op:'use'}):
+      w?entry(w.id,1,{op:'use',id:w.id,slot:i}):`<span class="slot-empty">${t('Empty')}</span>`
+    const kind=i<3?'primary-slot':i===3?'sidearm-slot':'utility-slot'
+    return `<div class="slot ${kind}${i===p.slot?' equipped':''}" data-target="${i}" role="group" aria-label="${t(labels[i])}">
+      <div class="slot-title"><strong>${i}</strong><span>${t(key?items[key].name:labels[i])}</span>${ammo}</div>
+      ${content}${sockets?`<div class="mods">${sockets}</div>`:''}
+    </div>`
+  }).join('')
+  const worn=[['helmet','Helmet','HardHat',p.helmet.level,p.helmet.hp],
+    ['armor','Armor','Shield',p.armor.level,p.armor.hp],
+    ['pack','Pack','Backpack',p.pack,undefined]] as const
+  const gear=worn.map(([kind,label,picture,level,hp])=>{
+    const id=kind+level
+    const content=items[id]?entry(id,1,{id,op:'drop'},hp):
+      `<span class="gear-empty">${icon(picture,24)}${t(label)}</span>`
+    return `<div class="gear-cell" data-gear="${kind}">${content}</div>`
+  }).join('')
+  const used=weight(p),limit=capacity(p)
+  const empty=`<p class="inventory-empty">${t('Empty')}</p>`
+  modal('Inventory',`<div class="inventory">
+    <section id="nearby" data-target="ground">
+      <h3>${t('Nearby')}<span>${local.length}</span></h3>
+      ${groups.length?`<small class="lootTip">${t('Right-click: take · Shift: half · Ctrl: choose')}</small>`:''}
+      ${groups.map(g=>`<details class="lootSource" data-source="${esc(g.id)}" ${collapsed.has(g.id)?'':'open'}>
+        <summary><span>${t(g.label)}${g.owner?' · '+esc(g.owner):''}</span><b>${g.rows.length}</b></summary>
+        ${g.rows.map(l=>entry(l.item,l.count,{op:'take',id:l.id},l.hp,fitsInPack(p,l))).join('')}
+      </details>`).join('')||empty}
+    </section>
+    <section id="backpack" data-target="pack">
+      <h3>${t('Pack')}<span>${Math.ceil(used)} / ${limit}</span>
+        <meter min="0" max="${limit}" value="${used}" aria-label="${t('Pack capacity')}"></meter>
+      </h3>
+      ${Object.entries(p.bag).map(([key,n])=>entry(key,n,{op:'use',id:key})).join('')||empty}
+    </section>
+    <div class="inventory-character">
+      <div class="character-preview" aria-hidden="true">${inventoryCharacter(p)}</div>
+      <div class="worn">${gear}</div>
+    </div>
     <section id="equipped"><h3>${t('Equipped')}</h3>
-      <div class="worn">${['helmet'+p.helmet.level,'armor'+p.armor.level,'pack'+p.pack].filter(k=>items[k]).map(key=>entry(key,1,{id:key,op:'drop'},key.startsWith('helmet')?p.helmet.hp:p.armor.hp)).join('')}</div>${slots}
-      
-      ${isArena(s.config.mode)?loadouts(p):''}</section></div>`,true,
-      s.config.mode==='training'?`<button data-do="bench">${icon('SlidersHorizontal',16)} ${t('Range bench')}</button>`:'')
+      <div class="slot-list">${slots}</div>
+      ${isArena(s.config.mode)?loadouts(p):''}
+    </section></div>`,true,
+    training?`<button data-do="bench">${icon('SlidersHorizontal',16)} ${t('Range bench')}</button>`:'')
   sections.forEach((id,i)=>el(id).scrollTop=old[i])
   const panel=document.querySelector<HTMLElement>('.inventory')!
   function send(cmd:Command){

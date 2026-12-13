@@ -1,3 +1,4 @@
+@import './inventory.css';
 #scroll{height:min(53dvh,580px);overflow:auto;scrollbar-color:#75808a #16191b;padding-right:10px;margin:12px 0}
 .bind{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr 40px;border-bottom:1px solid #ffffff14;padding:5px 0}
 .bind button,.bind select{font-size:15px;overflow-wrap:anywhere}
@@ -32,69 +33,9 @@ th{color:var(--faded)}
   .modal:has(.tactical) h2{font-size:21px}
   #mapReadout{max-height:51dvh;overflow:auto}
 }
-#overlay:has(.inventory){background:#06090c3d;backdrop-filter:none}
-.modal:has(.inventory){background:#14191cce}
-.inventory{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.45fr);gap:16px}
-.inventory section{min-width:0}
-.inventory h3{position:sticky;top:0;background:var(--sheet);padding-bottom:6px;z-index:1}
-.thumb{position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:#101617}
 .itemArt{width:51px;height:46px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 2px #0008)}
 .kitArt{width:86px;filter:brightness(1.35) drop-shadow(0 2px 2px #0008)}
-.itemName{flex:1;text-align:left;overflow-wrap:anywhere}
-.item strong{font-size:17px;color:var(--accent)}
-.tier{position:absolute;right:0;bottom:0;font:700 14px var(--fit);background:#171d20;color:#fff;width:16px}
-.tier2{color:#84e3cf}
-.tier3{color:var(--accent)}
-.wear,.wear i{display:block;height:3px;background:#121619}
-.wear{margin-top:5px}
-.worn{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:4px}
-.worn .item{min-width:0}
-.worn .item button:first-child{display:grid;grid-template-columns:auto 1fr;gap:4px;padding:3px}
-.worn .item .thumb{grid-row:1/3}
-.worn .itemName,.worn small{font-size:12px;text-align:left}
-.worn small{color:#a9daca}
-.worn .itemArt{width:44px;height:44px}
 #hitLabel{position:absolute;left:50%;top:57%;transform:translateX(-50%);color:#ffd88c;text-align:center;font-size:16px;z-index:2}
-.inventory section{max-height:65dvh;overflow:auto;scrollbar-width:thin;min-height:35dvh}
-.inventory h3{margin-bottom:10px}
-.lootTip{display:block;font-size:12px;color:var(--faded);margin:0 0 8px}
-@media (pointer:coarse){.lootTip{display:none}}
-.lootSource{margin:0 0 9px}
-.lootSource summary{padding:6px 8px;margin-bottom:4px;background:#ffffff10;cursor:pointer;color:var(--faded);font:700 15px var(--fit);overflow-wrap:anywhere}
-.lootSource[data-source]:not([data-source=""]) summary{color:var(--accent);background:#ffbb4214}
-.lootSource summary b{float:right;color:#fff;padding-left:4px}
-.itemFit{display:grid;justify-items:end}
-.itemFit small{font-size:12px;color:#ffbe93}
-#backpack meter{width:100%;display:block;margin:0 0 7px;height:10px}
-.inventory.dragging .dropTarget{outline:2px solid var(--accent);outline-offset:-2px;background:#ffbb4214}
-.inventory.dragging #backpack.dropTarget{outline-color:#8ae2c5;background:#8ae2c518}
-#splitStack{background:#101519;padding:10px;margin-bottom:6px;border-left:2px solid var(--accent)}
-#splitStack input{display:block;width:100%;margin:0}
-#splitStack output{color:var(--accent)}
-#splitStack button{font-size:15px;padding:5px;flex:1}
-#splitStack button[type=submit]{color:var(--accent)}
-@media(max-width:600px){
-  #splitStack{padding:5px}
-  #splitStack .row{flex-wrap:wrap}
-  #splitStack button svg{display:none}
-}
-.item{display:flex;gap:4px;margin-bottom:4px;background:#ffffff09;align-items:center}
-.item button:first-child{border:0;justify-content:start;flex:1;padding:3px 6px 3px 3px;font-size:16px;text-transform:none}
-.item button.tool{width:25px}
-.item .tool svg{width:15px}
-.item[draggable],.item[draggable] button:first-child{cursor:grab}
-.inventory.dragging .item button:first-child{cursor:grabbing}
-.slot{border-left:3px solid var(--line);background:#ffffff0a;margin-bottom:5px;display:flex;align-items:center;gap:8px;padding:10px;flex-wrap:wrap}
-.slot .item{flex:1}
-.slot.equipped{border-color:var(--accent)}
-.slot .mods{flex-basis:100%;display:flex;gap:7px;color:var(--faded);flex-wrap:wrap}
-.mods .compatible{outline:2px solid #8ae2c5;background:#8ae2c51c}
-.mods .item button:first-child{font-size:14px}
-.mods .item{flex:none;margin-bottom:0}
-.mods .item .itemName{display:none}
-.mods .item .itemArt{width:38px;height:35px}
-.mods .item button:first-child{padding:2px}
-.mods small{display:grid;place-items:center;border:1px dashed var(--line);min-width:48px;padding:3px;font:700 14px var(--fit);min-height:40px}
 .gameInput,.gameInput body,.gameInput :is(#arena,#hud,#touchPad,#touchPad>*,#hud button){
   overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
 }
@@ -301,12 +242,8 @@ progress{width:100%;accent-color:var(--accent)}
   #compass{width:32%;overflow:hidden;display:flex;align-items:center;flex-direction:column}
   #hud{font-size:15px}
   #vitals{width:37%}
-  .inventory{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
   .itemArt{width:38px;height:38px}
   .kitArt{width:64px}
-  .inventory .heading{gap:2px}
-  .inventory section{max-height:36dvh;min-height:15dvh}
-  .inventory section:last-child{grid-column:1/-1}
 }
 @media(max-width:650px){
   #notice{font-size:20px;top:29%;max-width:46%;overflow-wrap:anywhere}
@@ -326,15 +263,4 @@ progress{width:100%;accent-color:var(--accent)}
   .bind button,.bind span,.bind select{font-size:13px;padding:1px}
   .bind .tool{width:25px}
   .slide{grid-template-columns:1fr 1fr 30px;font-size:14px}
-  .item button:first-child{font-size:13px;gap:3px}
-  .item button.tool{width:22px;padding:0}
-  .item{gap:0}
-  .item strong{font-size:13px}
-  .worn .item .itemArt{width:36px}
-  .inventory .slot{padding:5px;gap:4px}
-  .inventory .slot .mods{gap:4px}
-  .mods small{min-width:39px}
-  .modal:has(.inventory) .heading h2{font-size:22px}
-  .modal:has(.inventory) .heading button{font-size:15px;padding-inline:5px}
-  #nearby .kitArt,#backpack .kitArt{width:50px}
 }

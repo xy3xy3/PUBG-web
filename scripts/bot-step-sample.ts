@@ -32,7 +32,7 @@ function play(bots:number,warmup=false) {
       }
       const end=Number(s.time.toFixed(3)),alive=s.players.filter(p=>p.alive).length
       const aliveBots=s.players.filter(p=>p.alive&&p.bot).length
-      const hash=createHash('sha256').update(JSON.stringify(s.players)).digest('hex').slice(0,16)
+      const hash=createHash('sha256').update(JSON.stringify({phase:s.phase,players:s.players,zone:s.zone,cars:s.cars,loot:s.loot,doors:s.doors,areas:s.areas,scores:s.scores})).digest('hex').slice(0,16)
       result.push({end,alive,aliveBots,hash,samples})
     }
     return result

@@ -5,6 +5,7 @@ import {Models,podColors} from './pilot.js'
 import {flare,plume} from './plumes.js'
 import {supplies,canopy} from './supplies.js'
 import {preparingThrow} from './throwVisual.js'
+import {limitThrowCue} from './throwCue.js'
 import {ImpactMarks} from './impactMarks.js'
 
 const {sin,cos,min,max}=Math
@@ -172,15 +173,16 @@ export class Effects {
         this.draw('fire',u.x+.22*sin(i*4),u.y+.55+.17*i,u.z+.2*cos(i*4),.38,.63+.19*sin(s.time*12+i))
     }
     if(preparingThrow(p)){
-      const path=trajectory(s,p)
+      const {points:path,clipped}=limitThrowCue(trajectory(s,p))
       for(let i=1;i<path.length;i++){
         const u=path[i-1],v=path[i]
         const size=.067+camera.position.distanceTo(v)*.005
         for(let j=0;j<2;j++){
           const t=j*.5
-          this.draw('path',u.x+(v.x-u.x)*t,u.y+(v.y-u.y)*t,u.z+(v.z-u.z)*t,size)
+          const width=clipped?size*Math.min(1,.3+(path.length-i-t)*.16):size
+          this.draw('path',u.x+(v.x-u.x)*t,u.y+(v.y-u.y)*t,u.z+(v.z-u.z)*t,width)
         }
-        if(i===path.length-1)this.draw('path',v.x,v.y,v.z,size*4.5)
+        if(!clipped&&i===path.length-1)this.draw('path',v.x,v.y,v.z,size*4.5)
       }
     }
     this.fields.material.uniforms.clock.value=s.time

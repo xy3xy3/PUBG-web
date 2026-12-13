@@ -18,7 +18,7 @@ export function rearSeatAllowed(c:Car,p:Player){
 export function spawnMotorcycles(s:State){
   if(s.config.mode!=='training'&&s.config.mode!=='br')return
   const practice=mapId(s.config)==='training'
-  const spots=practice?[[-32,26]]:[[-250,3],[291,3],[-195,-186],[-214,179]]
+  const spots=practice?[[-32,26]]:[[-250,5],[291,5],[-195,-193],[-214,172]]
   for(const [n,[x,z]] of spots.entries()){
     const c:Car={kind:'motorcycle',id:'moto'+n,x,z,y:terrainRoadHeight(s,x,z),yaw:Math.PI/2,
       speed:0,hp:fleet.motorcycle.hp,fuel:practice?80:initialFuel(s.config.seed,100+n)}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {applyDelta,createGame,fleet,hasMotor,hasRoadTires,makeDelta,neutral,predict,previewMotion,
+import {applyDelta,ground,createGame,fleet,hasMotor,hasRoadTires,makeDelta,neutral,predict,previewMotion,
   promptFor,rearSeatAllowed,refuelTarget,step,trunkCapacity,weapon,type Mode} from '../src/index.js'
 import {atCar,obstructed} from '../src/collision.js'
 import {ride} from '../src/movement.js'
@@ -63,6 +63,8 @@ test('two seats, stable banking, coasting and braking stay in sync through previ
 
 test('island straight reaches local speed cap; an empty tank coasts and can be refilled only when stopped',()=>{
   const {s,c,p}=start('br')
+  // The motorcycle spawns on a shoulder; measure the road cap in a traffic lane.
+  Object.assign(c,{z:1.35,y:ground('br',c.x,1.35)})
   assert.ok(ride(s,p,c,0))
   p.bag.gasCan=1
   const i={...neutral(),sprint:true,moveZ:1}

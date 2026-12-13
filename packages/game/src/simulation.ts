@@ -293,6 +293,7 @@ function respawn(s:State,p:Player) {
   delete p.eliminatedBy
   delete p.holsteredSlot
   delete p.melee
+  delete p.nextPunch
   delete p.scopeHold
   delete p.impactCar
   delete p.launched

@@ -50,7 +50,8 @@ export type Player = Vec & {
   wing?:{turn:number;bank:number;swing:number;rate:number;trim:number}
   task:Task|null; car:string; seat:number; bag:Record<string,number>; slots:(Weapon|null)[]; slot:number; // 1-based, slots[1] = primary, slot 0 holster
   holsteredSlot?:number
-  melee?:{id:typeof import('./items.js').MELEE_IDS[number]|'punch'|'kick';time:number;duration:number}
+  melee?:{id:typeof import('./items.js').MELEE_IDS[number]|'punch'|'kick';time:number;duration:number;side?:'left'|'right'}
+  nextPunch?:'left'|'right'
   wallPose?:1|-1
   throwable:string; lowToss:boolean; loadout:string; loadoutMods?:string[]; flash:number; recoil:number; cooldown:number;
   startingGear?:StartingGear

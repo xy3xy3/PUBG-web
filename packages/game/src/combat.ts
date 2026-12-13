@@ -28,6 +28,7 @@ function eliminate(s:State,p:Player,killer:string,item:string) {
   if(p.task?.kind==='cook')release(s,p,true)
   p.alive=false
   delete p.melee
+  delete p.nextPunch
   delete p.focus
   p.down=false
   p.deaths++
@@ -189,6 +190,11 @@ function swing(s:State,p:Player,i:Input,predicted:boolean){
   if(!id)return
   const stats=id==='punch'||id==='kick'?hands[id]:guns[id]
   p.melee={id,duration:stats.interval,time:stats.interval}
+  // Advance on accepted punches only, before the prediction/authority split.
+  if(id==='punch'){
+    p.melee.side=p.nextPunch??'right'
+    p.nextPunch=p.melee.side==='right'?'left':'right'
+  }
   p.cooldown=stats.interval
   p.aim='hip'
   p.protection=0

@@ -3,7 +3,7 @@ import test from 'node:test'
 import {applyDelta,createGame,makeDelta,MELEE_IDS,neutral,predict,step,weapon,world,
   type Input,type Mode} from '../src/index.js'
 import {command,dropAll,take} from '../src/inventory.js'
-import {fire} from '../src/combat.js'
+import {eliminatePlayer,fire} from '../src/combat.js'
 
 const dt=1/30
 function game(mode:Mode='training'){
@@ -131,4 +131,51 @@ test('a downward pickaxe action reaches ground only for the authority',()=>{
   assert.equal(contacts[0].surface,undefined)
   assert.equal(contacts[0].target,undefined)
   assert.ok(Math.abs(contacts[0].y-p.y)<.03)
+})
+
+test('punch hands alternate on accepted gestures only, survive deltas and reset for a fresh life',()=>{
+  const {s,p,tick,advance}=game()
+  p.slot=0
+  const punch=(side:'left'|'right')=>{
+    const before=structuredClone(s),local=structuredClone(p)
+    predict(s,local,{...neutral(),fire:true},dt)
+    tick({fire:true})
+    assert.equal(p.melee?.side,side)
+    assert.equal(p.nextPunch,side==='right'?'left':'right')
+    assert.deepEqual(local.melee,p.melee)
+    assert.equal(local.nextPunch,p.nextPunch)
+    const echo=applyDelta(before,JSON.parse(JSON.stringify(makeDelta(before,s))))
+    assert.deepEqual(echo.players[0].melee,p.melee)
+    assert.equal(echo.players[0].nextPunch,p.nextPunch)
+  }
+  punch('right')
+  tick()
+  tick({fire:true}) // still recovering
+  advance(30,{fire:true})
+  assert.equal(p.nextPunch,'left')
+  tick({actions:['kick']})
+  assert.equal(p.melee?.id,'kick')
+  assert.equal(p.melee?.side,undefined)
+  advance()
+  tick({actions:['slot4']})
+  advance()
+  tick({fire:true})
+  assert.equal(p.melee?.id,'blade')
+  assert.equal(p.melee?.side,undefined)
+  advance()
+  tick({actions:['holster']})
+  advance()
+  punch('left')
+  advance()
+  punch('right')
+  const last=structuredClone(s)
+  eliminatePlayer(s,p,'','test')
+  assert.equal(p.nextPunch,undefined)
+  assert.equal(applyDelta(last,JSON.parse(JSON.stringify(makeDelta(last,s)))).players[0].nextPunch,undefined)
+  advance(60)
+  assert.ok(p.alive)
+  assert.equal(p.nextPunch,undefined)
+  tick({actions:['holster']})
+  advance()
+  punch('right')
 })

@@ -501,9 +501,13 @@ export class ViewModel {
     }
     if(vault||swim){
       const {reach,out,recovery}=breastStroke(this.gait)
+      // Preserve room for the two glove meshes at full extension. Pull the
+      // foreground rig back in portrait rather than crossing the wrists.
+      const lane=min(1,aspect*.92),depth=1+.48*(1-lane)
+      const spacing=.077+(.013+.18*out+.048*(1-reach))*lane*lane
       const pose=(target:T.Vector3,side:number)=>{
         if(vault)target.set(side*.198*narrow,-.417+.282*sin(PI*progress),-.55+.21*progress)
-        else target.set(side*(.09+.18*out+.048*(1-reach))*min(1,aspect*.92),-.166-.056*recovery+.049*out,-.439-.244*reach)
+        else target.set(side*spacing,(-.166-.056*recovery+.049*out)*depth,(-.439-.244*reach)*depth)
       }
       pose(left,-1)
       pose(right,1)

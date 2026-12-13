@@ -121,7 +121,7 @@ test('symmetric breaststroke and frog kick become alternating freestyle only in 
     const chest=new T.Mesh(),head=new T.Mesh(),prop=new T.Group(),aid=new T.Group()
     const view=new ViewModel(lib),renderer={clearDepth(){},render(){}}
     let divergence=0,kick=0,width=0,cycles=0
-    let last=0
+    let last=-1
     for(let j=0;j<240;j++){
       const time=1+j/60
       body.update(p,1/60,time,chest,head,false)
@@ -135,10 +135,11 @@ test('symmetric breaststroke and frog kick become alternating freestyle only in 
       assert.ok(Math.abs(left.position.x+right.position.x)<1e-6)
       assert.equal(left.position.z,right.position.z)
       assert.equal(left.position.y,right.position.y)
+      assert.ok(right.position.x-left.position.x>.15)
       const v=right.position.clone().project(view.camera)
       assert.ok(v.x>0&&v.x<1&&v.y<0&&v.y> -1,JSON.stringify({v,j,aspect}))
-      if(right.position.z<-.55&&last>=-.55)cycles++
-      last=right.position.z
+      if(v.y>-.48&&last<=-.48)cycles++
+      last=v.y
     }
     if(sprint)assert.ok(divergence>.5&&kick>.25&&cycles===5)
     else assert.ok(divergence<1e-5&&kick<1e-5&&width>1&&cycles===4)

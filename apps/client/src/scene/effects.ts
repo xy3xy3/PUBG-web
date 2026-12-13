@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {items,guns,modType,trajectory,terrainHeight,type State,type Player,type Vec,type Weapon} from '@rift/game'
+import {items,guns,modType,trajectory,terrainHeight,smokeGapRadius,type State,type Player,type Vec,type Weapon} from '@rift/game'
 import {radial,quad,tube} from './geometry.js'
 import {Models,podColors} from './pilot.js'
 import {flare,plume} from './plumes.js'
@@ -48,6 +48,9 @@ export class Effects {
   private point=new T.Object3D()
   private disc=radial()
   private marks=new ImpactMarks()
+  private smokeGaps={value:Array.from({length:32},()=>new T.Vector4())}
+  private smokeOwners={value:new Float32Array(32)}
+  private smokeCount={value:0}
   constructor(private scene:T.Scene,private library:Models) {
     this.fields.frustumCulled=false
     scene.add(this.blue,this.marks.mesh,this.fields)
@@ -63,7 +66,33 @@ export class Effects {
     ] as const){
       const material=new T.MeshBasicMaterial({map,color:tint,transparent:true,depthWrite:false,opacity,
         blending:additive?T.AdditiveBlending:T.NormalBlending})
-      const group=new T.InstancedMesh(key==='case'?tube:quad,material,384)
+      const geometry=key==='case'?tube:key==='smoke'?quad.clone():quad
+      if(key==='smoke'){
+        geometry.setAttribute('smokeGroup',new T.InstancedBufferAttribute(new Float32Array(384),1))
+        material.onBeforeCompile=shader=>{
+          shader.uniforms.smokeGaps=this.smokeGaps
+          shader.uniforms.smokeOwners=this.smokeOwners
+          shader.uniforms.smokeCount=this.smokeCount
+          shader.vertexShader='attribute float smokeGroup; varying float vSmokeGroup; varying vec3 vSmokeWorld;\n'+shader.vertexShader.replace(
+            '#include <project_vertex>',`vSmokeGroup=smokeGroup;
+             vec4 vSmoke=vec4(transformed,1.);
+             #ifdef USE_INSTANCING
+               vSmoke=instanceMatrix*vSmoke;
+             #endif
+             vSmokeWorld=(modelMatrix*vSmoke).xyz;
+             #include <project_vertex>`)
+          shader.fragmentShader='uniform vec4 smokeGaps[32]; uniform float smokeOwners[32]; uniform int smokeCount; varying float vSmokeGroup; varying vec3 vSmokeWorld;\n'+shader.fragmentShader.replace(
+            '#include <alphatest_fragment>',`for(int k=0;k<32;k++){
+              if(k>=smokeCount)break;
+              if(abs(smokeOwners[k]-vSmokeGroup)>.1)continue;
+              vec4 hole=smokeGaps[k];
+              diffuseColor.a*=smoothstep(max(0.,hole.w-.8),hole.w,length(vSmokeWorld-hole.xyz));
+            }
+            #include <alphatest_fragment>`)
+        }
+        material.customProgramCacheKey=()=>'interactive-smoke'
+      }
+      const group=new T.InstancedMesh(geometry,material,384)
       group.renderOrder=key==='shadow'?1:key==='smoke'?5:additive?4:key==='fire'?3:2
       group.instanceMatrix.setUsage(T.DynamicDrawUsage)
       group.frustumCulled=false
@@ -71,7 +100,7 @@ export class Effects {
       scene.add(group)
     }
   }
-  private draw(kind:string,x:number,y:number,z:number,w:number,h=w,r=0) {
+  private draw(kind:string,x:number,y:number,z:number,w:number,h=w,r=0,smokeGroup=0) {
     const set=this.sprites.get(kind)!
     if(set.count>=set.instanceMatrix.count)return
     const o=this.point
@@ -83,6 +112,7 @@ export class Effects {
     }
     o.scale.set(w,h,w)
     o.updateMatrix()
+    if(kind==='smoke')set.geometry.getAttribute('smokeGroup').setX(set.count,smokeGroup)
     set.setMatrixAt(set.count++,o.matrix)
   }
   private camera!:T.PerspectiveCamera
@@ -187,10 +217,18 @@ export class Effects {
     }
     this.fields.material.uniforms.clock.value=s.time
     this.fields.count=0
-    for(const a of s.areas){
+    this.smokeCount.value=0
+    for(const [areaIndex,a] of s.areas.entries()){
       const {kind,x,y,z,radius}=a
       const range=camera.position.distanceTo(a)
       if(range>180)continue
+      if(kind==='smoke')for(const g of a.gaps??[]){
+        const radius=smokeGapRadius(g,s.time),index=this.smokeCount.value
+        if(radius<=.01||index>=this.smokeGaps.value.length)continue
+        this.smokeGaps.value[index].set(g.x,g.y,g.z,radius)
+        this.smokeOwners.value[index]=areaIndex
+        this.smokeCount.value++
+      }
       if(kind==='rift'&&radius>0&&this.fields.count<this.fields.instanceMatrix.count){
         this.point.position.copy(a)
         this.point.quaternion.identity()
@@ -208,7 +246,7 @@ export class Effects {
         if(kind==='smoke'){
           const billow=sin(t*.65+i)*.56
           const size=(4.48+billow)*wait
-          this.draw('smoke',x+(X-x)*.75+billow,y+1.56+sin(phase*12+s.time*.46)*1.08,z+(Z-z)*.75,size,size,.38*sin(t*.6))
+          this.draw('smoke',x+(X-x)*.75+billow,y+1.56+sin(phase*12+s.time*.46)*1.08,z+(Z-z)*.75,size,size,.38*sin(t*.6),areaIndex)
         }else if(kind==='rift'){
           const theta=i*6.283/density+t*.022
           const d=sin(i*3.1+s.time*4)
@@ -229,6 +267,7 @@ export class Effects {
         }
       }
     }
+    this.sprites.get('smoke')!.geometry.getAttribute('smokeGroup').needsUpdate=true
     this.fields.visible=this.fields.count>0
     if(this.fields.visible)this.fields.instanceMatrix.needsUpdate=true
     for(const e of s.events){

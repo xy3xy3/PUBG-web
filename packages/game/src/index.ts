@@ -22,3 +22,5 @@ export { trajectory, throwOrigin } from './combat.js'
 export { promptFor, predict } from './controller.js'
 export { previewMotion } from './movement.js'
 export { step, createGame, forfeit, arenaRanks, SCORE_LIMIT, timeLimit, zonePlan } from './simulation.js'
+
+export {smokeClearedAt,smokeGapRadius} from './smoke.js'

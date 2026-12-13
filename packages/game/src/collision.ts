@@ -1,3 +1,4 @@
+import {smokeHorizon} from './smoke.js'
 import { Box3, Ray, Vector3, Euler, Matrix4 } from 'three'
 import { OBB } from 'three/examples/jsm/math/OBB.js'
 import {mapId,type World,type Box,type Vec,type State,type Player,type Car} from './types.js'
@@ -213,10 +214,5 @@ export function canSee(s:State,a:Player,b:Player):boolean {
   if (trace(s,o,t)<d-.001) return false
   const r=beam(o,t)
   for (const c of s.cars) if (a.car!==c.id && b.car!==c.id && hitCar(r,c)<d) return false
-  for (const area of s.areas) if (area.kind==='smoke') {
-    const center=new Vector3(area.x,area.y+1.8,area.z)
-    const t=clamp(center.clone().sub(r.origin).dot(r.direction),0,d)
-    if (center.distanceTo(r.at(t,hit))<area.radius) return false
-  }
-  return true
+  return smokeHorizon(s,o,t)>=d
 }

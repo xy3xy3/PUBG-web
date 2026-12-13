@@ -10,6 +10,7 @@ import { guns } from './items.js'
 import { MAX_AIR, hasSidearm, submerged } from './swim.js'
 import {boostPerks,remainingBoost} from './boost.js'
 import {updateFocus} from './focus.js'
+import {disperseSmokeFromVehicle} from './smoke.js'
 
 function traverse(s:State,p:Player) {
   const dirX=Math.sin(p.yaw),dirZ=-Math.cos(p.yaw)
@@ -301,7 +302,11 @@ export function settleVehicles(s:State,inputs:Record<string,Input>,dt:number) {
   for(const c of s.cars) {
     const driver=s.players.find(v=>v.car===c.id && !v.seat)
     if(!driver && !c.speed && !c.steer&&!c.flip&&!c.boosting) continue
+    const smoked=s.areas.some(a=>a.kind==='smoke')
+    const from=smoked?point(c):null
+    const speed=Math.abs(c.speed)
     integrate(s,c,driver,driver && inputs[driver.id],dt)
+    if(from)disperseSmokeFromVehicle(s,from,c,Math.max(speed,Math.abs(c.speed)),c.id)
     for(const p of s.players) if(p.car===c.id) {
       if(c.flip)p.aim='hip'
       seated(p,c)

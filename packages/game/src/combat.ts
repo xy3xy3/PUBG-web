@@ -6,6 +6,7 @@ import { atCar, beam, eye, floor, height, hitBox, hitCar, trace, solids } from '
 import { dropAll, consume, landTool, setSlot } from './inventory.js'
 import { architecture, world } from './world.js'
 import {carveTerrain,terrainHeight} from './terrain.js'
+import {disperseSmokeFromBlast,expireSmokeGaps,smokeClearedAt,SMOKE_RADIUS,SMOKE_SECONDS} from './smoke.js'
 import {damageFactor,gearReduction,handling,impulse,protection} from './balance.js'
 import { leanPose } from './lean.js'
 import {wallPose,wallPitch} from './clearance.js'
@@ -514,7 +515,10 @@ function explode(s:State,q:Projectile) {
         p.ringing=Math.max(p.ringing??0,strength*(1.5+4*direct))
       }
     }
-    if(kind==='frag')carveTerrain(s,q,'frag')
+    if(kind==='frag'){
+      disperseSmokeFromBlast(s,q)
+      carveTerrain(s,q,'frag')
+    }
     return
   }
   if(kind==='fire'){
@@ -525,18 +529,19 @@ function explode(s:State,q:Projectile) {
   }else if(kind==='rift'){
     s.areas.push({...point(q),kind,owner,radius:0,time:10.5})
   }else if(kind==='smoke'){
-    s.areas.push({...point(q),kind,owner,radius:7,time:40})
+    s.areas.push({...point(q),kind,owner,radius:SMOKE_RADIUS,time:SMOKE_SECONDS})
   }
 }
 
 function updateAreas(s:State,dt:number){
-  const covered=(v:Vec)=>s.areas.some(a=>a.kind==='smoke'&&distance(a,v)<a.radius)
+  const covered=(v:Vec)=>s.areas.some(a=>a.kind==='smoke'&&distance(a,v)<a.radius&&!smokeClearedAt(a,v,s.time))
   // Multiple overlapping patches cannot stack the same lingering effect.
   const burning=new Set<Player>()
   for(const a of s.areas){
     const before=a.time
     a.time=Math.max(0,a.time-dt)
-    if(a.kind==='rift'){
+    if(a.kind==='smoke')expireSmokeGaps(a,s.time)
+    else if(a.kind==='rift'){
       a.radius=Math.min(10,(10.5-a.time)*2,a.time*20)
       if(Math.ceil(before*2-1e-6)===Math.ceil(a.time*2-1e-6))continue
       for(const p of s.players)if(p.alive&&distance(p,a)<=a.radius)damage(s,p,5,a.owner,a.kind)

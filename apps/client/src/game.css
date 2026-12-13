@@ -144,6 +144,53 @@ th{color:var(--faded)}
 #notice{top:24%;font:32px var(--poster)}
 #prompt{bottom:24%;background:#101416a6;padding:7px 15px}
 #prompt:empty{display:none}
+/* Right-side instruments: paired graduated rails, separate vertical and
+   horizontal readings. Do not intercept a finger dragging the camera. */
+#flightHud{
+  pointer-events:none;top:51%;right:clamp(24px,9vw,180px);transform:translateY(-50%);
+  display:grid;gap:18px;text-align:right;font-variant-numeric:tabular-nums;
+  white-space:nowrap;text-shadow:0 1px 2px #000,0 0 5px #111
+}
+.flightGauge{
+  --level:var(--height-level);--ink:#ffcb65;
+  display:flex;justify-content:flex-end;align-items:center;gap:11px;
+  background:radial-gradient(ellipse 64% 72% at 61% 50%,#0c151c88,transparent);
+  padding:0 24px 0 10px;height:clamp(78px,13dvh,145px)
+}
+.flightGauge.descent{--level:var(--speed-level);--ink:#9bf5f5}
+.flightGauge span{display:block;color:var(--ink);font-size:14px;letter-spacing:.06em}
+.flightGauge strong{font:clamp(30px,4.2dvh,48px)/1.2 var(--poster)}
+.flightGauge small,#flightHud .drift{text-transform:none;font-size:15px}
+#flightHud .drift{margin-top:-9px;padding-right:21px}
+#flightHud .drift b{color:#9bf5f5}
+.flightScale{
+  position:relative;height:100%;width:12px;
+  background:repeating-linear-gradient(to top,#fffa 0 1px,transparent 1px 5%) right/4px 100% no-repeat,
+    repeating-linear-gradient(to top,#fff 0 1px,transparent 1px 25%) right/8px 100% no-repeat;
+  border-top:1px solid #fff;filter:drop-shadow(0 1px 2px #000a)
+}
+.flightScale b{position:absolute;left:calc(100% + 3px);top:-.5em;font:700 12px/1 var(--fit)}
+.flightScale b:last-child{top:auto;bottom:-.5em}
+.flightScale i{position:absolute;inset:auto auto 0 0;width:3px;height:var(--level);background:var(--ink)}
+.flightScale i::before{content:'';position:absolute;right:100%;top:-4px;border-block:4px solid transparent;border-left:6px solid var(--ink)}
+@media(max-width:720px),(max-height:550px){
+  #flightHud{right:max(9px,env(safe-area-inset-right));gap:10px}
+  .flightGauge{height:clamp(52px,9dvh,76px);padding:0 4px 0 7px;gap:9px}
+  .flightGauge span,.flightGauge small{font-size:12px;letter-spacing:0}
+  .flightGauge strong{font-size:24px}
+  .flightScale b,#flightHud .drift{display:none}
+}
+@media(orientation:portrait){
+  #hud:has(#stick) #flightHud{top:37%}
+}
+@media(orientation:landscape){
+  #hud:has(#stick) #flightHud{right:calc(max(28px,env(safe-area-inset-right)) + 2vw + 98px)}
+}
+@media(orientation:landscape) and (max-width:650px) and (max-height:550px){
+  #hud:has(#stick) #flightHud{
+    top:29%;right:max(12px,env(safe-area-inset-right));grid-template-columns:1fr 1fr;gap:0
+  }
+}
 #throwWheel{
   width:min(356px,76vmin);aspect-ratio:1;top:50%;left:50%;transform:translate(-50%,-50%);
   border-radius:50%;border:1px solid #ffffff68;background:#0a0d1159;

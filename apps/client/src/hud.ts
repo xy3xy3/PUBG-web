@@ -2,6 +2,7 @@ import {mapId,gearMax,ground,roadHeight,roadDistance,landingHeight,world,promptF
 import {icon,el,esc,modes} from './ui.js'
 import {t,promptLabel} from './i18n.js'
 import {controls} from './settings.js'
+import {flightReadout,showFlightHud} from './flightHud.js'
 import {FrameRate} from './diagnostics.js'
 import {reviverFor,MAX_AIR,SUBMERGED_Y,hasSidearm,surfaceSidearm} from '@rift/game'
 import {short} from './controls.js'
@@ -164,6 +165,7 @@ export function initHud(){
   el('hud').insertAdjacentHTML('beforeend','<div id="throwWheel" hidden></div><div id="throwTimer" hidden></div>')
   el('flash').insertAdjacentHTML('beforebegin','<div id="exposure"></div><canvas id="afterimage" width="480" height="270"></canvas>')
   el('hud').insertAdjacentHTML('beforeend','<div id="metrics"><span id="fps" hidden></span><span id="ping"></span></div>')
+  el('exposure').insertAdjacentHTML('beforebegin','<div id="flightHud" hidden></div>')
   fpsLabel=el('fps')
   document.addEventListener('visibilitychange',resetFps)
 }
@@ -253,6 +255,8 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     const pos=project({...q,y:q.y+2.4})
     return pos?`<span style="left:${pos.x*100}%;top:${pos.z*100}%">${q.down?'+ ':''}${esc(q.name)}</span>`:''
   }).join(''))
+  const descent=flightReadout(s,p)
+  showFlightHud(el('flightHud'),descent)
   const gear=(['helmet','armor'] as const).map(key=>{
     const part=p[key],remaining=part.level?100*part.hp/gearMax(part.level):0
     return `<span class="gear">${icon(key==='helmet'?'HardHat':'Shield',16)} ${part.level}<i style="width:${remaining}%;background:${remaining<30?'#ff8364':'white'}"></i></span>`
@@ -288,12 +292,13 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     html('ammo',`<div>${depth?icon('ChevronDown',16)+' '+depth.toFixed(1)+' m':dive}</div>${equipment}
       <div class="breath" style="color:${air<5?'#ff896d':'#ccfaff'}">${t('Air')} <strong>${Math.ceil(air)}</strong> s</div>
       <div class="bar"><i style="width:${100*air/MAX_AIR}%;background:${air<5?'#ff704a':'#81e5ed'}"></i></div>`)
-  }else if(p.motion==='plane'||p.motion==='fall'||p.motion==='chute'){
+  }else if(p.motion==='plane'){
     const height=Math.max(0,Math.round(p.y-landingHeight(s,p.x,p.z)))
     const pin=s.markers[p.id]
-    const flight=p.motion==='plane'
-    const info=flight?pin?approach(s,pin):t('Exit in {0}s',Math.max(0,Math.ceil(s.flight.duration-Math.max(s.time,0)))):Math.round(Math.abs(p.vy))+' m/s &nbsp; '+icon('MoveRight',17)+' '+Math.round(Math.hypot(p.vx,p.vz))+' m/s'
-    html('ammo',`<div>${icon(flight?'Plane':'ChevronDown',18)} ${info}</div>${flight?'':`<div>${Math.round(Math.hypot(p.vx,p.vy,p.vz)*3.6)} km/h</div>`}<strong>${height}</strong> m`)
+    const info=pin?approach(s,pin):t('Exit in {0}s',Math.max(0,Math.ceil(s.flight.duration-Math.max(s.time,0))))
+    html('ammo',`<div>${icon('Plane',18)} ${info}</div><strong>${height}</strong> m`)
+  }else if(descent){
+    html('ammo','')
   }else{
     html('ammo',`<div>${icon('Bomb',16)} ${grenade}</div>${p.slot===5?t(p.lowToss?'Low toss':'High toss'):w&&g?`<div>${t(g.name)} &nbsp; ${t(w.mode)} ${p.aim==='ads'?p.zoom+'x':''}</div>${g.mag?`<strong>${w.ammo}</strong> / ${p.bag[g.ammo]||0}`:''}`:t('Holstered')}`)
   }

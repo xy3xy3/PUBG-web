@@ -5,8 +5,8 @@ import {clamp} from './events.js'
 
 export type Flight={start:Point;end:Point;yaw:number;duration:number}
 
-export function landingHeight(s:State,x:number,z:number) {
-  return Math.max(0,floor(s,x,z,Infinity))
+export function landingHeight(s:State,x:number,z:number,below=Infinity) {
+  return Math.max(0,floor(s,x,z,below))
 }
 
 // Detach only after inflation and near the first surface *beneath* the
@@ -14,7 +14,7 @@ export function landingHeight(s:State,x:number,z:number) {
 // for deciding whether it's safe to offer this interaction.
 export function canCutChute(s:State,p:Player){
   if(p.motion!=='chute'||(p.deploy??1)<1)return false
-  const clearance=p.y-Math.max(0,floor(s,p.x,p.z,p.y))
+  const clearance=p.y-landingHeight(s,p.x,p.z,p.y)
   return clearance>0&&clearance<=5.5
 }
 

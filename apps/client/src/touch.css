@@ -1,0 +1,92 @@
+/* Only mounted by touch.ts on a handheld. Blank spaces stay transparent to
+   camera drags; controls themselves own their pointers until release. */
+#touchPad{
+  --tap:clamp(38px,min(6.5vw,11.6dvh),56px);
+  --primary:calc(var(--tap)*1.36);
+  --gap:clamp(4px,1.7vmin,9px);
+  --side:max(12px,env(safe-area-inset-left));
+  --edge:max(12px,env(safe-area-inset-right));
+  --floor-pad:max(9px,env(safe-area-inset-bottom));
+  inset:var(--touch-top,6px) var(--edge) var(--floor-pad) var(--side);
+  pointer-events:none;
+}
+#touchPad>div{position:absolute}
+#touchPad button,#stick{
+  pointer-events:auto;touch-action:none;border-radius:50%;padding:0;
+  background:#0c151d70;color:#f8fcff;border:1px solid #f7fcff70;
+  box-shadow:0 1px 4px #02111e40,inset 0 0 6px #07111c30;
+  -webkit-tap-highlight-color:transparent;
+}
+#touchPad button{width:var(--tap);height:var(--tap);align-self:center;justify-self:center}
+#touchPad button svg{width:58%;height:58%;pointer-events:none;filter:drop-shadow(0 1px 1px #101920aa)}
+#touchPad button:is(:active,.pressed),#hud.parked [data-touch=handbrake]{
+  background:#d79525ae;border-color:#ffe2a5;box-shadow:0 0 0 3px #fff4
+}
+#touchMenu{
+  top:0;right:calc(var(--map-side) + var(--inset-r) - var(--edge) + 6px);
+  display:flex;flex-direction:column;gap:4px;--tap:clamp(32px,9dvh,41px)
+}
+#hud:has(#stick) #mini,#hud:has(#stick) #loadoutRail [data-slot]{pointer-events:auto;touch-action:none}
+#hud:has(#mini:not([hidden])) #touchMenu [data-touch=map]{display:none}
+#hud:has(#mini[hidden]) #touchMenu{right:0;flex-direction:row-reverse}
+#stick{
+  left:15%;top:68%;width:clamp(86px,24vmin,136px);aspect-ratio:1;
+  transform:translate(-50%,-50%);display:grid;place-items:center;
+  background:radial-gradient(closest-side,#161e2521 66%,#111d294d);border:1px dashed #fff9
+}
+#stick i{width:46%;aspect-ratio:1;border-radius:50%;background:#13212c7a;
+  border:1px solid #ffffffa3;box-shadow:inset 0 0 0 3px #f3faff20}
+#stick span{position:absolute;bottom:97%;transform:rotate(-90deg);pointer-events:none;
+  color:#fff9;filter:drop-shadow(0 1px 2px #0009)}
+#stick.pressed{background-color:#16202d49;border-style:solid}
+#stick.pressed i{background:#f2f6f988}
+#stick.sprinting span{color:#ffcd58}
+#stick.sprinting i{background:#ffc456bd;border-color:#ffdf92}
+#touchAssist{left:1.2%;top:41%;display:flex;gap:var(--gap);align-items:center}
+#touchAssist [data-touch=fire]{width:calc(var(--tap)*1.13);height:calc(var(--tap)*1.13)}
+#touchAssist [data-touch=pov]{width:calc(var(--tap)*.86);height:calc(var(--tap)*.86)}
+#touchQuick{bottom:max(12px,calc(23px - var(--floor-pad)));left:1.2%;display:flex;gap:var(--gap)}
+#touchAction{
+  bottom:1%;right:1%;display:grid;gap:var(--gap);
+  grid-template-columns:var(--tap) var(--primary) var(--tap);
+  grid-template-rows:var(--tap) var(--primary) var(--tap);
+  grid-template-areas:". interact aim" ". press jump" "reload crouch prone"
+}
+#touchAction :is([data-touch=fire],[data-touch=brake]){
+  grid-area:press;width:var(--primary);height:var(--primary);border-color:#fff;
+  background-image:radial-gradient(closest-side,transparent 82%,#f6ffff26 83%,transparent 88%)
+}
+#touchAction [data-touch=ads]{grid-area:aim}
+#touchAction [data-touch=interact]{grid-area:interact}
+#touchAction :is([data-touch=jump],[data-touch=seat]){grid-area:jump}
+#touchAction :is([data-touch=crouch],[data-touch=dive],[data-touch=handbrake]){grid-area:crouch}
+#touchAction [data-touch=prone]{grid-area:prone}
+#touchAction [data-touch=reload]{grid-area:reload}
+#hud:not(.inCar) #touchPad [data-touch=seat],
+#hud:not(.atWheel) #touchPad :is([data-touch=brake],[data-touch=handbrake]),
+#hud:not(.swimming) #touchPad [data-touch=dive],
+#hud.swimming #touchPad :is([data-touch=crouch],[data-touch=prone],[data-touch=heal],[data-touch=cycle]),
+#hud.inCar #touchPad :is([data-touch=jump],[data-touch=crouch],[data-touch=prone],[data-touch=cycle]),
+#hud.atWheel #touchPad :is([data-touch=fire],[data-touch=ads],[data-touch=reload]){display:none}
+
+#hud:has(#throwWheel:not([hidden])) #touchQuick{opacity:.32}
+@media(orientation:portrait){
+  #touchPad{--tap:clamp(37px,11vw,55px);--gap:clamp(4px,1.3vw,8px)}
+  #touchMenu{--tap:clamp(32px,9vw,42px)}
+  #stick{left:19%;top:62%;width:clamp(78px,24vw,122px)}
+  #touchAssist{top:44%;left:1%}
+  #touchAction{right:0;bottom:21%}
+  #touchQuick{left:0;bottom:21%}
+  #hud:has(#stick) #throwWheel{top:43%;width:min(330px,72vmin,38dvh)}
+}
+@media(max-width:620px) and (orientation:landscape){
+  #touchPad{--tap:36px;--gap:4px}
+  #touchMenu{--tap:32px}
+  #stick{width:76px}
+}
+@media(max-height:315px) and (orientation:landscape){
+  #touchAssist{top:37%}
+  #touchAssist [data-touch=fire]{display:none}
+  #stick{width:68px;top:64%}
+}
+#hud:has(#observer:not([hidden])) #touchPad{display:none}

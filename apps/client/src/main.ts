@@ -28,6 +28,7 @@ import {career,showResult,scores,liveScores,spectatorBar} from './scoreboard.js'
 import type {Renderer} from './render.js'
 import {Sound} from './audio.js'
 import {touch} from './touch.js'
+import {touchMode} from './mobileInput.js'
 import {fullscreenTool,syncFullscreen,toggleFullscreen} from './fullscreen.js'
 
 const net=new Network(), sound=new Sound()
@@ -50,7 +51,7 @@ function setView(name:string){
   document.documentElement.classList.toggle('gameInput',inGame())
 }
 function lock(){
-  if(!document.pointerLockElement&&arena.requestPointerLock&&!matchMedia('(pointer: coarse)').matches)
+  if(!document.pointerLockElement&&arena.requestPointerLock&&!touchMode())
     arena.requestPointerLock()?.catch(()=>{})
 }
 function panel(name:string){

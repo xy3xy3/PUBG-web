@@ -191,37 +191,6 @@ kbd{font:700 16px var(--fit);color:#111;background:white;padding:0 6px;text-shad
 progress{width:100%;accent-color:var(--accent)}
 #preview{width:100%;height:clamp(100px,23dvh,225px);display:block;touch-action:none;cursor:grab}
 #preview:active{cursor:grabbing}
-#touchPad{inset:max(8px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left))}
-#touchPad>*{position:absolute;pointer-events:auto;display:flex;gap:5px}
-#stick{width:98px;height:98px;background:#11182057;border:2px solid #ffffff88;left:3%;bottom:24%;border-radius:50%;align-items:center;justify-content:center}
-#stick i{width:46px;height:46px;border-radius:50%;background:#fafafa99}
-#touchMenu{top:16%;left:0}
-#hud:not(.swimming) #touchQuick [data-touch=dive],
-#hud.swimming #touchQuick :is([data-touch=crouch],[data-touch=heal],[data-touch=cycle],[data-touch=slot1]){display:none}
-#touchQuick{bottom:12%;left:50%;transform:translateX(-50%);max-width:100%}
-#touchAction{right:2%;bottom:24%;display:grid;grid-template-columns:1fr 1fr}
-#hud:not(.inCar) #touchAction button:nth-child(n+5),
-#hud.inCar #touchAction button:first-child,
-#hud:not(.atWheel) #touchAction button:nth-child(n+6),
-#hud.atWheel #touchAction [data-touch="ads"],
-#hud.atWheel #touchAction [data-touch="fire"]{display:none}
-#touchPad button{width:40px;height:40px;background:#09101590;border:1px solid var(--line);border-radius:50%;padding:0}
-#touchPad button:active,#hud.parked [data-touch=handbrake]{background:#ffba3880}
-#hud [data-touch=jump]{transform:rotate(-90deg)}
-#hud [data-touch=fire]{color:var(--accent);border-color:currentColor}
-#hud:has(#stick) #prompt{bottom:43%}
-@media(orientation:portrait){
-  #hud:has(#stick) #throwWheel{top:43%;width:min(330px,72vmin,38dvh)}
-  #hud:has(#stick) #throwTimer{top:24%}
-  #hud:has(#stick) #throwWheel:not([hidden])~#throwTimer{top:12%}
-  #hud:has(#stick) #touchQuick{bottom:16%}
-}
-@media(orientation:landscape) and (max-height:550px){
-  #hud:has(#throwWheel:not([hidden])) #touchQuick{opacity:0}
-  #hud:has(#stick) #touchAction{bottom:28%}
-  #touchMenu{top:0}
-  #hud:has(#stick) #touchQuick{bottom:13%}
-}
 @media(max-width:900px){
   #compass{width:32%;overflow:hidden;display:flex;align-items:center;flex-direction:column}
   #hud{font-size:15px}

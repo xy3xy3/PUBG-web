@@ -1,19 +1,38 @@
+import './touch.css'
 import {el,icon,type Icon} from './ui.js'
 import {t} from './i18n.js'
 import {controls} from './settings.js'
 import {fullscreenTool} from './fullscreen.js'
 import {holdMs,type Key} from './controls.js'
+import {thumbstick,touchMode} from './mobileInput.js'
 import type {Player} from '@rift/game'
 
+// Original pose marks are readable in either language without key labels.
+const poses={
+  jump:'<circle cx="13" cy="4" r="2"/><path d="m5 5 4 4 5-2 5-4m-6 5-2 6-6 1 3 6m4-8 5 2 3 5"/>',
+  crouch:'<circle cx="16" cy="5" r="2"/><path d="m5 13 6-5 5 4 5-1M11 8l-4 7 8 1 2 5M7 15l3 5H4"/>',
+  prone:'<circle cx="17" cy="10" r="2"/><path d="m2 13 5-1 5 2 3-1 4 2 3-2M2 17h20"/>',
+  fire:'<path d="m9 12 3-3 3 3-3 3zM3 9V5l6-2m6 0 6 2v4M3 15v4l6 2m6 0 6-2v-4"/>'
+}
+function glyph(k:keyof typeof poses){
+  return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${poses[k]}</svg>`
+}
 export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
-  if(!navigator.maxTouchPoints)return
-  const button=(key:Key,img:Icon,label?:string)=>`<button data-touch="${key}" aria-label="${t(label??controls.prefs.bind[key].label)}">${icon(img,20)}</button>`
+  if(!touchMode())return
+  const button=(key:Key,img:Icon|keyof typeof poses,label?:string)=>
+    `<button data-touch="${key}" aria-label="${t(label??controls.prefs.bind[key].label)}">${img in poses?glyph(img as keyof typeof poses):icon(img as Icon,20)}</button>`
   el('hud').insertAdjacentHTML('beforeend',`
     <div id="touchPad">
-    <div id="touchMenu">${button('pause','CirclePause')}${button('inventory','Backpack')}${button('map','MapPin')}${button('pov','Eye')}${fullscreenTool()}</div>
-    <div id="stick"><i></i></div>
-    <div id="touchAction">${button('jump','ChevronRight')}${button('interact','Check')}${button('ads','Crosshair')}${button('fire','Target')}${button('seat','Users')}${button('brake','CirclePause')}${button('handbrake','CircleParking')}</div>
-    <div id="touchQuick">${button('reload','RotateCcw')}${button('heal','HeartPulse','Tap to heal · Hold for wheel')}${button('cycle','Bomb')}${button('slot1','Aperture')}${button('slot3','CircleDot')}${button('crouch','ChevronDown')}${button('dive','ChevronDown')}</div>
+      <div id="touchMenu">${button('pause','CirclePause')}${fullscreenTool()}${button('map','MapPin')}</div>
+      <div id="stick" aria-label="${t('Move')}"><span>${icon('ChevronsRight')}</span><i></i></div>
+      <div id="touchAction">
+        ${button('fire','fire')}${button('ads','Crosshair')}${button('interact','Check')}
+        ${button('jump','jump')}${button('crouch','crouch')}${button('prone','prone')}
+        ${button('reload','RotateCcw')}${button('dive','ChevronDown')}
+        ${button('seat','Users')}${button('brake','CirclePause')}${button('handbrake','CircleParking')}
+      </div>
+      <div id="touchQuick">${button('inventory','Backpack')}${button('heal','HeartPulse','Tap to heal · Hold for wheel')}${button('cycle','Bomb')}</div>
+      <div id="touchAssist">${button('fire','fire')}${button('pov','Eye')}</div>
     </div>`)
   const pad=el('touchPad')
   const resets:(()=>void)[]=[]
@@ -28,6 +47,7 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
       if(id===undefined)return
       const pointer=id
       id=undefined
+      if(target!==canvas)target.classList.remove('pressed')
       if(target.hasPointerCapture(pointer))target.releasePointerCapture(pointer)
       handlers.end?.(cancelled)
     }
@@ -41,6 +61,7 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
       }
       target.setPointerCapture(e.pointerId)
       id=e.pointerId
+      if(target!==canvas)target.classList.add('pressed')
       x=e.clientX
       y=e.clientY
       handlers.start?.(e)
@@ -60,26 +81,61 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
   const move=(e:PointerEvent)=>{
     const rect=stick.getBoundingClientRect()
     const x=e.clientX-rect.x-rect.width/2,y=e.clientY-rect.y-rect.height/2
-    const r=Math.max(36,Math.hypot(x,y))
-    controls.stick={x:x/r,z:-y/r}
-    controls.route('touch:sprint',r>51)
-    knob.style.transform='translate('+36*x/r+'px,'+36*y/r+'px)'
+    const input=thumbstick(x,y,rect.width)
+    controls.stick={x:input.x,z:input.z}
+    controls.route('touch:sprint',input.sprint)
+    stick.classList.toggle('sprinting',input.sprint)
+    knob.style.transform='translate('+input.limit*input.x+'px,'+-input.limit*input.z+'px)'
   }
   track(stick,{start:move,move,end:cancelled=>{
     if(cancelled)controls.cancelTouch('sprint')
     else controls.route('touch:sprint',false)
     controls.stick={x:0,z:0}
+    stick.classList.remove('sprinting')
     knob.style.transform=''
   }})
-  track(canvas,{move:(_,dx,dy)=>{
+  function look(dx:number,dy:number){
     const p=player()
-    if(p)controls.look(dx*2,dy*2,p.zoom)
+    if(p&&!controls.wheel)controls.look(dx*2,dy*2,p.zoom)
+  }
+  track(canvas,{move:(_,dx,dy)=>look(dx,dy)})
+
+  // Capture on the stable rail: its children change as the counters update.
+  // A touch starts the action immediately, never again on a synthetic click.
+  function tap(k:Key){controls.route('touch:'+k,true);controls.route('touch:'+k,false)}
+  track(el('loadoutRail'),{start:e=>{
+    const slot=(e.target as Element).closest<HTMLElement>('[data-slot]')?.dataset.slot
+    const p=player()
+    if(!p||!slot||!/^[1-5]$/.test(slot))return
+    if(Number(slot)!==p.slot)tap(('slot'+slot) as Key)
+    // Re-tap a ready slot to free both hands. During a draw, a repeated
+    // tap remains a no-op rather than immediately undoing the selection.
+    else if(p.alive&&!p.down&&!p.task&&!p.car&&!p.launched&&p.motion==='ground')tap('holster')
   }})
+  const mini=el('mini')
+  mini.setAttribute('aria-label',t(controls.prefs.bind.map.label))
+  track(mini,{start:()=>tap('map')})
+
+  // Either thumb can own fire. Losing a pointer on one side must not end
+  // the other press or synthesize a second tap.
+  let fireOwners=0
   for(const b of pad.querySelectorAll<HTMLElement>('[data-touch]')){
     const k=b.dataset.touch as Key
     const send=(down:boolean)=>{
       controls.route('touch:'+k,down)
       if(k==='jump')controls.route('touch:vault',down)
+    }
+    if(k==='fire'){
+      track(b,{
+        start:()=>{if(++fireOwners===1)send(true)},
+        move:(_,dx,dy)=>{if(b.parentElement?.id==='touchAction')look(dx,dy)},
+        end:cancelled=>{
+          if(--fireOwners)return
+          if(cancelled)controls.cancelTouch('fire')
+          else send(false)
+        }
+      })
+      continue
     }
     // Reuse the heart button without crowding narrow screens. A tap
     // keeps quick healing; a hold owns a drag until release or cancellation.
@@ -104,7 +160,10 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
     }
     track(b,{
       start:()=>send(true),
-      move:(_,dx,dy)=>{if(k==='cycle'&&controls.wheel?.code==='touch:cycle')controls.look(dx,dy,1)},
+      move:(_,dx,dy)=>{
+        if(k==='cycle'&&controls.wheel?.code==='touch:cycle')controls.look(dx,dy,1)
+        if(k==='ads')look(dx,dy)
+      },
       end:cancelled=>{
         if(!cancelled){send(false);return}
         controls.cancelTouch(k)

@@ -10,6 +10,7 @@ import {Batch,hoop,padded,tube,wear} from './geometry.js'
 import {kitModel,kitCell} from './kitModels.js'
 import {handProp} from './handProps.js'
 import type {State} from '@rift/game'
+import {meleePose} from './meleePose.js'
 
 const lining=0x181e22, edge=0x555b5b, steel=0x818889
 const {sin,cos,min,PI}=Math, {damp,lerp}=T.MathUtils
@@ -302,6 +303,8 @@ export class ViewModel {
   private grip:Hand
   private left:Sleeve
   private right:Sleeve
+  private boot:T.Mesh
+  private shin:T.Mesh
   private supply:Supply
   private shoulder=0
   private gait=0
@@ -318,6 +321,10 @@ export class ViewModel {
     this.grip=new Hand(lib,true)
     this.left=new Sleeve(lib,this.scene,-1)
     this.right=new Sleeve(lib,this.scene,1)
+    this.boot=lib.get('boot',suit.boot)
+    this.shin=lib.get('lowerLeg',suit.shin)
+    this.boot.visible=this.shin.visible=false
+    this.scene.add(this.boot,this.shin)
     this.supply=new Supply(lib)
     this.scene.add(this.grip.group,this.supply.root,new T.HemisphereLight(0xd4efff,0xb09087,2.17))
     const key=new T.DirectionalLight(0xffe6c0,3.85)
@@ -412,6 +419,7 @@ export class ViewModel {
     // Keep the return arc low, and let the other sleeve swing into the frame.
     const handWidth=min(1,.78*aspect)
     const held=slot===4&&model.visible&&!p.wallPose
+    const gesture=meleePose(p)
     const run=T.MathUtils.smoothstep(speed,1.6,3.6)
     const swing=armBeat(this.gait,run,carry)*this.step*(1-swap)
     if(held){
@@ -423,6 +431,13 @@ export class ViewModel {
       // changing the world projection or detaching them from the glove.
       const id=p.slots[slot]?.id
       if(id==='pan'||id==='pickaxe')model.rotateY(.98*(1-handWidth))
+      if(gesture){
+        const {x,y,z,tilt,roll,weight}=gesture
+        const lateral=id==='pan'?.68:.93
+        model.position.lerp(new T.Vector3(x*handWidth*lateral,-.145+.43*y,-.35+.59*z),weight)
+        model.quaternion.slerp(new T.Quaternion().setFromEuler(
+          new T.Euler(tilt,.36+.77*(1-handWidth),roll*handWidth*(id==='pan'?.72:1))),weight)
+      }
     }
     if(p.wallPose){
       model.position.set(.21*narrow,-.084-p.wallPose*.088,-.51)
@@ -475,6 +490,31 @@ export class ViewModel {
     const pickup=pickupPose(p,time)*(1-ads)
     let leftRotation=held&&!aid.visible
       ?new T.Quaternion().setFromEuler(new T.Euler(-.45-.21*swing,-.44,.22)):rot
+    this.boot.visible=this.shin.visible=gesture?.id==='kick'
+    if(gesture){
+      const {id,weight,press}=gesture
+      if(!showLeft)left.set(-.22*handWidth,-.45,-.4)
+      left.lerp(new T.Vector3(-.22*handWidth,-.19-.063*press,-.47),weight)
+      leftRotation=leftRotation.clone().slerp(new T.Quaternion().setFromEuler(new T.Euler(-.64,-.36,.17)),weight)
+      showLeft=true
+      if(id==='punch'||id==='kick'){
+        right.set(lerp(.23,gesture.x,weight)*handWidth,lerp(-.45,-.142+.06*press,weight),
+          lerp(-.4,gesture.z-.176,weight))
+        rot.setFromEuler(new T.Euler(gesture.tilt,.17,gesture.roll))
+        showRight=true
+      }
+      if(id==='kick'){
+        // Reuse the avatar's boot and shin. Grow the foreground segment from
+        // below the viewport so it enters and exits without a visibility pop.
+        const ankle=this.boot.position.set((.15-.09*press)*handWidth,
+          lerp(-.64,-.314+.158*press,weight),-.47-.29*press)
+        this.boot.rotation.set(.08+.64*press,-.09,.08)
+        const knee=this.shin.position.set(.19*handWidth,-.59+.14*weight,-.34)
+        const axis=ankle.clone().sub(knee)
+        this.shin.scale.y=axis.length()/.421
+        this.shin.quaternion.setFromUnitVectors(down,axis.normalize())
+      }
+    }
     if(pickup>0){
       const x=-min(.202,aspect*.17)
       if(!showLeft)left.set(x,-.48,-.4)

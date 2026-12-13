@@ -3,6 +3,7 @@ import {diveAngle,ground,terrainHeight,guns,surfaceSidearm,leanPose,type MapId,t
 import * as suit from './flightSuit.js'
 import {fitHead} from './headClearance.js'
 import type {State} from '@rift/game'
+import {meleePose,type MeleePose} from './meleePose.js'
 import type { Models } from './pilot.js'
 
 type Limbs=Pick<Models,'get'>
@@ -135,8 +136,14 @@ class Leg extends Chain {
     const pole=new V(s*(.222+.22*crouch-.26*kneel)+.42*side*walk,.03*run,-1)
     pole.lerp(new V(1.89*s,-.79,-.11),prone)
     pole.lerp(new V(.08*s,-1,.01),swimming+falling)
-    this.solve(hipJoint,foot,pole,trailing)
-    this.tip.rotation.set(slope+toe-.38*jump-.31*chute-1.33*prone-1.14*(swimming+falling)-body.dive*1.45,
+    const kick=s>0&&body.gesture?.id==='kick'?body.gesture:undefined
+    if(kick){
+      const {weight,press}=kick
+      foot.lerp(hipJoint.clone().add(new V(.06,-.44+.33*press,-.26-.56*press)),weight)
+      pole.lerp(new V(.16,1,-.48),weight)
+    }
+    this.solve(hipJoint,foot,pole,trailing*(1-(kick?.weight??0)))
+    this.tip.rotation.set(slope+toe+(kick?kick.weight*(.25+.9*kick.press):0)-.38*jump-.31*chute-1.33*prone-1.14*(swimming+falling)-body.dive*1.45,
       -.13*s-.36*side*walk,.11*s*prone)
   }
 }
@@ -191,9 +198,20 @@ class Arm extends Chain {
     if(!loaded)pole.lerp(new V(s*(.3+.18*sprint),-.42,1),1-healing)
     pole.lerp(new V(s*.6,-1,.16),prone)
     pole.lerp(new V(s,-.02,.43),falling+swimming+chute)
+    const gesture=body.gesture
+    if(gesture){
+      const {x,y,z,weight,press}=gesture
+      const target=s>0?new V(x-.21,y,z):new V(-.045,-.13-.1*press,-.27+.12*press)
+      reach.lerp(target.add(shoulder),weight)
+      pole.lerp(new V(s*.5,-1,.25),weight)
+    }
     this.solve(shoulder,reach,pole)
     this.tip.rotation.set((carry?-.83:-1.13)+.31*arc-.49*swap,s*(.25+.08*arc),s*(.11-.19*arc))
     this.tip.quaternion.slerp(grip.rotation,clamp((loaded?armed:0)+healing,0,1))
+    if(gesture){
+      const rotation=s>0?new T.Euler(gesture.tilt,.28,gesture.roll):new T.Euler(-.8,-.35,.22)
+      this.tip.quaternion.slerp(new T.Quaternion().setFromEuler(rotation),gesture.weight)
+    }
     if(s<0&&body.pickup)this.tip.quaternion.slerp(palmDown,body.pickup)
   }
 }
@@ -229,6 +247,7 @@ export function cyclePose(p:Player){
 }
 
 export class BodyMotion {
+  gesture:MeleePose
   walk=0
   side=0
   front=1
@@ -271,6 +290,7 @@ export class BodyMotion {
   }
   update(p:Player,elapsed:number,time:number,chest:T.Mesh,head:T.Mesh,loaded:boolean,state?:State) {
     const {motion,task}=p
+    this.gesture=meleePose(p)
     const speed=hypot(p.vx,p.vz)
     const skip=abs(time-this.previousTime)>.42
     const dt=time===this.previousTime?0:elapsed

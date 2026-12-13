@@ -1,5 +1,6 @@
 import {mapId,type State,type Player,type Input,type Car} from './types.js'
-import { world, ground, roadHeight, roadDistance } from './world.js'
+import { world, roadDistance } from './world.js'
+import {terrainHeight,terrainRoadHeight} from './terrain.js'
 import { vehicleSpec } from './vehicles.js'
 import { clear, clearLean, floor, height, solids, obstructed, trace, touchesCar, carPoint, seatPose } from './collision.js'
 import { clamp, task, point, effect, distance } from './events.js'
@@ -93,7 +94,7 @@ export function exitPoint(s:State,p:Player,c:Car) {
   const from={x:c.x,y:c.y+1.05,z:c.z}
   for (const [right,forward] of [[1.85*side,row],[-1.85*side,row],[1.85*side,-row],[-1.85*side,-row],[0,-2.9]]) {
     const {x,z}=offset(c,right,forward)
-    const y=roadHeight(mapId(s.config),x,z)
+    const y=terrainRoadHeight(s,x,z)
     if (y<-.9 || Math.abs(y-c.y)>1.6 || Math.max(Math.abs(x),Math.abs(z))>world(mapId(s.config)).radius-.35) continue
     if (!clear(s,x,y,z,1.82) || s.players.some(v=>v.id!==p.id && v.alive && !v.car && Math.hypot(v.x-x,v.z-z)<.68)) continue
     const to={x,y:y+1,z}
@@ -107,9 +108,9 @@ export function exitPoint(s:State,p:Player,c:Car) {
 function terrain(s:State,c:Car) {
   const sample=(side:number,front:number)=>{
     const {x,z}=offset(c,.85*side,1.31*front)
-    const y=roadHeight(mapId(s.config),x,z)
+    const y=terrainRoadHeight(s,x,z)
     // A deck overhead is not the wheel's support surface.
-    return y-c.y>.85 ? ground(mapId(s.config),x,z) : y
+    return y-c.y>.85 ? terrainHeight(s,x,z) : y
   }
   const fl=sample(-1,1),fr=sample(1,1),bl=sample(-1,-1),br=sample(1,-1)
   c.y=(fl+fr+bl+br)*.25
@@ -317,7 +318,7 @@ function slide(s:State,p:Player,dt:number,glide:boolean) {
     for(let i=0;i<n;i++) {
       const old=p[axis]
       p[axis]=clamp(old+travel/n,-bound,bound)
-      const y=Math.max(p.y,ground(mapId(s.config),p.x,p.z))
+      const y=Math.max(p.y,terrainHeight(s,p.x,p.z))
       if (!glide && y-p.y>.48 || !clear(s,p.x,y+step,p.z,h-step,.32,p.impactCar)) {
         p[axis]=old
         p[v]=0

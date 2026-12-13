@@ -1,7 +1,8 @@
 import { Box3, Ray, Vector3, Euler, Matrix4 } from 'three'
 import { OBB } from 'three/examples/jsm/math/OBB.js'
 import {mapId,type World,type Box,type Vec,type State,type Player,type Car} from './types.js'
-import { world, ground } from './world.js'
+import { world } from './world.js'
+import { terrainHeight } from './terrain.js'
 import { clamp, distance } from './events.js'
 import { leanPose } from './lean.js'
 
@@ -136,7 +137,7 @@ export function clear(s:State,x:number,y:number,z:number,h:number,r=.32,ignoreCa
   return true
 }
 export function floor(s:State,x:number,z:number,y:number,r=.32) {
-  let g=ground(mapId(s.config),x,z)
+  let g=terrainHeight(s,x,z)
   for (const b of solids(s,x,z,r)) if (b.y+b.h<=y+.001) g=Math.max(g,b.y+b.h)
   for(const c of s.cars) {
     if(!atCar(c,x,z,r)) continue
@@ -181,13 +182,13 @@ export function trace(s:State,from:Vec,to:Vec,pad=0,contact?:{surface?:string}):
     const increment=clamp(d/12,.2,1.8)
     for(let i=0;i<nearest;i+=increment) {
       const t=Math.min(i+increment,nearest)
-      if (from.y+y*t<ground(mapId(s.config),from.x+x*t,from.z+z*t)+pad){
+      if (from.y+y*t<terrainHeight(s,from.x+x*t,from.z+z*t)+pad){
         if(contact)contact.surface=undefined
         // A steep ray can reach the floor in the very first sample.
         let lo=i,hi=t
         for(let n=0;n<8;n++){
           const mid=(lo+hi)*.5
-          if(from.y+y*mid<ground(mapId(s.config),from.x+x*mid,from.z+z*mid)+pad)hi=mid
+          if(from.y+y*mid<terrainHeight(s,from.x+x*mid,from.z+z*mid)+pad)hi=mid
           else lo=mid
         }
         return lo

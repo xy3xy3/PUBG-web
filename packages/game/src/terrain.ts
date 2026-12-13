@@ -1,5 +1,5 @@
 import {mapId,type State,type TerrainCut,type Vec} from './types.js'
-import {ground,mountainSite,world} from './world.js'
+import {ground,roadHeight,mountainSite,world} from './world.js'
 
 const radius=3.2, maxDepth=.72, limit=48
 type Landscape=Pick<State,'terrainCuts'|'config'>
@@ -19,6 +19,10 @@ export function terrainOffset(s:Landscape,x:number,z:number){
 
 export function terrainHeight(s:Landscape,x:number,z:number){
   return ground(mapId(s.config),x,z)+terrainOffset(s,x,z)
+}
+
+export function terrainRoadHeight(s:Landscape,x:number,z:number){
+  return roadHeight(mapId(s.config),x,z)+terrainOffset(s,x,z)
 }
 
 function openMountain(x:number,z:number){

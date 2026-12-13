@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {diveAngle,ground,guns,surfaceSidearm,leanPose,type MapId,type Player} from '@rift/game'
+import {diveAngle,ground,terrainHeight,guns,surfaceSidearm,leanPose,type MapId,type Player} from '@rift/game'
 import * as suit from './flightSuit.js'
 import {fitHead} from './headClearance.js'
 import type {State} from '@rift/game'
@@ -70,7 +70,7 @@ class Leg extends Chain {
     super(lib.get('thigh',suit.thigh),lib.get('lowerLeg',suit.shin),lib.get('boot',suit.boot),.437,.421)
     this.upper.scale.x=side
   }
-  pose(p:Player,mode:MapId,hip:T.Vector3,body:BodyMotion) {
+  pose(p:Player,mode:MapId,hip:T.Vector3,body:BodyMotion,state?:State) {
     const {walk,phase,pace,crouch,prone,swimming,falling,jump,mantle,sprint,chute,
       side,front,contact,run,launched}=body
     const s=this.side
@@ -108,10 +108,11 @@ class Leg extends Chain {
     }
     this.planted=touching
     let slope=0
-    if(p.motion==='ground'&&(mode==='br'||mode==='foundry')&&abs(ground(mode,p.x,p.z)-p.y)<.2) {
-      const h=ground(mode,x,z)
+    const sample=(x:number,z:number)=>state?terrainHeight(state,x,z):ground(mode,x,z)
+    if(p.motion==='ground'&&(mode==='br'||mode==='foundry')&&abs(sample(p.x,p.z)-p.y)<.2) {
+      const h=sample(x,z)
       foot.y+=clamp(h-p.y,-.11,.29)
-      slope=clamp(Math.atan2(ground(mode,x+.15*sn,z-.15*c)-h,.15),-.47,.47)
+      slope=clamp(Math.atan2(sample(x+.15*sn,z-.15*c)-h,.15),-.47,.47)
     }
 
     const cycle=sin(t*PI*2)
@@ -358,7 +359,7 @@ export class BodyMotion {
     const axis=this.neckAxis.set(0,-.052,.014).applyQuaternion(head.quaternion).add(head.position).sub(this.neck.position)
     this.neck.scale.y=axis.length()
     this.neck.quaternion.setFromUnitVectors(up,axis.normalize())
-    for(const leg of this.legs)leg.pose(p,this.mode,this.hip,this)
+    for(const leg of this.legs)leg.pose(p,this.mode,this.hip,this,state)
   }
   reach(p:Player,chest:T.Mesh,tool:T.Group,aid:T.Group,loaded:boolean,reload:number,slot=p.slot,swap=0) {
     const right=transformPoint(tool,.017,-.084,.014)

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {items,guns,modType,trajectory,ground,mapId,type State,type Player,type Vec,type Weapon} from '@rift/game'
+import {items,guns,modType,trajectory,terrainHeight,type State,type Player,type Vec,type Weapon} from '@rift/game'
 import {radial,quad,tube} from './geometry.js'
 import {Models,podColors} from './pilot.js'
 import {flare,plume} from './plumes.js'
@@ -146,7 +146,7 @@ export class Effects {
       if(i>0 && range>20 && !l.container)continue
       this.loot(key,infer(l.item,l.container),l,l.container?0:i,0,false,l.weapon)
       if(drop){
-        const altitude=l.y-ground(mapId(s.config),l.x,l.z)
+        const altitude=l.y-terrainHeight(s,l.x,l.z)
         if(altitude>.4)this.loot(key+'-canopy','canopy',l,0)
         else for(let j=0;j<24;j++){
           const a=(s.time*.16+j/24)%1

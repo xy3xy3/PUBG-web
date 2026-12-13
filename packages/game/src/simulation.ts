@@ -15,6 +15,7 @@ import { clamp, effect } from './events.js'
 import { reviverFor } from './revive.js'
 import { MAX_AIR, submerged } from './swim.js'
 import {useBoostTime} from './boost.js'
+import {terrainHeight} from './terrain.js'
 
 export const SCORE_LIMIT=30
 export const timeLimit=(mode:Mode)=>mode==='br'?300:isArena(mode)?240:0
@@ -210,7 +211,7 @@ function island(s:State,dt:number) {
     for (const item of ['surge','scope','helmet3','armor3','med','core']) spawnLoot(s,point,item,item==='core'?40:1,id)
     effect(s,'drop','',point,{target:id})
   }
-  for (const l of s.loot) if (l.container?.startsWith('drop')) l.y=Math.max(ground('br',l.x,l.z),l.y-6*dt)
+  for (const l of s.loot) if (l.container?.startsWith('drop')) l.y=Math.max(terrainHeight(s,l.x,l.z),l.y-6*dt)
 }
 
 function checkEnd(s:State) {

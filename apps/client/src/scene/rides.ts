@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {mapId,roadHeight,chassis,seatPose,fleet as specs,type VehicleType,type State,type Car} from '@rift/game'
+import {mapId,terrainRoadHeight,chassis,seatPose,fleet as specs,type VehicleType,type State,type Car} from '@rift/game'
 import {variantFrame,variantDistant,variantGlass,variantLights} from './vehicleBodies.js'
 import {Batch,hoop,padded,quad,soft,tube,radial} from './geometry.js'
 import {Models} from './pilot.js'
@@ -345,7 +345,7 @@ class RoadVehicle {
     for(const wheel of this.wheels){
       const {x,z}=wheel.position
       const local=new T.Vector3(x,0,z).applyQuaternion(this.group.quaternion)
-      const h=roadHeight(mapId(s.config),c.x+local.x,c.z+local.z)
+      const h=terrainRoadHeight(s,c.x+local.x,c.z+local.z)
       const target=c.flip?.43:clamp(.43+(h-c.y-local.y),.334,.514)
       wheel.position.y=damp(wheel.position.y,target,21,dt)
       wheel.rotation.set(this.spin,z<0?-steer:0,0,'YXZ')

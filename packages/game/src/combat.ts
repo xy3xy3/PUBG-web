@@ -4,7 +4,8 @@ import { guns, modType, throwables } from './items.js'
 import { point, clamp, effect, distance, task } from './events.js'
 import { atCar, beam, eye, floor, height, hitBox, hitCar, trace, solids } from './collision.js'
 import { dropAll, consume } from './inventory.js'
-import { architecture, ground } from './world.js'
+import { architecture } from './world.js'
+import {carveTerrain,terrainHeight} from './terrain.js'
 import {damageFactor,gearReduction,handling,impulse,protection} from './balance.js'
 import { leanPose } from './lean.js'
 import {wallPose,wallPitch} from './clearance.js'
@@ -216,6 +217,7 @@ function impact(s:State,q:Projectile,to:Vec) {
       }
     }
   }
+  if(q.kind==='pickaxe'&&!victim&&!car&&contactInfo.surface===undefined)carveTerrain(s,at,'pickaxe')
   const surface=g.speed&&!victim&&!car?contactInfo.surface:undefined
   effect(s,'impact',q.owner,at,{item:q.kind,target:victim?.id,surface})
   return true
@@ -241,7 +243,7 @@ function bounce(s:State,q:Projectile,dt:number,preview=false) {
   const steps=Math.max(1,Math.ceil(Math.hypot(q.vx,q.vy,q.vz)*dt/.14))
   for(let k=0;k<steps;k++) {
     const to=next(q,dt/steps)
-    const y=ground(mapId(s.config),to.x,to.z)
+    const y=terrainHeight(s,to.x,to.z)
     const b=solids(s,to.x,to.z,.1).find(b=>to.y>b.y-.1 && to.y<b.y+b.h+.1)
     const c=s.cars.find(c=>to.y>c.y-.1 && to.y<c.y+1.95 && atCar(c,to.x,to.z,.1))
     if (to.y<y+.1 || b || c) {
@@ -338,6 +340,7 @@ function explode(s:State,q:Projectile) {
         p.ringing=Math.max(p.ringing??0,strength*(1.5+4*direct))
       }
     }
+    if(kind==='frag')carveTerrain(s,q,'frag')
     return
   }
   if(kind==='fire'){

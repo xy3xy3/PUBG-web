@@ -1,4 +1,5 @@
 @import './inventory.css';
+@import './combatNotice.css';
 #scroll{height:min(53dvh,580px);overflow:auto;scrollbar-color:#75808a #16191b;padding-right:10px;margin:12px 0}
 .bind{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr 40px;border-bottom:1px solid #ffffff14;padding:5px 0}
 .bind button,.bind select{font-size:15px;overflow-wrap:anywhere}
@@ -35,7 +36,6 @@ th{color:var(--faded)}
 }
 .itemArt{width:51px;height:46px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 2px #0008)}
 .kitArt{width:86px;filter:brightness(1.35) drop-shadow(0 2px 2px #0008)}
-#hitLabel{position:absolute;left:50%;top:57%;transform:translateX(-50%);color:#ffd88c;text-align:center;font-size:16px;z-index:2}
 .gameInput,.gameInput body,.gameInput :is(#arena,#hud,#touchPad,#touchPad>*,#hud button){
   overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
 }

@@ -1,5 +1,6 @@
 import {boostPerks} from '@rift/game'
 import {mapId,gearMax,ground,roadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,type MapId,type State,type Player,type Vec} from '@rift/game'
+import {PersonalNotices} from './combatNotice.js'
 import {icon,el,esc,modes} from './ui.js'
 import {t,promptLabel} from './i18n.js'
 import {controls} from './settings.js'
@@ -164,7 +165,7 @@ function updateFps(now:number){
   if(fps!==undefined)fpsLabel.textContent=(fps<1?'<1':Math.round(fps))+' FPS'
 }
 export function initHud(){
-  el('hud').innerHTML=`<div id="compass"></div><div id="status"></div><div id="feed"></div><canvas id="mini" width="300" height="300"></canvas><div id="zone"></div><div id="roster"></div><div id="vitals"></div><div id="ammo"></div><div id="prompt"></div><div id="marks"></div><div id="reticle"></div><div id="coverDot" hidden></div><div id="notice"></div><div id="hitLabel"></div><div id="damage"></div><div id="flash"></div>`
+  el('hud').innerHTML=`<div id="compass"></div><div id="status"></div><div id="feed"></div><canvas id="mini" width="300" height="300"></canvas><div id="zone"></div><div id="roster"></div><div id="vitals"></div><div id="ammo"></div><div id="prompt"></div><div id="marks"></div><div id="reticle"></div><div id="coverDot" hidden></div><div id="notice"></div><div id="personalNotice" role="status" aria-live="polite"></div><div id="combatHints"><div id="hitLabel"></div><div id="reloadNotice"></div></div><div id="damage"></div><div id="flash"></div>`
   el('hud').insertAdjacentHTML('beforeend','<div id="throwWheel" hidden></div><div id="throwTimer" hidden></div>')
   el('flash').insertAdjacentHTML('beforebegin','<div id="exposure"></div><canvas id="afterimage" width="480" height="270"></canvas>')
   el('hud').insertAdjacentHTML('beforeend','<div id="metrics"><span id="fps" hidden></span><span id="ping"></span></div>')
@@ -212,6 +213,26 @@ function throwHud(p:Player){
       <div class="bar"><i style="width:${task.time/task.duration*100}%"></i></div>`)
   }
 }
+const notices=new PersonalNotices()
+function ownNotices(s:State,p:Player,me:Player){
+  const rows=notices.read(s,me)
+  const panel=el('personalNotice')
+  const key=p.id===me.id&&rows.length?[s.matchId,me.id,t('You eliminated'),...rows.map(row=>row.id)].join(':'):''
+  if(panel.dataset.key===key)return
+  panel.dataset.key=key
+  if(!key){panel.replaceChildren();return}
+  panel.replaceChildren(...rows.map(row=>{
+    const line=document.createElement('div')
+    line.className=row.kind
+    const action=document.createElement('strong')
+    action.textContent=t(row.kind==='down'?'You knocked down':'You eliminated')
+    const name=document.createElement('bdi')
+    name.textContent=row.name
+    line.append(action,name)
+    return line
+  }))
+}
+
 function html(id:string,v:string){
   const e=el(id)
   if(e.dataset.value===v)return
@@ -245,6 +266,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const name=(id?:string)=>esc(s.players.find(v=>v.id===id)?.name||'Rift')
   const recent=s.events.filter(e=>e.time>s.time-5)
   html('feed',recent.filter(e=>e.kind==='kill'||e.kind==='down'||e.kind==='drop').slice(-5).map(e=>e.kind==='drop'?`<div>${t('Supply drop')}</div>`:`<div>${name(e.owner)} ${icon(e.kind==='kill'?'Skull':'Minus',14)} ${name(e.target)}</div>`).join(''))
+  ownNotices(s,p,me)
   if(controls.prefs.showMap)mapDraw(el('mini'),s,p,false)
   if(el('fullmap')){
     mapDraw(el('fullmap'),s,p,true)
@@ -324,7 +346,9 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const phase=rescuer?'Being revived by {0}':task?.kind==='revive'?'Reviving {0}':task?.kind==='reload'?(task.rounds?'Loading rounds':task.empty?'Empty reload':'Partial reload'):
     task?.kind==='switch'&&task.stow!==undefined?(task.duration-task.time<task.stow?'Stow':'Drawing weapon'):task?.kind
   const label=task?.kind==='revive'?t(phase!,name(rescuer?.id??task.target)):t(phase??'')
-  html('prompt',task?.kind==='cook'||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`<kbd>${key}</kbd> ${esc(promptLabel(interact))}`:'')
+  const prompt=task?.kind==='cook'||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`<kbd>${key}</kbd> ${esc(promptLabel(interact))}`:''
+  html('prompt',task?.kind==='reload'?'':prompt)
+  html('reloadNotice',task?.kind==='reload'?prompt:'')
   const warning=mode==='br'&&Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>s.zone.radius
   html('notice',s.phase==='countdown'?String(Math.ceil(-s.time)):!me.alive&&mode!=='br'?t('Respawn')+' '+Math.max(0,Math.ceil(me.respawn)):p.down?t('Downed'):warning?t('Outside zone'):p.protection>0?t('Protected')+' '+Math.ceil(p.protection):'')
   const hit=recent.some(e=>e.kind==='hit'&&e.owner===p.id&&s.time-e.time<.22)
@@ -334,7 +358,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     const group=hits.filter(e=>e.time===last?.time&&e.target===last.target)
     const value=group.reduce((sum,e)=>sum+(e.value??0),0)
     html('hitLabel',last?`${[...new Set(group.map(e=>t(e.zone!)))].join(' / ')} &middot; ${Math.round(last.travel??0)} m &middot; ${value.toFixed(1)}`:'')
-  }
+  }else html('hitLabel','')
   const hurt=recent.some(e=>(e.kind==='hit'&&e.target===p.id||e.kind==='crash'&&car&&Math.hypot(car.x-e.x,car.z-e.z)<4)&&s.time-e.time<.38)
   el('damage').style.opacity=hurt?'1':warning?'.5':'0'
   exposure(s,p)

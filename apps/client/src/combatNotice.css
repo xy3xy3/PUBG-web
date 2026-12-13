@@ -1,0 +1,46 @@
+/* Keep transient detail at the edge, leaving the sight line clear. */
+#combatHints{
+  right:3%;bottom:calc(4% + 124px);z-index:2;
+  display:grid;justify-items:end;gap:4px;max-width:30%;
+  text-align:right;font-size:16px;font-variant-numeric:tabular-nums
+}
+#combatHints>div:not(:empty){padding:4px 9px;background:#0a1116ad}
+#combatHints>div:empty{display:none}
+#hitLabel{color:#ffd88c}
+#reloadNotice .bar{height:3px;margin:3px 0 0}
+#personalNotice{
+  bottom:max(12%,calc(4% + 56px));left:50%;transform:translateX(-50%);z-index:2;
+  width:min(46%,540px);font-size:clamp(15px,1.5vw,21px);line-height:1.35
+}
+#personalNotice>div{
+  display:flex;align-items:center;justify-content:center;gap:.42em;padding:1px 8px;
+  background:linear-gradient(90deg,transparent,#09101796 30% 70%,transparent)
+}
+#personalNotice strong{flex:none;color:#ffd173}
+#personalNotice .kill strong{color:#ff8d72}
+#personalNotice bdi{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-transform:none}
+/* Leave a separate lane above the vitals and the optional focus gauge. */
+#hud:has(.focusGauge) #personalNotice{bottom:max(12%,calc(4% + 92px))}
+#hud:has(#stick) #personalNotice{bottom:calc(13% + max(28px,env(safe-area-inset-bottom)) + 40px);font-size:14px}
+#hud:has(#stick) #combatHints{font-size:13px;top:24%;bottom:auto;right:auto;left:3%;justify-items:start;text-align:left}
+@media(max-width:650px){
+  #personalNotice{width:min(44%,calc(100% - 212px));font-size:13px}
+  #hud:has(#stick) #personalNotice{font-size:12px}
+  #combatHints{font-size:13px}
+  #combatHints>div:not(:empty){padding:3px 5px}
+}
+@media(orientation:portrait){
+  #hud:has(#stick) #combatHints{top:34%;max-width:44%}
+  #hud:has(#stick) #personalNotice{bottom:calc(2% + 51px)}
+}
+@media(orientation:portrait) and (min-width:541px){
+  #hud:has(#stick):has(.focusGauge:is(.held,.spent)) #personalNotice{bottom:calc(4% + 91px)}
+}
+@media(max-width:540px) and (orientation:portrait){
+  #hud:has(.focusGauge) #personalNotice{bottom:calc(2% + 51px)}
+  #personalNotice>div{padding-inline:2px}
+}
+@media(max-height:550px){
+  #personalNotice>div:not(:last-child){display:none}
+  #hud:has(#stick) #combatHints{top:20%;left:20%;max-width:29%}
+}

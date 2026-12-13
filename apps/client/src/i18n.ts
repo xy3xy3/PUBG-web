@@ -2,6 +2,7 @@
 const chinese:Record<string,string>={
   'Empty reload':'空仓换弹','1 left':'余 1 发换弹',Stow:'收起','Draw 1':'一号位掏出','Draw 2':'二号位掏出','Draw 3':'三号位掏出',
   'Partial reload':'战术换弹','Loading rounds':'逐发装填','Drawing weapon':'掏出',
+  'You knocked down':'你击倒了','You eliminated':'你击杀了',
   'No compatible weapon':'当前装备没有可用的配件槽','Already equipped':'已装有相同配件',
   'Not enough pack space':'背包空间不足',
   Jeep:'吉普','Sports coupe':'双人跑车',Sedan:'轿车',Buggy:'蹦蹦',

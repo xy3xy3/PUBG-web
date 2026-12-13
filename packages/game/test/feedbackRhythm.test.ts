@@ -100,3 +100,28 @@ test('prediction and authority stay in lockstep through sustained or tapped inpu
     assert.deepEqual([p.chain,p.recoil,p.drift],[0,0,0])
   }
 })
+
+test('Storm stays even while Atlas has a more pronounced opening and camera pulse',()=>{
+  const profile=(id:string)=>{
+    const w=weapon(id)
+    const sample=(chain:number)=>response(w,{...pose,chain}).kick
+    return {opening:sample(0)/sample(2),growth:sample(20)/sample(4),view:viewPulse(id,.025)}
+  }
+  const steady=profile('storm'),heavy=profile('atlas')
+  assert.ok(steady.opening<heavy.opening)
+  assert.ok(steady.growth<heavy.growth)
+  assert.ok(steady.view<heavy.view)
+  for(const id of ['storm','atlas']){
+    const s=range(),p=s.players[0]
+    p.slots[1]=weapon(id)
+    const local=structuredClone(p)
+    for(let frame=0;frame<90;frame++){
+      const input={...neutral(),aim:pose.aim,fire:frame<72}
+      predict(s,local,input,1/30)
+      step(s,{pilot:input},1/30)
+      assert.deepEqual([local.chain,local.recoil,local.drift],[p.chain,p.recoil,p.drift])
+      if(frame===71)assert.ok(p.chain>=20)
+    }
+    assert.equal(p.chain,0)
+  }
+})

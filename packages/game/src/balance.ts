@@ -78,7 +78,7 @@ const aimProfile={
   shoulder:{kick:1.22,spread:.48},
   ads:{kick:.88,spread:.047}
 }
-// Authored Riftfall feedback, not measured patterns. The three tracks are
+// Authored Riftfall feedback, not measured patterns. These tracks are
 // independent of network tick rate, kit labels and magazine capacity.
 // lift: opening pair, settling plateau, late chain. The lateral oscillator
 // has its own rhythm; the render-only pulse is never added to game aim.
@@ -88,6 +88,11 @@ type Rhythm={
   pulse:number;duration:number
 }
 const rhythms:Partial<Record<string,Rhythm>>={
+  // Storm settles into an even beat; Atlas emphasizes the first two pulses.
+  storm:{lift:[1.54,1.15,.91,.94],phase:.35,beat:.86,swing:.23,
+    hold:.17,reset:.32,returnY:6.7,returnX:7.8,pulse:.009,duration:.096},
+  atlas:{lift:[2.04,1.51,.99,1.1],phase:-1.18,beat:.67,swing:.34,
+    hold:.21,reset:.36,returnY:6,returnX:6.5,pulse:.014,duration:.114},
   pulse:{lift:[1.82,1.28,.94,1.06],phase:.41,beat:.73,swing:.27,
     hold:.18,reset:.31,returnY:6.8,returnX:8,pulse:.010,duration:.095},
   forge:{lift:[2.09,1.48,1,1.19],phase:-.87,beat:.56,swing:.39,

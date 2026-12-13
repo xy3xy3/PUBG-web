@@ -50,12 +50,9 @@ function setView(name:string){
   view=name
   document.documentElement.classList.toggle('gameInput',inGame())
 }
-let checkPointerWarp=false
 function lock(){
-  if(!document.pointerLockElement&&arena.requestPointerLock&&!touchMode()){
-    checkPointerWarp=true
-    arena.requestPointerLock()?.catch(()=>{checkPointerWarp=false})
-  }
+  if(!document.pointerLockElement&&arena.requestPointerLock&&!touchMode())
+    arena.requestPointerLock()?.catch(()=>{})
 }
 function panel(name:string){
   setView(name)
@@ -470,12 +467,16 @@ window.addEventListener('wheel',e=>{
   route(e,code,true)
   route(e,code,false)
 },{passive:false})
+let cursorX=0,cursorY=0
 window.addEventListener('mousemove',e=>{
-  // Chromium may report the pointer's warp to the origin as a look delta
-  // when reacquiring lock. Do not discard the first real motion instead.
-  if(checkPointerWarp&&document.pointerLockElement===arena&&(e.movementX||e.movementY)){
-    checkPointerWarp=false
-    if(Math.abs(e.clientX+e.movementX)<1&&Math.abs(e.clientY+e.movementY)<1)return
+  if(!document.pointerLockElement){
+    cursorX=e.clientX
+    cursorY=e.clientY
+  }else if(document.pointerLockElement===arena&&Math.abs(e.movementX)+Math.abs(e.movementY)>24){
+    // Chromium can send the warp to (0,0) both on relock and on a pending
+    // mouseup. Match that exact delta rather than dropping a real first look.
+    if(e.movementX===-cursorX&&e.movementY===-cursorY||
+       e.movementX===-e.clientX&&e.movementY===-e.clientY)return
   }
   if(state&&playing()&&(document.pointerLockElement===arena||e.buttons||controls.wheel))
     controls.look(e.movementX,e.movementY,me().zoom)

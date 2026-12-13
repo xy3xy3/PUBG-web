@@ -1,3 +1,4 @@
+import {boostPerks} from '@rift/game'
 import {mapId,gearMax,ground,roadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {icon,el,esc,modes} from './ui.js'
 import {t,promptLabel} from './i18n.js'
@@ -265,8 +266,12 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   el('hud').classList.toggle('inCar',!!car)
   el('hud').classList.toggle('atWheel',!!car&&!p.seat)
   const motion=car?p.seat?'Passenger':'Driver':p.motion==='ground'?p.stance:p.motion
-  html('vitals',`<div class="row">${gear}<i class="spacer"></i>${t(p.down?'Downed':motion)} <b>${Math.ceil(p.hp)}</b></div>
-    <div class="bar energy"><i style="width:${p.boost}%"></i></div><div class="bar"><i style="width:${p.hp}%;background:${p.hp<35?'#ff522c':'white'}"></i></div>`)
+  const perks=boostPerks(p.boost)
+  const pace=Number(((perks.speed-1)*100).toFixed(1))
+  const activePace=!p.down&&p.motion==='ground'&&pace>0&&!['heal','boost','revive','land'].includes(p.task?.kind??'')
+  const energy=Math.ceil(p.boost)
+  html('vitals',`<div class="row">${gear}<i class="spacer"></i>${activePace?`<span class="boost-pace" title="${t('Boost')} +${pace}%">${icon('Zap',15)} +${pace}%</span>`:''}${t(p.down?'Downed':motion)} <b>${Math.ceil(p.hp)}</b></div>
+    <div class="bar energy boost-gauge" role="meter" aria-label="${t('Boost')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${energy}"><i style="width:${p.boost}%"></i></div><div class="bar"><i style="width:${p.hp}%;background:${p.hp<35?'#ff522c':'white'}"></i></div>`)
   const grenade=t(items[p.throwable].name)+' &times; '+(p.bag[p.throwable]||0)
   if(car){
     const spec=vehicleSpec(car)

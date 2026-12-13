@@ -69,6 +69,10 @@ th{color:var(--faded)}
 .bar i{display:block;background:#6ee8f6;height:100%}
 .bar.energy{height:5px;margin:4px 0}
 .bar.energy i{background:var(--accent)}
+.boost-gauge{position:relative}
+.boost-gauge::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 0 calc(20% - 1px),#161a17 20% calc(20% + 1px),transparent calc(20% + 1px) calc(60% - 1px),#161a17 60% calc(60% + 1px),transparent calc(60% + 1px) calc(90% - 1px),#161a17 90% calc(90% + 1px),transparent calc(90% + 1px) 100%)}
+#vitals .boost-pace{display:inline-flex;align-items:center;gap:3px;color:#ffd876;white-space:nowrap}
+@media(max-width:520px){#vitals .boost-pace{font-size:12px}#vitals .boost-pace svg{display:none}}
 #notice,#compass,#prompt{left:50%;transform:translateX(-50%);text-align:center}
 #compass{top:3%}
 #compass div{display:flex}

@@ -14,7 +14,7 @@ function setup(){
 }
 
 test('specific medicine commands spend one item at completion, even alongside quick keys and duplicate commands',()=>{
-  for(const [id,expected] of Object.entries({med:100,aid:75,bandage:55,drink:35,pain:60,stim:100})){
+  for(const [id,expected] of Object.entries({med:100,aid:75,bandage:55,drink:40,pain:60,stim:100})){
     const {s,p,tick}=setup(),it=items[id]
     p.bag[id]=2
     assert.equal(canUseMedicine(p,id),true,id)

@@ -7,6 +7,7 @@ import { damage, release } from './combat.js'
 import { canCutChute,endFlight,steerFlight } from './flight.js'
 import { guns } from './items.js'
 import { MAX_AIR, hasSidearm, submerged } from './swim.js'
+import {boostPerks,remainingBoost} from './boost.js'
 
 function traverse(s:State,p:Player) {
   const dirX=Math.sin(p.yaw),dirZ=-Math.cos(p.yaw)
@@ -332,6 +333,7 @@ export function previewMotion(s:State,p:Player,input:Input,dt:number,car?:Car){
   const i={...input,actions:[],seatRequest:undefined,aim:p.aim}
   q.yaw=i.yaw
   q.pitch=i.pitch
+  if(!q.down&&q.boost>0)q.boost=remainingBoost(q.boost,dt)
   if(p.motion==='drive'&&car&&!p.seat){
     const c={...car}
     integrate(s,c,q,i,dt,true)
@@ -416,7 +418,8 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   const speed=swim?swimSpeed:p.down?.9:consuming?(p.stance==='prone'?.6:crouching?1:1.35):p.stance==='prone'?1.05:
     p.sprint?(loaded?5.98:6.24):busy?1.35:i.walk?(crouching?1.25:1.6):
     crouching?1.95:p.aim==='ads'?1.85:p.aim==='shoulder'?2.45:loaded?3:3.15
-  const scale=speed/Math.max(1,moving)*(p.boost>60?1.09:1)
+  const speedBonus=p.motion==='ground'&&!p.down&&!busy&&!consuming?boostPerks(p.boost).speed:1
+  const scale=speed/Math.max(1,moving)*speedBonus
   if(glide) steerFlight(s,p,i,dt,!aboard && (interact || jumping))
   else {
     // Normalize before the directional penalties so diagonals stay inside the speed limits.

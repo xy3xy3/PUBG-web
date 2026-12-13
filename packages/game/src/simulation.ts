@@ -14,6 +14,7 @@ import { settleVehicles,advanceLaunch } from './movement.js'
 import { clamp, effect } from './events.js'
 import { reviverFor } from './revive.js'
 import { MAX_AIR, submerged } from './swim.js'
+import {useBoostTime} from './boost.js'
 
 export const SCORE_LIMIT=30
 export const timeLimit=(mode:Mode)=>mode==='br'?300:isArena(mode)?240:0
@@ -235,8 +236,9 @@ function vitals(s:State,p:Player,dt:number) {
     // Stabilization freezes passive bleed only; environmental damage still applies.
     if (!reviverFor(s,p)) damage(s,p,dt*2.7,'','bleed')
   } else if (p.boost>0) {
-    p.boost=Math.max(0,p.boost-dt*.65)
-    p.hp=Math.min(100,p.hp+dt*(p.boost>60?1.15:.58))
+    const bonus=useBoostTime(p.boost,dt)
+    p.boost=bonus.remaining
+    p.hp=Math.min(100,p.hp+bonus.recovered)
   }
   if (s.config.mode==='br' && Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>=s.zone.radius)
     damage(s,p,dt*(3+Math.floor(s.time/60)*3),'','zone')

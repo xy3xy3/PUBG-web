@@ -10,6 +10,7 @@ import { fire, prepareThrow, release } from './combat.js'
 import { move, drive, ride, exitPoint } from './movement.js'
 import { reachable, overlapsCar, obstructed, touchesCar } from './collision.js'
 import {recover} from './balance.js'
+import {remainingBoost} from './boost.js'
 import {canCutChute} from './flight.js'
 import {hasPendingPickup,queuePickup,updatePickups} from './pickup.js'
 
@@ -331,5 +332,8 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
 }
 
 export function predict(s:State,p:Player,i:Input,dt:number) {
-  if (s.phase==='playing' && p.alive) return control(s,p,i,dt,true)
+  if(s.phase!=='playing'||!p.alive)return
+  // Match the authoritative vitals step before selecting a movement tier.
+  if(!p.down&&p.boost>0)p.boost=remainingBoost(p.boost,dt)
+  return control(s,p,i,dt,true)
 }

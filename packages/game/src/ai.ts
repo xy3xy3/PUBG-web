@@ -45,6 +45,7 @@ class Memory {
   nextThrow = 0
   interactAt = 0
   investigate?: Goal
+  lootGoal?: string
   wanderUntil = 0
   offset = Math.random() * 8
   driftX = 0
@@ -336,17 +337,24 @@ function patrol(s: State,p: Player,m: Memory): Goal {
     }
   }
   if (m.investigate && s.time<m.wanderUntil &&
-      (horizontal(p,m.investigate)>1.25 || Math.abs(p.y-(m.investigate.y??p.y))>1.7)) return m.investigate
+      (horizontal(p,m.investigate)>1.25 || Math.abs(p.y-(m.investigate.y??p.y))>1.7) &&
+      (!m.lootGoal||s.loot.some(l=>l.id===m.lootGoal))) return m.investigate
+  m.lootGoal=undefined
   let goal:Goal|undefined
   if (br) {
     let best = Infinity
+    // At the landing site look farther for the first real firearm and route
+    // around local doors; only the standard pickup reach can transfer an item.
+    const radius=unarmed?45:17
     for (const l of s.loot) {
-      if (Math.abs(l.x-p.x)>17 || Math.abs(l.z-p.z)>17 || !useful(p,l)) continue
+      if (Math.abs(l.x-p.x)>radius || Math.abs(l.z-p.z)>radius || !useful(p,l)) continue
       const d = distance(l,p)
-      const priority=unarmed&&items[l.item].kind==='weapon'?d-18:d
-      if (d<1.25 || priority>=best || d>17 || !reachable(s,p,l)) continue
+      const first=unarmed&&items[l.item].kind==='weapon'&&Math.abs(l.y-p.y)<12
+      const priority=first?d-45:d
+      if (d<.65 || priority>=best || d>radius || (!first && (d>17||!reachable(s,p,l)))) continue
       best=priority
       goal=point(l)
+      m.lootGoal=l.id
     }
     if (!goal && unarmed) {
       const sites=world(mapId(s.config)).loot

@@ -65,7 +65,7 @@ export function inventory(s:State,p:Player){
       ${groups.length?`<small class="lootTip">${t('Right-click: take · Shift: half · Ctrl: choose')}</small>`:''}
       ${groups.map(g=>`<details class="lootSource" data-source="${esc(g.id)}" ${collapsed.has(g.id)?'':'open'}>
         <summary><span>${t(g.label)}${g.owner?' · '+esc(g.owner):''}</span><b>${g.rows.length}</b></summary>
-        ${g.rows.map(l=>entry(l.item,l.count,{op:'take',id:l.id},l.hp,fitsInPack(p,l))).join('')}
+        ${g.rows.map(l=>entry(l.item,l.count,{op:'take',id:l.id,pickup:'menu'},l.hp,fitsInPack(p,l))).join('')}
       </details>`).join('')||empty}
     </section>
     <section id="backpack" data-target="pack">
@@ -204,17 +204,19 @@ export function inventory(s:State,p:Player){
     const target=(e.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target
     const idx=e.dataTransfer?.getData(dragType)
     if(!idx)return
-    const c=all[Number(idx)]
-    if(!c||!target)return
+    const original=all[Number(idx)]
+    if(!original||!target)return
+    // Copy before quickSplit so Shift and the later quantity confirmation
+    // keep this drop's method without mutating the row's next menu action.
+    const groundKey=original.op==='take'?local.find(l=>l.id===original.id)?.item:undefined
+    const toPack=target==='pack'&&groundKey&&items[groundKey].kind==='mod'
+    const c:Command=original.op==='take'?{...original,pickup:'drag',...(toPack?{pack:true}:{})}:original
     const row=panel.querySelector<HTMLElement>('[data-entry="'+Number(idx)+'"]')
     if(row&&((target==='ground'&&c.op==='use')||(target==='pack'&&c.op==='take'))&&quickSplit(e,c,row))return
     if(target==='ground'){
       if(c.op!=='take')send({...c,op:'drop'})
     }else if(target==='pack'){
-      if(c.op==='take'){
-        const item=local.find(l=>l.id===c.id)?.item
-        send(item&&items[item].kind==='mod'?{...c,pack:true}:c)
-      }else if(c.op==='detach')send(c)
+      if(c.op==='take'||c.op==='detach')send(c)
     }else if(c.slot&&c.op==='use')send({op:'swap',id:String(c.slot),slot:+target})
     else {
       const key=c.op==='take'?local.find(l=>l.id===c.id)?.item:c.id
@@ -227,8 +229,9 @@ export function inventory(s:State,p:Player){
       }else if(kind==='weapon'&&(guns[key].slot===+target||guns[key].slot===1&&target==='2')){
         send({...c,slot:+target})
       }else if(kind==='throwable'&&target==='5'){
-        if(c.op==='take')send(c)
-        send({op:'equip',id:key})
+        // Ground transfers are asynchronous: select only after a successful take.
+        if(c.op==='take')send({...c,slot:5})
+        else send({op:'equip',id:key})
       }else toast('Incompatible slot')
     }
   }

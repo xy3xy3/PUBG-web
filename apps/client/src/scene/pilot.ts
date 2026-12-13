@@ -8,6 +8,7 @@ import {Parafoil,fabric} from './parafoil.js'
 import {type Player,type Weapon,type MapId,throwables,modType,tuning,leanPose,wallPitch} from '@rift/game'
 import {Batch,hoop,padded,soft,tube,wear} from './geometry.js'
 import {kitModel,kitCell} from './kitModels.js'
+import type {State} from '@rift/game'
 
 const lining=0x181e22, cloth=0x393f43, edge=0x555b5b, steel=0x818889
 const {sin,cos,min,PI}=Math, {damp,lerp}=T.MathUtils
@@ -185,7 +186,7 @@ export class Pilot {
     this.body=new BodyMotion(lib,this.root,mode)
     this.root.add(this.chest,this.tool.group,this.aid.root)
   }
-  update(p:Player,dt:number,time:number,distance=0) {
+  update(p:Player,dt:number,time:number,distance=0,state?:State) {
     const near=distance<(this.near?16:13)
     if(near!==this.near) {
       this.near=near
@@ -208,7 +209,7 @@ export class Pilot {
     this.parachutePack.visible=fly||dive
     this.outfit.update(p,this.helmet,this.chest,this.backpack)
     const body=this.body
-    body.update(p,dt,time,this.chest,this.helmet,loaded)
+    body.update(p,dt,time,this.chest,this.helmet,loaded,state)
     const spring=body.walk*sin(4*PI*body.phase-.52)
     this.backpack.position.y=.01*spring
     this.backpack.rotation.x=.023*spring-.025*body.landing

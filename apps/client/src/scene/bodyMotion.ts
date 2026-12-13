@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {diveAngle,ground,guns,leanPose,type MapId,type Player} from '@rift/game'
 import * as suit from './flightSuit.js'
+import {fitHead} from './headClearance.js'
+import type {State} from '@rift/game'
 import type { Models } from './pilot.js'
 
 type Limbs=Pick<Models,'get'>
@@ -208,7 +210,7 @@ export class BodyMotion {
     this.arms=[new Arm(lib,-1),new Arm(lib,1)]
     for(const limb of [...this.legs,...this.arms])root.add(limb.upper,limb.lower,limb.tip)
   }
-  update(p:Player,elapsed:number,time:number,chest:T.Mesh,head:T.Mesh,loaded:boolean) {
+  update(p:Player,elapsed:number,time:number,chest:T.Mesh,head:T.Mesh,loaded:boolean,state?:State) {
     const {motion,task}=p
     const speed=hypot(p.vx,p.vz)
     const skip=abs(time-this.previousTime)>.42
@@ -290,6 +292,7 @@ export class BodyMotion {
       }
       head.position.copy(local.sub(chest.position).applyQuaternion(chest.quaternion.clone().invert()))
     }
+    if(state&&motion==='ground'&&!prone&&this.prone<.15)fitHead(state,p,chest,head,lean.head)
     head.rotation.set(.066+p.pitch*.81+.16*this.crouch+.69*travelTilt+.94*proneBody-.21*this.healing+.51*this.dive,-twist,-roll*.48)
     if(!this.neck.parent)chest.add(this.neck)
     const axis=this.neckAxis.set(0,-.052,.014).applyQuaternion(head.quaternion).add(head.position).sub(this.neck.position)

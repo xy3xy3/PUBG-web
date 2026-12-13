@@ -85,7 +85,7 @@ class MatchScene {
       const range=camera.position.distanceTo(player)
       pilot.root.visible=(player.alive||!!player.launched) && (!first||player.id!==p.id) && !['plane','drive'].includes(player.motion)
         && range<v.distance
-      if(pilot.root.visible) pilot.update(player,dt,s.time,range*perspective)
+      if(pilot.root.visible) pilot.update(player,dt,s.time,range*perspective,s)
     }
   }
   dispose() {

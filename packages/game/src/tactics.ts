@@ -1,8 +1,9 @@
-import {Ray, Sphere, Vector3} from 'three'
+import {Ray, Vector3} from 'three'
 import {eye, height, hitBox, hitCar, trace} from './collision.js'
 import {distance, point} from './events.js'
 import {terrainHeight} from './terrain.js'
 import {submerged} from './swim.js'
+import {smokeHorizon} from './smoke.js'
 import {MAX_WAYPOINTS,mapId,type State,type Player,type Input,type TacticalPing,type Vec} from './types.js'
 import {world} from './world.js'
 
@@ -22,13 +23,7 @@ function allow(p:Player,time:number,ping:boolean){
 function visibleRange(s:State,p:Player,ray:Ray,end:Vec){
   let stop=trace(s,ray.origin,end)
   for(const car of s.cars)if(car.id!==p.car)stop=Math.min(stop,hitCar(ray,car))
-  for(const cloud of s.areas)if(cloud.kind==='smoke'&&cloud.radius>0&&cloud.time>0){
-    const fog=new Sphere(new Vector3().copy(cloud),cloud.radius)
-    if(fog.containsPoint(ray.origin))return 0
-    const hit=ray.intersectSphere(fog,new Vector3())
-    if(hit)stop=Math.min(stop,ray.origin.distanceTo(hit))
-  }
-  return stop
+  return Math.min(stop,smokeHorizon(s,ray.origin,end))
 }
 
 // The client submits only "ping". No target, position, label or actor ID is

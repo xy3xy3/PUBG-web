@@ -4,8 +4,9 @@ import {createGame,fits,guns,neutral,step,weapon,type Input} from '@rift/game'
 const trials=12
 const shots=20
 const tick=1/30
-const sampleIds=['pulse','forge','prism']
+const sampleIds=['pulse','forge','prism','storm','atlas']
 const options=[[],['grip'],['half'],['light'],['tilted'],['compensator'],['brake'],['suppressor']]
+const lmgOptions=[[],['stock'],['heavy'],['extended'],['combo'],['stock','combo']]
 const toDegree=180/Math.PI
 type Sample={x:number;y:number}
 function seeded(seed:number) {
@@ -56,7 +57,7 @@ function run(id:string,mods:string[],seed:number) {
 
 const rows=sampleIds.flatMap(id=>{
   const bare=weapon(id)
-  return options.filter(mods=>mods.every(mod=>fits(bare,mod))).map(mods=>{
+  return (guns[id].category==='LMG'?lmgOptions:options).filter(mods=>mods.every(mod=>fits(bare,mod))).map(mods=>{
     const entries=Array.from({length:trials},(_,i)=>run(id,mods,62029+i*97))
     const average=(col:number,digits=2)=>+(entries.reduce((sum,row)=>sum+row[col],0)/trials).toFixed(digits)
     return {

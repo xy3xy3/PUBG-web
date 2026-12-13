@@ -17,6 +17,9 @@ export function spawnLoot(s:State,pos:Vec,item:string,count=1,container?:string,
 
 // Do not auto-equip the very item this player just put on the ground.
 // It remains available for manual pickup and to everyone else.
+export function landTool(s:State,owner:string,at:Vec,id:string){
+  discardedBy.set(spawnLoot(s,at,id,1,undefined,weapon(id)),owner)
+}
 function discard(s:State,p:Player,id:string,count=1){
   discardedBy.set(spawnLoot(s,p,id,count),p.id)
 }

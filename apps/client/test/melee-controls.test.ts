@@ -22,7 +22,7 @@ test('secondary click chooses a single kick only with hands, not the sight or th
     assert.deepEqual(c.sample().actions,[])
     assert.deepEqual(tap('touch:ads').actions,['kick'])
     p.slot=4
-    assert.deepEqual(tap('Mouse2').actions,[])
+    assert.deepEqual(tap('Mouse2').actions,['readyThrow'])
     p.slot=5
     assert.deepEqual(tap('Mouse2').actions,['toss'])
     p.slot=1
@@ -46,4 +46,31 @@ test('a held swing never becomes fire after drawing another item',()=>{
   c.sample()
   c.route('Mouse0',true)
   assert.ok(c.sample().fire)
+})
+
+test('readying a tool follows the secondary binding; overlay, blur and touch cancel never confirm a held throw',()=>{
+  for(const style of aimStyles){
+    const {c,p,tap}=setup()
+    c.prefs.aimStyle=style
+    p.slot=4
+    c.prefs.bind.ads.keys=['KeyQ','']
+    assert.deepEqual(tap('Mouse2').actions,[])
+    assert.deepEqual(tap('KeyQ').actions,['readyThrow'])
+    p.task={kind:'meleeThrow',target:'blade',held:true,time:1,duration:1}
+    assert.deepEqual(tap('touch:ads').actions,['readyThrow'])
+    for(const pause of [false,true,'inventory'] as const){
+      c.route('Mouse0',true)
+      assert.equal(c.sample().fire,true)
+      c.clear()
+      assert.deepEqual(c.sample(pause).actions,['cancel'])
+      c.sample()
+    }
+    c.route('touch:fire',true)
+    assert.ok(c.sample().fire)
+    c.cancelTouch('fire')
+    assert.deepEqual(c.sample().actions,['cancel'])
+    p.task=null
+    p.slots[4]=null
+    assert.deepEqual(tap('KeyQ').actions,[])
+  }
 })

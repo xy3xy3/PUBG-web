@@ -79,7 +79,13 @@ class Peer {
       return { ...this.previous, moveX:0, moveZ:0, sprint:false, dive:false }
     }
     const p = state.players.find(p => p.id === this.id)
-    return { ...neutral(), yaw: p?.yaw ?? 0, pitch: p?.pitch ?? 0 }
+    // A missing packet is not a deliberate release of a readied tool.
+    const idle=neutral()
+    if(p?.task?.kind==='meleeThrow'){
+      if(this.member.connected&&this.misses<=NETWORK_HZ)idle.fire=!!p.task.held
+      else idle.actions.push('cancel')
+    }
+    return { ...idle, yaw: p?.yaw ?? 0, pitch: p?.pitch ?? 0 }
   }
 }
 

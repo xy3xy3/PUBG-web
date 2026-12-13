@@ -3,8 +3,8 @@ import {isArena,mapId,type State,type Player,type Vec,type Projectile,type Input
 import { guns, modType, throwables, MELEE_IDS } from './items.js'
 import { point, clamp, effect, distance, task } from './events.js'
 import { atCar, beam, eye, floor, height, hitBox, hitCar, trace, solids } from './collision.js'
-import { dropAll, consume } from './inventory.js'
-import { architecture } from './world.js'
+import { dropAll, consume, landTool, setSlot } from './inventory.js'
+import { architecture, world } from './world.js'
 import {carveTerrain,terrainHeight} from './terrain.js'
 import {damageFactor,gearReduction,handling,impulse,protection} from './balance.js'
 import { leanPose } from './lean.js'
@@ -201,11 +201,11 @@ function swing(s:State,p:Player,i:Input,predicted:boolean){
   impact(s,{...start,kind:id,owner:p.id,vx:0,vy:0,vz:0,time:0,lag:clamp(i.lag??0,0,.25)},end)
 }
 
-function impact(s:State,q:Projectile,to:Vec) {
+function scanContact(s:State,q:Projectile,to:Vec) {
   const g=q.kind==='punch'||q.kind==='kick'?hands[q.kind]:guns[q.kind]
   const range=distance(q,to)
   const contactInfo:{surface?:string}={}
-  let nearest=trace(s,q,to,0,contactInfo)
+  let nearest=trace(s,q,to,q.thrown?.075:0,contactInfo)
   let victim:Player|undefined,zone:HitZone='chest'
   const ray=beam(q,to)
   let car
@@ -229,6 +229,11 @@ function impact(s:State,q:Projectile,to:Vec) {
       victim=p
     }
   }
+  return {g,range,nearest,ray,victim,zone,car,contactInfo}
+}
+
+function impact(s:State,q:Projectile,to:Vec) {
+  const {g,range,nearest,ray,victim,zone,car,contactInfo}=scanContact(s,q,to)
   if (nearest>=range) {
     q.travel=(q.travel??0)+range
     return false
@@ -255,12 +260,38 @@ function impact(s:State,q:Projectile,to:Vec) {
 }
 
 const fuse=(id:string)=>id==='flash'?2.5:id==='smoke'?3:id==='rift'?4:5
-function toss(p:Player,drop=false):Projectile {
+const toolId=(p:Player)=>p.slot===4?MELEE_IDS.find(id=>id===p.slots[4]?.id):undefined
+
+// Both the arc and the actual release come from this world-space hand.
+// Shorten the reach against cover instead of spawning through it.
+export function throwOrigin(s:State,p:Player):Vec {
+  const start=eye(p)
+  const tool=toolId(p)||p.task?.kind==='throw'&&MELEE_IDS.some(id=>id===p.task?.target)
+  const low=!tool&&p.lowToss
+  if(low)start.y=p.y+(start.y-p.y)*.55
+  if(p.motion!=='ground'||p.car)return start
+  const sn=Math.sin(p.yaw),cs=Math.cos(p.yaw)
+  const forward=.44*Math.cos(p.pitch)+.105*Math.sin(p.pitch)
+  const end={
+    x:start.x+.15*cs+forward*sn,z:start.z+.15*sn-forward*cs,
+    y:low?start.y:clamp(start.y+.44*Math.sin(p.pitch)-.105*Math.cos(p.pitch),p.y+.2,start.y+.2)
+  }
+  const length=distance(start,end)
+  let limit=trace(s,start,end,.105)
+  const ray=beam(start,end)
+  for(const car of s.cars)limit=Math.min(limit,hitCar(ray,car)-.1)
+  if(tool)for(const other of s.players){
+    if(other.id===p.id||!other.alive||other.motion==='plane'||distance(p,other)>2.5)continue
+    limit=Math.min(limit,contact(ray,pose(other),true).distance)
+  }
+  return limit<length?point(ray.at(Math.max(0,limit-.01),new Vector3())):end
+}
+
+function toss(s:State,p:Player,drop=false):Projectile {
   const speed=drop?0:p.lowToss?10:23
   const pitch=clamp(p.pitch+(p.lowToss?.14:.38),-1.52,1.52)
   const dir=speed*Math.cos(pitch)
-  const start=eye(p)
-  if(p.lowToss&&!drop)start.y=p.y+(start.y-p.y)*.55
+  const start=drop?eye(p):throwOrigin(s,p)
   return {...start,kind:p.throwable,owner:p.id,low:p.lowToss,
     vx:drop?0:dir*Math.sin(p.yaw)+p.vx,vy:drop?0:speed*Math.sin(pitch)+p.vy,vz:drop?0:-dir*Math.cos(p.yaw)+p.vz,
     time:p.task?.kind==='cook'?p.task.time:fuse(p.throwable)}
@@ -304,11 +335,82 @@ function bounce(s:State,q:Projectile,dt:number,preview=false) {
   q.vy-=10*dt
   return false
 }
+// These are independent game objects, not copies of the player's gear.
+// Only a server-validated slot-four ID can start this path.
+function toolFlight(s:State,p:Player,id:typeof MELEE_IDS[number]):Projectile {
+  const speed=id==='pan'?17:19.5
+  const pitch=clamp(p.pitch+.23,-1.52,1.52)
+  const dir=speed*Math.cos(pitch)
+  return {...throwOrigin(s,p),kind:id,thrown:true,owner:p.id,time:7,
+    vx:dir*Math.sin(p.yaw)+p.vx,vy:speed*Math.sin(pitch)+p.vy,vz:-dir*Math.cos(p.yaw)+p.vz}
+}
+
+export function handleToolThrow(s:State,p:Player,i:Input,predicted:boolean){
+  const id=toolId(p),ready=i.actions.includes('readyThrow')
+  if(p.task&&p.task.kind!=='meleeThrow')return
+  if(!id||p.motion!=='ground'||p.car||p.sprint||p.down||!p.alive||p.launched||p.cooldown>0||p.melee||
+      i.actions.includes('cancel')||p.task&&(ready||p.task.target!==id)){
+    p.task=null
+    return
+  }
+  if(!p.task){
+    if(!ready||p.trigger)return
+    p.task={kind:'meleeThrow',target:id,time:1,duration:1}
+  }
+  if(i.fire&&!p.trigger)p.task.held=true
+  if(!p.task.held||i.fire)return
+  if(!predicted){
+    const q=toolFlight(s,p,id)
+    s.projectiles.push(q)
+    effect(s,'throw',p.id,q,{item:id})
+  }
+  setSlot(p,0)
+  p.slots[4]=null
+  delete p.holsteredSlot
+  p.protection=0
+  task(p,'throw',.44,id)
+}
+
+// Advance the same swept segment for display and authority. Stop on the
+// first hit, then settle on the supporting floor; never run a melee impact
+// (which would let a flying pickaxe change terrain) or a grenade timer.
+function moveTool(s:State,q:Projectile,dt:number,preview=false){
+  const to=next(q,dt)
+  to.y-=5*dt*dt
+  const edge=world(mapId(s.config)).radius-.32
+  const {range,nearest,ray,victim,car,g,zone}=scanContact(s,q,to)
+  let limit=range
+  for(const k of ['x','z'] as const){
+    if(Math.abs(to[k])>edge&&ray.direction[k])
+      limit=Math.min(limit,Math.max(0,(Math.sign(to[k])*edge-q[k])/ray.direction[k]))
+  }
+  const hit=nearest<range&&nearest<=limit
+  if(!hit&&limit>=range&&q.time>0){
+    Object.assign(q,to)
+    q.vy-=10*dt
+    q.travel=(q.travel??0)+range
+    return false
+  }
+  const stop=Math.min(nearest,limit)
+  const at=point(ray.at(Math.max(0,stop-.015),new Vector3()))
+  at.x=clamp(at.x,-edge,edge)
+  at.z=clamp(at.z,-edge,edge)
+  Object.assign(q,at)
+  if(!preview){
+    if(hit&&victim)damage(s,victim,g.damage,q.owner,q.kind,zone,(q.travel??0)+stop)
+    effect(s,'impact',q.owner,at,{item:q.kind,target:hit?victim?.id??car?.id:undefined})
+    landTool(s,q.owner,{...at,y:floor(s,at.x,at.z,at.y,.01)},q.kind)
+  }
+  return true
+}
+
 export function trajectory(s:State,p:Player) {
-  const q=toss(p)
+  const id=toolId(p)
+  const q=id?toolFlight(s,p,id):toss(s,p)
   const pts=[point(q)]
   for (let i=0;i<Math.ceil(q.time*30);i++) {
-    const hit=bounce(s,q,Math.min(1/30,q.time-i/30),true)
+    const dt=Math.min(1/30,q.time-i/30)
+    const hit=q.thrown?moveTool(s,q,dt,true):bounce(s,q,dt,true)
     pts.push(point(q))
     if (hit) break
   }
@@ -333,7 +435,7 @@ export function prepareThrow(s:State,p:Player,held:boolean,arm:boolean,predicted
 export function release(s:State,p:Player,drop=false,predicted=false) {
   if(p.task?.kind!=='cook')return
   if(drop&&!p.task.armed){p.task=null;return}
-  const q=toss(p,drop)
+  const q=toss(s,p,drop)
   if (!consume(p,p.throwable)) { p.task=null; return }
   if (!predicted) {
     s.projectiles.push(q)
@@ -433,7 +535,9 @@ export function ordnance(s:State,dt:number) {
   s.projectiles=[]
   for (const q of active) {
     q.time-=dt
-    if (guns[q.kind]) {
+    if(q.thrown){
+      if(!moveTool(s,q,dt))s.projectiles.push(q)
+    }else if (guns[q.kind]) {
       const to=next(q,dt)
       if (impact(s,q,to)) continue
       Object.assign(q,to)

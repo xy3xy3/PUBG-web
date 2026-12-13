@@ -11,7 +11,7 @@ export type Point = { x:number; z:number }
 export type Vec = Point & { y:number }
 export type Box = Vec & {id:string; w:number; h:number; d:number; kind:string} // center X,Z, bottom Y; full dimensions
 export type World = {radius:number; boxes:Box[]; spawns:Point[]; loot:Point[]; vehicles:Point[]; places:(Point & {name:string})[]}
-export type Action = 'jump'|'vault'|'crouchPress'|'interact'|'reload'|'mode'|'seat'|'handbrake'|'holster'|'slot1'|'slot2'|'slot3'|'slot4'|'slot5'|'cycle'|'toss'|'cancel'|'heal'|'boost'|'zoomIn'|'zoomOut'|'kick'
+export type Action = 'jump'|'vault'|'crouchPress'|'interact'|'reload'|'mode'|'seat'|'handbrake'|'holster'|'slot1'|'slot2'|'slot3'|'slot4'|'slot5'|'cycle'|'toss'|'cancel'|'heal'|'boost'|'zoomIn'|'zoomOut'|'kick'|'readyThrow'
 export type PickupMethod = 'key'|'drag'|'menu'
 export type Command = {op:'take'|'drop'|'use'|'equip'|'detach'|'loadout'|'swap'|'transfer'|'practice'; id:string; count?:number; slot?:number; from?:number; pack?:boolean; pickup?:PickupMethod; trunk?:string}
 export type Input = {
@@ -71,7 +71,7 @@ export type Car = Vec & {
   id:string; yaw:number; speed:number; hp:number; pitch?:number; roll?:number; steer?:number
   handbrake?:boolean; boosting?:boolean; flip?:number; tiltTime?:number; contacts?:string[]
 }
-export type Projectile = Vec & {kind:string; owner:string; vx:number; vy:number; vz:number; time:number;lag?:number;travel?:number;low?:boolean;landed?:boolean}
+export type Projectile = Vec & {kind:string; owner:string; vx:number; vy:number; vz:number; time:number;lag?:number;travel?:number;low?:boolean;landed?:boolean;thrown?:true}
 export type Area = Vec & {kind:string; owner:string; radius:number;time:number;wood?:boolean}
 export type HitZone='head'|'chest'|'abdomen'|'arm'|'leg'
 export type Effect = Vec & {id:number; kind:string; owner:string; time:number; target?:string; item?:string; end?:Vec; value?:number;zone?:HitZone;travel?:number;aimX?:number;aimY?:number;surface?:string} // time = s.time at event

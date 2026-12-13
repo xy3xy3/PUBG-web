@@ -559,3 +559,38 @@ test('vehicle prediction replays each pending input without mutating the baselin
   assert.deepEqual(vehicle,authoritative.cars[0])
   assert.equal(local.z,authoritative.players[0].z)
 })
+
+test('online fourth-slot ready survives a brief gap, cancels on timeout, and releases once on explicit input', {timeout:9000},async t=>{
+  const client=await (await start(t))()
+  client.send({type:'quick',name:'Pilot',config:{...config,mode:'training',teamSize:1}})
+  let {state}=await client.read('state')
+  const previous=state.loot.length
+  const actor=()=>state.players.find(p=>p.id===client.hello.id)!
+  const send=(seq:number,input:Partial<Input>)=>client.send({type:'input',seq,input:{...neutral(),...input}})
+  async function update(){
+    const packet=await client.read('delta')
+    state=applyDelta(state,packet.delta)
+    return packet.ack
+  }
+  send(1,{actions:['slot4']})
+  while(actor().slot!==4||actor().task)await update()
+  send(2,{actions:['readyThrow'],fire:true})
+  while(await update()<2){}
+  for(let i=0;i<3;i++)await update()
+  assert.equal(actor().task?.kind,'meleeThrow')
+  assert.equal(actor().task?.held,true)
+  while(actor().task)await update()
+  assert.equal(actor().slots[4]?.id,'blade')
+  assert.equal(state.projectiles.length,0)
+  send(3,{actions:['readyThrow'],fire:true})
+  send(4,{fire:false})
+  send(4,{fire:false})
+  while(await update()<4){}
+  assert.equal(actor().slots[4],null)
+  assert.equal(state.projectiles.length,1)
+  assert.equal(state.projectiles[0].thrown,true)
+  while(state.projectiles.length)await update()
+  assert.equal(state.events.filter(e=>e.kind==='throw').length,1)
+  assert.equal(state.loot.length,previous+1)
+  assert.equal(state.loot.at(-1)?.item,'blade')
+})

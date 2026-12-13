@@ -139,6 +139,7 @@ export class Controls{
     if(binding.keys.some(code=>this.held.has(code)))return
     if(binding.behavior==='hold')this.active.delete(k)
     this.impulses.delete(k)
+    if(k==='fire'&&this.player()?.task?.kind==='meleeThrow')this.queue.push('cancel')
     this.last.delete(k)
     this.downAt.delete(k)
   }
@@ -153,7 +154,8 @@ export class Controls{
     this.meleePress=false
     for(const k of this.last.keys())if(!keepMovement||!inventoryMovement.includes(k))this.last.delete(k)
     for(const k of this.downAt.keys())if(!keepMovement||!inventoryMovement.includes(k))this.downAt.delete(k)
-    this.queue=[]
+    // A focus loss can clear a held button without opening an overlay.
+    this.queue=this.player()?.task?.kind==='meleeThrow'?['cancel']:[]
     this.seatRequest=undefined
     this.stick.x=this.stick.z=0
     this.offsetX=this.offsetY=0
@@ -240,7 +242,10 @@ export class Controls{
       if(k==='ads'){
         const p=this.player()
         if(p&&(p.slot===0||p.slot===4)){
-          if(down&&!p.slot&&p.alive&&!p.down&&!p.car&&!p.launched&&!p.task&&p.motion==='ground')this.queue.push('kick')
+          if(down&&p.alive&&!p.down&&!p.car&&!p.launched&&p.motion==='ground'){
+            if(!p.slot&&!p.task)this.queue.push('kick')
+            if(p.slot===4&&p.slots[4]&&(!p.task||p.task.kind==='meleeThrow'))this.queue.push('readyThrow')
+          }
           continue
         }
       }
@@ -409,19 +414,20 @@ export class Controls{
     }
     if(!paused||paused==='inventory')i.autoPickup=this.prefs.autoPickup
     if(paused==='inventory')this.queue=[]
-    if(paused&&p?.task?.kind==='cook'&&p.task.held)i.actions.push('cancel')
+    if(paused&&(p?.task?.kind==='cook'&&p.task.held||p?.task?.kind==='meleeThrow'))i.actions.push('cancel')
     if(!paused){
       if(this.sharedAim&&t-this.sharedAim.start>=holdMs){
         this.active.delete(this.sharedAim.tap)
         this.active.add(this.sharedAim.hold)
       }
       i.actions=this.queue.splice(0)
+      if(this.wheel&&p?.task?.kind==='meleeThrow')i.actions.push('cancel')
       if(this.seatRequest!==undefined){
         i.seatRequest=this.seatRequest
         this.seatRequest=undefined
       }
       // Send distinct presses on separate ticks even if they arrived in one render frame.
-      for(const edge of ['crouchPress','holster','handbrake'] as const){
+      for(const edge of ['crouchPress','holster','handbrake','readyThrow'] as const){
         const duplicate=i.actions.indexOf(edge,i.actions.indexOf(edge)+1)
         if(duplicate!==-1){
           this.queue.push(...i.actions.splice(duplicate))

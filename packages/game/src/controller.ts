@@ -7,7 +7,7 @@ import {hasSidearm,submerged,surfaceSidearm} from './swim.js'
 import { command, consume, setSlot, startUse, take, refillTraining, practice } from './inventory.js'
 import { magSize, guns, throwables, nearby, items, reloadPlan } from './items.js'
 import {zoomRange} from './optics.js'
-import { fire, prepareThrow, release } from './combat.js'
+import { fire, prepareThrow, release, handleToolThrow } from './combat.js'
 import { move, drive, ride, exitPoint } from './movement.js'
 import { reachable, overlapsCar, obstructed, touchesCar } from './collision.js'
 import {recover} from './balance.js'
@@ -186,6 +186,17 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
       if(p.bag[id]){choice=id;break}
     }
   }
+  if(p.task?.kind==='meleeThrow'){
+    // Slot changes and ordinary interactions may proceed after cancellation.
+    // Never turn a cancelled primary hold into a swing on this same tick.
+    if(slot!==-1||choice||i.commands.length||a.some(k=>k==='interact'||k==='heal'||k==='boost')){
+      p.task=null
+      i={...i,fire:false}
+    }else{
+      handleToolThrow(s,p,i,predicted)
+      return
+    }
+  }
   if(p.slot===5&&a.includes('toss'))p.lowToss=!p.lowToss
   if(p.task?.kind==='cook'){
     const current=p.task
@@ -292,7 +303,10 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   }
   if (p.sprint) { p.burst=0; return }
   if(p.slot===0||p.slot===4){
-    if(slot<0&&!a.includes('cancel')&&!i.commands.length)fire(s,p,i,predicted)
+    if(slot<0&&!a.includes('cancel')&&!i.commands.length){
+      if(p.slot===4&&a.includes('readyThrow'))handleToolThrow(s,p,i,predicted)
+      else fire(s,p,i,predicted)
+    }
     return
   }
   const w=p.slots[p.slot]
@@ -340,12 +354,14 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
     if(w.stowedCooldown<=0)delete w.stowedCooldown
   }
   recover(p,p.slots[p.slot],dt)
+  if(p.task?.kind==='meleeThrow'&&(p.motion!=='ground'||p.car||p.down||p.launched||!p.alive))p.task=null
   const previous=p.motion
   let vehicle
   if (p.motion==='drive') vehicle=drive(s,p,i,dt,predicted)
   else move(s,p,i,dt,predicted)
   if(!predicted)updatePickups(s,p,i.actions.includes('cancel'))
   if(p.melee&&p.motion!=='ground')delete p.melee
+  if(p.task?.kind==='meleeThrow'&&p.motion!=='ground')p.task=null
   const previousFocus=p.focus
   updateFocus(p,i.focusKey??i.sprint,dt)
   if (p.motion==='swim') {

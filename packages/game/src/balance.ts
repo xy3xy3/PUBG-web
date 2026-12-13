@@ -109,6 +109,16 @@ export function viewPulse(id:string,elapsed:number){
   return rhythm.pulse*Math.sin(t*2*Math.PI)*(1-t)
 }
 
+// Riftfall game multipliers, not current PUBG weapon data. The PC
+// balance notes distinguish vehicle recoil from stance effects; a supported
+// LMG gives up more of its standing penalty than a rifle does.
+const recoilByFamily={
+  Assault:{base:1,vehicle:1.24,crouch:.73,prone:.49},
+  SMG:{base:.85,vehicle:1.20,crouch:.8,prone:.64},
+  LMG:{base:1.58,vehicle:1.27,crouch:.55,prone:.24}
+}
+const generalRecoil={base:1,vehicle:1.22,crouch:.72,prone:.47}
+
 type Pose=Pick<Player,'aim'|'stance'|'vx'|'vz'|'motion'|'chain'>
 export function response(w:Weapon,p:Pose){
   const g=guns[w.id],profile=aimProfile[p.aim],mod=tuning(w)
@@ -116,7 +126,10 @@ export function response(w:Weapon,p:Pose){
   const gait=(p.motion==='air'?2.1:1)+Math.hypot(p.vx,p.vz)*(p.motion==='drive'?.044:.27)
   const pattern=g.pellets?.42+.47*profile.spread:profile.spread
   const spread=g.spread*stability*gait*pattern*mod.spread*(p.aim==='hip'?mod.hipSpread:1)
-  const impulse=g.recoil*1.72*profile.kick*stability
+  const recoil=recoilByFamily[g.category as keyof typeof recoilByFamily]??generalRecoil
+  const position=p.motion==='drive'?recoil.vehicle:
+    p.stance==='stand'?1:p.stance==='prone'&&w.id==='relay'?.36:recoil[p.stance]
+  const impulse=g.recoil*1.72*profile.kick*recoil.base*position
   const rhythm=rhythms[w.id]
   if(rhythm){
     const {lift,phase,beat,swing}=rhythm

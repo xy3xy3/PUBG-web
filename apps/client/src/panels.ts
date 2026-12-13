@@ -3,6 +3,7 @@ import {modal,icon,el,tool,toast,esc} from './ui.js'
 import {t} from './i18n.js'
 import {controls} from './settings.js'
 import {itemArt} from './itemArt.js'
+import {inventoryDrag} from './inventoryDrag.js'
 import {inventoryCharacter} from './inventoryCharacter.js'
 import {accessibleTrunk,trunkRoom,refuelTarget} from '@rift/game'
 import {trunkPanel} from './trunk.js'
@@ -199,6 +200,9 @@ export function inventory(s:State,p:Player){
     if(!row||!e.dataTransfer)return
     e.dataTransfer.setData(dragType,row.dataset.entry!)
     e.dataTransfer.effectAllowed='move'
+    beginDrag(row)
+  }
+  function beginDrag(row:HTMLElement){
     panel.classList.add('dragging')
     const key=row.dataset.item!
     if(items[key].kind==='mod'){
@@ -216,7 +220,8 @@ export function inventory(s:State,p:Player){
     active=target
     active?.classList.add('dropTarget')
   }
-  panel.ondragend=()=>{
+  panel.ondragend=endDrag
+  function endDrag(){
     highlight(null)
     panel.classList.remove('dragging')
     panel.querySelectorAll('.compatible').forEach(node=>node.classList.remove('compatible'))
@@ -234,7 +239,10 @@ export function inventory(s:State,p:Player){
     e.preventDefault()
     const target=(e.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target
     const idx=e.dataTransfer?.getData(dragType)
-    if(!idx)return
+    if(idx)dropItem(e,idx,target)
+  }
+  inventoryDrag(panel,beginDrag,highlight,endDrag,dropItem)
+  function dropItem(e:MouseEvent,idx:string,target?:string){
     const original=all[Number(idx)]
     if(!original||!target)return
     // Copy before quickSplit so Shift and the later quantity confirmation

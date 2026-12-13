@@ -126,3 +126,18 @@
     grid-column: 1/-1;
   }
 }
+
+/* Suppress page navigation only while the inventory is open. Lists keep
+   native vertical scrolling; dragging an icon also works between rows. */
+html:has(#overlay .inventory), body:has(#overlay .inventory), #overlay:has(.inventory) { overscroll-behavior-x: none }
+.inventory > section { overflow-x: hidden; overscroll-behavior-x: none }
+.inventory .item { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none }
+.inventory .item > button:first-child { touch-action: pan-y }
+.inventory .item .thumb, .inventory .worn .item > button:first-child,
+.inventory .slot .item > button:first-child { touch-action: none }
+.inventory .touch-carry {
+  position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none;
+  padding: 3px 6px; background: #10191feb; border: 1px solid var(--accent);
+  border-radius: 4px; box-shadow: 0 3px 9px #0009;
+}
+.inventory .touch-carry .itemArt { width: 48px; height: 36px }

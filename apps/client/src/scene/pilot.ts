@@ -280,14 +280,15 @@ class Sleeve {
     lib.tailor(this.wrist,true)
     scene.add(this.wrist,this.arm)
   }
-  pose(goal:T.Vector3,rotation:T.Quaternion,visible:boolean,aspect:number) {
+  pose(goal:T.Vector3,rotation:T.Quaternion,visible:boolean,aspect:number,tuck:number) {
     this.arm.visible=this.wrist.visible=visible
     if(!visible)return
-    const origin=this.arm.position.set(this.side*Math.min(.33,aspect*.42),-.339,.034)
+    const span=lerp(.33,this.side<0?.132:.26,tuck)
+    const origin=this.arm.position.set(this.side*min(span,aspect*.42),-.339-.115*tuck,.034)
     const arm=goal.clone().sub(origin)
     this.wrist.position.copy(goal)
     this.wrist.quaternion.copy(rotation)
-    this.arm.scale.set(1.12,arm.length()/.38,1.12)
+    this.arm.scale.set(1.12,arm.length()/lerp(.38,.354,tuck),1.12)
     this.arm.quaternion.setFromUnitVectors(down,arm.normalize())
   }
 }
@@ -299,11 +300,13 @@ export class ViewModel {
   private left:Sleeve
   private right:Sleeve
   private supply:Supply
+  private shoulder=0
   private gait=0
   private carry=0
   private step=0
   private reload=0
   private throwWind=0
+  private observer?:string
   private previousTime=-1
   private turn=0
   private heading=0
@@ -322,9 +325,18 @@ export class ViewModel {
   }
 
   render(renderer:Pick<T.WebGLRenderer,'clearDepth'|'render'>,p:Player,aspect:number,ads:number,elapsed:number,time:number) {
-    if(p.down||p.zoom>1.7&&ads>.8)return
-    const dt=time===this.previousTime?0:elapsed
+    if(p.down||p.zoom>1.7&&ads>.8){this.observer=undefined;return}
+    // TPP skips this render pass. Don't carry a stale pose across a long gap,
+    // a new spectator target, or the simulation clock restarting.
+    const resumed=this.observer!==p.id||time<this.previousTime||time-this.previousTime>.25
+    const dt=resumed||time===this.previousTime?0:elapsed
+    if(resumed){
+      this.observer=p.id
+      this.gait=0
+      this.heading=p.yaw
+    }
     this.previousTime=time
+    const settle=(value:number,target:number,rate:number)=>resumed?target:damp(value,target,rate,dt)
     const {slot,travel:swap}=handPose(p)
     this.grip.update(p,slot)
     const model=this.grip.group
@@ -332,14 +344,14 @@ export class ViewModel {
     const progress=actionTime(p)
     const vault=motion==='vault'
     const swim=motion==='swim' && (slot!==3 || !surfaceSidearm(p))
-    this.reload=damp(this.reload,task?.kind==='reload'?envelope(progress):0,20,dt)
+    this.reload=settle(this.reload,task?.kind==='reload'?envelope(progress):0,20)
     const speed=Math.hypot(p.vx,p.vz)
     const stepping=motion==='ground'
-    this.carry=damp(this.carry,stepping?T.MathUtils.smoothstep(speed,3.8,6.3):0,12,dt)
-    this.step=damp(this.step,stepping?min(1,speed*.48):0,17,dt)
-    this.throwWind=damp(this.throwWind,task?.kind==='cook'?1:0,17,dt)
+    this.carry=settle(this.carry,stepping?T.MathUtils.smoothstep(speed,3.8,6.3):0,12)
+    this.step=settle(this.step,stepping?min(1,speed*.48):0,17)
+    this.throwWind=settle(this.throwWind,task?.kind==='cook'?1:0,17)
     const turn=Math.atan2(sin(p.yaw-this.heading),cos(p.yaw-this.heading))
-    this.turn=damp(this.turn,T.MathUtils.clamp(turn,-.07,.07),14,dt)
+    this.turn=settle(this.turn,T.MathUtils.clamp(turn,-.07,.07),14)
     this.heading=p.yaw
     const side=(p.vx*cos(p.yaw)+p.vz*sin(p.yaw))/Math.max(.01,speed)
     const pace=strideLength(speed,side,Number(p.stance==='crouch'))
@@ -348,10 +360,20 @@ export class ViewModel {
     const walk=this.step*(1-ads*.89)*sin(this.gait)
     const toss=task?.kind==='throw'?sin(progress*Math.PI):0
     const optic=p.slots[slot]?.mods.some(id=>['dot','holo','scope'].includes(id))
+    // The tall base silhouette of storm also needs the extra overlay clearance.
+    const centerY=optic||p.slots[slot]?.id==='storm'?-.136:-.107
     const use=this.supply.update(p)
     const boost=this.supply.drink.visible?use:0
     const z=slot===5?-.41:-.49
-    const {reload,carry,throwWind}=this
+    const {reload,throwWind}=this
+    const framed=slot>=1&&slot<=3&&!vault&&!swim
+    // Aim from the shoulder is distinct from both the relaxed carry and the
+    // centered overlay. Transition on the same clock as the other foreground poses.
+    this.shoulder=framed?settle(this.shoulder,p.aim==='shoulder'?1:0,16):0
+    const shoulder=this.shoulder*(1-ads)*(1-reload)
+    const carry=this.carry*(1-ads)
+    const width=framed?T.MathUtils.clamp(aspect*.65,.26,1):1
+    const framedWeight=framed?1-Math.max(use,swap):0
     const narrow=Math.min(1,aspect*1.23)
     const bob=(.007*sin(time*2.4)+(.015+.014*carry)*walk**2)*sway
     const landing=task?.kind==='land'?sin(progress*Math.PI):0
@@ -362,11 +384,19 @@ export class ViewModel {
     const pulse=p.chain?ads*(1-T.MathUtils.smoothstep(p.sinceShot,0,.095)):0
     const kickBack=min(.084,p.recoil*.7)*(1-ads)+.016*pulse
     const kickPitch=min(.16,p.recoil*.8)*(1-ads)
-    model.position.set(((.213+(.016*walk-this.turn*.64)*sway+.049*throwWind-.073*toss)*narrow)*(1-ads),
-      lerp(-.189,optic?-.136:-.107,ads)-.49*use-(bob+.09*landing+air)*(1-ads)+.061*reload+.128*toss+.11*throwWind-.172*swap+.003*pulse,
-      z+.046*ads+.066*use-.23*toss+.13*throwWind+.018*walk*sway+kickBack)
-    model.rotation.set(.036*(1-ads)+.43*reload-.13*carry+kickPitch+.18*throwWind-.33*swap,
-      .205*(1-ads)+.061*reload+.64*carry,-.038*(1-ads)-.72*reload-.084*carry)
+    // The foreground uses its own projection; the world FOV and HUD don't
+    // change on narrow screens. Keep the support sleeve below the center.
+    const lateral=framed?width:narrow
+    // The lifted pose stays to the right of the central HUD mark even in portrait.
+    const lift=framedWeight*reload
+    const restX=lerp(.213,.168,framedWeight)-.045*shoulder
+    const restY=lerp(-.189,-.247-.02*(1-width),framedWeight)+.043*shoulder
+    const restZ=z-.025*framedWeight+.05*shoulder
+    model.position.set(((restX+(.016*walk-this.turn*.64)*sway+.049*throwWind-.073*toss)*lateral)*(1-ads)+lift*(.067-.047*width),
+      lerp(restY,centerY,ads)-.49*use-(bob+.09*landing+air)*(1-ads)+.083*reload+.128*toss+.11*throwWind-.172*swap+.003*pulse,
+      lerp(restZ,z+.046,ads)+.066*use-.23*toss+.13*throwWind+.018*walk*sway+kickBack)
+    model.rotation.set(.036*(1-ads)+.34*reload-.13*carry+kickPitch+.18*throwWind-.33*swap,
+      (.205-.031*framedWeight-.042*shoulder)*width*(1-ads)-.036*lift*width+.64*carry,-.038*(1-ads)-.72*reload-.084*carry)
     const cycling=cyclePose(p)
     model.rotation.z-=.34*cycling
     model.position.z+=.055*cycling
@@ -386,7 +416,7 @@ export class ViewModel {
     const reloading=task?.kind==='reload'
     const cycle=reloading&&task.rounds?(progress*task.rounds)%1:progress
     const shift=reloading?envelope(T.MathUtils.clamp((cycle-.08)*(task.empty&&!task.rounds?1.52:1.22),0,1),.45):0
-    if(cell)cell.position.set(-.055*shift,-.32*shift,.067*shift)
+    if(cell)cell.position.set(-.055*shift,-.247*shift,.067*shift)
     const left=transformPoint(model,-.039,-.051,-.243)
     const right=transformPoint(model,.018,-.085,.034)
     if(cycling)right.lerp(transformPoint(model,.071,.018,.048+.075*cycling),cycling)
@@ -416,8 +446,9 @@ export class ViewModel {
       rot.setFromAxisAngle(X,1.15)
       showLeft=showRight=true
     }
-    this.left.pose(left,rot,showLeft,aspect)
-    this.right.pose(right,rot,showRight,aspect)
+    this.left.pose(left,rot,showLeft,aspect,framedWeight)
+    this.right.pose(right,rot,showRight,aspect,framedWeight)
+    this.camera.zoom=1-.31*(1-width)*framedWeight
     this.camera.aspect=aspect
     this.camera.updateProjectionMatrix()
     renderer.clearDepth()

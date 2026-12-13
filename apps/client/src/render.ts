@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mapId,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {focusSway} from '@rift/game'
+import {focusZoom} from './focusZoom.js'
 import {Landscape} from './scene/landscape.js'
 import {cameraEye,cameraReach,compressedView,coverContact,coverMarker,followArm,leftShoulderWeight,pivotHeight} from './camera.js'
 import {graphicsInfo} from './diagnostics.js'
@@ -278,7 +279,7 @@ export class Renderer {
       cam.rotateY(-T.MathUtils.clamp(relative,-1.94,1.94))
       cam.rotateX(T.MathUtils.clamp(v.pitch-(p.seat<2?.11:0),-.76,.67))
     }
-    const zoom=vehicle&&!passengerAim?1:lerp(1,Math.max(1.2,v.zoom),this.ads)+this.shoulder*.22
+    const zoom=vehicle&&!passengerAim?1:lerp(1,Math.max(1.2,focusZoom(p,v.zoom)),this.ads)+this.shoulder*.22
     const target=inside?v.fov:(orbit?66:v.fov)+(p.sprint?4:0)+Math.min(5,Math.abs(car?.speed??0)*.3)
     this.angle=this.angle?damp(this.angle,target,13,dt):target
     cam.fov=2*T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(this.angle)*.5)/zoom))

@@ -1,4 +1,5 @@
 import {canUseMedicine,zoomRange,guns,MEDICINE_IDS,neutral,throwables,type Action,type Command,type Input,type Car,type Player} from '@rift/game'
+import {focusZoom} from './focusZoom.js'
 export type Behavior='hold'|'toggle'|'tap'|'double'
 type Setting={label:string;keys:string[];behavior:Behavior;continuous:boolean}
 function key(label:string,code:string,behavior:Behavior='tap'):Setting{
@@ -338,9 +339,10 @@ export class Controls{
     const p=this.prefs,v=p.values
     // A dialled-down lens retains its own sensitivity. The live zoom
     // still scales movement; intermediate 5×/7× steps have no separate lens.
-    const player=zoom>=2?this.player():undefined
+    const player=this.player()
     const lens=zoomRange(player?.slots[player.slot])?.max??(zoom>6?8:zoom>4?6:Math.round(zoom))
-    const factor=this.on('ads')?v.ads*(zoom>=2?(v[('zoom'+lens) as Range]??100)/100:1)/zoom:this.on('shoulder')?v.shoulder:100
+    const scale=zoom>=2?(v[('zoom'+lens) as Range]??100)/100:1
+    const factor=this.on('ads')?v.ads*scale/focusZoom(player,zoom):this.on('shoulder')?v.shoulder:100
     const speed=.0023*v.general*.01*factor*.01
     const dx=x*speed*(p.invertX?-1:1),dy=y*speed*(p.invertY?1:-1)*v.vertical*.01
     if(this.on('free')){

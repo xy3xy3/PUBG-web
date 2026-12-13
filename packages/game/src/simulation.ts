@@ -382,6 +382,7 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
   ordnance(s,dt)
   settleRaftWrecks(s,dt,exitPoint)
   settleRefueling(s)
+  settlePortableVehicles(s)
   settleRepairs(s)
   updateTactics(s,inputs)
   for(const c of s.cars)if(c.hp<=0&&c.trunk)delete c.trunk

@@ -1,3 +1,4 @@
+import {portableAction} from './portableVehicles.js'
 import {mapId,type State,type Input,type Player} from './types.js'
 import { world } from './world.js'
 import { rearSeatAllowed } from './motorcycle.js'
@@ -371,6 +372,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   if(p.task?.kind==='meleeThrow'&&p.motion!=='ground')p.task=null
   const previousFocus=p.focus
   updateFocus(p,i.focusKey??i.sprint,dt)
+  if(portableAction(s,p,i,dt,predicted)){p.trigger=i.fire;return vehicle}
   if (p.motion==='swim') {
     if (p.task?.kind==='cook') release(s,p,true,predicted)
     // Keep the selected slot across a dive but never queue inputs for later.

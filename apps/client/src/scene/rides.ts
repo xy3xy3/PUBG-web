@@ -11,6 +11,7 @@ import * as suit from './flightSuit.js'
 import {hood,Outfit} from './gear.js'
 import {Fleet,black,blue,iron,orange,bone,aluminium,sides,PI,sin,cos} from './fleet.js'
 import {sailCockpit,sailRotor} from './skySail.js'
+import {cycleBars,CycleRig} from './mountainBike.js'
 import {Transport} from './transport.js'
 import {forecast} from './weather.js'
 
@@ -19,6 +20,7 @@ const axle=PI/2
 export function cabinView(seat:number,kind?:VehicleType) {
   const {eyeX,eyeY,forward}=seatPose(seat,false,0,kind)
   if(kind==='raft')return seat<2?new T.Vector3(eyeX,eyeY+.129,-forward+.072):new T.Vector3(eyeX*.49,eyeY+.12,-forward)
+  if(kind==='bike')return new T.Vector3(eyeX,eyeY-.025,-forward-.062)
   if(kind==='boat')return seat<2?new T.Vector3(eyeX,1.408,-.372):new T.Vector3(eyeX*.49,1.585,.55)
   if(kind==='glider'||kind==='buggy'&&seat===1)return new T.Vector3(eyeX,eyeY,-forward)
   return seat<2 ? new T.Vector3(eyeX,1.391,-.333)
@@ -66,6 +68,7 @@ function tire(kind:VehicleType) {
 
 export function cabin(kind:VehicleType){
   if(kind==='raft')return raftCabin()
+  if(kind==='bike')return cycleBars()
   if(kind==='boat')return boatCabin()
   if(kind==='glider')return sailCockpit()
   const b=new Batch()
@@ -134,6 +137,7 @@ class RoadVehicle {
   private seats=new Map<number,Rider>()
   private previousSpeed=0
   private paddles?:Paddles
+  private cycles?:CycleRig
   private rotor?:T.Mesh
   private spin=0
   private contact?:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>
@@ -169,6 +173,7 @@ class RoadVehicle {
     }
     if(kind==='raft')this.paddles=new Paddles(this.body,fleet)
     if(!hasMotor({kind}))this.needle.visible=this.steering.visible=false
+    if(kind==='bike')this.cycles=new CycleRig(this.body,fleet)
     if(!hasRoadTires({kind}))return
     for(const {x,z} of hubs){
       const m=fleet.get('tire:'+kind,()=>tire(kind),fleet.rubber)
@@ -280,7 +285,7 @@ class RoadVehicle {
     for(const p of s.players) {
       if(p.car!==c.id||!p.alive||inside&&p.id===id)continue
       const out=p.seat>0&&p.aim!=='hip'&&!c.flip
-      if(range>=32&&!out)continue
+      if(range>=32&&!out&&!this.cycles)continue
       const rider=this.passenger(p.seat)
       const {root,torso,head,arms,legs,raised}=rider
       rider.outfit.update(p,head,torso)
@@ -293,10 +298,14 @@ class RoadVehicle {
       torso.position.set((eyeX-hipX)*.67,eyeY-hipY-.725,0)
       torso.rotation.y=out?turn:0
       legs.visible=out||c.kind==='buggy'||!hasRoadTires(c)
+      if(this.cycles){
+        torso.rotation.x=-.25
+        legs.visible=false
+      }
       raised.visible=out
-      arms.visible=!out&&(!this.paddles||!!p.task||p.down)
+      arms.visible=!out&&!this.cycles&&(!this.paddles||!!p.task||p.down)
       head.rotation.y=out?0:clamp(facing?Math.atan2(sin(turn),cos(turn)):turn,-.83,.83)
-      head.rotation.x=out?p.pitch*.54:0
+      head.rotation.x=out?p.pitch*.54:this.cycles ? .25 : 0
       raised.rotation.x=p.pitch+p.recoil
       const held=p.slots[p.slot]
       const key=held?.id+':'+held?.mods.join(',')
@@ -307,6 +316,10 @@ class RoadVehicle {
         rider.held.position.set(.09,.09,-.36)
         raised.add(rider.held)
       }
+    }
+    if(this.cycles){
+      this.cycles.update(c,dt,inside||!!this.seats.get(0)?.root.visible)
+      return
     }
     if(this.rotor){
       this.rotor.rotation.z=(this.rotor.rotation.z+dt*((c.power??0)*38+c.speed*.12))%(2*PI)

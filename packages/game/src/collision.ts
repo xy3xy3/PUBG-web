@@ -5,7 +5,7 @@ import {mapId,type World,type Box,type Vec,type State,type Player,type Car} from
 import { world } from './world.js'
 import { terrainHeight } from './terrain.js'
 import { clamp, distance } from './events.js'
-import { seatMount,type VehicleType } from './vehicles.js'
+import { bikeShape,seatMount,type VehicleType } from './vehicles.js'
 import { leanPose } from './lean.js'
 
 const cell=(v:number)=>Math.floor(v/10)
@@ -40,11 +40,18 @@ export function solids(s:State,x:number,z:number,r:number,rz=r) {
     }
   return result
 }
+const twoWheelBodies:Partial<Record<VehicleType,{halfWidth:number;halfLength:number;height:number}>>={
+  bike:bikeShape
+}
+const roadBody={halfWidth:1,halfLength:2.1,height:1.85}
+const dimensions=(c:Car)=>twoWheelBodies[c.kind??'rover']??roadBody
+
 export function atCar(c:Car,x:number,z:number,r:number) {
   const dx=x-c.x,dz=z-c.z
   if (Math.abs(dx)>3+r || Math.abs(dz)>3+r) return false
   const sin=Math.sin(c.yaw),cos=Math.cos(c.yaw)
-  return Math.abs(dx*cos+dz*sin)<1+r && Math.abs(dz*cos-dx*sin)<2.1+r
+  const {halfWidth,halfLength}=dimensions(c)
+  return Math.abs(dx*cos+dz*sin)<halfWidth+r && Math.abs(dz*cos-dx*sin)<halfLength+r
 }
 const orientation=new Euler(), matrix=new Matrix4(), hull=new OBB(), otherHull=new OBB()
 // During a rollover keep the center over the axle and lift the body only
@@ -76,8 +83,9 @@ export function seatPose(seat:number,out:boolean,relativeYaw:number,kind?:Vehicl
 function carBox(c:Car,body=hull) {
   const base=chassis(c)
   body.rotation.setFromMatrix4(matrix.makeRotationFromEuler(orientation))
-  body.halfSize.set(1,.925,2.1)
-  body.center.set(0,.925,0).applyMatrix3(body.rotation).add(base)
+  const {halfWidth,halfLength,height}=dimensions(c)
+  body.halfSize.set(halfWidth,height/2,halfLength)
+  body.center.set(0,height/2,0).applyMatrix3(body.rotation).add(base)
   return body
 }
 function boxBounds(b:Box) {

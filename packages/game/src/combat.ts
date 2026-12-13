@@ -325,7 +325,7 @@ function impact(s:State,q:Projectile,to:Vec) {
   if(q.kind==='kick'){
     if(victim&&!kickContact(s,q.owner,victim))return true
   }else if (victim) damage(s,victim,g.damage,q.owner,q.kind,zone,(q.travel??0)+nearest)
-  else if (car && car.hp>0) {
+  else if (car && car.hp>0 && car.kind!=='bike') {
     // A single contact spends damage once, never on both the tire and hull.
     if(tire>=0)hurtTire(car,tire,g.damage)
     else car.hp=Math.max(0,car.hp-g.damage)

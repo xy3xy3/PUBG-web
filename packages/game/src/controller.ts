@@ -400,7 +400,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
     actions(s,p,i,dt,predicted)
   // The server advances a freshly boarded launch at the end of this same
   // tick. Replay just its movement, never the interact/seat edge a second time.
-  if(predicted&&previous!=='drive'&&p.car&&!p.seat&&s.cars.some(c=>c.id===p.car&&(watercraft(c)||c.kind==='glider'))){
+  if(predicted&&previous!=='drive'&&p.car&&!p.seat&&s.cars.some(c=>c.id===p.car&&(watercraft(c)||c.kind==='glider'||c.kind==='bike'))){
     const local={...s,players:s.players.map(v=>v.id===p.id?p:v)}
     vehicle=drive(local,p,{...i,actions:[],seatRequest:undefined},dt,true)
   }

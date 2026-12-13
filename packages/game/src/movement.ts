@@ -1,6 +1,7 @@
 import {mapId,type State,type Player,type Input,type Car} from './types.js'
 import { world, roadDistance } from './world.js'
 import {terrainHeight,terrainRoadHeight} from './terrain.js'
+import {advanceBike} from './mountainBike.js'
 import {flyGlider} from './glider.js'
 import {advanceRaft,sampleCrew} from './raft.js'
 import { seatMount, vehicleSpec, watercraft } from './vehicles.js'
@@ -64,7 +65,7 @@ export function ride(s:State,p:Player,c:Car,seat:number) {
   if(!Number.isInteger(seat)||seat<0||seat>=vehicleSpec(c).seats||c.flip||c.flooded||!c.hp)return false
   if (s.players.some(v=>v.id!==p.id && v.alive && v.car===c.id && v.seat===seat)) return false
   if(c.airborne&&p.car!==c.id)return false
-  if((c.kind==='buggy'||c.kind==='glider')&&(p.car!==c.id||p.seat!==seat)){
+  if((c.kind==='buggy'||c.kind==='glider'||c.kind==='bike')&&(p.car!==c.id||p.seat!==seat)){
     p.yaw=c.yaw+seatMount(seat,c.kind).facing
     p.pitch=0
   }
@@ -105,7 +106,7 @@ export function exitPoint(s:State,p:Player,c:Car) {
   const side=p.seat%2?1:-1, row=seatMount(p.seat,c.kind).forward
   // Try both doors and the tailgate. A clear destination behind a thin wall is not a valid exit.
   const from={x:c.x,y:c.y+1.05,z:c.z}
-  const exits=[[1.85*side,row],[-1.85*side,row],[1.85*side,-row],[-1.85*side,-row],[0,-2.9]]
+  const exits=c.kind==='bike'?[[.97*side,row],[-.97*side,row],[0,-1.63]]:[[1.85*side,row],[-1.85*side,row],[1.85*side,-row],[-1.85*side,-row],[0,-2.9]]
   // A tilted wreck on the bank can obstruct two doors at once. Spread
   // swimmers over both ends and wider side positions, still testing every
   // route against the shore, bridge supports, hulls and previous occupants.
@@ -190,6 +191,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   if(c.kind==='glider'&&!c.flooded&&!floodedAt(s,c))return flyGlider(s,c,driver?i:undefined,dt)
   if (!c.hp) { c.speed=0; return }
   if(c.kind==='raft'){advanceRaft(s,c,i,dt);return}
+  if(c.kind==='bike')return advanceBike(s,c,driver,driver?i:undefined,dt)
   if(c.kind==='boat'){advanceBoat(s,c,i,dt);return}
   if(c.flooded||floodedAt(s,c)){sink(s,c,dt);return}
   if(c.flip){
@@ -336,12 +338,13 @@ export function settleVehicles(s:State,inputs:Record<string,Input>,dt:number) {
       sampleCrew(s,c,inputs)
       if(!driver)c.rowing=0
     }
-    if(!driver && !c.strokes && !c.airborne && !c.speed && !c.steer&&!c.flip&&!c.boosting&&!c.flooded&&!floodedAt(s,c)) continue
+    const settlingBike=c.kind==='bike'&&(c.pedaling||c.cadence||c.roll)
+    if(!driver && !c.strokes && !c.airborne && !settlingBike && !c.speed && !c.steer&&!c.flip&&!c.boosting&&!c.flooded&&!floodedAt(s,c)) continue
     const smoked=s.areas.some(a=>a.kind==='smoke')
     const from=smoked?point(c):null
     const speed=Math.abs(c.speed)
     integrate(s,c,driver,driver && inputs[driver.id],dt)
-    if(from)disperseSmokeFromVehicle(s,from,c,Math.max(speed,Math.abs(c.speed)),c.id)
+    if(from&&c.kind!=='bike')disperseSmokeFromVehicle(s,from,c,Math.max(speed,Math.abs(c.speed)),c.id)
     for(const p of s.players) if(p.car===c.id) {
       if(c.flooded){p.aim='hip';p.task=null;p.burst=0}
       if(c.flip)p.aim='hip'

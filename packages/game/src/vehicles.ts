@@ -40,3 +40,6 @@ export function seatMount(seat:number,kind?:VehicleType){
   if(kind==='raft')return thwarts[seat]??thwarts[0]
   return (kind==='glider'?cockpit[seat]:kind==='buggy'?tandem[seat]:rows[seat])??rows[0]
 }
+
+// Shared model-space dimensions for the rideable frame and the contact patch.
+export const bikeShape={hub:.58,radius:.35,halfWidth:.35,halfLength:.95,height:1.09} as const

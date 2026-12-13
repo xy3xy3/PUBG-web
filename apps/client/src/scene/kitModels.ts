@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {modelEnds} from '@rift/game'
+import {isScope,modelEnds} from '@rift/game'
 import {Batch,hoop,soft,tube} from './geometry.js'
 
 // Art is authored in the supplied sheets' side view. One illustrated unit
@@ -539,7 +539,7 @@ function accents(p:Paint,id:string,mods:string[]){
   }
 
   // Preserve the same screen center as the first-person sight overlay.
-  if(mods.includes('scope')){
+  if(mods.some(isScope)){
     p.block(ink,9,6.34,21,3.56,5.86)
     p.rod(slate,10,13.6,28,4.9)
     p.rod(charcoal,1,13.6,9.4,6.52)

@@ -1,6 +1,6 @@
 // Local game item IDs, not display names. Keep the class variants distinct:
 // the practice UI can translate a stand-in, but saved kits and pickups cannot.
-const optics=['dot','holo','scope']
+const optics=['dot','holo','scope2','scope3','scope4','scope']
 const tips=['suppressor','compensator','brake','shroud']
 const grips=['grip','thumb','half','tilted','light']
 const mags=['quick','combo','extended']
@@ -13,7 +13,7 @@ const profiles=new Map<string,ReadonlySet<string>>([
   ['storm',twoSlots],['atlas',twoSlots],
   ['pulse',new Set([...optics,...tips,...grips,'stock','heavy',...mags])],
   ['forge',new Set([...optics,...tips,...grips,...mags])],
-  ['prism',new Set([...optics,...tips,...mags,'suppressorSR','compensatorSR','shroudSR','quickSR','comboSR','extendedSR'])]
+  ['prism',new Set([...optics,'scope8',...tips,...mags,'suppressorSR','compensatorSR','shroudSR','quickSR','comboSR','extendedSR'])]
 ])
 export const kitProfile=(id:string)=>profiles.get(id)
 export const twoSlotKit=(id:string)=>kitProfile(id)===twoSlots

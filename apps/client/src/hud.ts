@@ -9,6 +9,7 @@ import {reviverFor,MAX_AIR,SUBMERGED_Y,hasSidearm,surfaceSidearm} from '@rift/ga
 import {short,wheelItems,wheelAvailable} from './controls.js'
 import {arenaRanks,SCORE_LIMIT,vehicleSpec} from '@rift/game'
 import {itemArt} from './itemArt.js'
+import {showScope} from './scopeOverlay.js'
 import {approach,drawMarkers,drawRoute,mapView,markerReadout} from './tactical.js'
 import {focusHud} from './focusHud.js'
 
@@ -343,6 +344,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   if((g?.category==='Sniper'||g?.category==='DMR')&&reticle.classList.contains('scope'))reticle.classList.add('openView')
   html('reticle',p.wallPose?icon('ChevronDown',21):'')
   reticle.hidden=['plane','fall','chute'].includes(p.motion)||p.motion==='swim'&&!surfaceSidearm(p)||!!car&&p.aim==='hip'||!p.alive
+  showScope(reticle,w,p.zoom)
   const dot=el('coverDot')
   dot.hidden=reticle.hidden||!contact
   if(contact){

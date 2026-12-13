@@ -5,7 +5,7 @@ import {textile} from './tailoring.js'
 import {detail} from './expedition.js'
 import {BodyMotion,actionTime,cyclePose,envelope,pickupPose,strideLength,transformPoint} from './bodyMotion.js'
 import {Parafoil,fabric} from './parafoil.js'
-import {surfaceSidearm,type Player,type Weapon,type MapId,throwables,modType,tuning,leanPose,wallPitch} from '@rift/game'
+import {isScope,surfaceSidearm,type Player,type Weapon,type MapId,throwables,modType,tuning,leanPose,wallPitch} from '@rift/game'
 import {Batch,hoop,padded,soft,tube,wear} from './geometry.js'
 import {kitModel,kitCell} from './kitModels.js'
 import type {State} from '@rift/game'
@@ -359,7 +359,7 @@ export class ViewModel {
     const sway=this.grip.sway
     const walk=this.step*(1-ads*.89)*sin(this.gait)
     const toss=task?.kind==='throw'?sin(progress*Math.PI):0
-    const optic=p.slots[slot]?.mods.some(id=>['dot','holo','scope'].includes(id))
+    const optic=p.slots[slot]?.mods.some(id=>id==='dot'||id==='holo'||isScope(id))
     // The tall base silhouette of storm also needs the extra overlay clearance.
     const centerY=optic||p.slots[slot]?.id==='storm'?-.136:-.107
     const use=this.supply.update(p)

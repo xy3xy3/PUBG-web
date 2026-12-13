@@ -1,4 +1,4 @@
-import {items,modType} from '@rift/game'
+import {items,modType,optics} from '@rift/game'
 
 // Miniatures are drawn at 64 units. Each SVG is an isolated image, so paint
 // references can be reused even when multiple inventories are visible.
@@ -25,6 +25,12 @@ const art:Record<string,string>={
   heavy:turn(-9,path('M6 9h12l7 6h31l3 14-12 4-8 14-22 7H7Z','#7e6549')+box(5,9,9,46,metal)+box(16,16,38,12,'#cfac7a',4)+path('M17 31h24l-6 12-18 5Z',dark)+ribs(3,20,33,14,4,'#958b75')+box(47,20,10,5,metal)),
   cheek:turn(-15,box(6,15,52,30,'#75634d',6)+box(8,14,48,15,'#b19b7b',5)+box(13,18,5,35,dark)+box(45,18,5,35,dark)+box(21,31,20,8,'#453d31')),
   loops:turn(12,box(6,15,52,36,'#755542',4)+[11,22,33,44].map(x=>box(x,12,8,37,'#e4ad50')+box(x,13,8,9,'#944131')+box(x,25,8,18,dark)).join(''))
+}
+
+// Give each inventory tile a legible rating, even when names are hidden.
+const baseScope=art.scope
+for(const [id,{max}] of Object.entries(optics)){
+  art[id]=baseScope+box(32,41,31,21,'#101a20',4)+label(max+'×',47,57)
 }
 
 for(const [id,c,n] of [['cell','#38805b','5.56'],['core','#ac692f','7.62'],['spark','#ce932b','9'],['shard','#b64038','12']]){

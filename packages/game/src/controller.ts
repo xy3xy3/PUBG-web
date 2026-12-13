@@ -5,7 +5,8 @@ import { task, effect, distance, clamp } from './events.js'
 import {canRevive,rescueTarget} from './revive.js'
 import {hasSidearm,submerged,surfaceSidearm} from './swim.js'
 import { command, consume, setSlot, startUse, take, refillTraining, practice } from './inventory.js'
-import { magSize, guns, maxZoom, throwables, nearby, items, reloadPlan } from './items.js'
+import { magSize, guns, throwables, nearby, items, reloadPlan } from './items.js'
+import {zoomRange} from './optics.js'
 import { fire, prepareThrow, release } from './combat.js'
 import { move, drive, ride, exitPoint } from './movement.js'
 import { reachable, overlapsCar, obstructed, touchesCar } from './collision.js'
@@ -264,7 +265,8 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     w.mode=g.modes[(g.modes.indexOf(w.mode)+1)%g.modes.length]
     p.burst=0
   }
-  if (w.mods.includes('scope')) p.zoom=clamp(p.zoom+Number(a.includes('zoomIn'))-Number(a.includes('zoomOut')),2,maxZoom(w))
+  const range=zoomRange(w)
+  if(range)p.zoom=clamp(p.zoom+Number(a.includes('zoomIn'))-Number(a.includes('zoomOut')),range.min,range.max)
   if (a.includes('reload') && w.ammo<magSize(w) && p.bag[g.ammo]) {
     p.burst=0
     const plan=reloadPlan(w,p.bag[g.ammo])

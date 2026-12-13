@@ -71,7 +71,7 @@ export function settings(){
   const body=page==='Controls'?(group==='Combat'?aim:'')+binds():
     page==='Sensitivity'?title('Mouse')+toggle('invertX','Invert horizontal')+toggle('invertY','Invert vertical')+
       (['general','vertical','shoulder','ads'] as Range[]).map(slider).join('')+title('Optics')+
-      (['zoom2','zoom3','zoom4','zoom5','zoom6'] as Range[]).map(slider).join(''):
+      (['zoom2','zoom3','zoom4','zoom6','zoom8'] as Range[]).map(slider).join(''):
     page==='Graphics'?title('Performance')+gpuStatus()+toggle('showFps','Show FPS in matches')+
       title('Quality preset')+choices('quality',p.quality,['low','medium','high'])+
       `<label>${t('Shadow quality')}</label>`+choices('shadow',p.shadows,[...shadowLevels])+slider('scale')+slider('distance')+

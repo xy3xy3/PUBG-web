@@ -83,7 +83,7 @@ const chinese:Record<string,string>={
   '5.56 mm':'5.56 毫米','7.62 mm':'7.62 毫米','9 mm':'9 毫米','12 gauge':'12 号霰弹',
   'Frag grenade':'破片手雷','Smoke grenade':'烟雾弹','Stun grenade':'震爆弹','Fire bottle':'燃烧瓶','Zone grenade':'蓝圈手雷','Time left':'剩余时间',Bandage:'绷带','First aid':'急救包','Med kit':'医疗箱',
   'Tactical stock':'战术枪托','Heavy stock':'重型枪托','Hip spread':'腰射散布','Weapon sway':'枪械摇晃',
-  'Energy drink':'能量饮料',Painkillers:'止痛药',Adrenaline:'肾上腺素','Red dot':'红点瞄准镜',Holo:'全息瞄准镜','2-6x Scope':'2 至 6 倍镜',Silencer:'消音器',Stabilizer:'稳定器',Grip:'握把','Extended mag':'扩容弹匣',
+  'Energy drink':'能量饮料',Painkillers:'止痛药',Adrenaline:'肾上腺素','Red dot':'红点瞄准镜',Holo:'全息瞄准镜',Silencer:'消音器',Stabilizer:'稳定器',Grip:'握把','Extended mag':'扩容弹匣',
   'Zoom out':'缩小地图','Zoom in':'放大地图','Reset map':'重置地图','Remove waypoint':'清除标记',Passed:'已飞过','Closest pass':'最近点','Pass in {0}s':'{0} 秒后到达最近点','Exit in {0}s':'{0} 秒后强制跳伞',
   'Final zone':'最终圈','Phase {0}':'第 {0} 阶段',alive:'存活','Supply drop':'空投补给',Passenger:'乘客',Driver:'驾驶员',Downed:'已倒地',stand:'站立',crouch:'蹲姿',prone:'卧姿',plane:'机舱',fall:'自由落体',chute:'滑翔',air:'腾空',vault:'翻越',swim:'游泳',
   Surface:'水面',Air:'氧气','Low toss':'低抛','High toss':'高抛',Holstered:'已收起',Respawn:'重生','Outside zone':'安全区外',Protected:'保护中',land:'落地',climb:'攀爬',heal:'治疗',boost:'补充能量',throw:'投掷',cook:'准备投掷',revive:'救援',reload:'换弹',switch:'切换装备',
@@ -96,7 +96,10 @@ const chinese:Record<string,string>={
   'Being revived by {0}':'{0} 正在救援你','Reviving {0}':'正在救援 {0}',
   Matches:'对局',Victories:'胜场','Recent matches':'近期对局',Map:'地图',Result:'结果',Time:'时间','No completed matches':'暂无对局记录'
 }
-for(let z=2;z<=6;z++)chinese[z+'x optic']=z+' 倍镜'
+for(const z of [2,3,4,6,8]){
+  chinese[z+'x optic']=z+' 倍镜'
+  chinese[z+'x Scope'+(z>4?' ('+z/2+'–'+z+'x)':'')]=z+' 倍镜'+(z>4?'（'+z/2+'–'+z+' 倍）':'')
+}
 for(const [en,zh] of Object.entries({Helmet:'头盔',Armor:'防弹衣',Pack:'背包'})){
   for(let i=1;i<=3;i++)chinese[en+' Lv.'+i]=i+' 级'+zh
 }

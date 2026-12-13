@@ -1,4 +1,4 @@
-import {canUseMedicine,guns,MEDICINE_IDS,neutral,throwables,type Action,type Command,type Input,type Car,type Player} from '@rift/game'
+import {canUseMedicine,zoomRange,guns,MEDICINE_IDS,neutral,throwables,type Action,type Command,type Input,type Car,type Player} from '@rift/game'
 export type Behavior='hold'|'toggle'|'tap'|'double'
 type Setting={label:string;keys:string[];behavior:Behavior;continuous:boolean}
 function key(label:string,code:string,behavior:Behavior='tap'):Setting{
@@ -31,7 +31,7 @@ export const shadowLevels=['off','low','medium','high'] as const
 export type ShadowLevel=typeof shadowLevels[number]
 export const ranges={
   general:['General',5,240,100], vertical:['Vertical',10,200,100],shoulder:['Shoulder',5,200,76],ads:['ADS',5,200,60],
-  zoom2:['2x optic',5,200,90],zoom3:['3x optic',5,200,85],zoom4:['4x optic',5,200,80],zoom5:['5x optic',5,200,75],zoom6:['6x optic',5,200,70],
+  zoom2:['2x optic',5,200,90],zoom3:['3x optic',5,200,85],zoom4:['4x optic',5,200,80],zoom6:['6x optic',5,200,70],zoom8:['8x optic',5,200,60],
   fpp:['FPP field of view',50,100,76],tpp:['TPP field of view',50,100,69],
   scale:['Resolution (%)',40,150,100],distance:['View distance',80,850,450],volume:['Master volume',0,100,68],
   effectsVolume:['Sound effects',0,100,100],ambientVolume:['Environment',0,100,100]
@@ -336,7 +336,11 @@ export class Controls{
       return
     }
     const p=this.prefs,v=p.values
-    const factor=this.on('ads')?v.ads*(zoom>=2?v[('zoom'+Math.round(zoom)) as Range]/100:1)/zoom:this.on('shoulder')?v.shoulder:100
+    // A dialled-down lens retains its own sensitivity. The live zoom
+    // still scales movement; intermediate 5×/7× steps have no separate lens.
+    const player=zoom>=2?this.player():undefined
+    const lens=zoomRange(player?.slots[player.slot])?.max??(zoom>6?8:zoom>4?6:Math.round(zoom))
+    const factor=this.on('ads')?v.ads*(zoom>=2?(v[('zoom'+lens) as Range]??100)/100:1)/zoom:this.on('shoulder')?v.shoulder:100
     const speed=.0023*v.general*.01*factor*.01
     const dx=x*speed*(p.invertX?-1:1),dy=y*speed*(p.invertY?1:-1)*v.vertical*.01
     if(this.on('free')){

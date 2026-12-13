@@ -1,5 +1,6 @@
 import type { Player, Weapon, State, Loot } from './types.js'
 import { reachable } from './collision.js'
+import {isScope,zoomRange} from './optics.js'
 import {kitProfile,twoSlotKit} from './kitProfiles.js'
 
 export type Family='Assault'|'SMG'|'DMR'|'Sniper'|'Shotgun'|'LMG'|'Pistol'|'Melee'
@@ -64,7 +65,11 @@ export const items:Record<string,Item> = {
   stim:{name:'Adrenaline',kind:'boost',weight:10,duration:4.5,amount:100,cap:100},
   dot:{name:'Red dot',kind:'mod',weight:3,socket:'optic'},
   holo:{name:'Holo',kind:'mod',weight:4,socket:'optic'},
-  scope:{name:'2-6x Scope',kind:'mod',weight:7,socket:'optic'},
+  scope2:{name:'2x Scope',kind:'mod',weight:4,socket:'optic'},
+  scope3:{name:'3x Scope',kind:'mod',weight:5,socket:'optic'},
+  scope4:{name:'4x Scope',kind:'mod',weight:6,socket:'optic'},
+  scope:{name:'6x Scope (3–6x)',kind:'mod',weight:7,socket:'optic'},
+  scope8:{name:'8x Scope (4–8x)',kind:'mod',weight:8,socket:'optic'},
   suppressor:{name:'Silencer',kind:'mod',weight:5,socket:'tip'},
   compensator:{name:'Compensator',kind:'mod',weight:4,socket:'tip'},
   brake:{name:'Muzzle brake',kind:'mod',weight:4,socket:'tip'},
@@ -121,7 +126,7 @@ export const reloadTime=(w:Weapon)=>reloadPlan(w).duration
 const draw:Record<Family,number>={Assault:.76,SMG:.64,DMR:.82,Sniper:.9,Shotgun:.78,LMG:1,Pistol:.42,Melee:.32}
 export const drawTime=(w:Weapon,slot:number)=>draw[guns[w.id].category]*(slot===2?.85:1)
 export const stowTime=(w:Weapon)=>draw[guns[w.id].category]*.4
-export const maxZoom = (w?:Weapon|null) => w?.mods.includes('scope') ? 6 : w?.mods.some(id=>id==='holo'||id==='dot') ? 1.6 : 1.25
+export const maxZoom = (w?:Weapon|null) => zoomRange(w)?.max ?? (w?.mods.some(id=>id==='holo'||id==='dot') ? 1.6 : 1.25)
 export function fits(w:Weapon,mod:string) {
   const type=guns[w.id]?.category
   if (!type||type==='Melee' || items[mod]?.kind!=='mod') return false
@@ -133,7 +138,8 @@ export function fits(w:Weapon,mod:string) {
     const supported=type==='DMR'?['AR','SR']:type==='Sniper'?['SR']:type==='Pistol'||type==='SMG'?['SMG']:['AR']
     if(!supported.includes(group))return false
   }
-  if (mod==='scope') return ['DMR','Sniper','Assault','LMG'].includes(type)||id==='frost'
+  if (mod==='scope8')return type==='DMR'||type==='Sniper'
+  if (isScope(mod)) return ['DMR','Sniper','Assault','LMG'].includes(type)||id==='frost'
   if (mod==='choke')return id==='twin'||id==='scatter'
   if (mod==='duck')return id==='scatter'
   if (mod==='loops')return ['twin','scatter','zenith'].includes(id)

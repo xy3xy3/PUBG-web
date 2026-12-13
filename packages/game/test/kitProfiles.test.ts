@@ -6,7 +6,7 @@ const models=['pulse','forge','prism']
 const stats=(id:string,...mods:string[])=>tuning(weapon(id,mods))
 
 test('the three item profiles have independent slots and retain existing saved kit IDs',()=>{
-  const sizes={pulse:1440,forge:480,prism:224}
+  const sizes={pulse:2520,forge:840,prism:448}
   for(const [id,expected] of Object.entries(sizes)){
     const base=weapon(id)
     const slots=new Map<string,string[]>()

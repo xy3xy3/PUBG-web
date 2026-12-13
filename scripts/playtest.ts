@@ -116,7 +116,7 @@ async function language(p:Page){
   await p.mouse.move(480,330)
   await p.evaluate('Object.assign(rift.controls,{yaw:0,pitch:0})')
   // Read the composited screenshot, not WebGL alone: the opaque layer was in CSS.
-  for(let zoom=6;zoom>=2;zoom--){
+  for(let zoom=6;zoom>=3;zoom--){
     if(zoom<6){
       await p.mouse.wheel(0,120)
       await p.waitForTimeout(320)
@@ -124,6 +124,7 @@ async function language(p:Page){
     }
     await wait(p,'rift.me.zoom==='+zoom)
     await p.locator('#reticle.scope').waitFor()
+    await p.locator('#scopeOverlay[data-lens="6"][data-zoom="'+zoom+'"]').waitFor()
     await p.waitForTimeout(250)
     const frame=await p.screenshot({path:'playtest/zh-scope-'+zoom+'.png'})
     const stats=await p.evaluate(async data=>{

@@ -1,0 +1,128 @@
+/* The live game stays visible. Its inactive controls must not show through the lists. */
+#hud:has(~ #overlay .inventory) :is(#touchPad, #reticle, #coverDot, #prompt) { visibility: hidden }
+
+/* Keep the two transfer lists beside each other. Only the panes scroll:
+   the heading, exit button and other drop targets never move off screen. */
+@media not all and (min-width: 1001px) and (min-height: 641px) {
+  #overlay:has(.inventory) {
+    height: 100dvh;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    padding: max(3px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right))
+             max(3px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+  }
+  .modal.wide:has(.inventory) {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    width: min(100%, 1240px);
+    height: 100%;
+    max-height: none;
+    padding: 0 4px 4px;
+    overflow: hidden;
+  }
+  .modal:has(.inventory) > .heading { margin: 0 0 4px; padding: 0; gap: 4px }
+  .modal:has(.inventory) > .heading h2 { font-size: 21px; margin-right: auto }
+  .modal:has(.inventory) > .heading button { padding: 2px 6px; gap: 4px; font-size: 14px; min-height: 38px }
+  .inventory {
+    --item-art: clamp(32px, 5vw, 42px);
+    --mount: clamp(37px, 5vw, 46px);
+    --gear-size: min(13vw - 6px, 58px);
+    --slot-art: clamp(52px, 9dvh, 88px);
+    display: grid;
+    gap: 5px;
+    min-height: 0;
+    grid-template:
+      "near near pack" minmax(0, 55fr)
+      "pilot slots slots" minmax(0, 45fr)
+      / minmax(0, 4fr) minmax(0, 1fr) minmax(0, 5fr);
+  }
+  #nearby { grid-area: near }
+  #backpack { grid-area: pack }
+  #equipped { grid-area: slots }
+  .inventory > section {
+    scroll-padding-block-start: 36px;
+    container: inventory-pane / inline-size;
+  }
+  .inventory h3 { font-size: 16px; padding: 4px; margin: 0 0 4px }
+  .inventory h3 span { font-size: 13px }
+  .inventory .inventory-character {
+    grid-area: pilot;
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    align-items: center;
+    justify-items: center;
+    min-width: 0;
+    min-height: 0;
+    gap: 4px;
+    padding: 0;
+  }
+  .inventory .character-preview { position: static; width: 100%; height: 100%; min-height: 0 }
+  .inventory .worn {
+    position: static;
+    width: max-content;
+    height: auto;
+    display: grid;
+    grid-template-columns: repeat(3, var(--gear-size));
+    gap: 3px;
+    margin: 0;
+  }
+  .inventory .gear-empty { font-size: 11px; gap: 1px }
+  .inventory .gear-empty svg { width: 19px; height: 19px }
+  .inventory .worn small { font-size: 11px; padding: 0 2px }
+  .inventory .item > button.tool { width: 36px }
+  .inventory .item > button > strong { justify-self: end }
+  .inventory .slot { padding: 4px }
+  .inventory .slot-title { gap: 4px; font-size: 14px; flex-wrap: wrap }
+  .inventory .slot-title .slot-ammo { font-size: 13px }
+  .inventory .slot .mods { gap: 3px }
+  .inventory .slot .mods [data-mount] { flex: 1 1 29px; max-width: var(--mount) }
+  .inventory .kitList { max-height: none; overflow: visible }
+  .inventory .kitList button { overflow-wrap: anywhere }
+  .inventory #splitStack { padding: 4px; font-size: 13px; grid-column: 1/-1 }
+  #splitStack .row { flex-wrap: wrap; gap: 3px }
+  #splitStack strong { overflow-wrap: anywhere }
+  #splitStack button { min-height: 36px; padding: 2px; font-size: 14px }
+  #splitStack button svg { display: none }
+  .inventory :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+}
+
+/* Short landscape: the gear strip sits over the independently scrolling slots. */
+@media (min-width: 560px) and (max-width: 1000px) and (orientation: landscape),
+       (min-width: 560px) and (max-height: 640px) {
+  .inventory {
+    --gear-size: clamp(42px, 13dvh, 62px);
+    grid-template:
+      "near pack pilot" auto
+      "near pack slots" minmax(0, 1fr)
+      / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.33fr);
+  }
+  .inventory .inventory-character {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto;
+    height: clamp(54px, 19dvh, 140px);
+    padding-right: 4px;
+  }
+}
+
+/* Stack secondary actions instead of shrinking them to tiny touch targets. */
+@container inventory-pane (max-width: 235px) {
+  :is(#nearby, #backpack) .item:has(.tool + .tool) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 36px;
+    gap: 0;
+  }
+  :is(#nearby, #backpack) .item:has(.tool + .tool) > button:first-child { grid-row: span 2 }
+  :is(#nearby, #backpack) .item > button.tool { width: 36px; min-height: 34px; height: 34px }
+  :is(#nearby, #backpack) .item > button:first-child { padding: 3px; gap: 3px; font-size: 14px }
+  :is(#nearby, #backpack) .item strong { font-size: 14px }
+  .inventory .slot-list { grid-template-columns: minmax(0, 1fr) }
+  .inventory .mods small { font-size: 12px }
+}
+@container inventory-pane (max-width: 209px) {
+  :is(#nearby, #backpack) .item > button:first-child:has(> .itemFit, > strong, > small) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  :is(#nearby, #backpack) .item > button:has(> .itemFit, > strong, > small) .itemName {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+}

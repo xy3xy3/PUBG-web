@@ -65,7 +65,7 @@ export function seatPose(seat:number,out:boolean,relativeYaw:number,kind?:Vehicl
   const {x,y,forward}=seatMount(seat,kind)
   // The open rear perch has no window sill. Keep the hips and eyes on the
   // centreline while turning, including shoulder and first-person views.
-  if(kind==='buggy')return {hipX:x,hipY:y,eyeX:x,eyeY:y+.728,forward}
+  if(kind==='buggy'||kind==='boat')return {hipX:x,hipY:y,eyeX:x,eyeY:y+.728,forward}
   const side=seat%2?1:-1
   const across=Math.max(0,-side*Math.sin(relativeYaw))
   const hipX=out?side*.945:x,hipY=out?1.195:y

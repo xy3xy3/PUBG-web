@@ -5,7 +5,7 @@ import {world} from './world.js'
 
 // The sea is y=0. Test the chassis as well as the underlying depth; a bridge
 // above deep water and a single front tire on a slope must never flood a car.
-export const floodedAt=(s:State,c:Car)=>c.y<-.65 && terrainHeight(s,c.x,c.z)<-1.25
+export const floodedAt=(s:State,c:Car)=>c.kind!=='boat' && c.y<-.65 && terrainHeight(s,c.x,c.z)<-1.25
 
 // A disabled car coasts briefly but has no propulsion, steering or braking.
 // It sinks to the local bed even after its last passenger has left.

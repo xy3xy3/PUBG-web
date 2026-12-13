@@ -36,8 +36,8 @@ function interaction(s:State,p:Player,perform=false,predicted=false):string {
     if (perform) task(p,'revive',4,ally.id)
     return 'Revive '+ally.name
   }
-  if (p.motion==='swim') return ''
-  const car=s.cars.find(c=>c.hp>0 && !c.flooded && Math.abs(c.speed)<=8 && distance(c,p)<3.4 && reachable(s,p,c,1)
+  if(p.motion==='swim'&&submerged(p))return ''
+  const car=s.cars.find(c=>(p.motion!=='swim'||c.kind==='boat') && c.hp>0 && !c.flooded && Math.abs(c.speed)<=8 && distance(c,p)<3.4 && reachable(s,p,c,1)
     && s.players.filter(v=>v.alive && v.car===c.id && v.id!==p.id).length<vehicleSpec(c).seats)
   if (car) {
     if(car.flip){
@@ -52,6 +52,7 @@ function interaction(s:State,p:Player,perform=false,predicted=false):string {
     const occupied=s.players.filter(v=>v.alive&&v.car===car.id).length
     return 'Enter vehicle: '+name+' ('+occupied+'/'+seats+')'
   }
+  if(p.motion==='swim')return ''
   const door=world(mapId(s.config)).boxes.find(b=>b.kind==='door' && !s.burntDoors?.[b.id] && distance(p,b)<2.4 &&
     reachable(s,p,{...b,z:b.z+Math.sign(p.z-b.z)*(b.d/2+.04)},1.2))
   if (door) {
@@ -265,7 +266,7 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     if (a.includes('interact')) {
       p.burst=0
       p.aim='hip'
-      if (!predicted && !i.moveX && !i.moveZ) interaction(s,p,true)
+      if (!i.moveX && !i.moveZ || !rescueTarget(s,p)) interaction(s,p,!predicted,predicted)
       return
     }
     if (slot===3 && p.slot!==3 && hasSidearm(p)) {
@@ -395,6 +396,12 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   }
   if (!p.launched&&p.alive && !p.down && previous!=='drive' && previous!=='vault' && (p.motion==='ground' || p.motion==='air'))
     actions(s,p,i,dt,predicted)
+  // The server advances a freshly boarded launch at the end of this same
+  // tick. Replay just its movement, never the interact/seat edge a second time.
+  if(predicted&&previous!=='drive'&&p.car&&!p.seat&&s.cars.some(c=>c.id===p.car&&c.kind==='boat')){
+    const local={...s,players:s.players.map(v=>v.id===p.id?p:v)}
+    vehicle=drive(local,p,{...i,actions:[],seatRequest:undefined},dt,true)
+  }
   // A wall, switch or new task can close the sight on this very tick.
   if(p.focus?.time&&!sighted(p)){
     p.focus=previousFocus

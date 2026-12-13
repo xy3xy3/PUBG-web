@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame, neutral, step, predict, promptFor, vehicleSpec, vehicleTypes,
-  makeDelta, applyDelta, fleet, type VehicleType} from '../src/index.js'
+  makeDelta, applyDelta, fleet, hasRoadTires, type VehicleType} from '../src/index.js'
 import {obstructed} from '../src/collision.js'
 import {ride} from '../src/movement.js'
 
@@ -14,7 +14,7 @@ test('every class spawns clear of scenery in the range and island; old snapshots
   assert.equal(vehicleSpec({}),fleet.rover)
   for(const mode of ['training','br'] as const){
     const s=game(mode)
-    assert.deepEqual(new Set(s.cars.map(c=>c.kind)),new Set(vehicleTypes))
+    assert.deepEqual(new Set(s.cars.filter(hasRoadTires).map(c=>c.kind)),new Set(vehicleTypes))
     for(const c of s.cars){
       assert.equal(c.hp,vehicleSpec(c).hp)
       assert.equal(obstructed(s,c),false,c.id)

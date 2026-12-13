@@ -2,6 +2,7 @@ import {mapId,type State,type Player,type Input,type Car} from './types.js'
 import { world, roadDistance } from './world.js'
 import {terrainHeight,terrainRoadHeight} from './terrain.js'
 import { seatMount, vehicleSpec } from './vehicles.js'
+import {advanceBoat} from './motorboat.js'
 import {floodedAt,sink} from './waterVehicles.js'
 import {tireGrip} from './tires.js'
 import {fuelLevel,spendFuel} from './fuel.js'
@@ -104,7 +105,7 @@ export function exitPoint(s:State,p:Player,c:Car) {
   // A tilted wreck on the bank can obstruct two doors at once. Spread
   // swimmers over both ends and wider side positions, still testing every
   // route against the shore, bridge supports, hulls and previous occupants.
-  if(c.flooded)for(const sign of [side,-side]){
+  if(c.flooded||c.kind==='boat')for(const sign of [side,-side]){
     for(const z of [0,1.25,-1.25])exits.push([2.45*sign,z])
     for(const x of [0,.92,-.92])exits.push([x,3.15*sign])
   }
@@ -112,7 +113,7 @@ export function exitPoint(s:State,p:Player,c:Car) {
     const {x,z}=offset(c,right,forward)
     // Leave at the current depth. Under a bridge, the deck is not an exit.
     const bed=terrainHeight(s,x,z)
-    const atSea=c.flooded||c.y<-.3
+    const atSea=c.flooded||c.kind==='boat'||c.y<-.3
     const y=atSea?(bed<-1.25?clamp(p.y,bed,-1.22):bed):terrainRoadHeight(s,x,z)
     if (!atSea&&y<-.9 || Math.abs(y-c.y)>1.6 || Math.max(Math.abs(x),Math.abs(z))>world(mapId(s.config)).radius-.35) continue
     if (!clear(s,x,y,z,1.82) || s.players.some(v=>v.id!==p.id && v.alive && !v.car && Math.hypot(v.x-x,v.z-z)<.68)) continue
@@ -183,6 +184,7 @@ function contact(s:State,c:Car,driver:Player|undefined,predicted:boolean){
 
 function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:number,predicted=false) {
   if (!c.hp) { c.speed=0; return }
+  if(c.kind==='boat'){advanceBoat(s,c,i,dt);return}
   if(c.flooded||floodedAt(s,c)){sink(s,c,dt);return}
   if(c.flip){
     c.flip=Math.sign(c.flip)*Math.min(Math.PI,Math.abs(c.flip)+dt*3.65)

@@ -2,6 +2,7 @@ import {Euler,Quaternion,type Ray} from 'three'
 import type {State,Car} from './types.js'
 import {chassis,carPoint,hitCar} from './collision.js'
 import {clamp} from './events.js'
+import {hasRoadTires} from './vehicles.js'
 import {terrainRoadHeight} from './terrain.js'
 
 // Skeld baseline: 80 per tire. The relative increases for the two off-road
@@ -24,6 +25,7 @@ export function hubHeight(s:State,c:Car,i:number){
 }
 
 export function hurtTire(c:Car,i:number,damage:number){
+  if(!hasRoadTires(c))return
   const next:Tires=c.tires?[...c.tires]:newTires(c)
   next[i]=Math.max(0,next[i]-damage)
   c.tires=next
@@ -62,7 +64,7 @@ export function vehicleContact(s:State,c:Car,ray:Ray,limit:number){
   if(Math.abs(ray.origin.x-c.x)>limit+4||Math.abs(ray.origin.z-c.z)>limit+4)return
   const body=hitCar(ray,c)
   let tire=-1,distance=body
-  if(c.hp&&body>0){
+  if(c.hp&&body>0&&hasRoadTires(c)){
     const rotation=new Quaternion().setFromEuler(new Euler(c.pitch??0,-c.yaw,(c.roll??0)+(c.flip??0),'YXZ')).invert()
     const p=ray.origin.clone().sub(chassis(c)).applyQuaternion(rotation)
     const v=ray.direction.clone().applyQuaternion(rotation)

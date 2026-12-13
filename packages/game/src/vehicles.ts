@@ -4,12 +4,15 @@ import type {Car} from './types.js'
 // collision sweeps and the first-person cabin aligned across all four body styles.
 // Speeds are metres/second. Off-road traction scales forward drive, not braking.
 export const vehicleTypes=['rover','coupe','sedan','buggy'] as const
-export type VehicleType=typeof vehicleTypes[number]
+export type RoadVehicleType=typeof vehicleTypes[number]
+export type VehicleType=RoadVehicleType|'boat'
+export const hasRoadTires=(car:Pick<Car,'kind'>)=>car.kind!=='boat'
 export const fleet={
   rover:{name:'Jeep',         seats:4,hp:420,drive:11,boost:17,cruise:28,max:120/3.6,steer:.64,offroad:1,  tip:33},
   coupe:{name:'Sports coupe', seats:2,hp:315,drive:14,boost:21,cruise:34,max:150/3.6,steer:.59,offroad:.51,tip:39},
   sedan:{name:'Sedan',        seats:4,hp:375,drive:12,boost:18,cruise:31,max:135/3.6,steer:.6, offroad:.74,tip:36},
-  buggy:{name:'Buggy',        seats:2,hp:275,drive:13,boost:18,cruise:100/3.6,max:125/3.6,steer:.71,offroad:1,  tip:41}
+  buggy:{name:'Buggy',        seats:2,hp:275,drive:13,boost:18,cruise:100/3.6,max:125/3.6,steer:.71,offroad:1,  tip:41},
+  boat:{name:'Motorboat',     seats:4,hp:360,drive:8,boost:11,cruise:20,max:25,steer:.62,offroad:0,tip:0}
 } as const satisfies Record<VehicleType,object>
 
 // Old snapshots predate the fleet and always describe the original four-seat rover.

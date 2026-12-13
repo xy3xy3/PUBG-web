@@ -4,6 +4,7 @@ import { ARENA_CAPACITY, isArena, neutral, mapId, type Config, type Input, type 
 import {clear} from './collision.js'
 import { ground, world } from './world.js'
 import { fleet, vehicleTypes } from './vehicles.js'
+import {spawnBoats} from './motorboat.js'
 import {initialFuel,spawnGasCans,settleRefueling} from './fuel.js'
 import {aircraftAt,flightPlan} from './flight.js'
 import { guns, items, maxZoom, weapon, throwables, MEDICINE_IDS, MELEE_IDS, packCapacity } from './items.js'
@@ -151,6 +152,7 @@ export function createGame(config:Config,humans:Human[]):State {
     const kind=vehicleTypes[n%vehicleTypes.length]
     s.cars.push({...pos,kind,y:ground(layout,pos.x,pos.z),id:'car'+n,yaw:0,speed:0,hp:fleet[kind].hp,tires:newTires({kind}),fuel:initialFuel(config.seed,n)})
   }
+  spawnBoats(s)
   const pool=Object.keys(items).filter(id=>!['ammo','weapon','fuel'].includes(items[id].kind))
   for(const [n,pos] of map.loot.entries()) {
     const point={...pos,y:ground(layout,pos.x,pos.z)}

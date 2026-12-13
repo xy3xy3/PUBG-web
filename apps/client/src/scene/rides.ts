@@ -2,6 +2,7 @@ import * as T from 'three'
 import {hubs,hubHeight,tireScale,tireWidthScale} from '@rift/game'
 import {mapId,chassis,seatPose,seatMount,fleet as specs,type VehicleType,type State,type Car} from '@rift/game'
 import {roverFrame,roverGlass,roverLights,roverDistant} from './utilityBody.js'
+import {boatCabin} from './motorboat.js'
 import {variantFrame,variantDistant,variantGlass,variantLights} from './vehicleBodies.js'
 import {Batch,padded,quad,soft,tube,radial} from './geometry.js'
 import {Models} from './pilot.js'
@@ -15,6 +16,7 @@ const {damp,clamp}=T.MathUtils
 const axle=PI/2
 export function cabinView(seat:number,kind?:VehicleType) {
   const {eyeX,eyeY,forward}=seatPose(seat,false,0,kind)
+  if(kind==='boat')return seat<2?new T.Vector3(eyeX,1.408,-.372):new T.Vector3(eyeX*.49,1.585,.55)
   if(kind==='buggy'&&seat===1)return new T.Vector3(eyeX,eyeY,-forward)
   return seat<2 ? new T.Vector3(eyeX,1.391,-.333)
     : new T.Vector3(eyeX*.59,1.485,.547)
@@ -60,6 +62,7 @@ function tire(kind:VehicleType) {
 }
 
 export function cabin(kind:VehicleType){
+  if(kind==='boat')return boatCabin()
   const b=new Batch()
   if(kind!=='buggy')b.part(soft,black,0,.813,-1.09,1.743,.512,.314)
     .part(padded,iron,0,1.017,-1.082,1.62,.127,.356)
@@ -135,7 +138,7 @@ class RoadVehicle {
     this.group.add(this.lod)
     this.chassis=fleet.get('frame:'+kind,()=>kind==='rover'?roverFrame():variantFrame(kind))
     this.lights=fleet.get('lights:'+kind,()=>kind==='rover'?roverLights():variantLights(kind),fleet.lamps)
-    if(kind!=='buggy'){
+    if(kind!=='buggy'&&kind!=='boat'){
       this.shell=fleet.get('glass:'+kind,()=>kind==='rover'?roverGlass():variantGlass(kind),fleet.glass)
       this.body.add(this.shell)
     }
@@ -144,11 +147,12 @@ class RoadVehicle {
     this.steering.position.set(driver,1.089,-.76)
     this.needle=fleet.get('needle',()=>new Batch().box(orange,0,.026,0,.005,.063,.003),fleet.lamps)
     this.needle.position.set(driver-.11,1.117,-.812)
-    this.body.add(this.chassis,fleet.get('cabin:'+(kind==='buggy'?kind:specs[kind].seats),()=>cabin(kind),fleet.rubber),this.steering,this.needle,this.lights)
+    this.body.add(this.chassis,fleet.get('cabin:'+(kind==='buggy'||kind==='boat'?kind:specs[kind].seats),()=>cabin(kind),fleet.rubber),this.steering,this.needle,this.lights)
     if(kind==='rover')this.body.add(fleet.get('plate',()=>new Batch()
       .part(quad,bone,0,.882,1.98,.334,.078)
       .part(quad,bone,-.956,.857,-.525,.433,.104,1,0,-axle)
       .part(quad,bone,.956,.857,-.525,.433,.104,1,0,axle),fleet.stencil))
+    if(kind==='boat')return
     for(const {x,z} of hubs){
       const m=fleet.get('tire:'+kind,()=>tire(kind),fleet.rubber)
       this.wheels.push(m)
@@ -175,7 +179,7 @@ class RoadVehicle {
       const root=new T.Group(),torso=new T.Group(),raised=new T.Group()
       const head=this.models.get('hood',hood)
       head.position.y=.71
-      const open=this.kind==='buggy'
+      const open=this.kind==='buggy'||this.kind==='boat'
       const arms=this.fleet.get((i?'folded':'driver')+(open?':open':''),()=>{
         const b=new Batch()
         for(const s of sides){
@@ -262,7 +266,7 @@ class RoadVehicle {
       root.position.set(hipX,hipY,-forward)
       torso.position.set((eyeX-hipX)*.67,eyeY-hipY-.725,0)
       torso.rotation.y=out?turn:0
-      legs.visible=out||c.kind==='buggy'
+      legs.visible=out||c.kind==='buggy'||c.kind==='boat'
       raised.visible=out
       arms.visible=!out
       head.rotation.y=out?0:clamp(facing?Math.atan2(sin(turn),cos(turn)):turn,-.83,.83)

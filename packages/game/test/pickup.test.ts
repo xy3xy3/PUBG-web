@@ -84,3 +84,23 @@ test('manual scheduling does not get jumped by auto-pickup and F skips an uncarr
   assert.equal(heavy.count,1)
   assert.equal(cache.count,1)
 })
+
+test('death caches and care packages use the same four ticks for menu, drag and inventory quick pick',()=>{
+  for(const container of ['cache-friend','drop60'])for(const pickup of ['menu','drag','key'] as const){
+    const {s,p,tick}=setup()
+    const loot=spawnLoot(s,p,'bandage',3,container)
+    tick({actions:['interact']})
+    assert.equal(loot.count,3)
+    assert.equal(p.pickupAt,undefined)
+    tick({commands:[{op:'take',id:loot.id,pickup,count:1}],moveZ:1,walk:true})
+    const requested=s.time,pos=p.z
+    for(let i=0;i<3;i++){
+      tick({moveZ:1,walk:true})
+      assert.equal(p.bag.bandage,undefined,container+' '+pickup)
+    }
+    tick({moveZ:1,walk:true})
+    assert.equal(p.bag.bandage,1,container+' '+pickup)
+    assert.ok(p.z<pos)
+    assert.ok(Math.abs((s.time-requested)/dt-4)<1e-7)
+  }
+})

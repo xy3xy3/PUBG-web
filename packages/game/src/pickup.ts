@@ -4,6 +4,7 @@ import {NETWORK_HZ} from './protocol.js'
 import type {Command,Loot,PickupMethod,Player,State} from './types.js'
 
 const ticks:Record<PickupMethod,number>={key:2,drag:4,menu:6}
+const CONTAINER_PICKUP_TICKS=4
 const queueLimit=6
 type Pickup={command:Command;due:number;life:number;alternates:string[]}
 const waiting=new WeakMap<Player,Pickup[]>()
@@ -14,11 +15,15 @@ export const hasPendingPickup=(p:Player,id?:string)=>!!waiting.get(p)?.some(
 export function queuePickup(s:State,p:Player,c:Command,reachableLoot?:Loot[],alternates:string[]=[]) {
   const method=c.pickup
   if(!method||!Object.hasOwn(ticks,method)||c.op!=='take'||p.motion!=='ground'||p.down||!p.alive)return false
-  if(!(reachableLoot??nearby(s,p)).some(item=>item.id===c.id))return false
+  const source=(reachableLoot??nearby(s,p)).find(item=>item.id===c.id)
+  if(!source)return false
   const list=waiting.get(p)??[]
   if(list.some(entry=>entry.command.id===c.id&&entry.life===p.deaths))return true
   if(list.length>=queueLimit)return false
-  list.push({command:{...c},due:s.time+ticks[method]/NETWORK_HZ,life:p.deaths,alternates})
+  // All item selections inside a container take the same time.
+  // Only loose ground loot has separate key, drag and menu timings.
+  const duration=source.container?CONTAINER_PICKUP_TICKS:ticks[method]
+  list.push({command:{...c},due:s.time+duration/NETWORK_HZ,life:p.deaths,alternates})
   waiting.set(p,list)
   return true
 }

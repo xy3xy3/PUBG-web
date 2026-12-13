@@ -1,0 +1,28 @@
+.pilot-sheet {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  pointer-events: none;
+  user-select: none;
+}
+.pilot-sheet .pilot-pose {
+  display: block;
+  position: relative;
+  height: 100%;
+  height: min(100cqh, 208.333cqw);
+  aspect-ratio: 12 / 25;
+}
+.pilot-pose::before {
+  content: "";
+  position: absolute;
+  inset: 92% 0 0;
+  background: radial-gradient(ellipse, #000a, transparent 70%);
+}
+.pilot-sheet .pilot-layer {
+  position: absolute;
+  inset: 0;
+  background: url('./art/inventory-pilot.webp') no-repeat;
+  background-size: 500% 200%;
+}

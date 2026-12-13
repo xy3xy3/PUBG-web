@@ -3,6 +3,7 @@ import { MathUtils } from 'three'
 import { ARENA_CAPACITY, isArena, neutral, mapId, type Config, type Input, type State, type Player, type Mode, type StartingKit, type StartingGear } from './types.js'
 import {clear} from './collision.js'
 import { ground, world } from './world.js'
+import {spawnMotorcycles} from './motorcycle.js'
 import {spawnGliders} from './glider.js'
 import { fleet, vehicleTypes } from './vehicles.js'
 import {settleRaftWrecks} from './raft.js'
@@ -157,6 +158,7 @@ export function createGame(config:Config,humans:Human[]):State {
   }
   spawnBoats(s)
   spawnGliders(s)
+  spawnMotorcycles(s)
   const pool=Object.keys(items).filter(id=>!['ammo','weapon','fuel'].includes(items[id].kind))
   for(const [n,pos] of map.loot.entries()) {
     const point={...pos,y:ground(layout,pos.x,pos.z)}

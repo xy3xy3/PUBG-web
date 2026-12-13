@@ -6,10 +6,11 @@ import {raftHull} from './raft.js'
 import {boatFrame,boatLights,boatDistant} from './motorboat.js'
 import {sailBody,sailLights} from './skySail.js'
 import {cycleFrame,cycleReflectors} from './mountainBike.js'
+import {motoFrame,motoLamp} from './mesa.js'
 import {buggyFrame,buggyLights,buggyDistant} from './buggy.js'
 
 type Variant=Exclude<VehicleType,'rover'>
-type Road=Exclude<Variant,'buggy'|'boat'|'glider'|'raft'|'bike'>
+type Road=Exclude<Variant,'buggy'|'boat'|'glider'|'raft'|'bike'|'motorcycle'>
 const paint={sedan:0x307499,coupe:0xc74932}
 const axle=PI/2
 const cabin={
@@ -37,6 +38,7 @@ function flank(sport:boolean){
 }
 
 export function variantFrame(kind:Variant){
+  if(kind==='motorcycle')return motoFrame()
   if(kind==='raft')return raftHull()
   if(kind==='bike')return cycleFrame()
   if(kind==='boat')return boatFrame()
@@ -129,6 +131,7 @@ export function variantGlass(kind:Road){
 }
 
 export function variantLights(kind:Variant){
+  if(kind==='motorcycle')return motoLamp()
   if(kind==='raft')return new Batch()
   if(kind==='bike')return cycleReflectors()
   if(kind==='boat')return boatLights()
@@ -146,6 +149,7 @@ export function variantLights(kind:Variant){
 }
 
 export function variantDistant(kind:Variant){
+  if(kind==='motorcycle')return motoFrame(true)
   if(kind==='raft')return raftHull(true)
   if(kind==='bike')return cycleFrame(true)
   if(kind==='boat')return boatDistant()

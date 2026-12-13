@@ -5,11 +5,13 @@ import type {Car} from './types.js'
 // Speeds are metres/second. Off-road traction scales forward drive, not braking.
 export const vehicleTypes=['rover','coupe','sedan','buggy'] as const
 export type RoadVehicleType=typeof vehicleTypes[number]
-export type VehicleType=RoadVehicleType|'boat'|'glider'|'raft'|'bike'
+export type VehicleType=RoadVehicleType|'boat'|'glider'|'raft'|'bike'|'motorcycle'
 export const hasMotor=(car:Pick<Car,'kind'>)=>car.kind!=='raft'&&car.kind!=='bike'
 export const watercraft=(car:Pick<Car,'kind'>)=>car.kind==='boat'||car.kind==='raft'
-export const hasRoadTires=(car:Pick<Car,'kind'>)=>hasMotor(car)&&!watercraft(car)&&car.kind!=='glider'
+export const hasRoadTires=(car:Pick<Car,'kind'>)=>hasMotor(car)&&!watercraft(car)&&car.kind!=='glider'&&car.kind!=='motorcycle'
 export const fleet={
+  // Arcade tuning; the two-wheeler is just faster than the sport coupe.
+  motorcycle:{name:'Motorcycle',seats:2,hp:245,drive:16,boost:24,cruise:122/3.6,max:155/3.6,steer:.61,offroad:.8,tip:52},
   rover:{name:'Jeep',         seats:4,hp:420,drive:11,boost:17,cruise:28,max:120/3.6,steer:.64,offroad:1,  tip:33},
   coupe:{name:'Sports coupe', seats:2,hp:315,drive:14,boost:21,cruise:34,max:150/3.6,steer:.59,offroad:.51,tip:39},
   sedan:{name:'Sedan',        seats:4,hp:375,drive:12,boost:18,cruise:31,max:135/3.6,steer:.6, offroad:.74,tip:36},
@@ -26,6 +28,11 @@ export const vehicleSpec=(car:Pick<Car,'kind'>)=>fleet[car.kind??'rover']
 // Cab mounts in vehicle space. Positive forward points toward the front axle.
 // The buggy has one central cockpit and a raised, rear-facing pillion.
 const rows=[0,1,2,3].map(i=>({x:i%2?.44:-.44,y:.762,forward:i<2?.47:-.62,facing:0}))
+export const motoShape={hub:.78,radius:.345,halfWidth:.43,halfLength:1.17,height:1.13} as const
+const saddle=[
+  {x:0,y:.825,forward:.105,facing:0},
+  {x:0,y:.954,forward:-.475,facing:0}
+]
 const thwarts=rows.map(r=>({...r,y:.571}))
 const tandem=[
   {x:0,y:.762,forward:.47,facing:0},
@@ -36,6 +43,7 @@ const cockpit=[
   {x:0,y:.86,forward:-.46,facing:0}
 ]
 export function seatMount(seat:number,kind?:VehicleType){
+  if(kind==='motorcycle')return saddle[seat]??saddle[0]
   if(kind==='bike')return {x:0,y:.91,forward:-.14,facing:0}
   if(kind==='raft')return thwarts[seat]??thwarts[0]
   return (kind==='glider'?cockpit[seat]:kind==='buggy'?tandem[seat]:rows[seat])??rows[0]

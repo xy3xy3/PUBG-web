@@ -5,7 +5,7 @@ import {mapId,type World,type Box,type Vec,type State,type Player,type Car} from
 import { world } from './world.js'
 import { terrainHeight } from './terrain.js'
 import { clamp, distance } from './events.js'
-import { bikeShape,seatMount,type VehicleType } from './vehicles.js'
+import { bikeShape,motoShape,seatMount,type VehicleType } from './vehicles.js'
 import { leanPose } from './lean.js'
 
 const cell=(v:number)=>Math.floor(v/10)
@@ -41,6 +41,7 @@ export function solids(s:State,x:number,z:number,r:number,rz=r) {
   return result
 }
 const twoWheelBodies:Partial<Record<VehicleType,{halfWidth:number;halfLength:number;height:number}>>={
+  motorcycle:motoShape,
   bike:bikeShape
 }
 const roadBody={halfWidth:1,halfLength:2.1,height:1.85}
@@ -58,10 +59,11 @@ const orientation=new Euler(), matrix=new Matrix4(), hull=new OBB(), otherHull=n
 // enough to rest the lowest corner of the rotated hull on the road.
 export function chassis(c:Car){
   const angle=c.flip??0
-  const lift=Math.abs(Math.sin(angle))+.925*Math.abs(Math.cos(angle))
+  const {halfWidth,height}=dimensions(c)
+  const lift=halfWidth*Math.abs(Math.sin(angle))+height/2*Math.abs(Math.cos(angle))
   const base=new Vector3(0,lift,0).applyEuler(orientation.set(c.pitch||0,-c.yaw,c.roll||0,'YXZ')).add(c)
   const rotation=orientation.set(c.pitch||0,-c.yaw,(c.roll||0)+angle,'YXZ')
-  return base.sub(new Vector3(0,.925,0).applyEuler(rotation))
+  return base.sub(new Vector3(0,height/2,0).applyEuler(rotation))
 }
 export function carPoint(c:Car,right:number,up:number,forward:number){
   const base=chassis(c)
@@ -70,6 +72,8 @@ export function carPoint(c:Car,right:number,up:number,forward:number){
 // The pelvis stays on the sill while the torso turns and rises above the roof.
 export function seatPose(seat:number,out:boolean,relativeYaw:number,kind?:VehicleType){
   const {x,y,forward}=seatMount(seat,kind)
+  // Straddle the spine; the raised passenger peers around the driver.
+  if(kind==='motorcycle')return {hipX:x,hipY:y,eyeX:seat?(out&&Math.sin(relativeYaw)<0?-.31:.31):0,eyeY:y+.728,forward}
   // The open rear perch has no window sill. Keep the hips and eyes on the
   // centreline while turning, including shoulder and first-person views.
   if(kind==='buggy'||kind==='boat'||kind==='glider'||kind==='bike'||kind==='raft')return {hipX:x,hipY:y,eyeX:x,eyeY:y+.728,forward}

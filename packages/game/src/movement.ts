@@ -3,8 +3,9 @@ import { world, roadDistance } from './world.js'
 import {terrainHeight,terrainRoadHeight} from './terrain.js'
 import {advanceBike} from './mountainBike.js'
 import {flyGlider} from './glider.js'
+import { rearSeatAllowed } from './motorcycle.js'
 import {advanceRaft,sampleCrew} from './raft.js'
-import { seatMount, vehicleSpec, watercraft } from './vehicles.js'
+import { motoShape, seatMount, vehicleSpec, watercraft } from './vehicles.js'
 import {advanceBoat} from './motorboat.js'
 import {floodedAt,sink} from './waterVehicles.js'
 import {tireGrip} from './tires.js'
@@ -65,7 +66,7 @@ export function ride(s:State,p:Player,c:Car,seat:number) {
   if(!Number.isInteger(seat)||seat<0||seat>=vehicleSpec(c).seats||c.flip||c.flooded||!c.hp)return false
   if (s.players.some(v=>v.id!==p.id && v.alive && v.car===c.id && v.seat===seat)) return false
   if(c.airborne&&p.car!==c.id)return false
-  if((c.kind==='buggy'||c.kind==='glider'||c.kind==='bike')&&(p.car!==c.id||p.seat!==seat)){
+  if((c.kind==='motorcycle'||c.kind==='buggy'||c.kind==='glider'||c.kind==='bike')&&(p.car!==c.id||p.seat!==seat)){
     p.yaw=c.yaw+seatMount(seat,c.kind).facing
     p.pitch=0
   }
@@ -106,7 +107,8 @@ export function exitPoint(s:State,p:Player,c:Car) {
   const side=p.seat%2?1:-1, row=seatMount(p.seat,c.kind).forward
   // Try both doors and the tailgate. A clear destination behind a thin wall is not a valid exit.
   const from={x:c.x,y:c.y+1.05,z:c.z}
-  const exits=c.kind==='bike'?[[.97*side,row],[-.97*side,row],[0,-1.63]]:[[1.85*side,row],[-1.85*side,row],[1.85*side,-row],[-1.85*side,-row],[0,-2.9]]
+  const exits=c.kind==='motorcycle'?[[1.05*side,row],[-1.05*side,row],[0,-1.86]]:
+      c.kind==='bike'?[[.97*side,row],[-.97*side,row],[0,-1.63]]:[[1.85*side,row],[-1.85*side,row],[1.85*side,-row],[-1.85*side,-row],[0,-2.9]]
   // A tilted wreck on the bank can obstruct two doors at once. Spread
   // swimmers over both ends and wider side positions, still testing every
   // route against the shore, bridge supports, hulls and previous occupants.
@@ -132,10 +134,16 @@ export function exitPoint(s:State,p:Player,c:Car) {
 // only reaching swimming depth with the chassis in water disables propulsion.
 function terrain(s:State,c:Car) {
   const sample=(side:number,front:number)=>{
-    const {x,z}=offset(c,.85*side,1.31*front)
+    const {x,z}=offset(c,.85*side,(c.kind==='motorcycle'?motoShape.hub:1.31)*front)
     const y=terrainRoadHeight(s,x,z)
     // A deck overhead is not the wheel's support surface.
     return y-c.y>.85 ? terrainHeight(s,x,z) : y
+  }
+  if(c.kind==='motorcycle'){
+    const front=sample(0,1),back=sample(0,-1)
+    c.y=(front+back)/2
+    c.pitch=Math.atan2(front-back,motoShape.hub*2)
+    return
   }
   const fl=sample(-1,1),fr=sample(1,1),bl=sample(-1,-1),br=sample(1,-1)
   c.y=(fl+fr+bl+br)*.25
@@ -205,7 +213,8 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   c.boosting=!!i?.sprint&&throttle>0&&!braking&&c.speed>=0
   const spec=vehicleSpec(c)
   const {flats,front,pull}=tireGrip(c)
-  const target=(i?.moveX || 0)*(spec.steer/(1+.006*speed**2))*(1-.13*front)+
+  const narrow=c.kind==='motorcycle',wheelbase=narrow?2*motoShape.hub:2.62
+  const target=(i?.moveX || 0)*(spec.steer/(1+(narrow?.009:.006)*speed**2))*(1-.13*front)+
     pull*Math.min(1,speed/3)/(1+.002*speed**2)
   c.steer=(c.steer||0)+(target-(c.steer||0))*(1-Math.exp(-dt*8))
   if(Math.abs(c.steer)<.001) c.steer=0
@@ -227,7 +236,13 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   }
   // Lost tires add rolling resistance, not an instantaneous velocity clamp.
   if(flats)c.speed=Math.sign(c.speed)*Math.max(0,Math.abs(c.speed)-flats*(.65+.098*speed)*dt)
-  const lateral=c.speed**2*Math.tan(c.steer)/2.62
+  const lateral=c.speed**2*Math.tan(c.steer)/wheelbase
+  if(narrow){
+    // Lean into the bend. Both wheels stay on the same centerline, unlike
+    // the four-point support plane computed for a wide chassis.
+    const bank=-clamp(lateral*.024,-.4,.4)
+    c.roll=c.speed?(c.roll??0)+(bank-(c.roll??0))*(1-Math.exp(-8*dt)):0
+  }
   c.tiltTime=Math.abs(lateral)>spec.tip&&speed>23?(c.tiltTime??0)+dt:0
   if(c.tiltTime>.24){
     rollover(c,lateral)
@@ -248,7 +263,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   const travel=c.speed*dt
   const steps=Math.ceil(Math.abs(travel)/.24)
   for (let n=0;n<steps;n++) {
-    const turn=travel/steps/2.62*Math.tan(c.steer)
+    const turn=travel/steps/wheelbase*Math.tan(c.steer)
     const dist=travel/steps*Math.cos(c.pitch||0)
     const test={...c,yaw:c.yaw+turn,
       x:c.x+Math.sin(c.yaw+turn*.5)*dist,
@@ -314,7 +329,7 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
   if (predict && !p.seat) integrate(s,c,p,i,dt,true)
   if(c.flooded){p.task=null;p.burst=0}
   const w=p.slots[p.slot]
-  p.aim=p.seat&&!c.flip&&!c.flooded&&!p.task&&w&&p.slot<=3?i.aim:'hip'
+  p.aim=p.seat&&!c.flip&&!c.flooded&&!p.task&&w&&p.slot<=3&&rearSeatAllowed(c,p)?i.aim:'hip'
   if(p.aim!=='hip'){
     p.pitch=clamp(p.pitch,-.94,1.05)
     const {eyeX,eyeY,forward}=seatPose(p.seat,true,p.yaw-c.yaw,c.kind)

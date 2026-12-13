@@ -10,6 +10,7 @@ import {Models} from './pilot.js'
 import * as suit from './flightSuit.js'
 import {hood,Outfit} from './gear.js'
 import {Fleet,black,blue,iron,orange,bone,aluminium,sides,PI,sin,cos} from './fleet.js'
+import {MotoRig,motoSaddle} from './mesa.js'
 import {sailCockpit,sailRotor} from './skySail.js'
 import {cycleBars,CycleRig} from './mountainBike.js'
 import {Transport} from './transport.js'
@@ -22,6 +23,7 @@ export function cabinView(seat:number,kind?:VehicleType) {
   if(kind==='raft')return seat<2?new T.Vector3(eyeX,eyeY+.129,-forward+.072):new T.Vector3(eyeX*.49,eyeY+.12,-forward)
   if(kind==='bike')return new T.Vector3(eyeX,eyeY-.025,-forward-.062)
   if(kind==='boat')return seat<2?new T.Vector3(eyeX,1.408,-.372):new T.Vector3(eyeX*.49,1.585,.55)
+  if(kind==='motorcycle')return new T.Vector3(eyeX,eyeY,-forward+(seat?0:.097))
   if(kind==='glider'||kind==='buggy'&&seat===1)return new T.Vector3(eyeX,eyeY,-forward)
   return seat<2 ? new T.Vector3(eyeX,1.391,-.333)
     : new T.Vector3(eyeX*.59,1.485,.547)
@@ -30,7 +32,7 @@ export function cabinLook(car:Car,seat:number,yaw:number,pitch:number){
   const {facing}=seatMount(seat,car.kind)
   const offset=yaw-car.yaw-facing
   const relative=Math.atan2(sin(offset),cos(offset))
-  const dip=seat<2&&facing===0?.11:0
+  const dip=car.kind==='motorcycle'&&!seat?.22:seat<2&&facing===0?.11:0
   return {yaw:facing+clamp(relative,-1.94,1.94),pitch:clamp(pitch-dip,-.76,.67)}
 }
 
@@ -70,6 +72,7 @@ export function cabin(kind:VehicleType){
   if(kind==='raft')return raftCabin()
   if(kind==='bike')return cycleBars()
   if(kind==='boat')return boatCabin()
+  if(kind==='motorcycle')return motoSaddle()
   if(kind==='glider')return sailCockpit()
   const b=new Batch()
   if(kind!=='buggy')b.part(soft,black,0,.813,-1.09,1.743,.512,.314)
@@ -138,6 +141,7 @@ class RoadVehicle {
   private previousSpeed=0
   private paddles?:Paddles
   private cycles?:CycleRig
+  private moto?:MotoRig
   private rotor?:T.Mesh
   private spin=0
   private contact?:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>
@@ -150,7 +154,7 @@ class RoadVehicle {
     this.group.add(this.lod)
     this.chassis=fleet.get('frame:'+kind,()=>kind==='rover'?roverFrame():variantFrame(kind))
     this.lights=fleet.get('lights:'+kind,()=>kind==='rover'?roverLights():variantLights(kind),fleet.lamps)
-    if(kind!=='buggy'&&kind!=='glider'&&kind!=='boat'&&kind!=='bike'&&kind!=='raft'){
+    if(kind!=='motorcycle'&&kind!=='buggy'&&kind!=='glider'&&kind!=='boat'&&kind!=='bike'&&kind!=='raft'){
       this.shell=fleet.get('glass:'+kind,()=>kind==='rover'?roverGlass():variantGlass(kind),fleet.glass)
       this.body.add(this.shell)
     }
@@ -164,6 +168,10 @@ class RoadVehicle {
       .part(quad,bone,0,.882,1.98,.334,.078)
       .part(quad,bone,-.956,.857,-.525,.433,.104,1,0,-axle)
       .part(quad,bone,.956,.857,-.525,.433,.104,1,0,axle),fleet.stencil))
+    if(kind==='motorcycle'){
+      this.moto=new MotoRig(this.body,fleet)
+      this.needle.visible=this.steering.visible=false
+    }
     if(kind==='glider'){
       this.rotor=fleet.get('sailRotor',sailRotor,fleet.rubber)
       this.rotor.position.set(0,1.43,1.6)
@@ -202,9 +210,18 @@ class RoadVehicle {
       const head=this.models.get('hood',hood)
       head.position.y=.71
       const open=this.kind==='buggy'||!hasRoadTires({kind:this.kind})
-      const arms=this.fleet.get((i?'folded':'driver')+(open?':open':''),()=>{
+      const moto=this.kind==='motorcycle'
+      const arms=this.fleet.get((i?'folded':'driver')+(moto?':motorcycle':open?':open':''),()=>{
         const b=new Batch()
         for(const s of sides){
+          if(moto){
+            const grip=i?[s*.222,.096,-.13]:[s*.303,.305,-.341]
+            b.part(padded,orange,s*.21,.463,0,.18,.177,.183)
+              .beam(iron,[s*.21,.42,0],[s*.288,.234,-.12],.125)
+              .beam(iron,[s*.288,.234,-.12],grip,.097)
+              .part(padded,black,grip[0],grip[1],grip[2],.087,.097,.106)
+            continue
+          }
           b.part(padded,orange,s*.21,.463,0,.18,.177,.183)
           b.beam(iron,[s*.212,.413,0],[s*.252,.228,-.146],.132)
           b.beam(iron,[s*.252,.228,-.146],[s*.15,i?.123:.293,-.314],.105)
@@ -213,7 +230,13 @@ class RoadVehicle {
         return b
       },this.fleet.rubber)
       // Seated legs stay on the rest when an open-cage passenger turns.
-      const legs=open?this.fleet.get('tandemLegs',()=>{
+      const legs=moto?this.fleet.get('saddleRider:'+i,()=>{
+        const b=new Batch()
+        for(const side of sides)b.beam(iron,[side*.118,.045,0],[side*.277,-.16,-.253],.155)
+          .beam(iron,[side*.277,-.16,-.253],[side*.255,-.39,i?-.042:.046],.126)
+          .part(soft,black,side*.255,-.398,i?-.094:0,.137,.118,.202)
+        return b
+      },this.fleet.rubber):open?this.fleet.get('tandemLegs',()=>{
         const b=new Batch()
         for(const s of sides)b.beam(iron,[s*.095,.08,0],[s*.11,.096,-.271],.152)
           .beam(iron,[s*.11,.096,-.271],[s*.11,-.126,-.37],.124)
@@ -321,6 +344,7 @@ class RoadVehicle {
       this.cycles.update(c,dt,inside||!!this.seats.get(0)?.root.visible)
       return
     }
+    if(this.moto){this.moto.update(c,dt);return}
     if(this.rotor){
       this.rotor.rotation.z=(this.rotor.rotation.z+dt*((c.power??0)*38+c.speed*.12))%(2*PI)
       this.steering.rotation.z=roll-steer

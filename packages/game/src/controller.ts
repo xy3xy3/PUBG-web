@@ -1,5 +1,6 @@
 import {mapId,type State,type Input,type Player} from './types.js'
 import { world } from './world.js'
+import { rearSeatAllowed } from './motorcycle.js'
 import { vehicleSpec, watercraft } from './vehicles.js'
 import { task, effect, distance, clamp } from './events.js'
 import {canRevive,rescueTarget} from './revive.js'
@@ -392,15 +393,17 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   }
   if(!predicted&&vehicle&&i.commands.length)vehicleInventory(s,p,vehicle,i.commands)
   if(previous==='drive'&&vehicle&&p.seat&&!vehicle.flip&&!vehicle.flooded&&!p.down&&p.alive){
-    const passenger={...i,fire:p.aim!=='hip'&&i.fire,actions:i.actions.filter(a=>!['interact','slot4','slot5','cycle','heal','boost','toss'].includes(a)),commands:[]}
-    if(p.aim==='hip')p.burst=0
+    const allowed=rearSeatAllowed(vehicle,p)
+    const passenger={...i,fire:allowed&&p.aim!=='hip'&&i.fire,actions:i.actions.filter(a=>
+      !['interact','slot4','slot5','cycle','heal','boost','toss'].includes(a)&&(allowed||a!=='reload')),commands:[]}
+    if(p.aim==='hip'||!allowed)p.burst=0
     actions(s,p,passenger,dt,predicted)
   }
   if (!p.launched&&p.alive && !p.down && previous!=='drive' && previous!=='vault' && (p.motion==='ground' || p.motion==='air'))
     actions(s,p,i,dt,predicted)
   // The server advances a freshly boarded launch at the end of this same
   // tick. Replay just its movement, never the interact/seat edge a second time.
-  if(predicted&&previous!=='drive'&&p.car&&!p.seat&&s.cars.some(c=>c.id===p.car&&(watercraft(c)||c.kind==='glider'||c.kind==='bike'))){
+  if(predicted&&previous!=='drive'&&p.car&&!p.seat&&s.cars.some(c=>c.id===p.car&&(watercraft(c)||c.kind==='motorcycle'||c.kind==='glider'||c.kind==='bike'))){
     const local={...s,players:s.players.map(v=>v.id===p.id?p:v)}
     vehicle=drive(local,p,{...i,actions:[],seatRequest:undefined},dt,true)
   }

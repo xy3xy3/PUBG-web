@@ -8,7 +8,7 @@ import {effect} from './events.js'
 // Local fleet mapping. Jeep and coupe references: PC updates 22.1 and 44.1.
 // Update 34.1 added sedan storage without specifying a capacity; 150 and
 // the occupied space of equipped objects are local balance choices.
-const capacities={rover:250,sedan:150,coupe:120,buggy:0,boat:0,glider:0,raft:0,bike:0}
+const capacities={rover:250,sedan:150,coupe:120,buggy:0,motorcycle:0,boat:0,glider:0,raft:0,bike:0}
 export const trunkCapacity=(car:Car)=>capacities[car.kind??'rover']
 
 function space(l:Pick<Loot,'item'|'count'|'weapon'>){

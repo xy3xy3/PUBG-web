@@ -237,12 +237,12 @@ export class Renderer {
     if(!plane) {
       center.x+=lean.head*Math.cos(p.yaw)
       center.z+=lean.head*Math.sin(p.yaw)
-      center.y+=(car?.kind==='bike'?1.48:vehicle?2.2:lerp(this.height-lean.lower,1.08,this.gliding)+1.82*this.spread)+step
+      center.y+=(car?.kind==='bike'?1.48:car?.kind==='motorcycle'?1.72:vehicle?2.2:lerp(this.height-lean.lower,1.08,this.gliding)+1.82*this.spread)+step
       if(p.chain&&held&&mods)center.y+=viewPulse(held.id,p.sinceShot)*mods.shake
     }
     if(p.motion==='ground')center.y=pivotHeight(s,origin,center.y)
     const aerialBack=lerp(4.1,Math.max(8.4,7.65/cam.aspect)+Math.abs(pitch)*1.35,this.spread)
-    const displacement=orbit?new T.Vector3(0,0,plane?Math.max(28,24/cam.aspect):car?.kind==='bike'?Math.max(3.8,2.55/cam.aspect):vehicle?7:lerp(2.55,aerialBack,this.gliding)):
+    const displacement=orbit?new T.Vector3(0,0,plane?Math.max(28,24/cam.aspect):car?.kind==='bike'?Math.max(3.8,2.55/cam.aspect):car?.kind==='motorcycle'?Math.max(4.65,2.65/cam.aspect):vehicle?7:lerp(2.55,aerialBack,this.gliding)):
       followArm(cam.aspect,v.fov,pitch,this.height,this.shoulder,this.leftShoulder,this.runOut)
     if(!orbit)displacement.z=lerp(displacement.z,aerialBack,this.gliding)
     displacement.multiplyScalar(this.offset).applyQuaternion(cam.quaternion)

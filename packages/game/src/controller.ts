@@ -333,7 +333,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
     if(p.melee.time<=dt+1e-7||!gesturePose(p)||p.down||p.launched||p.car)delete p.melee
     else p.melee={...p.melee,time:p.melee.time-dt}
   }
-  if((p.slot===0||p.slot===4||serviceTool(p.slots[p.slot]))&&i.aim!=='hip')i={...i,aim:'hip'}
+  if((p.slot===0||p.slot===4||serviceTool(p.slots[p.slot])||p.slots[p.slot]?.id==='orb')&&i.aim!=='hip')i={...i,aim:'hip'}
   if(p.wallPose)delete p.wallPose
   const held=p.slots[p.slot]
   const sniper=held&&guns[held.id].category==='Sniper'

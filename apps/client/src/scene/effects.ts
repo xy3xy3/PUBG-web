@@ -59,6 +59,7 @@ export class Effects {
       ['shadow',0x151824,.59,this.disc,false],['smoke',0xc1c7ca,.87,vapor,false],
       ['soot',0x726863,.62,vapor,false],['signal',0xe83d18,.79,vapor,false],
       ['hitMist',0x48f579,.65,vapor,false],
+      ['aura',0x46feff,.9,this.disc,true],['echo',0xb66bff,.96,this.disc,true],
       ['fire',0xffffff,.98,flame,false],['heat',0xff700c,.37,this.disc,true],
       ['glow',0xffce78,.94,burst,true],['spark',0xffe3a7,.98,this.disc,true],
       ['rift',0x3c9cff,.59,this.disc,true],['path',0xff1915,1,this.disc,false],
@@ -189,6 +190,16 @@ export class Effects {
       count.set(site,i+1)
     }
     for(const [i,q] of s.projectiles.entries()) {
+      if(q.kind==='orb'){
+        // Never paint a trail past the start of its path.
+        for(let n=0;n<11;n++){
+          const r=min(q.travel??0,3.2)*n/10
+          const d=(1-n/11)*.56
+          this.draw(n%2?'echo':'aura',q.x-q.vx*r,q.y-q.vy*r,q.z-q.vz*r,d)
+        }
+        this.draw('aura',q.x,q.y,q.z,.16,.94,s.time*9)
+        continue
+      }
       if(q.thrown&&guns[q.kind]?.slot===4)this.loot('prop:'+q.kind+':'+i,q.kind,q,0,(q.travel??0)*.88,true)
       else if(guns[q.kind])this.draw('spark',q.x,q.y,q.z,.073,.17)
       else this.loot('shot'+i,q.mistPod?'mistPod':q.kind,q,0,q.time*6,true)
@@ -275,6 +286,18 @@ export class Effects {
       if(t<0||t>1.3)continue
       const {kind,x,y,z}=e
       if(camera.position.distanceTo(e)>165)continue
+      if(kind==='orbEcho'||kind==='orbBloom'){
+        const phase=min(1,t/.47),size=(e.value??1)*(.12+phase*.88)
+        if(phase===1)continue
+        const tint=kind==='orbEcho'?'echo':'aura'
+        this.draw(tint,x,y,z,size*(1-phase)*3.5)
+        // Six alternating petals, entirely independent of ordinary impact FX.
+        for(let n=0;n<6;n++){
+          const a=n*Math.PI/3+phase*1.6
+          this.draw(tint,x,y,z,.26*size*(1-phase),size*(1-phase)*2.8,a)
+        }
+        continue
+      }
       if(kind==='blast'||kind==='crash'){
         const color=e.item==='flash'?'spark':e.item==='rift'?'rift':'glow'
         const scale=kind==='crash'?.37:e.item==='smoke'?.29:1

@@ -16,7 +16,7 @@ import {itemArt} from './itemArt.js'
 import {showScope} from './scopeOverlay.js'
 import {approach,drawRoute,mapView,markerReadout} from './tactical.js'
 import {focusHud,idleLungs,oxygenHud} from './focusHud.js'
-import {activeHud,slotHud,touchSlots,wornHud} from './fieldHud.js'
+import {activeHud,bloomDial,slotHud,touchSlots,wornHud} from './fieldHud.js'
 
 const atlases=new Map<MapId,HTMLCanvasElement>()
 function atlas(mode:MapId){
@@ -415,7 +415,9 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const reticle=el('reticle')
   reticle.className=p.wallPose?'dot obstructed'+(p.wallPose>0?' raised':''):(hit?'hit ':'')+(p.aim==='ads'?(p.zoom>=2?'scope':'dot'):'')
   if((g?.category==='Sniper'||g?.category==='DMR')&&reticle.classList.contains('scope'))reticle.classList.add('openView')
-  html('reticle',p.wallPose?icon('ChevronDown',21):'')
+  const bloom=w?.id==='orb'&&!p.task&&!p.down&&p.motion==='ground'
+  if(bloom)reticle.className='dot'
+  html('reticle',bloom?bloomDial(w.mode):p.wallPose?icon('ChevronDown',21):'')
   reticle.hidden=['plane','fall','chute'].includes(p.motion)||p.motion==='swim'&&!surfaceSidearm(p)||!!car&&p.aim==='hip'||!p.alive
   showScope(reticle,w,p.zoom)
   const dot=el('coverDot')

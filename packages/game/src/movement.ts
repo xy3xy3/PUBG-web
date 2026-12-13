@@ -473,7 +473,7 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   p.sprint=i.sprint && !focusing && !i.walk && moving>.1 && i.moveZ>moving*.45 && !p.down && !glide && !swim && p.stance==='stand' && !consuming && p.task?.kind!=='land'
   p.aim=p.sprint || glide || swim || p.down || p.task || !p.slots[p.slot]?'hip':i.aim
   const angle=p.yaw, sin=Math.sin(angle),cos=Math.cos(angle)
-  if (!p.down && p.motion==='ground' && p.task?.kind!=='land') {
+  if (!p.down && p.motion==='ground' && p.task?.kind!=='land' && p.slots[p.slot]?.id!=='orb') {
     if (p.task?.kind!=='cook'&&actions.includes('vault') && traverse(s,p)) return
     if (jumping && p.stance!=='prone') {
       if(p.task?.kind!=='cook')p.task=null

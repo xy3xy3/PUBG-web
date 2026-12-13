@@ -56,7 +56,7 @@ function startingPanel(){
 
 export function armory(session?:Session){
   const p=session?.player,held=p?.slots[p.slot]
-  const current=held&&guns[held.id].mag&&guns[held.id].category!=='Utility'?held:p?.slots[1]
+  const current=[held,p?.slots[1],p?.slots[2]].find(w=>w&&guns[w.id].mag&&guns[w.id].category!=='Utility')
   const initial=current?.id??lastModel(profile.kit.primary)
   function restore(id:string){
     const mods=loadPreset(id)

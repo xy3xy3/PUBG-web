@@ -282,6 +282,14 @@ export class Controls{
           if(down&&p.alive&&!p.down&&!p.car&&!p.launched&&p.motion==='ground'&&(!p.task||p.task.kind==='repair'))this.queue.push('repair')
           continue
         }
+        if(p?.slots[p.slot]?.id==='orb'){
+          if(down&&p.alive&&!p.down&&!p.car&&!p.launched&&p.motion==='ground'&&!p.task)this.queue.push('mode')
+          this.sharedAim=undefined
+          this.downAt.delete(k)
+          this.active.delete('ads')
+          this.active.delete('shoulder')
+          continue
+        }
         if(p&&(p.slot===0||p.slot===4)){
           if(down&&p.alive&&!p.down&&!p.car&&!p.launched){
             if(!p.slot&&!p.task&&(p.motion==='ground'||p.motion==='air'&&p.jumping&&!p.chuteReleased))this.queue.push('kick')
@@ -467,7 +475,7 @@ export class Controls{
       this.active.delete('ads')
       if(this.sharedAim?.hold==='ads')this.sharedAim=undefined
     }
-    if(p&&(p.slot===5||p.slot===0||p.slot===4||serviceTool(p.slots[p.slot]))){
+    if(p&&(p.slot===5||p.slot===0||p.slot===4||serviceTool(held)||held?.id==='orb')){
       this.sharedAim=undefined
       this.active.delete('ads')
       this.active.delete('shoulder')
@@ -494,7 +502,7 @@ export class Controls{
         this.seatRequest=undefined
       }
       // Send distinct presses on separate ticks even if they arrived in one render frame.
-      for(const edge of ['crouchPress','holster','handbrake','readyThrow','repair'] as const){
+      for(const edge of ['crouchPress','holster','handbrake','readyThrow','repair','mode'] as const){
         const duplicate=i.actions.indexOf(edge,i.actions.indexOf(edge)+1)
         if(duplicate!==-1){
           this.queue.push(...i.actions.splice(duplicate))

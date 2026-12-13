@@ -222,7 +222,7 @@ export class Renderer {
     const speed=Math.min(1,Math.hypot(p.vx,p.vz)*.21)
     this.runOut=damp(this.runOut,p.sprint?speed:0,9,dt)
     this.stride+=dt*speed*13
-    const step=p.motion==='ground'? Math.sin(this.stride*2)*.014*speed*(1-this.ads*.78) : 0
+    const step=p.motion==='ground'&&!(v.fpp&&held?.id==='orb')? Math.sin(this.stride*2)*.014*speed*(1-this.ads*.78) : 0
     const sway=focusSway(p,mods?.sway)
     const aerial=lerp(-.48+v.pitch*.71,-.31+v.pitch*.46,this.spread)
     const pitch=plane?-.46+v.pitch*.7:vehicle?T.MathUtils.clamp(v.pitch-.21,-1.46,.83):

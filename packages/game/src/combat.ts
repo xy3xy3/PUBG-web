@@ -14,6 +14,7 @@ import { leanPose } from './lean.js'
 import {panDistance,panMount,type PanCover} from './panCover.js'
 import {wallPose,wallPitch} from './clearance.js'
 import {focusSway} from './focus.js'
+import {castBloom,advanceBloom} from './riftBloom.js'
 
 type Pose=Vec & { h:number; yaw:number;lean:number; alive:boolean; deaths:number; pan?:PanCover }
 type Frame={time:number; poses:Pose[]}
@@ -74,8 +75,9 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
   if (!p.alive || p.protection>0 || amount<=0) return
   const k=s.players.find(v=>v.id===owner)
   if (k && k!==p && k.team===p.team) return
-  if (guns[item] || item==='frag') {
-    if(guns[item])amount*=damageFactor(item,zone,travel)
+  const direct=guns[item]&&item!=='orb'
+  if (direct || item==='frag') {
+    if(direct)amount*=damageFactor(item,zone,travel)
     const covered=protection(zone)
     const part=covered&&p[covered]
     if (part&&part.hp>0) {
@@ -87,7 +89,7 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
   }
   const taken=Math.min(amount,p.hp)
   if (k && k!==p) k.damage+=taken
-  if (k && item!=='fire' || amount>=3) effect(s,'hit',owner,p,{target:p.id,item,value:taken,...(guns[item]?{zone,travel}:{})})
+  if (k && item!=='fire' || amount>=3) effect(s,'hit',owner,p,{target:p.id,item,value:taken,...(direct?{zone,travel}:{})})
   // Only the global BR zone permits clutch healing; combat and local hazards still interrupt.
   if (!(item==='zone' && (p.task?.kind==='heal'||p.task?.kind==='boost')) && ['heal','boost','revive','refuel','repair'].includes(p.task?.kind || '')) p.task=null
   p.hp-=taken
@@ -114,7 +116,9 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
 export function fire(s:State,p:Player,i:Input,predicted=false) {
   if(p.slot===0||p.slot===4)return swing(s,p,i,predicted)
   const w=p.slots[p.slot]
-  if(!w||p.sprint||p.task||!guns[w.id].mag)return
+  if(!w||p.sprint||p.task)return
+  if(w.id==='orb')return castBloom(s,p,i,predicted,damage)
+  if(!guns[w.id].mag)return
   const pose=wallPose(s,p,w)
   if(pose){
     p.wallPose=pose
@@ -622,6 +626,10 @@ export function ordnance(s:State,dt:number) {
   const active=s.projectiles
   s.projectiles=[]
   for (const q of active) {
+    if(q.kind==='orb'){
+      if(advanceBloom(s,q,dt,damage))s.projectiles.push(q)
+      continue
+    }
     q.time-=dt
     if(q.thrown){
       if(!moveTool(s,q,dt))s.projectiles.push(q)

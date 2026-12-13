@@ -115,7 +115,7 @@ class Hand {
     this.group.visible=!!w
     if(this.id!==id){
       this.id=id
-      this.sway=w&&typeof w!=='string'?tuning(w).sway:1
+      this.sway=w&&typeof w!=='string'?(w.id==='orb'?.22:tuning(w).sway):1
       this.group.clear()
       if(w)this.group.add(this.library.tool(w,this.separate))
       this.cell=this.separate&&w&&typeof w!=='string'?this.library.cell(w):null

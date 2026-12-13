@@ -15,6 +15,10 @@ const art:Record<string,string>={
     box(7,31,50,4,dark)+box(14,28,6,10,metal)+box(44,28,6,10,metal)+box(25,38,14,11,dark,1)+ribs(2,27,40,10,4,gold),
   spareTire:oval(32,32,28,28,dark)+oval(32,32,23,23,'#4c555b')+oval(32,32,17,17,metal)+oval(32,32,12,12,dark)+
     Array.from({length:12},(_,i)=>turn(i*30,box(30,4,4,7,'#6b7579',1))).join('')+oval(32,32,5,5,metal),
+  orb:turn(32,box(26,24,12,37,'#242443',4)+ribs(3,27,42,10,6,'#f2b557')+
+    oval(32,24,21,21,'#383365')+oval(32,24,18,18,'#f4ba60')+oval(32,24,15,15,'#203452')+
+    oval(32,24,10,10,'#33cee1')+path('M32 12L35 21L44 24L35 27L32 36L29 27L20 24L29 21Z','#ebffff')+
+    '<ellipse cx="32" cy="24" rx="28" ry="7" stroke="#ab92ff" stroke-width="3" fill="none"/>'),
   gasCan:box(28,5,22,19,dark,4)+box(32,9,14,9,metal)+box(13,10,10,9,dark)+box(10,16,44,43,'#cd522e',6)+
     path('M14 20H20L32 32L44 20H50L36 37L50 54H44L32 42L20 54H14L28 37Z','#8c3120')+
     path('M32 25Q45 39 37 44Q32 48 27 44Q19 39 32 25Z',linen),

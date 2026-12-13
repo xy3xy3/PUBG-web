@@ -5,7 +5,7 @@ import type {Config} from '@rift/game'
 import {guns,isArena,mapId,mapNames} from '@rift/game'
 import {loadStartingKit} from './presets.js'
 export const config:Config={mode:'br',teamSize:1,bots:true,seed:1,difficulty:'normal'}
-const kits=Object.keys(guns).filter(key=>guns[key].slot===1)
+const kits=Object.keys(guns).filter(key=>guns[key].slot===1&&guns[key].category!=='Utility')
 export const profile={
   ping:0,
   name:localStorage.getItem('callsign')||'Vanguard',

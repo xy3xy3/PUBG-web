@@ -57,6 +57,13 @@ export function slotHud(p:Player,bind:Prefs['bind']){
   return rows.join('')
 }
 
+const levels=['near','mid','far']
+export function bloomDial(mode:string){
+  const ticks=levels.map((m,n)=>`<rect x="${n*12-16}" y="15" width="8" height="${m===mode?5:2}" rx="1" fill="${m===mode?'#82faff':'#d5dcfa'}"/>`)
+  return `<svg aria-hidden="true" viewBox="-22 -22 44 44" style="position:absolute;left:-20px;top:-20px;width:44px;height:44px;filter:drop-shadow(0 1px 1px #06111e)">
+    <circle r="9" stroke="#84faff" fill="none" stroke-width="1.6" stroke-dasharray="10 4.14" transform="rotate(13)"/>
+    <circle r="2.5" fill="#e8ffff"/>${ticks.join('')}</svg>`
+}
 export function activeHud(p:Player){
   const w=p.slots[p.slot]
   if(p.slot===5)return `<span>${t(items[p.throwable].name)} · ${t(p.lowToss?'Low toss':'High toss')}</span><strong>${p.bag[p.throwable]||0}</strong>`
@@ -64,6 +71,10 @@ export function activeHud(p:Player){
   const g=guns[w.id]
   if(w.uses)return `<span>${t(g.name)}</span><span class="rounds"><strong>${w.uses}</strong> <i>/</i> 3</span>`
   if(w.tireHp)return `<span>${t(g.name)}</span><strong>${Math.ceil(w.tireHp)}</strong>`
+  if(w.id==='orb'){
+    const level=levels.indexOf(w.mode)
+    return `<span class="fireMode"><span>${t(g.name)}</span>${t(['Near','Mid','Far'][level])} ${level+1}/3</span><strong>×1</strong>`
+  }
   if(!g.mag)return t(g.name)
   const mode=t(w.mode)+(p.aim==='ads'?' '+p.zoom+'×':'')
   return `<span class="fireMode"><span>${t(g.name)}</span>${mode}</span><span class="rounds${w.ammo?'':' empty'}"><strong>${w.ammo}</strong> <i>/</i> ${p.bag[g.ammo]||0}</span>`

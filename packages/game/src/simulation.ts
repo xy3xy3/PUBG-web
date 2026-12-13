@@ -29,7 +29,7 @@ export {zonePlan} from './zone.js'
 export const SCORE_LIMIT=30
 export const timeLimit=(mode:Mode)=>mode==='br'?BLUE_ZONE_CLOSE_TIME:isArena(mode)?240:0
 const aliases=['Vesper','Omen','Delta','Wisp','Atlas','Crux','Rook','Comet','Polaris','Fable','Sol','Mercury','Halo','Reef','Juno','Apex','Echo','Janus','Quartz','Mira','Aster','Zephyr','Nova','Arrow']
-const primary=Object.keys(guns).filter(id=>guns[id].slot===1)
+const primary=Object.keys(guns).filter(id=>guns[id].slot===1&&guns[id].category!=='Utility')
 const catalog=Object.keys(guns).filter(id=>guns[id].mag&&guns[id].category!=='Utility')
 
 function freeSpawn(s:State,team:number,id:string){
@@ -213,6 +213,8 @@ export function createGame(config:Config,humans:Human[]):State {
   }
   spawnGasCans(s)
   spawnRepairKits(s)
+  // Independent field charges; don't add a consumable to the unlimited practice catalog.
+  if(training)for(const x of [-3.4,3.4])spawnLoot(s,{x,y:ground(layout,x,21.7),z:21.7},'orb')
   return s
 }
 
@@ -222,12 +224,14 @@ function island(s:State,dt:number) {
   const plan=zonePlan(s.config.seed,elapsed)
   s.zone=plan.current
   const radius=s.zone.radius
-  for(const mark of [60,135,200]) if (elapsed>=mark && elapsed-dt<mark) {
+  const drops=[60,135,200]
+  for(const mark of drops) if (elapsed>=mark && elapsed-dt<mark) {
     const angle=s.config.seed+mark
     const x=s.zone.x+Math.sin(angle)*radius*.42,z=s.zone.z+Math.cos(angle)*radius*.42
     const point={x,z,y:100}
     const id='drop'+mark
     for (const item of ['surge','scope','helmet3','armor3','med','core']) spawnLoot(s,point,item,item==='core'?40:1,id)
+    if(mark===drops[(s.config.seed>>>0)%drops.length])spawnLoot(s,point,'orb',1,id)
     effect(s,'drop','',point,{target:id})
   }
   for (const l of s.loot) if (l.container?.startsWith('drop')) l.y=Math.max(terrainHeight(s,l.x,l.z),l.y-6*dt)

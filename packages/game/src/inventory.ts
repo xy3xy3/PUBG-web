@@ -102,6 +102,7 @@ export function take(s:State,p:Player,l:Loot,count=l.count,slot:number|'pack'=0,
   // Retired loot IDs and mismatched pre-equipped payloads never grant a replacement.
   if(!Object.hasOwn(items,id)||l.weapon&&l.weapon.id!==id)return false
   // A human explicitly selects items in a cache; bots have no inventory panel.
+  if(id==='orb'&&(auto||p.bot))return false
   if(auto&&(def.kind==='fuel'||discardedBy.get(l)===p.id||l.container&&!p.bot))return false
   let n=1
   if(slot==='pack'){
@@ -116,6 +117,8 @@ export function take(s:State,p:Player,l:Loot,count=l.count,slot:number|'pack'=0,
         incoming.tireHp>104||!Array.isArray(incoming.mods)||incoming.mods.length))return false
     if(id==='repairKit'&&incoming&&(!incoming.uses||!Number.isInteger(incoming.uses)||
         incoming.uses<1||incoming.uses>3||!Array.isArray(incoming.mods)||incoming.mods.length))return false
+    if(incoming&&id==='orb'&&(!Array.isArray(incoming.mods)||incoming.mods.length||
+      incoming.ammo!==0||!g.modes.includes(incoming.mode)))return false
     if(incoming&&twoSlotKit(id)){
       if(!Array.isArray(incoming.mods))return false
       incoming={...incoming,mods:weapon(id,incoming.mods).mods}

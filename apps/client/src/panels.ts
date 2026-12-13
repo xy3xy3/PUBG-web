@@ -284,5 +284,5 @@ export function inventory(s:State,p:Player){
   }
 }
 export function loadouts(p:Player){
-  return `<label>${t('Next respawn')}</label><div class="kitList">${Object.entries(guns).filter(([,g])=>g.slot===1).map(([id,g])=>`<button data-do="loadout:${id}" aria-pressed="${id===p.loadout}">${t(g.name)}</button>`).join('')}</div>`
+  return `<label>${t('Next respawn')}</label><div class="kitList">${Object.entries(guns).filter(([,g])=>g.slot===1&&g.category!=='Utility').map(([id,g])=>`<button data-do="loadout:${id}" aria-pressed="${id===p.loadout}">${t(g.name)}</button>`).join('')}</div>`
 }

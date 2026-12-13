@@ -52,6 +52,9 @@ export const guns:Record<string,Gun> = {
   nova: {name:'Heavy pistol',category:'Pistol',ammo:'core',mag:9,extended:12,modes:['single'],slot:3,damage:34,interval:.26,reload:2.2,partial:1.65,speed:225,recoil:.015,spread:.026},
   spareTire:{...tool('Spare tire',0,0),category:'Utility',modes:['carry']},
   repairKit:{...tool('Repair kit',0,0),category:'Utility',modes:['service'],slot:3},
+  // One inventory token, no reservoir or accessories. The field spell owns its effect.
+  orb:{name:'Rift bloom',category:'Utility',ammo:'',mag:0,modes:['mid','far','near'],slot:1,
+    damage:0,interval:0,reload:0,partial:0,speed:0,recoil:0,spread:0},
   // Original, game-only timing and scoring. Hand actions are not loot.
   pan:tool('Frying pan',72,.8),
   crowbar:tool('Crowbar',60,.62),
@@ -146,8 +149,9 @@ export const reloadTime=(w:Weapon)=>reloadPlan(w).duration
 
 // Estimated animation lengths in seconds, shared by the preview and simulation.
 const draw:Record<Family,number>={Assault:.64,SMG:.60,DMR:.70,Sniper:.76,Shotgun:.66,LMG:.84,Pistol:.36,Melee:.28,Utility:.3}
-export const drawTime=(w:Weapon,slot:number)=>draw[guns[w.id].category]*(slot===2?.85:1)
-export const stowTime=(w:Weapon)=>draw[guns[w.id].category]*.4
+const drawBase=(w:Weapon)=>w.id==='orb'?.6:draw[guns[w.id].category]
+export const drawTime=(w:Weapon,slot:number)=>drawBase(w)*(slot===2?.85:1)
+export const stowTime=(w:Weapon)=>drawBase(w)*.4
 export const maxZoom = (w?:Weapon|null) => zoomRange(w)?.max ?? (w?.mods.some(id=>id==='holo'||id==='dot') ? 1.6 : 1.25)
 export function fits(w:Weapon,mod:string) {
   const type=guns[w.id]?.category
@@ -177,7 +181,7 @@ export function fits(w:Weapon,mod:string) {
 export function weapon(id:string, mods:string[]=[]):Weapon {
   // Direct previews may still supply a pre-migration list. Network requests
   // must pass validSetup independently, before a loadout is constructed.
-  if(id==='mist')mods=[]
+  if(guns[id].category==='Utility')mods=[]
   if(mods.length&&twoSlotKit(id)){
     const allowed=kitProfile(id)!
     const seen=new Set<string>()

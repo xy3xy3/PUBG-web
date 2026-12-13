@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mistProjector} from './mist.js'
+import {bloomModel} from './bloom.js'
 import {isScope,modelEnds} from '@rift/game'
 import {Batch,hoop,soft,tube} from './geometry.js'
 
@@ -565,6 +566,7 @@ function accents(p:Paint,id:string,mods:string[]){
 
 export function kitModel(id:string,mods:string[],separate:boolean){
   if(id==='mist')return mistProjector()
+  if(id==='orb')return bloomModel()
   const p=new Paint()
   frame(p,id,mods)
   longFrame(p,id)

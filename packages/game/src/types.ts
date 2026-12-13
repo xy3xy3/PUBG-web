@@ -14,7 +14,17 @@ export type World = {radius:number; boxes:Box[]; spawns:Point[]; loot:Point[]; v
 export type Action = 'jump'|'vault'|'crouchPress'|'interact'|'reload'|'mode'|'seat'|'handbrake'|'holster'|'slot1'|'slot2'|'slot3'|'slot4'|'slot5'|'cycle'|'toss'|'cancel'|'heal'|'boost'|'zoomIn'|'zoomOut'|'kick'|'readyThrow'
 export type PickupMethod = 'key'|'drag'|'menu'
 export type Command = {op:'take'|'drop'|'use'|'equip'|'detach'|'loadout'|'swap'|'transfer'|'practice'; id:string; count?:number; slot?:number; from?:number; pack?:boolean; pickup?:PickupMethod; trunk?:string}
+export const MAX_WAYPOINTS=4
+export type TacticalInput = {op:'ping'}|{op:'clear'}|({op:'marker'|'waypoint'} & Point)
+export type TacticalPing = Vec & {
+  kind:'enemy'|'loot'|'location'
+  expiresAt:number
+  item?:string
+  lootId?:string // loose stack only; opponent pings never contain an actor ID
+}
+export type SquadTactics = {path:Point[];ping?:TacticalPing;loot?:TacticalPing}
 export type Input = {
+  tactical?:TacticalInput
   waypoint?:Point|null
   seatRequest?:number
   brake?:boolean
@@ -82,6 +92,7 @@ export type State = {
   terrainCuts?:TerrainCut[]
   flight:import('./flight.js').Flight
   markers:Record<string,Point>
+  tactics:Record<string,SquadTactics>
   endReason?:'score'|'time'|'survival'|'forfeit'
   matchId:string;
   config:Config; time:number; remaining:number; phase:'countdown'|'playing'|'over'; winner:number|null;

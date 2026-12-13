@@ -115,7 +115,7 @@ export function createGame(config:Config,humans:Human[]):State {
     matchId:globalThis.crypto?.randomUUID?.() ?? MathUtils.generateUUID(),
     config,time:training?0:-3,remaining:timeLimit(mode),phase:training?'playing':'countdown',winner:null,
     players:[],scores:mode==='ffa'?Array(ARENA_CAPACITY).fill(0):[0,0],zone:{x:0,z:0,radius:map.radius},loot:[],cars:[],doors:{},
-    projectiles:[],areas:[],events:[],flight,plane:aircraftAt(flight,0),markers:{}
+    projectiles:[],areas:[],events:[],flight,plane:aircraftAt(flight,0),markers:{},tactics:{}
   }
   let seed=config.seed
   const rng=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296

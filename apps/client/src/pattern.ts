@@ -1,5 +1,6 @@
 import {guns,impulse,recover,response,type Player,type State,type Weapon} from '@rift/game'
 
+export const patternRuns=5
 type Dot={x:number;y:number}
 export type TestPose=Pick<Player,'aim'|'stance'|'vx'|'vz'|'motion'>
 
@@ -8,7 +9,7 @@ export function pattern(w:Weapon,pose:TestPose,count:number){
   const dots:Dot[]=[]
   let seed=62429
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
-  for(let n=0;n<5;n++){
+  for(let n=0;n<patternRuns;n++){
     const state={recoil:0,drift:0,chain:0,sinceShot:0}
     for(let j=0;j<count;j++){
       const {spread,kick,side}=response(w,{...pose,chain:state.chain})

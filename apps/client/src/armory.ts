@@ -1,6 +1,7 @@
 import {guns,items,fits,defaultMods,magSize,previewDamage,reloadTime,drawTime,stowTime,tuning,weapon,zones,throwables,defaultKit,startingWeight,throwableBudget,validKit,type Player,type State} from '@rift/game'
 import {displayModel} from './preview.js'
-import {drawPatterns,pattern,recorded,type TestPose} from './pattern.js'
+import {pointReport} from './pointReport.js'
+import {drawPatterns,pattern,patternRuns,recorded,type TestPose} from './pattern.js'
 import {profile} from './lobby.js'
 import {lastModel,loadPreset,rememberModel,savePreset,saveStartingKit} from './presets.js'
 import {itemArt} from './itemArt.js'
@@ -72,6 +73,15 @@ export function armory(session?:Session){
         <canvas id="pattern" height="350" width="1040"></canvas>
         <div id="patternCount"></div>
       </div>
+      <section class="plotPanel" aria-label="${t('Scatter summary')}">
+        <div class="plotTools">
+          <button id="pinPlot" title="${t('Keep this setup while browsing other models')}"></button>
+          <button id="clearPlots" hidden>${t('Clear pins')}</button>
+          <button id="copyPlots"></button>
+        </div>
+        <div id="plotSummary"></div>
+        <textarea id="copyFallback" aria-label="${t('Copy table')}" readonly hidden></textarea>
+      </section>
       <div class="row"><strong id="dmgTitle"></strong>
         <label>${t('Target gear')} <select id="gearTest">${options(['0','1','2','3'],['None','Lv.1','Lv.2','Lv.3'])}</select></label>
       </div>
@@ -90,9 +100,11 @@ export function armory(session?:Session){
   const model=select('model'),distance=el<HTMLInputElement>('distance')
   model.value=setup.id
   const update=displayModel(el<HTMLCanvasElement>('preview'),setup)
+  const summarize=pointReport()
   function damage(){
     const range=distance.valueAsNumber
     el('distanceOut').textContent=range+' m'
+    el('copyFallback').hidden=true
     el('damageStats').innerHTML=zones.map(zone=>stat(zone,previewDamage(setup.id,zone,range,+select('gearTest').value).toFixed(1))).join('')
   }
   function report(){
@@ -106,7 +118,8 @@ export function armory(session?:Session){
     const history=session?recorded(session.state,session.player,setup.id):[]
     if(history.length){plots.push(history);labels.push('Live group')}
     el('patternNames').innerHTML=labels.map(label=>`<span>${t(label)}</span>`).join('')
-    el('patternCount').innerHTML=`<span>5 &times; ${count} ${t('Shots')}</span>`+(history.length?`<span>${t('Live group')} &middot; ${history.length}</span>`:'')
+    el('patternCount').innerHTML=`<span>${t('Simulation')} · ${patternRuns} &times; ${count} ${t('Shots')}</span>`+(history.length?`<span>${t('Live group')} &middot; ${history.length}</span>`:'')
+    summarize(setup,pose,plots,history)
     drawPatterns(el<HTMLCanvasElement>('pattern'),plots)
     damage()
   }

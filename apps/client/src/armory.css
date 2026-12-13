@@ -78,3 +78,23 @@
   .modal #practice{flex:1.35}
   .benchActions #practice svg{display:none}
 }
+.plotPanel{margin-block:10px 16px;border-top:1px solid var(--line);padding-top:8px}
+.plotTools{display:flex;gap:6px}
+.plotTools button{min-height:32px;padding:4px 8px;font-size:14px;gap:5px}
+#copyPlots{margin-left:auto}
+#plotSummary,#copyFallback{user-select:text;-webkit-user-select:text}
+#plotSummary table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:right;font:600 14px var(--fit);font-variant-numeric:tabular-nums}
+#plotSummary th,#plotSummary td{padding:4px 3px;overflow-wrap:anywhere}
+#plotSummary th:first-child{text-align:left}
+#plotSummary thead,#plotSummary tbody tr:nth-child(2){color:var(--faded)}
+#plotSummary .plotModel{background:#ffffff08}
+#plotSummary .plotModel b{color:var(--accent)}
+#plotSummary .plotModel span{margin-left:6px;color:var(--faded);font-size:12px}
+#plotSummary .plotLive{border-top:1px solid var(--line);color:#87e0cd}
+#plotSummary small{display:block;margin-top:5px;color:var(--faded);line-height:1.4;font-size:12px}
+#copyFallback{width:100%;height:86px;resize:vertical;padding:7px;font:12px monospace;background:#0f1417;color:var(--paper)}
+@media(max-width:480px){
+  #plotSummary table{font-size:13px}
+  .plotTools button{min-height:38px;padding:4px;font-size:13px}
+  #plotSummary th,#plotSummary td{padding-inline:1px}
+}

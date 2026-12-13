@@ -496,6 +496,16 @@ test('explicit ground and pack destinations survive input parsing, auto-pickup a
   assert.deepEqual(p.slots[1]?.mods,[])
 })
 
+test('online training sends full health in the first authoritative snapshot', {timeout:5000}, async t=>{
+  const client=await (await start(t))()
+  client.send({type:'quick',name:'Pilot',config:{...config,mode:'training',teamSize:1}})
+  const {state}=await client.read('state')
+  assert.equal(state.config.mode,'training')
+  const player=state.players.find(p=>p.id===client.hello.id)
+  assert.equal(player?.hp,100)
+  assert.equal(player?.boost,0)
+})
+
 test('a burst preserves fire edges and discrete commands without repeating them', { timeout:5000 }, async t=>{
   const connect=await start(t)
   const client=await connect()

@@ -94,7 +94,7 @@ function spawn(s:State,team:number,order:number,id:string,name:string,bot:boolea
   }
   const protection=(level=br?0:1)=>({level,hp:gearMax(level)})
   return {
-    ...pos,id,name,team,bot,hp:train && !bot?62:100,boost:0,helmet:protection(gear?.helmet),armor:protection(gear?.armor),pack,
+    ...pos,id,name,team,bot,hp:100,boost:0,helmet:protection(gear?.helmet),armor:protection(gear?.armor),pack,
     alive:true,down:false,kills:0,deaths:0,damage:0,revives:0,respawn:0,protection:isArena(mode)?3:0,
     yaw:train?(bot?Math.PI:0):br?s.flight.yaw:mode==='ffa'?Math.atan2(-base.x,base.z):team===0?Math.PI/2:-Math.PI/2,pitch:0,vx:0,vy:0,vz:0,stance:'stand',sprint:false,
     motion:br?'plane':'ground',lean:0,aim:'hip',zoom:maxZoom(slots[slot]),task:null,car:'',seat:0,

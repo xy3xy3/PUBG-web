@@ -146,11 +146,16 @@ async function traversal(p:Page){
 }
 
 async function interruptions(p:Page){
+  assert.equal((await inspect(p)).hp,100)
+  await p.evaluate('rift.me.hp=60')
   const initial=await inspect(p)
   await p.keyboard.press('h')
   await wait(p,'rift.me.task?.kind==="heal"')
   await p.keyboard.down('ShiftLeft')
   await p.keyboard.down('w')
+  // Healing limits speed; holding sprint does not cancel it.
+  await wait(p,'rift.me.task?.kind==="heal" && !rift.me.sprint && rift.me.vz<0')
+  await p.keyboard.press('Backspace')
   await wait(p,'rift.me.sprint && !rift.me.task')
   await p.keyboard.up('w')
   await p.keyboard.up('ShiftLeft')
@@ -176,7 +181,7 @@ async function interruptions(p:Page){
   assert.equal((await inspect(p)).bag.smoke,initial.bag.smoke)
   await p.keyboard.press('1')
   await wait(p,'rift.me.slot===1 && !rift.me.task')
-  console.log('Interruptions: heal to sprint, reload to slot switch, cancelled throw')
+  console.log('Interruptions: cancel heal and resume sprint, reload to slot switch, cancelled throw')
 }
 
 try {
@@ -198,7 +203,7 @@ try {
   await interruptions(p)
   await traversal(p)
   assert.deepEqual(errors,[])
-  console.log('Traversal passed. Fixtures: dry starting positions and facing at fences and shore only.')
+  console.log('Traversal passed. Fixtures: an injury for healing, dry starting positions and facing at fences and shore.')
 } finally {
   await browser.close()
   await vite.close()

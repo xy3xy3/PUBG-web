@@ -120,6 +120,24 @@ test('airdrop, plane exit, steering, landing, swimming, surfacing and shrinking 
   assert.ok(drop.y<y)
 })
 
+test('training starts at full health and only refills HP on respawn, not every tick',()=>{
+  const s=game(),p=s.players[0]
+  assert.equal(p.hp,100)
+  assert.equal(p.boost,0)
+  tick(s,{actions:['heal']})
+  assert.equal(p.task,null)
+  assert.equal(p.bag.bandage,2)
+  damage(s,p,20,'','fall')
+  advance(s,3)
+  assert.equal(p.hp,80)
+  damage(s,p,100,'','fall')
+  assert.equal(p.alive,false)
+  advance(s,60)
+  assert.equal(p.alive,true)
+  assert.equal(p.hp,100)
+  assert.equal(p.deaths,1)
+})
+
 test('reload, firing, sprint, equipment changes and healing obey interruption rules',()=>{
   const s=game(),p=s.players[0],w=p.slots[1]!
   tick(s,{fire:true,aim:'ads'})
@@ -130,6 +148,7 @@ test('reload, firing, sprint, equipment changes and healing obey interruption ru
   tick(s,{sprint:true,moveZ:1})
   assert.equal(Boolean(p.task),false)
   assert.equal(w.ammo,29)
+  p.hp=60
   tick(s,{actions:['heal']})
   assert.equal(p.task?.kind,'heal')
   tick(s,{actions:['slot2']})
@@ -157,6 +176,7 @@ test('reload, firing, sprint, equipment changes and healing obey interruption ru
 test('using supplies while sprinting slows movement, preserves progress and resumes the sprint',()=>{
   for(const kind of ['heal','boost'] as const){
     const s=game(),p=s.players[0],run={moveZ:1,sprint:true}
+    p.hp=60
     advance(s,20,run)
     const id=kind==='heal'?'bandage':'drink'
     const count=p.bag[id]

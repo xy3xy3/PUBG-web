@@ -204,6 +204,8 @@ test('fast crashes roll the chassis, block driving and allow exit and recovery',
 
 test('a high-speed sustained turn tips the rover but a brief correction does not',()=>{
   const {s,c,p}=arena()
+  // Isolate steering roll from collisions: this fixture teleports onto the glider apron.
+  s.cars=s.cars.filter(other=>other.kind!=='glider')
   Object.assign(c,{x:-28,z:31,yaw:Math.PI/2,speed:34})
   ride(s,p,c,0)
   advance(s,5,{moveX:1,moveZ:1,sprint:true})

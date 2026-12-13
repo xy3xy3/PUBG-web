@@ -3,6 +3,7 @@ import test from 'node:test'
 import {Ray} from 'three'
 import {applyDelta,carPoint,createGame,hubs,hubHeight,makeDelta,neutral,newTires,predict,step,tireMax,tireScale,type Car,type State} from '../src/index.js'
 import {hurtTire,vehicleContact} from '../src/tires.js'
+import {hasRoadTires} from '../src/vehicles.js'
 import {ride} from '../src/movement.js'
 import {ordnance} from '../src/combat.js'
 
@@ -27,8 +28,9 @@ function apply(s:State,ray:Ray){
 
 test('independent tire volumes follow yaw, suspension, steering and rollover on every body',()=>{
   const {s}=setup()
-  assert.deepEqual(s.cars.map(tireMax),[104,80,80,86])
-  for(const c of s.cars){
+  const road=s.cars.filter(hasRoadTires)
+  assert.deepEqual(road.map(tireMax),[104,80,80,86])
+  for(const c of road){
     assert.deepEqual(c.tires,newTires(c))
     for(const flip of [0,Math.PI]){
       Object.assign(c,{yaw:1.1,pitch:.17,roll:-.2,steer:.46,flip})

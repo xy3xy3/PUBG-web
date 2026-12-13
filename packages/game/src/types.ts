@@ -42,6 +42,7 @@ export type Player = Vec & {
   yaw:number; pitch:number; vx:number; vy:number; vz:number; stance:'stand'|'crouch'|'prone'; sprint:boolean;
   motion:'plane'|'fall'|'chute'|'ground'|'air'|'vault'|'swim'|'drive'; lean:number; aim:Input['aim']; zoom:number;
   deploy?:number // 0..1 canopy inflation, present only while parachuting
+  chuteReleased?:true // detached descent; keep the landing event even for a soft touchdown
   wing?:{turn:number;bank:number;swing:number;rate:number;trim:number}
   task:Task|null; car:string; seat:number; bag:Record<string,number>; slots:(Weapon|null)[]; slot:number; // 1-based, slots[1] = primary, slot 0 holster
   holsteredSlot?:number

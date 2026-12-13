@@ -8,10 +8,12 @@ import { fire, prepareThrow, release } from './combat.js'
 import { move, drive, ride, exitPoint } from './movement.js'
 import { reachable, overlapsCar, obstructed, touchesCar } from './collision.js'
 import {recover} from './balance.js'
+import {canCutChute} from './flight.js'
 
 function interaction(s:State,p:Player,perform=false,predicted=false):string {
   if (p.motion==='plane') return 'Jump'
   if (p.motion==='fall') return 'Deploy chute'
+  if (canCutChute(s,p)) return 'Cut chute'
   if (p.motion==='drive') {
     const c=s.cars.find(v=>v.id===p.car)
     if(!c) return ''

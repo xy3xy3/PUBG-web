@@ -9,6 +9,15 @@ export function landingHeight(s:State,x:number,z:number) {
   return Math.max(0,floor(s,x,z,Infinity))
 }
 
+// Detach only after inflation and near the first surface *beneath* the
+// pilot. The deployment look-ahead can see overhead roofs and is unsuitable
+// for deciding whether it's safe to offer this interaction.
+export function canCutChute(s:State,p:Player){
+  if(p.motion!=='chute'||(p.deploy??1)<1)return false
+  const clearance=p.y-Math.max(0,floor(s,p.x,p.z,p.y))
+  return clearance>0&&clearance<=5.5
+}
+
 // The nose follows pitch, not the independent free-look camera. Positive
 // values tuck the limbs for a steep dive; pulling up spreads them for glide.
 export function diveAngle(pitch:number,pressed=false){

@@ -121,3 +121,16 @@ test('Shift changes the flight posture independently of a ground sprint',()=>{
   assert.ok(push.chest.rotation.x<pull.chest.rotation.x)
   assert.ok(push.boots[0].position.z>pull.boots[0].position.z)
 })
+
+test('the legs tuck at the apex and stretch for landing, independent of playback age',()=>{
+  const poses=[5,0,-5].map(vy=>{
+    const {tick,boots}=rig({motion:'air',vy})
+    tick()
+    return boots.map(boot=>boot.position.clone())
+  })
+  const [rise,apex,descent]=poses
+  assert.ok(rise[1].y>rise[0].y+.14)
+  assert.ok(apex[0].y>rise[0].y+.12)
+  assert.ok(descent[1].y<apex[1].y-.18)
+  assert.ok(Math.abs(descent[0].z-descent[1].z)<Math.abs(rise[0].z-rise[1].z))
+})

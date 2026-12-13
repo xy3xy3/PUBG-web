@@ -87,7 +87,13 @@ class Leg extends Chain {
     }
 
     const cycle=sin(t*PI*2)
-    foot.lerp(new V(.19*s,.195+.146*s,.14+.25*s),jump)
+    // Lift the lead knee on takeoff, tuck around the apex and reach back
+    // towards the ground on descent. Use velocity, not time since spawn,
+    // so a remote pilot joining mid-jump has the same pose.
+    const liftOff=smoothstep(p.vy,-4,4)
+    const fold=1-smoothstep(abs(p.vy),.4,5.7)
+    foot.lerp(new V(.166*s,.108+.26*fold+.13*liftOff*(1+s),
+      .075+.05*fold-(.085+.21*liftOff)*s),jump)
     foot.lerp(new V(.28*s-side*.29,.48+.17*s,.08+front*.41-.21*s),launched)
     foot.lerp(new V(.23*s,.09+.15*(1+s),-.25*s),mantle)
     const pendulum=p.wing?.swing??0
@@ -215,7 +221,9 @@ export class BodyMotion {
     if(this.wasInAir&&motion==='ground')this.landing=clamp(-this.previousSpeed*.085,.24,1)
     this.wasInAir=motion==='air'||motion==='chute'
     this.previousSpeed=p.vy
-    this.landing=damp(this.landing,task?.kind==='land'?.7:0,7,dt)
+    const brace=task?.kind==='land'?(.28+.68*smoothstep(task.duration,.24,.77))*
+      (1-smoothstep(actionTime(p),.3,1)):0
+    this.landing=blend(this.landing,brace,brace>this.landing?16:7)
     this.launched=blend(this.launched,motion==='air'&&!!p.launched,19)
     const stepping=motion==='ground'
     this.walk=blend(this.walk,stepping?min(1,speed*.87):0,17)

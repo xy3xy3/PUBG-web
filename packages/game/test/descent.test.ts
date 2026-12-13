@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame, step, neutral, predict, landingHeight, world, inletBridge, makeDelta, applyDelta, type Input, type Player} from '../src/index.js'
+import {createGame, step, neutral, predict, promptFor, landingHeight, world, inletBridge, makeDelta, applyDelta, type Input, type Player} from '../src/index.js'
 
 const dt=1/30
 function flight() {
@@ -181,4 +181,88 @@ for(const where of ['roof','pine','bridge','water'] as const) test('flight: auto
   assert.equal(p.hp,100)
   assert.equal(applyDelta(before,JSON.parse(JSON.stringify(makeDelta(before,s)))).players[0].deploy,undefined)
   assert.equal(s.events.filter(e=>e.owner===p.id&&e.kind==='land').length,1)
+})
+
+test('the release prompt uses the surface below the pilot, not an overhead bridge',()=>{
+  const {s,p,tick}=flight()
+  const {x,y,z}=inletBridge
+  Object.assign(p,{x,y:y+5.6,z,vy:-3,motion:'chute',deploy:1})
+  assert.equal(promptFor(s,p),'')
+  tick({actions:['interact']})
+  assert.equal(p.motion,'chute')
+  p.y=y+5.5
+  p.deploy=.94
+  assert.equal(promptFor(s,p),'')
+  tick({actions:['interact']})
+  assert.equal(p.motion,'chute')
+  p.deploy=1
+  assert.equal(promptFor(s,p),'Cut chute')
+  tick({actions:['jump']})
+  assert.equal(p.motion,'chute','jump must not detach the wing')
+  p.y=6
+  assert.equal(promptFor(s,p),'','deck above the pilot is not a landing surface')
+})
+
+test('cutting once near a bridge conserves heading and agrees with prediction until touchdown',()=>{
+  const {s,p,tick}=flight()
+  const {x,y,z}=inletBridge
+  const wing={turn:.5,trim:.1,swing:.2,bank:.3,rate:.4}
+  Object.assign(p,{x,y:y+5,z,vx:2,vy:-3,motion:'chute',deploy:1,wing})
+  const before=structuredClone(s),q=structuredClone(p)
+  for(let n=0;n<40;n++){
+    const i=neutral()
+    i.yaw=n===0?0:.5
+    if(n<=1)i.actions.push('interact')
+    predict(s,q,i,dt)
+    tick(i)
+    const sample=(v:Player)=>[v.motion,v.yaw,v.vx,v.vy,v.x,v.y,v.z,v.chuteReleased,v.task]
+    assert.deepEqual(sample(p),sample(q))
+    assert.equal(p.wing,undefined)
+    assert.equal(p.deploy,undefined)
+    if(n===0){
+      assert.equal(p.yaw,.5)
+      assert.ok(p.vx>1.5)
+      assert.equal(p.chuteReleased,true)
+      assert.equal(promptFor(s,p),'')
+      assert.equal(applyDelta(before,JSON.parse(JSON.stringify(makeDelta(before,s)))).players[0].chuteReleased,true)
+    }
+    if(p.motion==='ground')break
+    assert.equal(p.motion,'air','no automatic redeployment')
+  }
+  assert.equal(p.y,y)
+  assert.equal(p.motion,'ground')
+  assert.equal(p.chuteReleased,undefined)
+  assert.ok(p.hp<100)
+  assert.equal(s.events.filter(e=>e.kind==='land'&&e.owner===p.id).length,1)
+})
+
+test('a gentle release and a hard drop have distinct recovery; a same-tick release never picks up loot',()=>{
+  const land=(clearance:number)=>{
+    const {s,p,tick}=flight()
+    const {x,y,z}=inletBridge
+    Object.assign(p,{x,y:y+clearance,z,motion:'chute',deploy:1,vy:-3})
+    s.loot=[{x,y,z,id:'test',item:'bandage',count:1}]
+    tick({actions:['interact']})
+    for(let i=0;i<25&&p.motion==='air';i++)tick()
+    assert.equal(p.motion,'ground')
+    assert.equal(p.task?.kind,'land')
+    assert.equal(s.loot.length,1)
+    assert.equal(p.chuteReleased,undefined)
+    assert.equal(s.events.filter(e=>e.kind==='land'&&e.owner===p.id).length,1)
+    return p.task!.duration
+  }
+  assert.ok(land(.02)<land(3))
+})
+
+test('a released pilot enters deep water once and clears all wing state',()=>{
+  const {s,p,tick}=flight()
+  Object.assign(p,{x:410,y:4,z:0,vy:-3,motion:'chute',deploy:1})
+  tick({actions:['interact']})
+  const mid=structuredClone(s)
+  for(let i=0;i<30;i++)tick()
+  assert.equal(p.motion,'swim')
+  assert.equal(p.hp,100)
+  assert.equal(p.chuteReleased,undefined)
+  assert.equal(applyDelta(mid,JSON.parse(JSON.stringify(makeDelta(mid,s)))).players[0].chuteReleased,undefined)
+  assert.equal(s.events.filter(e=>e.kind==='land'&&e.item==='water'&&e.owner===p.id).length,1)
 })

@@ -3,7 +3,7 @@ import { world, ground, roadHeight } from './world.js'
 import { clear, clearLean, floor, height, solids, obstructed, trace, touchesCar, carPoint, seatPose } from './collision.js'
 import { clamp, task, point, effect, distance } from './events.js'
 import { damage, release } from './combat.js'
-import { endFlight,steerFlight } from './flight.js'
+import { canCutChute,endFlight,steerFlight } from './flight.js'
 import { guns } from './items.js'
 
 function traverse(s:State,p:Player) {
@@ -366,6 +366,15 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     if (!predicted) effect(s,'jump',p.id,p)
   }
 
+  // Only Interact releases the wing: repeated Jump inputs while deploying
+  // must not cut it. Ordinary airborne physics retain inertia and cannot
+  // trigger the initial drop's automatic deployment a second time.
+  if(p.chuteReleased&&p.motion!=='air')delete p.chuteReleased
+  if(interact&&canCutChute(s,p)){
+    endFlight(p)
+    p.chuteReleased=true
+    p.motion='air'
+  }
   const glide=p.motion==='chute' || p.motion==='fall'
   const swim=p.motion==='swim'
   const moving=Math.hypot(i.moveX,i.moveZ)
@@ -423,8 +432,10 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   }
   slide(s,p,dt,glide)
   const base=floor(s,p.x,p.z,p.y+(p.motion==='ground'?.34:0))
-  if (base<-1.25 && (swim || p.y+Math.min(0,p.vy)*dt<=(glide?0:-1))) {
-    if(glide) {
+  const aerial=glide||p.chuteReleased
+  if (base<-1.25 && (swim || p.y+Math.min(0,p.vy)*dt<=(aerial?0:-1))) {
+    if(aerial) {
+      delete p.chuteReleased
       endFlight(p)
       if(!predicted) effect(s,'land',p.id,p,{item:'water'})
     }
@@ -449,10 +460,14 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     p.y=base
     p.vy=0
     p.motion='ground'
-    if(glide)endFlight(p)
-    if (glide || fall<-9) {
+    if(aerial){
+      delete p.chuteReleased
+      endFlight(p)
+    }
+    if (aerial || fall<-9) {
       if(p.task?.kind==='cook')release(s,p,true,predicted)
-      task(p,'land',glide?.6:.33)
+      // Brace longer for hard landings, including a premature release.
+      task(p,'land',.24+.53*clamp((-fall-2)/10,0,1))
       if (!predicted) {
         effect(s,'land',p.id,p)
         if (!glide && fall<-11) damage(s,p,(-11-fall)*7,'','fall')

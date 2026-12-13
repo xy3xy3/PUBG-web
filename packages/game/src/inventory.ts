@@ -1,5 +1,5 @@
 import type { State, Vec, Player, Loot, Command, Weapon, StartingKit, StartingGear } from './types.js'
-import { items, guns, weight, capacity, packRoom, packCapacity, magSize, maxZoom, fits, weapon, throwables, nearby, attachmentTarget, drawTime, stowTime } from './items.js'
+import { items, guns, weight, capacity, packRoom, packCapacity, magSize, maxZoom, fits, weapon, throwables, MEDICINE_IDS, nearby, attachmentTarget, drawTime, stowTime } from './items.js'
 import {gearMax} from './balance.js'
 import {twoSlotKit} from './kitProfiles.js'
 import { task, effect, point } from './events.js'
@@ -210,21 +210,47 @@ export function primarySetup(id:string){
   return {id:key,mods:parts.length?mods:undefined}
 }
 
-export const defaultKit=():StartingKit=>({
+export const defaultKit=():Required<StartingKit>=>({
   primary:'echo',secondary:'surge',helmet:2,armor:2,pack:2,
-  throwables:Object.fromEntries(throwables.map(id=>[id,2]))
+  throwables:Object.fromEntries(throwables.map(id=>[id,2])),
+  medicines:Object.fromEntries(MEDICINE_IDS.map(id=>[id,2]))
 })
-export const startingWeight=(kit:StartingGear)=>throwables.reduce((sum,id)=>sum+kit.throwables[id]*items[id].weight,0)
-// Leave space for the basic supplies and at least one refill per slot.
+// Keep the existing 60-unit reserve for automatically distributed supplies.
+// Both configurable categories draw from the same remaining budget.
 export const throwableBudget=(pack:number)=>packCapacity(pack)-60
+const supplyWeight=(ids:readonly string[],counts:Record<string,number>)=>
+  ids.reduce((sum,id)=>sum+counts[id]*items[id].weight,0)
+
+export function startingMedicines(kit:StartingGear):Record<string,number>{
+  if(kit.medicines!==undefined)return {...kit.medicines}
+  // Legacy kits retain all of their chosen gear. Fill one of each before
+  // granting seconds, lightest first, so a small pack still gets a useful mix.
+  const counts=Object.fromEntries(MEDICINE_IDS.map(id=>[id,0]))
+  const order=[...MEDICINE_IDS].sort((a,b)=>items[a].weight-items[b].weight)
+  let room=throwableBudget(kit.pack)-supplyWeight(throwables,kit.throwables)
+  for(let pass=0;pass<2;pass++)for(const id of order){
+    if(items[id].weight>room)continue
+    room-=items[id].weight
+    counts[id]++
+  }
+  return counts
+}
+
+export const startingWeight=(kit:StartingGear)=>supplyWeight(throwables,kit.throwables)+
+  supplyWeight(MEDICINE_IDS,kit.medicines??startingMedicines(kit))
+
+function validCounts(ids:readonly string[],counts:Record<string,number>){
+  return !!counts&&typeof counts==='object'&&!Array.isArray(counts)&&Object.keys(counts).length===ids.length&&
+    ids.every(id=>Object.hasOwn(counts,id)&&Number.isSafeInteger(counts[id])&&counts[id]>=0)
+}
 
 export function validKit(value:unknown):value is StartingKit{
   if(!value||typeof value!=='object')return false
   const kit=value as StartingKit
-  if(!primarySetup(kit.primary)||!primarySetup(kit.secondary)||
-    ![kit.helmet,kit.armor,kit.pack].every(n=>[1,2,3].includes(n))||
-    !kit.throwables||typeof kit.throwables!=='object'||Object.keys(kit.throwables).length!==throwables.length)return false
-  return throwables.every(id=>Number.isInteger(kit.throwables[id])&&kit.throwables[id]>=0)&&
+  return !!primarySetup(kit.primary)&&!!primarySetup(kit.secondary)&&
+    [kit.helmet,kit.armor,kit.pack].every(n=>[1,2,3].includes(n))&&
+    validCounts(throwables,kit.throwables)&&
+    (kit.medicines===undefined||validCounts(MEDICINE_IDS,kit.medicines))&&
     startingWeight(kit)<=throwableBudget(kit.pack)
 }
 
@@ -238,7 +264,7 @@ export function loadout(p:Player,id:string) {
 }
 
 export function refillTraining(p:Player,perform:boolean) {
-  const supply:Record<string,number>={bandage:2,aid:1,med:1,drink:1,pain:1,stim:1}
+  const supply=p.startingGear?startingMedicines(p.startingGear):{...defaultKit().medicines}
   for(const id of throwables) supply[id]=p.startingGear?.throwables[id]??3
   for(const w of p.slots) if (w && guns[w.id].ammo) {
     const g=guns[w.id]

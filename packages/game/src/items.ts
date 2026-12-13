@@ -44,6 +44,7 @@ export const guns:Record<string,Gun> = {
   blade: {name:'Knife',category:'Melee',ammo:'',mag:0,modes:['swing'],slot:4,damage:65,interval:.65,reload:0,partial:0,speed:0,recoil:0,spread:0}
 }
 
+export const MEDICINE_IDS=['med','aid','bandage','drink','pain','stim'] as const
 export const throwables = ['frag','smoke','flash','fire','rift']
 export const items:Record<string,Item> = {
   cell:{name:'5.56 mm',kind:'ammo',weight:.23},

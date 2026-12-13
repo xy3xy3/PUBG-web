@@ -4,8 +4,8 @@ import {clear} from './collision.js'
 import { ground, world } from './world.js'
 import { fleet, vehicleTypes } from './vehicles.js'
 import {aircraftAt,flightPlan} from './flight.js'
-import { guns, items, maxZoom, weapon, throwables, packCapacity } from './items.js'
-import { defaultMods, loadout, spawnLoot, defaultKit, validKit, primarySetup } from './inventory.js'
+import { guns, items, maxZoom, weapon, throwables, MEDICINE_IDS, packCapacity } from './items.js'
+import { defaultMods, loadout, spawnLoot, defaultKit, validKit, startingMedicines, primarySetup } from './inventory.js'
 import {gearMax} from './balance.js'
 import { remember, damage, ordnance, eliminatePlayer } from './combat.js'
 import { botInput } from './ai.js'
@@ -73,13 +73,24 @@ function spawn(s:State,team:number,order:number,id:string,name:string,bot:boolea
       room-=n*items[key].weight
     }
     for(const key of throwables)add(key,gear?.throwables[key]??(train?3:1))
-    // Reserve one refill for both slots before distributing spare supplies.
+    // Player-selected supplies have already passed the shared capacity check.
+    // Distribute automatic extras from the remainder, without changing bots.
+    if(gear?.medicines)for(const key of MEDICINE_IDS)add(key,gear.medicines[key])
+    const practiceItems=['grip','stock','heavy','suppressor','extended','compensator','holo','scope']
+    // At the range keep space for swapping practice items. Give one refill
+    // before the practice items and distribute further refills if they fit.
+    const practiceKit=train&&gear
+    if(practiceKit)room-=14
     for(let i=0;i<3;i++){
       for(const w of [primaryWeapon,secondary])if(w)add(guns[w.id].ammo,w.ammo)
-      if(!i){add('bandage',2);add('aid',1);add('drink',1)}
+      if(!i&&!gear){add('bandage',2);add('aid',1);add('drink',1)}
+      if(!i&&practiceKit){
+        add('spark',36)
+        for(const key of practiceItems)add(key,1)
+      }
     }
-    add('spark',36)
-    if(train)for(const key of ['med','pain','stim','grip','stock','heavy','suppressor','extended','compensator','holo','scope'])add(key,1)
+    if(!practiceKit)add('spark',36)
+    if(train&&!gear)for(const key of ['med','pain','stim',...practiceItems])add(key,1)
   }
   const protection=(level=br?0:1)=>({level,hp:gearMax(level)})
   return {
@@ -115,7 +126,7 @@ export function createGame(config:Config,humans:Human[]):State {
     const setup=validKit(h.kit)?h.kit:defaultKit()
     const first=primarySetup(setup.primary)!
     const {secondary,helmet,armor,pack}=setup
-    const gear=br?undefined:{secondary,helmet,armor,pack,throwables:{...setup.throwables}}
+    const gear=br?undefined:{secondary,helmet,armor,pack,throwables:{...setup.throwables},medicines:startingMedicines(setup)}
     s.players.push(spawn(s,team,teamCount(team),h.id,h.name,false,br?'pulse':first.id,br?undefined:first.mods,gear))
   }
   if (training || bots) {

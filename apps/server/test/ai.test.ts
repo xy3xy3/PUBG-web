@@ -142,7 +142,11 @@ test('an ally can route through a closed entrance and complete a revive', t=>{
 test('a bot takes supplies and heals when no contact is visible',()=>{
   const s=createGame(config,[{id:'a',name:'A',team:0}])
   const p=s.players[0]
+  // This fixture switches a human to a bot after spawn. Give it the bot's
+  // single first aid and no med kit, independent of the lobby preset.
   Object.assign(p,{bot:true,hp:31})
+  p.bag.aid=1
+  delete p.bag.med
   p.slots[2]=null
   s.phase='playing'
   s.time=0

@@ -1,6 +1,6 @@
 import test,{afterEach,beforeEach} from 'node:test'
 import assert from 'node:assert/strict'
-import {lastModel,loadPreset,rememberModel,savePreset,tdmKit,matchKit,loadStartingKit,saveStartingKit} from '../src/presets.js'
+import {lastModel,loadPreset,rememberModel,savePreset,tdmKit,matchKit,loadStartingKit,saveStartingKit,limitedMedicineDefaults} from '../src/presets.js'
 
 const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
 beforeEach(()=>{
@@ -100,4 +100,27 @@ test('the two narrowed kits migrate known retired items without dropping the com
       assert.equal(localStorage.getItem(key),bad)
     }
   }
+})
+
+test('reading older starting supplies preserves local storage until an explicit save',()=>{
+  const key='riftfall.armory.starting'
+  const {medicines,...legacy}=loadStartingKit()
+  legacy.primary='helix'
+  localStorage.setItem(key,JSON.stringify(legacy))
+  assert.deepEqual(loadStartingKit().medicines,medicines)
+  assert.equal(limitedMedicineDefaults,false)
+  legacy.pack=1
+  const raw=JSON.stringify(legacy)
+  localStorage.setItem(key,raw)
+  const next=loadStartingKit()
+  assert.equal(next.primary,'helix')
+  assert.deepEqual(next.throwables,legacy.throwables)
+  assert.equal(limitedMedicineDefaults,true)
+  assert.equal(localStorage.getItem(key),raw)
+  next.medicines.bandage=0
+  assert.ok(saveStartingKit(next))
+  assert.deepEqual(loadStartingKit(),next)
+  assert.equal(limitedMedicineDefaults,false)
+  assert.equal(saveStartingKit({...next,medicines:{...next.medicines,med:100}}),false)
+  assert.deepEqual(loadStartingKit(),next)
 })

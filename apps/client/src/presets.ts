@@ -1,14 +1,20 @@
-import {defaultKit,guns,items,validKit,validSetup,type StartingKit} from '@rift/game'
+import {defaultKit,guns,items,startingMedicines,validKit,validSetup,type StartingKit} from '@rift/game'
 
 const prefix='riftfall.armory.'
 
-export function loadStartingKit():StartingKit{
+export let limitedMedicineDefaults=false
+export function loadStartingKit():Required<StartingKit>{
+  limitedMedicineDefaults=false
   const fallback=defaultKit()
   try{
     const raw=localStorage.getItem(prefix+'starting')
     if(raw){
       const saved=JSON.parse(raw)
-      if(validKit(saved)&&Object.hasOwn(guns,saved.primary)&&Object.hasOwn(guns,saved.secondary))return saved
+      if(validKit(saved)&&Object.hasOwn(guns,saved.primary)&&Object.hasOwn(guns,saved.secondary)){
+        const medicines=startingMedicines(saved)
+        limitedMedicineDefaults=saved.medicines===undefined&&Object.values(medicines).some(n=>n<2)
+        return {...saved,medicines}
+      }
     }
     const previous=localStorage.getItem('starting-kit')
     if(previous&&Object.hasOwn(guns,previous)&&guns[previous].slot===1)fallback.primary=previous
@@ -21,7 +27,8 @@ export function loadStartingKit():StartingKit{
 export function saveStartingKit(value:StartingKit){
   if(!validKit(value))return false
   try{
-    localStorage.setItem(prefix+'starting',JSON.stringify(value))
+    localStorage.setItem(prefix+'starting',JSON.stringify({...value,medicines:startingMedicines(value)}))
+    limitedMedicineDefaults=false
     return true
   }catch{return false}
 }

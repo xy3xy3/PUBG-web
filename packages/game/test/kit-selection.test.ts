@@ -9,7 +9,11 @@ for(const mode of ['tdm','ffa','training'] as const)test(mode+' grants both slot
   const local={id:'a',team:0,name:'A'}
   const base=createGame(cfg,[local]).players[0]
   assert.deepEqual(base.slots.slice(1,3),[weapon('echo',['dot']),weapon('surge',['scope'])])
-  assert.equal(base.bag.core,105)
+  if(mode==='training'){
+    assert.ok(base.bag.core>=35&&base.bag.core<=105)
+    assert.ok(capacity(base)-weight(base)>=14-1e-6)
+    assert.equal(base.bag.extended,1)
+  }else assert.equal(base.bag.core,105)
   assert.deepEqual([base.helmet.level,base.armor.level,base.pack],[2,2,2])
   for(const k of ['frag','smoke','fire','flash','rift'])assert.equal(base.bag[k],2)
   const kit={primary:'helix.half',secondary:'arc.scope.cheek',helmet:3,armor:1,pack:2,

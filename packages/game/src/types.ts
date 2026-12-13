@@ -28,6 +28,7 @@ export type Weapon = {id:string; ammo:number; mode:string; mods:string[]; stowed
 export type Gear = {level:number;hp:number}
 export type StartingGear = {
   secondary:string; helmet:number; armor:number; pack:number; throwables:Record<string,number>
+  medicines?:Record<string,number> // Missing on older local presets and packets.
 }
 export type StartingKit = StartingGear & {primary:string}
 export type Task = {

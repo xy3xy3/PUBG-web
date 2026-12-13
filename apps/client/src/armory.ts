@@ -1,9 +1,9 @@
-import {guns,items,fits,defaultMods,magSize,previewDamage,reloadTime,drawTime,stowTime,tuning,weapon,zones,throwables,defaultKit,startingWeight,throwableBudget,validKit,type Player,type State} from '@rift/game'
+import {guns,items,fits,defaultMods,magSize,previewDamage,reloadTime,drawTime,stowTime,tuning,weapon,zones,throwables,MEDICINE_IDS,defaultKit,startingWeight,throwableBudget,validKit,type Player,type State} from '@rift/game'
 import {displayModel} from './preview.js'
 import {pointReport} from './pointReport.js'
 import {drawPatterns,pattern,patternRuns,recorded,type TestPose} from './pattern.js'
 import {profile} from './lobby.js'
-import {lastModel,loadPreset,rememberModel,savePreset,saveStartingKit} from './presets.js'
+import {lastModel,loadPreset,rememberModel,savePreset,saveStartingKit,limitedMedicineDefaults} from './presets.js'
 import {itemArt} from './itemArt.js'
 import {t} from './i18n.js'
 import {el,modal,icon} from './ui.js'
@@ -23,6 +23,16 @@ const stat=(name:string,value:string|number)=>`<span>${t(name)}<b>${value}</b></
 
 const slots=['primary','secondary'] as const
 const gear=['helmet','armor','pack'] as const
+const supplies=[...MEDICINE_IDS,...throwables]
+function supplyRows(ids:readonly string[]){
+  return ids.map(id=>{
+    const name=t(items[id].name)
+    return `<div class="supplyCount">${itemArt(id)}<label for="kit-${id}">${name}<small>${t('{0} each',items[id].weight)}</small></label>
+      <button data-less="${id}" aria-label="${t('Decrease {0}',name)}">${icon('Minus',16)}</button>
+      <input id="kit-${id}" type="number" inputmode="numeric" min="0" step="1">
+      <button data-more="${id}" aria-label="${t('Increase {0}',name)}">${icon('Plus',16)}</button></div>`
+  }).join('')
+}
 function startingPanel(){
   return `<div id="starting">
     <div class="kitWeapons">${slots.map((key,i)=>`
@@ -32,14 +42,15 @@ function startingPanel(){
       </div>`).join('')}</div>
     <div class="kitGear">${gear.map((key,i)=>`<label><span id="art-${key}"></span>${t(['Helmet','Armor','Pack'][i])}
       <select id="kit-${key}">${options(['1','2','3'],['Lv.1','Lv.2','Lv.3'])}</select></label>`).join('')}</div>
-    <div class="row kitBudget"><strong>${t('Throwable')}</strong><span>${t('Capacity')} <output id="throwBudget"></output></span></div>
-    ${throwables.map(id=>{
-      const name=t(items[id].name)
-      return `<div class="supplyCount">${itemArt(id)}<label for="kit-${id}">${name}</label>
-        <button data-less="${id}" aria-label="${t('Decrease {0}',name)}">${icon('Minus',16)}</button>
-        <input id="kit-${id}" type="number" inputmode="numeric" min="0" step="1">
-        <button data-more="${id}" aria-label="${t('Increase {0}',name)}">${icon('Plus',16)}</button></div>`
-    }).join('')}
+    <div class="row kitBudget"><strong>${t('Starting supplies')}</strong>
+      <span>${t('Capacity')} <output id="throwBudget"></output> · ${t('Remaining')} <output id="supplyRoom"></output></span>
+    </div>
+    <div class="supplyNote">${t('The pack reserves {0} for automatic supplies. Team, free-for-all and training only.',60)}</div>
+    <div class="supplyNote" id="medicineNotice" hidden>${t('Medicine defaults were reduced to fit your saved pack.')}</div>
+    <div class="kitSupplies">
+      <section><h3>${t('Medicines')}</h3>${supplyRows(MEDICINE_IDS)}</section>
+      <section><h3>${t('Throwable')}</h3>${supplyRows(throwables)}</section>
+    </div>
   </div>`
 }
 
@@ -202,17 +213,20 @@ export function armory(session?:Session){
     }
     const used=startingWeight(kit),limit=throwableBudget(kit.pack)
     el('throwBudget').textContent=used+' / '+limit
-    for(const id of throwables){
+    el('supplyRoom').textContent=String(limit-used)
+    el('medicineNotice').hidden=!limitedMedicineDefaults
+    for(const id of supplies){
       const input=el<HTMLInputElement>('kit-'+id)
-      input.value=String(kit.throwables[id])
-      input.max=String(kit.throwables[id]+Math.floor((limit-used)/items[id].weight))
+      const count=throwables.includes(id)?kit.throwables[id]:kit.medicines[id]
+      input.value=String(count)
+      input.max=String(count+Math.floor((limit-used)/items[id].weight))
       ;(input.previousElementSibling as HTMLButtonElement).disabled=input.value==='0'
       ;(input.nextElementSibling as HTMLButtonElement).disabled=input.value===input.max
     }
   }
   function saveKit(){
-    syncKit()
     el('presetStatus').textContent=t(saveStartingKit(profile.kit)?'Preset saved':'Save failed')
+    syncKit()
   }
   if(!session){
     const tab=(pattern:boolean)=>{
@@ -229,17 +243,18 @@ export function armory(session?:Session){
     for(const key of gear)select('kit-'+key).onchange=()=>{
       const next={...profile.kit,[key]:+select('kit-'+key).value}
       if(!validKit(next)){
-        el('presetStatus').textContent=t('Reduce throwables first')
+        el('presetStatus').textContent=t('Reduce supplies first')
         syncKit()
         return
       }
       profile.kit=next
       saveKit()
     }
-    for(const id of throwables){
+    for(const id of supplies){
       const input=el<HTMLInputElement>('kit-'+id)
       const change=(value:number)=>{
-        profile.kit.throwables[id]=Number.isFinite(value)?Math.min(+input.max,Math.max(0,Math.floor(value))):0
+        const counts=throwables.includes(id)?profile.kit.throwables:profile.kit.medicines
+        counts[id]=Number.isFinite(value)?Math.min(+input.max,Math.max(0,Math.floor(value))):0
         saveKit()
       }
       input.onchange=()=>change(input.valueAsNumber)

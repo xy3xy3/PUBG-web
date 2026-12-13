@@ -187,6 +187,7 @@ test('using supplies while sprinting slows movement, preserves progress and resu
 
 test('inventory item use allows movement and keeps explicit cancellation intact',()=>{
   const s=game(),p=s.players[0]
+  const before=p.bag.drink
   tick(s,{moveZ:1,sprint:true,commands:[{op:'use',id:'drink'}]})
   assert.equal(p.task?.kind,'boost')
   const start=p.x
@@ -195,7 +196,7 @@ test('inventory item use allows movement and keeps explicit cancellation intact'
   assert.equal(p.task?.kind,'boost')
   tick(s,{actions:['cancel']})
   assert.equal(p.task,null)
-  assert.equal(p.bag.drink,1)
+  assert.equal(p.bag.drink,before)
 })
 
 test('inventory conserves stacks, magazine, attachments, and restricts distant pickups',()=>{

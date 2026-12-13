@@ -2,6 +2,7 @@ import { Ray,Vector3 } from 'three'
 import {isArena,mapId,type State,type Player,type Vec,type Projectile,type Input,type HitZone} from './types.js'
 import { guns, modType, throwables, MELEE_IDS } from './items.js'
 import { point, clamp, effect, distance, task } from './events.js'
+import {vehicleContact,hurtTire} from './tires.js'
 import { atCar, beam, eye, floor, height, hitBox, hitCar, trace, solids } from './collision.js'
 import { dropAll, consume, landTool, setSlot } from './inventory.js'
 import { architecture, world } from './world.js'
@@ -222,10 +223,10 @@ function scanContact(s:State,q:Projectile,to:Vec) {
   let nearest=trace(s,q,to,q.thrown?.075:0,contactInfo)
   let victim:Player|undefined,zone:HitZone='chest'
   const ray=beam(q,to)
-  let car
+  let car,tire=-1
   for(const c of s.cars) {
-    const t=hitCar(ray,c)
-    if (t<nearest) { nearest=t; car=c }
+    const hit=vehicleContact(s,c,ray,nearest)
+    if(hit){ nearest=hit.distance; car=c; tire=hit.tire }
   }
   // Rewind continuously along the simulated path, without moving live bodies.
   const frames=q.lag ? histories.get(s) : undefined
@@ -243,7 +244,7 @@ function scanContact(s:State,q:Projectile,to:Vec) {
       victim=p
     }
   }
-  return {g,range,nearest,ray,victim,zone,car,contactInfo}
+  return {g,range,nearest,ray,victim,zone,car,tire,contactInfo}
 }
 
 function kickContact(s:State,owner:string,target:Player){
@@ -273,7 +274,7 @@ function kickContact(s:State,owner:string,target:Player){
 }
 
 function impact(s:State,q:Projectile,to:Vec) {
-  const {g,range,nearest,ray,victim,zone,car,contactInfo}=scanContact(s,q,to)
+  const {g,range,nearest,ray,victim,zone,car,tire,contactInfo}=scanContact(s,q,to)
   if (nearest>=range) {
     q.travel=(q.travel??0)+range
     return false
@@ -283,7 +284,9 @@ function impact(s:State,q:Projectile,to:Vec) {
     if(victim&&!kickContact(s,q.owner,victim))return true
   }else if (victim) damage(s,victim,g.damage,q.owner,q.kind,zone,(q.travel??0)+nearest)
   else if (car && car.hp>0) {
-    car.hp=Math.max(0,car.hp-g.damage)
+    // A single contact spends damage once, never on both the tire and hull.
+    if(tire>=0)hurtTire(car,tire,g.damage)
+    else car.hp=Math.max(0,car.hp-g.damage)
     if (!car.hp) {
       car.speed=0
       effect(s,'blast',q.owner,car,{item:'fire'})

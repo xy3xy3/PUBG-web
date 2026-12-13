@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {mapId,terrainRoadHeight,chassis,seatPose,seatMount,fleet as specs,type VehicleType,type State,type Car} from '@rift/game'
+import {hubs,hubHeight,tireScale,tireWidthScale} from '@rift/game'
+import {mapId,chassis,seatPose,seatMount,fleet as specs,type VehicleType,type State,type Car} from '@rift/game'
 import {roverFrame,roverGlass,roverLights,roverDistant} from './utilityBody.js'
 import {variantFrame,variantDistant,variantGlass,variantLights} from './vehicleBodies.js'
 import {Batch,padded,quad,soft,tube,radial} from './geometry.js'
@@ -148,11 +149,11 @@ class RoadVehicle {
       .part(quad,bone,0,.882,1.98,.334,.078)
       .part(quad,bone,-.956,.857,-.525,.433,.104,1,0,-axle)
       .part(quad,bone,.956,.857,-.525,.433,.104,1,0,axle),fleet.stencil))
-    for(const z of [-1.31,1.31])for(const s of sides){
+    for(const {x,z} of hubs){
       const m=fleet.get('tire:'+kind,()=>tire(kind),fleet.rubber)
       this.wheels.push(m)
-      m.position.set(s*.85,.43,z)
-      m.scale.x=s*(kind==='sedan'?.764:kind==='coupe'?.88:1)
+      m.position.set(x,.43,z)
+      m.scale.x=Math.sign(x)*tireWidthScale(kind)
       this.close.add(m)
     }
     if(kind==='rover'){
@@ -287,13 +288,10 @@ class RoadVehicle {
     this.body.rotation.z=damp(this.body.rotation.z,inside?0:clamp(speed*steer*.007,-.096,.096),8,dt)
     this.body.position.y=inside?0:sin(this.spin*2.6)*Math.min(.012,speed*.001)
     // Sample the ground under each hub, independent of the sprung chassis.
-    for(const wheel of this.wheels){
-      const {x,z}=wheel.position
-      const local=new T.Vector3(x,0,z).applyQuaternion(this.group.quaternion)
-      const h=terrainRoadHeight(s,c.x+local.x,c.z+local.z)
-      const target=c.flip?.43:clamp(.43+(h-c.y-local.y),.334,.514)
-      wheel.position.y=damp(wheel.position.y,target,21,dt)
-      wheel.rotation.set(this.spin,z<0?-steer:0,0,'YXZ')
+    for(const [i,wheel] of this.wheels.entries()){
+      wheel.scale.y=wheel.scale.z=tireScale(c,i)
+      wheel.position.y=damp(wheel.position.y,hubHeight(s,c,i),21,dt)
+      wheel.rotation.set(this.spin,i<2?-steer:0,0,'YXZ')
     }
   }
 }
@@ -322,4 +320,3 @@ export class Rides {
     }
   }
 }
-

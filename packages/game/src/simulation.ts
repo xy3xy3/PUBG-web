@@ -1,3 +1,4 @@
+import {newTires} from './tires.js'
 import { MathUtils } from 'three'
 import { ARENA_CAPACITY, isArena, neutral, mapId, type Config, type Input, type State, type Player, type Mode, type StartingKit, type StartingGear } from './types.js'
 import {clear} from './collision.js'
@@ -143,7 +144,7 @@ export function createGame(config:Config,humans:Human[]):State {
   }
   for (const [n,pos] of map.vehicles.entries()) {
     const kind=vehicleTypes[n%vehicleTypes.length]
-    s.cars.push({...pos,kind,y:ground(layout,pos.x,pos.z),id:'car'+n,yaw:0,speed:0,hp:fleet[kind].hp})
+    s.cars.push({...pos,kind,y:ground(layout,pos.x,pos.z),id:'car'+n,yaw:0,speed:0,hp:fleet[kind].hp,tires:newTires({kind})})
   }
   const pool=Object.keys(items).filter(id=>!['ammo','weapon'].includes(items[id].kind))
   for(const [n,pos] of map.loot.entries()) {

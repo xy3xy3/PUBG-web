@@ -9,6 +9,7 @@ import {FrameRate} from './diagnostics.js'
 import {reviverFor,MAX_AIR,SUBMERGED_Y,hasSidearm,surfaceSidearm} from '@rift/game'
 import {short,wheelItems,wheelAvailable} from './controls.js'
 import {arenaRanks,SCORE_LIMIT,vehicleSpec} from '@rift/game'
+import {vehicleMeters} from './vehicleMeters.js'
 import {itemArt} from './itemArt.js'
 import {showScope} from './scopeOverlay.js'
 import {approach,drawMarkers,drawRoute,mapView,markerReadout} from './tactical.js'
@@ -318,7 +319,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
       !p.seat&&p===me&&controls.on('brake')?t('Braking'):car.boosting?t('Accelerating'):''
     el('hud').classList.toggle('parked',!!car.handbrake)
     const equipped=p.seat&&w&&g?.mag?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${p.bag[g.ammo]??0}</div>`:''
-    html('ammo',`<div>${t(spec.name)} ${occupied.size}/${spec.seats}${status?' · '+status:''}</div>${equipped}<div class="cluster"><div class="seatPlan${car.kind==='buggy'?' tandem':''}">${seats}</div><div>${car.speed<-.1?'R ':''}<strong>${Math.round(Math.abs(car.speed)*3.6)}</strong> km/h</div></div>
+    html('ammo',`<div>${t(spec.name)} ${occupied.size}/${spec.seats}${status?' · '+status:''}</div>${equipped}<div class="cluster">${vehicleMeters(car)}<div class="seatPlan${car.kind==='buggy'?' tandem':''}">${seats}</div><div>${car.speed<-.1?'R ':''}<strong>${Math.round(Math.abs(car.speed)*3.6)}</strong> km/h</div></div>
       <div class="bar"><i style="width:${Math.max(0,100*car.hp/spec.hp)}%;background:${car.hp<.28*spec.hp?'#ff7350':'#8fead8'}"></i></div>`)
   }else if(p.motion==='swim'){
     const depth=Math.max(0,SUBMERGED_Y-p.y),air=p.air??MAX_AIR

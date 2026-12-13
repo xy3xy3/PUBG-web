@@ -7,6 +7,7 @@ const chinese:Record<string,string>={
   'Not enough pack space':'背包空间不足',
   Trunk:'后备箱','Store in trunk':'存入后备箱','Trunk full':'后备箱空间不足','Finish current action first':'请先完成当前动作',
   'Drop outside the vehicle':'拖到这里丢至车外',
+  'Tire condition':'轮胎耐久',
   Jeep:'吉普','Sports coupe':'双人跑车',Sedan:'轿车',Buggy:'蹦蹦',
   Handbrake:'手刹','Handbrake on':'手刹已拉起',Braking:'制动中',Accelerating:'加速中',Rolling:'翻滚中',Overturned:'已翻车',
   'Hold breath':'屏息','Holding breath':'屏息中','Catching breath':'恢复呼吸中','Release to reset':'松开按键重置',

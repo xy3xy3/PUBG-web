@@ -42,6 +42,11 @@ th{color:var(--faded)}
 #hud{pointer-events:none;font:700 18px var(--fit);text-transform:uppercase;text-shadow:0 1px 3px #000,0 1px 7px #0009}
 #hud>*{position:absolute}
 .seatPlan{display:grid;grid-template-columns:10px 10px;gap:4px}
+.tirePlan{display:grid;grid-template-columns:6px 6px;gap:3px 7px}
+.tirePlan i{height:9px;border-radius:2px;background:#b2c2c6;box-shadow:0 0 0 1px #10151777}
+.tirePlan .worn{background:#fff}
+.tirePlan .low{background:#ffb73d}
+.tirePlan .flat{background:#e34027;border-radius:0;transform:skew(-24deg);border-top:3px double #fff}
 .seatPlan.tandem{grid-template-columns:10px}
 .seatPlan.tandem i:last-child{transform:rotate(180deg)}
 .seatPlan i{height:13px;border:1px solid #fff9;border-radius:2px 2px 0 0;background:#16171888}

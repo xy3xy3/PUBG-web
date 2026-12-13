@@ -2,6 +2,7 @@ import {mapId,type State,type Player,type Input,type Car} from './types.js'
 import { world, roadDistance } from './world.js'
 import {terrainHeight,terrainRoadHeight} from './terrain.js'
 import { seatMount, vehicleSpec } from './vehicles.js'
+import {tireGrip} from './tires.js'
 import { clear, clearLean, floor, height, solids, obstructed, trace, touchesCar, carPoint, seatPose } from './collision.js'
 import { clamp, task, point, effect, distance } from './events.js'
 import { damage, release } from './combat.js'
@@ -179,7 +180,9 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   const braking=c.handbrake || i?.brake || c.speed*throttle<0
   c.boosting=!!i?.sprint&&throttle>0&&!braking&&c.speed>=0
   const spec=vehicleSpec(c)
-  const target=(i?.moveX || 0)*(spec.steer/(1+.006*speed**2))
+  const {flats,front,pull}=tireGrip(c)
+  const target=(i?.moveX || 0)*(spec.steer/(1+.006*speed**2))*(1-.13*front)+
+    pull*Math.min(1,speed/3)/(1+.002*speed**2)
   c.steer=(c.steer||0)+(target-(c.steer||0))*(1-Math.exp(-dt*8))
   if(Math.abs(c.steer)<.001) c.steer=0
   if (braking || !throttle) {
@@ -194,9 +197,11 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     const verge=spec.offroad===1?0:clamp((roadDistance(mapId(s.config),c.x,c.z)-3)/3,0,1)
     const traction=1-verge*(1-spec.offroad)
     const drive=throttle>0?(c.boosting?spec.boost:spec.drive)*traction:7
-    const acceleration=drive*throttle-.011*c.speed*speed-7*Math.sin(c.pitch||0)
+    const acceleration=drive*throttle*(1-.17*flats)-.011*c.speed*speed-7*Math.sin(c.pitch||0)
     c.speed=clamp(c.speed+acceleration*dt,-10,c.boosting?spec.max:Math.max(spec.cruise,c.speed-3*dt))
   }
+  // Lost tires add rolling resistance, not an instantaneous velocity clamp.
+  if(flats)c.speed=Math.sign(c.speed)*Math.max(0,Math.abs(c.speed)-flats*(.65+.098*speed)*dt)
   const lateral=c.speed**2*Math.tan(c.steer)/2.62
   c.tiltTime=Math.abs(lateral)>spec.tip&&speed>23?(c.tiltTime??0)+dt:0
   if(c.tiltTime>.24){

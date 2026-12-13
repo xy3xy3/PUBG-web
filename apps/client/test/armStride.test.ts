@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {createGame} from '@rift/game'
+import {createGame,weapon} from '@rift/game'
 import {BodyMotion} from '../src/scene/bodyMotion.js'
 import {type Models,ViewModel} from '../src/scene/pilot.js'
 
 function fixture(){
   const p=createGame({mode:'training',teamSize:1,bots:false,difficulty:'normal',seed:8},[{id:'a',name:'Pilot',team:0}]).players[0]
+  p.slots[4]=weapon('pan')
   Object.assign(p,{slot:4,yaw:0,vz:-1.65})
   const parts:Record<string,T.Mesh[]>={}
   const prop=new T.Mesh()
@@ -77,7 +78,7 @@ test('first person: both sleeves swing into view in portrait and landscape, paus
   }
 })
 
-test('walking without a prop and carrying a blade keep both wrists in the lower side lanes',()=>{
+test('walking without a prop and carrying a pan keep both wrists in the lower side lanes',()=>{
   for(const slot of [0,4])for(const aspect of [320/844,1,16/9])for(const speed of [1.25,1.6,3.15,6.24]){
     const {p,parts,lib}=fixture()
     p.slot=slot

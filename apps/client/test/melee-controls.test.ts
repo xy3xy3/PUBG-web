@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame} from '@rift/game'
+import {createGame,weapon} from '@rift/game'
 import {Controls,preferences,aimStyles} from '../src/controls.js'
 
 function setup(){
   const s=createGame({mode:'training',teamSize:1,difficulty:'normal',seed:1,bots:false},[{id:'p',team:0,name:'P'}])
   const p=s.players[0],c=new Controls(preferences())
+  p.slots[4]=weapon('pan')
   c.player=()=>p
   const tap=(code:string)=>{c.route(code,true,10);c.route(code,false,40);return c.sample(false,60)}
   return {c,p,tap}
@@ -56,7 +57,7 @@ test('readying a tool follows the secondary binding; overlay, blur and touch can
     c.prefs.bind.ads.keys=['KeyQ','']
     assert.deepEqual(tap('Mouse2').actions,[])
     assert.deepEqual(tap('KeyQ').actions,['readyThrow'])
-    p.task={kind:'meleeThrow',target:'blade',held:true,time:1,duration:1}
+    p.task={kind:'meleeThrow',target:'pan',held:true,time:1,duration:1}
     assert.deepEqual(tap('touch:ads').actions,['readyThrow'])
     for(const pause of [false,true,'inventory'] as const){
       c.route('Mouse0',true)

@@ -34,7 +34,6 @@ try{
       const scoped=['DMR','Sniper'].includes(guns[id]?.category)
       const mesh=wearable?models.gear(id):models.tool(scoped?weapon(id,['scope']):id)
       if(wearable)mesh.rotation.set(.19,id.startsWith('pack')?.58:Math.PI+.54,0)
-      else if(id==='blade')mesh.rotation.z=-1.31
       else mesh.rotation.set(.09,-1.51,0)
       group.add(mesh)
       scene.add(group)

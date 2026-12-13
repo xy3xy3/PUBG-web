@@ -4,7 +4,7 @@ import {cycleCues,shotCues,spriteSeconds} from './shotCues.js'
 
 const distance = (a: Vec, b: Vec) => Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z)
 const pitch: Record<string, number> = {
-  bolt:220, pulse:164, flux:280, arc:138, storm:99, scatter:85, surge:110, blade:385,
+  bolt:220, pulse:164, flux:280, arc:138, storm:99, scatter:85, surge:110,
   helix:194,forge:126,vectora:305,drift:241,prism:169,zenith:88,frost:106,atlas:116,nova:152,relay:210,echo:178
 }
 const vary = () => Math.random()*.16+.92

@@ -14,7 +14,6 @@ const art:Record<string,string>={
   gasCan:box(28,5,22,19,dark,4)+box(32,9,14,9,metal)+box(13,10,10,9,dark)+box(10,16,44,43,'#cd522e',6)+
     path('M14 20H20L32 32L44 20H50L36 37L50 54H44L32 42L20 54H14L28 37Z','#8c3120')+
     path('M32 25Q45 39 37 44Q32 48 27 44Q19 39 32 25Z',linen),
-  blade:turn(39,box(28,38,8,25,dark)+ribs(4,28,43,8,5,'#85a7a5')+box(23,35,18,4)+path('M26 35L27 13 34 2 38 15 38 35Z')+path('M26 35L27 13 34 2 30 15 30 35Z',linen)+box(33,27,3,6,'#71cec0')),
   pan:turn(37,box(28,31,8,32,'#87969b')+box(29,42,6,19,dark)+box(29,55,6,3,gold)+oval(32,21,20,20)+oval(32,21,17,17,dark)+oval(32,21,12,12,'#d89149')+oval(32,21,10,10,'#4a555c')+oval(32,21,6,6,'#354047')),
   crowbar:turn(35,path('M23 59L28 45V15C28 0 49 0 49 15L45 24 40 23 42 14C42 8 35 8 35 15V47L29 62Z','#c9563e')+path('M23 59L27 49 33 52 29 62Z')+path('M42 16L49 17 45 24 40 23Z')+box(27,33,9,14,dark)+ribs(2,27,34,9,9,'#71cec0')+ribs(2,28,18,7,5,gold)),
   pickaxe:turn(31,box(28,12,8,51,'#c28a54')+ribs(4,27,43,10,5,dark)+path('M4 23Q16 6 34 7L54 11 59 23 36 17 19 17Z')+path('M4 23L17 11 20 15Z',linen)+path('M51 11L54 11 59 23 54 21Z',linen)+box(26,6,12,14,dark)+oval(32,13,4,4,gold)),

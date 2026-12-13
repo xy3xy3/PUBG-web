@@ -13,7 +13,7 @@ const chinese:Record<string,string>={
   Flooded:'进水熄火',Handbrake:'手刹','Handbrake on':'手刹已拉起',Braking:'制动中',Accelerating:'加速中',Rolling:'翻滚中',Overturned:'已翻车',
   'Hold breath':'屏息','Holding breath':'屏息中','Catching breath':'恢复呼吸中','Release to reset':'松开按键重置',
   'Right vehicle':'扶正载具','Recovery blocked':'车内有人或空间不足','Brake':'脚刹',
-  'Burst pistol':'连发手枪','Heavy pistol':'重型手枪',Knife:'匕首',
+  'Burst pistol':'连发手枪','Heavy pistol':'重型手枪',
   'Frying pan':'平底锅',Crowbar:'撬棍',Pickaxe:'镐子',
   'Vertical grip':'垂直握把','Thumb grip':'拇指握把','Half grip':'半截握把','Tilted grip':'倾斜握把','Light grip':'轻型握把',
   'Cheek pad':'托腮板','Ammo loops':'子弹袋',Choke:'收束器',Duckbill:'鸭嘴枪口','Quickdraw mag':'快速弹匣','Extended quickdraw mag':'快速扩容弹匣',

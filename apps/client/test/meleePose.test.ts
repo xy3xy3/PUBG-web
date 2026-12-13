@@ -22,7 +22,7 @@ function fixture(id:typeof clips[number]){
   return {p,parts,lib,prop,pose}
 }
 
-test('six unique visual arcs use only the replicated clock and release on cancellation',()=>{
+test('unique visual arcs use only the replicated clock and release on cancellation',()=>{
   const signatures=new Set<string>()
   for(const id of clips){
     const {p,pose}=fixture(id)
@@ -38,7 +38,7 @@ test('six unique visual arcs use only the replicated clock and release on cancel
       assert.equal(meleePose({...p,...change}),undefined)
     }
   }
-  assert.equal(signatures.size,6)
+  assert.equal(signatures.size,clips.length)
 })
 
 test('world gestures use the solved palm, keep the planted foot, and end at the original pose',()=>{

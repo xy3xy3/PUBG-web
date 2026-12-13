@@ -64,15 +64,6 @@ export function handProp(id:string):Batch|undefined{
     b.part(soft,ink,0,.321,0,.068,.065,.057)
       .part(tube,orange,0,.32,0,.035,.062,.035,Math.PI/2)
       .part(tube,steel,0,.32,0,.017,.065,.017,Math.PI/2)
-  }else if(id==='blade'){
-    grip(b,aqua)
-    b.part(soft,steel,0,.088,0,.084,.019,.036)
-    relief(b,steel,.014,[-.027,.099,.027,.099,.026,.253,.004,.328,-.023,.267])
-    relief(b,light,.015,[-.026,.099,-.016,.099,-.014,.258,.004,.328,-.023,.267])
-    for(const side of [-1,1]){
-      b.box(slate,.008,.172,.008*side,.01,.116,.002)
-      b.box(aqua,.008,.125,.009*side,.006,.017,.002)
-    }
   }else return
   return b
 }

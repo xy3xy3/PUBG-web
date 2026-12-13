@@ -58,7 +58,8 @@ test('invalid selections and stale storage cannot send incompatible setups',()=>
   }
   assert.equal(savePreset('__proto__',[]),false)
   assert.equal(tdmKit('pulse.stock'),'pulse')
-  assert.equal(tdmKit('blade'),'pulse')
+  assert.equal(tdmKit('pan'),'pulse')
+  assert.equal(tdmKit('blade'),'pulse') // stale selection from an earlier save
 })
 
 test('browsing a different model does not replace the selected team kit',()=>{

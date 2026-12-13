@@ -1,0 +1,41 @@
+/* The camera always owns a square viewport. The legend can scroll without
+   resizing the map as points are added, even in short landscape windows. */
+.modal:has(.tactical){
+  --map-side:min(72dvh,calc(100dvh - 133px),calc(100vw - 312px),760px);
+  width:min(100%,calc(var(--map-side) + 298px));padding:14px 19px;max-height:96dvh
+}
+.modal:has(.tactical) .heading{margin-bottom:10px;padding-bottom:8px}
+.tactical{grid-template-columns:var(--map-side) 1fr;gap:16px}
+.tactical aside{display:flex;flex-direction:column;min-width:0;height:var(--map-side);overflow:auto}
+.tactical #mapReadout{min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#fullmap{max-width:none;outline:1px solid #d1e7e352;-webkit-touch-callout:none;user-select:none}
+#fullmap:focus-visible{outline-color:#e5c062}
+.mapActions{display:flex;gap:5px;margin-top:6px}
+.mapActions button{font-size:14px;padding:2px 6px;gap:4px;flex:1;white-space:nowrap}
+.mapActions button:first-child{flex:1.22}
+.mapActions output{font-variant-numeric:tabular-nums}
+.mapActions .full{color:#ffac7e}
+.modal .mapHint{padding:0;border:0;color:#d6e0df;margin:8px 1px;font-size:13px;line-height:1.25;text-wrap:balance}
+.mapPin,.flightTime{padding:7px 0;gap:2px 5px;font-size:15px}
+.mapPin bdi{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mapPin span{font-variant-numeric:tabular-nums}
+.mapPin small{padding-left:21px}
+#marks .worldPin:not([data-kind=marker]){padding:2px 5px;background:#07121791;border-radius:3px}
+@media(orientation:portrait),(max-width:449px){
+  .modal:has(.tactical){
+    --map-side:min(60dvh,calc(100vw - 54px),calc(100dvh - 242px));
+    width:calc(var(--map-side) + 28px);padding:10px 13px
+  }
+  .tactical{grid-template-columns:1fr;gap:5px}
+  .tactical aside{height:clamp(153px,calc(96dvh - var(--map-side) - 105px),346px)}
+  .tactical .mapTools{gap:8px}
+  .mapActions{margin-top:3px}
+  .modal .mapHint{margin:4px 0;text-align:center}
+}
+@media (max-height:550px) and (min-width:450px) and (orientation:landscape){
+  .modal:has(.tactical){--map-side:min(calc(95dvh - 74px),calc(100vw - 262px));width:calc(var(--map-side) + 235px);padding:5px 11px}
+  .modal:has(.tactical) .heading{margin-bottom:5px;padding:0}
+  .tactical{gap:10px}
+  .modal .mapHint{margin:4px 0;font-size:12px}
+  .mapActions button{font-size:13px}
+}

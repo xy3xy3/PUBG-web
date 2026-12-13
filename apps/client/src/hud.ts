@@ -1,3 +1,4 @@
+import {allyColors,drawSignals,teamSignals} from './mapSignals.js'
 import {boostPerks} from '@rift/game'
 import {mapId,ground,roadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {PersonalNotices} from './combatNotice.js'
@@ -12,7 +13,7 @@ import {arenaRanks,SCORE_LIMIT,vehicleSpec} from '@rift/game'
 import {vehicleMeters} from './vehicleMeters.js'
 import {itemArt} from './itemArt.js'
 import {showScope} from './scopeOverlay.js'
-import {approach,drawMarkers,drawRoute,mapView,markerReadout} from './tactical.js'
+import {approach,drawRoute,mapView,markerReadout} from './tactical.js'
 import {focusHud,idleLungs} from './focusHud.js'
 import {activeHud,slotHud,touchSlots,wornHud} from './fieldHud.js'
 
@@ -60,10 +61,11 @@ function atlas(mode:MapId){
   atlases.set(mode,c)
   return c
 }
-export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean){
+export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,signals=teamSignals(s,p)){
   const ctx=canvas.getContext('2d')!,m=mapId(s.config),r=world(m).radius
   const half=canvas.width/2
   const zoom=full?half/mapView().halfSpan:p.motion==='plane'?half/r:half/(m==='br'?90:31)
+  const px=canvas.width/Math.max(1,canvas.clientWidth)/zoom
   const center=full?mapView().center:p.motion==='plane'?{x:0,z:0}:p
   ctx.fillStyle='#132e3b'
   ctx.fillRect(0,0,half*2,half*2)
@@ -112,7 +114,6 @@ export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean){
       ctx.lineTo(r,coordinate)
       ctx.stroke()
     }
-    const px=canvas.width/Math.max(1,canvas.clientWidth)/zoom
     const font=12*px
     ctx.font='600 '+font+'px Barlow'
     ctx.textAlign='center'
@@ -130,18 +131,42 @@ export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean){
       ctx.fillText(t(place.name),x,z)
     }
   }
-  drawMarkers(ctx,s,p,zoom,full)
-  for(const a of s.players)if(a.team===p.team&&a.alive&&a.motion!=='plane'){
+  drawSignals(ctx,s,p,px,full,signals)
+  let friend=0
+  for(const a of s.players)if(a.team===p.team){
+    const self=a.id===p.id
+    if(!self)friend++
+    if(!a.alive||a.motion==='plane')continue
+    const color=self?'#ffd047':allyColors[(friend-1)%allyColors.length]
     ctx.save()
     ctx.translate(a.x,a.z)
+    if(full&&!self){
+      ctx.save()
+      ctx.scale(px,px)
+      ctx.font='bold 12px sans-serif'
+      ctx.lineWidth=3
+      ctx.strokeStyle='#12212b'
+      ctx.fillStyle=color
+      ctx.textAlign='center'
+      ctx.lineJoin='round'
+      const label=friend+' · '+a.name
+      ctx.strokeText(label,0,-15,106)
+      ctx.fillText(label,0,-15,106)
+      ctx.restore()
+    }
     ctx.rotate(a.yaw+(a.wing?.turn??0))
-    ctx.scale(13/zoom,13/zoom)
-    ctx.fillStyle=a===p?'#ffd047':'#67edff'
+    const size=(full?9:self?5.5:4.5)*px
+    ctx.scale(size,size)
+    ctx.fillStyle=color
+    ctx.strokeStyle='#091822'
+    ctx.lineWidth=.2
     ctx.beginPath()
     ctx.moveTo(0,-1.2)
     ctx.lineTo(.84,1)
     ctx.lineTo(0,.45)
     ctx.lineTo(-.84,1)
+    ctx.closePath()
+    ctx.stroke()
     ctx.fill()
     ctx.restore()
   }
@@ -270,19 +295,20 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const recent=s.events.filter(e=>e.time>s.time-5)
   html('feed',recent.filter(e=>e.kind==='kill'||e.kind==='down'||e.kind==='drop').slice(-5).map(e=>e.kind==='drop'?`<div>${t('Supply drop')}</div>`:`<div>${name(e.owner)} ${icon(e.kind==='kill'?'Skull':'Minus',14)} ${name(e.target)}</div>`).join(''))
   ownNotices(s,p,me)
-  if(controls.prefs.showMap)mapDraw(el('mini'),s,p,false)
+  const signals=teamSignals(s,p)
+  if(controls.prefs.showMap)mapDraw(el('mini'),s,p,false,signals)
   if(el('fullmap')){
-    mapDraw(el('fullmap'),s,p,true)
-    markerReadout(s,p)
+    mapDraw(el('fullmap'),s,p,true,signals)
+    markerReadout(s,p,signals)
   }
   const team=s.players.filter(q=>q.team===p.team&&q.id!==p.id)
-  html('roster',team.map((q,i)=>`<div class="${!q.alive?'out':q.down?'down':''}"><span>${i+1}</span><bdi>${q.down?' + ':''}${esc(q.name)}</bdi><div class="bar"><i style="width:${q.alive?q.hp:0}%"></i></div></div>`).join(''))
-  const pins=s.players.filter(q=>q.team===p.team&&s.markers[q.id]).map(q=>{
-    const point=s.markers[q.id]
-    const pos=project({...point,y:Math.max(0,roadHeight(mapId(s.config),point.x,point.z))+2})
+  html('roster',team.map((q,i)=>`<div class="${!q.alive?'out':q.down?'down':''}"><span style="background:${allyColors[i%allyColors.length]}">${i+1}</span><bdi>${q.down?' + ':''}${esc(q.name)}</bdi><div class="bar"><i style="width:${q.alive?q.hp:0}%"></i></div></div>`).join(''))
+  const pins=signals.map(({point,kind,color,label})=>{
+    const y=point.y??Math.max(0,roadHeight(mapId(s.config),point.x,point.z))+2
+    const pos=project({x:point.x,y,z:point.z})
     if(!pos||pos.x<.04||pos.x>.96||pos.z<.15||pos.z>.9)return ''
     const d=Math.round(Math.hypot(point.x-p.x,point.z-p.z))
-    return `<span class="worldPin ${q===p?'own':''}" style="left:${pos.x*100}%;top:${pos.z*100}%">${icon('MapPin',19)}${d} m</span>`
+    return `<span class="worldPin" data-kind="${kind}" style="left:${pos.x*100}%;top:${pos.z*100}%;color:${color}">${icon(kind==='loot'?'Package':kind==='enemy'?'TriangleAlert':'MapPin',19)}${kind==='marker'?'':esc(label)+' · '}${d} m</span>`
   }).join('')
   html('marks',pins+team.filter(q=>q.alive&&q.motion!=='plane').map(q=>{
     const pos=project({...q,y:q.y+2.4})

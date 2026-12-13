@@ -1,77 +1,88 @@
-import {aircraftAt,closestPass,mapId,mapNames,world,type State,type Player,type Point} from '@rift/game'
+import {MAX_WAYPOINTS,aircraftAt,closestPass,mapId,mapNames,world,type State,type Player,type Point} from '@rift/game'
 import {el,esc,icon,modal,tool} from './ui.js'
 import {t} from './i18n.js'
 import {MapCamera} from './mapCamera.js'
 import {controls} from './settings.js'
+import {routeLength,teamColor,type Signal} from './mapSignals.js'
+import {mapGesture} from './mapGesture.js'
+import './tacticalMap.css'
 
 let camera:MapCamera
 export function mapView(){return camera}
 export function openTactical(s:State,p:Player){
   const id=mapId(s.config)
   camera=new MapCamera(world(id).radius)
-  modal(mapNames[id],`<div class="tactical"><canvas id="fullmap" width="960" height="960" aria-label="${t('Tactical map')}"></canvas>
-    <aside><div class="mapTools">${tool('mapOut','Minus','Zoom out')}<output id="mapScale"></output>${tool('mapIn','Plus','Zoom in')}${tool('mapReset','RotateCcw','Reset map')}
-    ${p.alive?tool('mapClear','X','Remove waypoint'):''}</div>
+  const touch=!!document.getElementById('stick')
+  const hint=touch?t('Tap to place · Pinch to zoom'):t('Right-click to pin · Alt + right-click adds a stop')
+  modal(mapNames[id],`<div class="tactical"><canvas id="fullmap" width="960" height="960" tabindex="0" aria-label="${t('Tactical map')}"></canvas>
+    <aside><div class="mapTools">${tool('mapOut','Minus','Zoom out')}<output id="mapScale"></output>${tool('mapIn','Plus','Zoom in')}${tool('mapReset','RotateCcw','Reset map')}</div>
+    ${p.alive?`<div class="mapActions">
+      <button data-do="mapRoute" aria-pressed="false">${icon('Navigation',16)}${t('Route')} <output id="routeCount"></output></button>
+      <button data-do="mapClear">${icon('X',16)}${t('Clear marks')}</button>
+      </div><p class="mapHint">${hint}</p>`:''}
     <div id="mapReadout"></div></aside></div>`,true)
   const canvas=el<HTMLCanvasElement>('fullmap')
-  let drag:{id:number;x:number;y:number;startX:number;startY:number;moved:boolean}|null=null
-  const at=(x:number,y:number)=>{
-    const rect=canvas.getBoundingClientRect()
-    return {u:(x-rect.left)/rect.width,v:(y-rect.top)/rect.height}
+  const layout=canvas.parentElement!
+  const button=layout.querySelector<HTMLButtonElement>('[data-do=mapRoute]')
+  const enabled=()=>!!button&&(controls.player()?.alive??p.alive)
+  const routing=()=>button?.getAttribute('aria-pressed')==='true'
+  const clear=()=>{
+    if(!enabled())return
+    controls.tactical={op:'clear'}
+    button?.setAttribute('aria-pressed','false')
   }
-  canvas.onpointerdown=e=>{
-    if(drag)return
-    if(e.button===2){if(p.alive)controls.waypoint=null;return}
-    if(e.button!==0)return
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false}
-    canvas.setPointerCapture(e.pointerId)
-  }
-  canvas.onpointermove=e=>{
-    if(!drag||drag.id!==e.pointerId)return
-    if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return
-    drag.moved=true
-    camera.pan((e.clientX-drag.x)/canvas.clientWidth,(e.clientY-drag.y)/canvas.clientHeight)
-    drag.x=e.clientX
-    drag.y=e.clientY
-  }
-  canvas.onpointerup=e=>{
-    if(!drag||drag.id!==e.pointerId)return
-    if(p.alive&&!drag.moved){
-      const {u,v}=at(e.clientX,e.clientY)
-      controls.waypoint=camera.position(u,v)
-    }
-    drag=null
-  }
-  canvas.onlostpointercapture=()=>drag=null
-  canvas.onwheel=e=>{
-    e.preventDefault()
-    e.stopPropagation()
-    const {u,v}=at(e.clientX,e.clientY)
-    camera.zoom(e.deltaY<0?1.35:1/1.35,u,v)
-  }
-  canvas.parentElement!.onclick=e=>{
+  mapGesture(canvas,camera,routing,(point,append)=>{
+    if(!enabled())return
+    controls.tactical={op:append?'waypoint':'marker',...point}
+    if(!append)button?.setAttribute('aria-pressed','false')
+  })
+  layout.onclick=e=>{
     const action=(e.target as Element).closest('button')?.dataset.do
+    if(!action)return
+    e.stopPropagation()
     if(action==='mapIn')camera.zoom(1.5)
     if(action==='mapOut')camera.zoom(1/1.5)
-    if(action==='mapReset')camera=new MapCamera(world(id).radius)
-    if(action==='mapClear'&&p.alive)controls.waypoint=null
+    if(action==='mapReset')camera.zoom(1/camera.factor)
+    if(action==='mapClear')clear()
+    if(action==='mapRoute')button?.setAttribute('aria-pressed',String(!routing()))
   }
+  layout.closest<HTMLElement>('[role=dialog]')!.onkeydown=e=>{
+    if(e.code!=='Delete'||e.repeat)return
+    e.preventDefault()
+    e.stopPropagation()
+    clear()
+  }
+  canvas.focus({preventScroll:true})
 }
 export function approach(s:State,point:Point){
   const remaining=closestPass(s.flight,point)-Math.max(0,s.time)
   return remaining<-.7?t('Passed'):remaining<.7?t('Closest pass'):t('Pass in {0}s',Math.ceil(remaining))
 }
-export function markerReadout(s:State,p:Player){
+export function markerReadout(s:State,p:Player,signals:Signal[]){
   const scale=el('mapScale'),panel=el('mapReadout')
   if(!scale||!panel)return
   scale.textContent=camera.factor.toFixed(1)+'x'
-  const rows=s.players.filter(a=>a.team===p.team&&s.markers[a.id]).map(a=>{
-    const point=s.markers[a.id]
+  const count=el('routeCount')
+  if(count){
+    const n=s.tactics?.[p.id]?.path.length??0
+    count.textContent=n+'/'+MAX_WAYPOINTS
+    count.classList.toggle('full',n>=MAX_WAYPOINTS)
+  }
+  const rows=signals.map(({point,kind,owner,color,label,seconds})=>{
     const d=Math.round(Math.hypot(point.x-p.x,point.z-p.z))
-    return `<div class="mapPin ${p===a?'own':''}">${icon('MapPin',16)}<b>${esc(a.name)}</b><span>${d} m</span>
-      ${p.motion==='plane'?'<small>'+approach(s,point)+'</small>':''}</div>`
+    const subtitle=kind==='marker'&&p.motion==='plane'?approach(s,point):seconds!==undefined?seconds+' s':''
+    return `<div class="mapPin" data-kind="${kind}" style="color:${color}">
+      ${icon(kind==='loot'?'Package':kind==='enemy'?'TriangleAlert':'MapPin',16)}<bdi>${esc(owner.name)}</bdi><span>${d} m</span>
+      <small>${esc(label)}${subtitle?' · '+subtitle:''}</small></div>`
   }).join('')
-  const items=(p.motion==='plane'?`<div class="flightTime">${icon('Plane',18)} ${t('Exit in {0}s',Math.ceil(s.flight.duration-Math.max(0,s.time)))}</div>`:'')+rows
+  const paths=s.players.filter(q=>q.team===p.team).map(owner=>{
+    const path=s.tactics?.[owner.id]?.path
+    if(!path?.length)return ''
+    return `<div class="mapPin" data-kind="route" style="color:${teamColor(s,p,owner)}">
+      ${icon('Navigation',16)}<bdi>${esc(owner.name)}</bdi><span>${routeLength(path)} m</span>
+      <small>${t('Route')} · ${path.length}/${MAX_WAYPOINTS}</small></div>`
+  }).join('')
+  const items=(p.motion==='plane'?`<div class="flightTime">${icon('Plane',18)} ${t('Exit in {0}s',Math.ceil(s.flight.duration-Math.max(0,s.time)))}</div>`:'')+paths+rows
   if(panel.dataset.text!==items){panel.innerHTML=items;panel.dataset.text=items}
 }
 export function drawRoute(ctx:CanvasRenderingContext2D,s:State,p:Player,zoom:number,full:boolean){
@@ -108,29 +119,4 @@ export function drawRoute(ctx:CanvasRenderingContext2D,s:State,p:Player,zoom:num
   ctx.stroke()
   ctx.fill()
   ctx.restore()
-}
-export function drawMarkers(ctx:CanvasRenderingContext2D,s:State,p:Player,zoom:number,full:boolean){
-  for(const owner of s.players){
-    const pin=s.markers[owner.id]
-    if(!pin||p.team!==owner.team)continue
-    ctx.save()
-    ctx.translate(pin.x,pin.z)
-    const factor=(full?1.5:1)/zoom
-    ctx.scale(factor,factor)
-    ctx.fillStyle=p===owner?'#ffd047':'#67edff'
-    ctx.strokeStyle='#0c1b21'
-    ctx.lineWidth=2
-    ctx.beginPath()
-    ctx.moveTo(0,0)
-    ctx.lineTo(-9,-13)
-    ctx.arc(0,-17,10,Math.PI*.88,Math.PI*2.12)
-    ctx.closePath()
-    ctx.stroke()
-    ctx.fill()
-    ctx.fillStyle='#11292b'
-    ctx.beginPath()
-    ctx.arc(0,-17,4,0,Math.PI*2)
-    ctx.fill()
-    ctx.restore()
-  }
 }

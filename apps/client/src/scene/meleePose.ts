@@ -1,5 +1,5 @@
 import {MathUtils} from 'three'
-import type {Player} from '@rift/game'
+import {panSweep,type Player} from '@rift/game'
 
 const {smoothstep}=MathUtils
 // A single, reversible sample of the replicated action clock. Drawing a frame
@@ -26,7 +26,7 @@ export function meleePose(p:Player){
   switch(id){
     case 'kick':return {...base,x:.26,y:-.07,z:-.23,tilt:-.65,roll:.32}
     case 'punch':return {...base,x:.18-.14*press,y:-.035+.06*press,z:-.29-.35*press,tilt:-.31,roll:.15}
-    case 'pan':return {...base,x:.44-.66*sweep,y:-.11+.08*arc,z:-.21-.33*arc,tilt:-.74-.35*arc,roll:-1.18+2.35*sweep}
+    case 'pan':return {...base,...panSweep(sweep)}
     case 'crowbar':return {...base,x:.29-.34*sweep,y:-.22+.41*arc,z:-.21-.34*press,tilt:-.92+.52*arc,roll:-.65+1.19*sweep}
     case 'pickaxe':return {...base,x:.18-.13*sweep,y:.26-.53*sweep,z:-.22-.34*arc,tilt:.14-1.78*sweep,roll:-.28+.4*sweep}
   }

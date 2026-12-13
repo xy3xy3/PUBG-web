@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {panBowl} from '@rift/game'
 import {Batch,hoop,soft,tube} from './geometry.js'
 
 // One baked mesh per prop for the hand, inventory and world pickups. The palm
@@ -29,10 +30,8 @@ export function handProp(id:string):Batch|undefined{
     b.part(soft,slate,0,.104,0,.039,.073,.023)
       .part(hoop,steel,0,-.094,0,.036,.035,.047)
     // A shallow spun bowl with a rolled edge and an enamel sun on the back.
-    const profile=[[0,.026],[.087,.026],[.101,.019],[.124,-.016],[.125,-.022],
-      [.119,-.022],[.098,.012],[.086,.018],[0,.018]]
-    const bowl=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),32)
-    b.part(bowl,slate,0,.249,0,1,1,1,Math.PI/2)
+    const bowl=panBowl()
+    b.part(bowl,slate,0,0,0)
       .part(hoop,steel,0,.249,-.021,.253,.253,.048)
       .part(tube,ink,0,.249,.027,.168,.004,.168,Math.PI/2)
       .part(hoop,orange,0,.249,.031,.125,.125,.026)

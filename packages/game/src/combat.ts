@@ -11,18 +11,24 @@ import {carveTerrain,terrainHeight} from './terrain.js'
 import {disperseSmokeFromBlast,expireSmokeGaps,smokeClearedAt,SMOKE_RADIUS,SMOKE_SECONDS} from './smoke.js'
 import {damageFactor,gearReduction,handling,impulse,protection} from './balance.js'
 import { leanPose } from './lean.js'
+import {panDistance,panMount,type PanCover} from './panCover.js'
 import {wallPose,wallPitch} from './clearance.js'
 import {focusSway} from './focus.js'
 
-type Pose=Vec & { h:number; yaw:number;lean:number; alive:boolean; deaths:number }
+type Pose=Vec & { h:number; yaw:number;lean:number; alive:boolean; deaths:number; pan?:PanCover }
 type Frame={time:number; poses:Pose[]}
 const histories=new WeakMap<State, Frame[]>()
-function pose(p:Player):Pose {
-  return {...point(p),h:height(p),yaw:p.yaw,lean:p.lean,alive:p.alive,deaths:p.deaths}
+export function panCover(p:Player,s?:State){
+  if(p.slots[4]?.id!=='pan')return
+  const ready=s&&p.task?.kind==='meleeThrow'&&p.task.target==='pan'&&p.slot===4
+  return panMount(p,ready?throwOrigin(s,p):undefined)
+}
+function pose(p:Player,s?:State):Pose {
+  return {...point(p),h:height(p),yaw:p.yaw,lean:p.lean,alive:p.alive,deaths:p.deaths,pan:s&&panCover(p,s)}
 }
 export function remember(s:State) {
   const frames=histories.get(s) ?? []
-  frames.push({time:s.time,poses:s.players.map(pose)})
+  frames.push({time:s.time,poses:s.players.map(p=>pose(p,s))})
   while (frames[0].time<s.time-.32) frames.shift()
   histories.set(s,frames)
 }
@@ -177,7 +183,8 @@ function contact(ray:Ray,b:Pose,melee:boolean){
       test('leg',sign*.127,0,0,.119,h*.47,.17)
     }
   }
-  return {distance,zone}
+  const pan=!melee&&b.pan?panDistance(localRay,b.pan,distance):Infinity
+  return {distance,zone,pan}
 }
 
 const hands={
@@ -218,14 +225,23 @@ function swing(s:State,p:Player,i:Input,predicted:boolean){
   impact(s,{...start,kind:id,owner:p.id,vx:0,vy:0,vz:0,time:0,lag:kick?0:clamp(i.lag??0,0,.25)},end)
 }
 
+// Keep our own ray: sampling a thrower's pose can call beam() again.
+const scanRay=new Ray()
+function visiblePanPoint(s:State,b:Pose,ray:Ray,d:number){
+  // A swinging wrist may protrude visually beyond a thin closed door. Do not
+  // let it stop a contact on the far side of that door.
+  const at=ray.at(d,new Vector3())
+  const origin={x:b.x,y:b.y+b.h*.62,z:b.z}
+  return trace(s,origin,at)>=distance(origin,at)-1e-5
+}
 function scanContact(s:State,q:Projectile,to:Vec) {
   const g=q.kind==='punch'||q.kind==='kick'?hands[q.kind]:guns[q.kind]
   const range=distance(q,to)
   const contactInfo:{surface?:string}={}
   let nearest=trace(s,q,to,q.thrown?.075:0,contactInfo)
   let victim:Player|undefined,zone:HitZone='chest'
-  const ray=beam(q,to)
-  let car,tire=-1
+  const ray=scanRay.copy(beam(q,to))
+  let car,tire=-1,pan=false
   for(const c of s.cars) {
     const hit=vehicleContact(s,c,ray,nearest)
     if(hit){ nearest=hit.distance; car=c; tire=hit.tire }
@@ -236,17 +252,26 @@ function scanContact(s:State,q:Projectile,to:Vec) {
   for (let i=0;i<s.players.length;i++) {
     const p=s.players[i]
     if (!p.alive || p.id===q.owner || p.motion==='plane') continue
-    const b=frame?.poses[i] ?? pose(p)
-    if (!b.alive || b.deaths!==p.deaths) continue
-    if(Math.abs(q.x-b.x)>range+1.4||Math.abs(q.z-b.z)>range+1.4)continue
+    const historical=frame?.poses[i]
+    const location=historical??p
+    if(Math.abs(q.x-location.x)>range+1.4||Math.abs(q.z-location.z)>range+1.4)continue
+    const b=historical??pose(p,g.speed?s:undefined)
+    if(!b.alive||b.deaths!==p.deaths)continue
     const hit=contact(ray,b,!g.speed)
-    if (hit.distance<nearest) {
+    if(hit.pan<nearest&&visiblePanPoint(s,b,ray,hit.pan)){
+      nearest=hit.pan
+      victim=undefined
+      car=undefined
+      tire=-1
+      pan=true
+    }else if (hit.distance<nearest) {
       nearest=hit.distance
       zone=hit.zone
       victim=p
+      pan=false
     }
   }
-  return {g,range,nearest,ray,victim,zone,car,tire,contactInfo}
+  return {g,range,nearest,ray,victim,zone,car,tire,pan,contactInfo}
 }
 
 function kickContact(s:State,owner:string,target:Player){
@@ -276,7 +301,7 @@ function kickContact(s:State,owner:string,target:Player){
 }
 
 function impact(s:State,q:Projectile,to:Vec) {
-  const {g,range,nearest,ray,victim,zone,car,tire,contactInfo}=scanContact(s,q,to)
+  const {g,range,nearest,ray,victim,zone,car,tire,pan,contactInfo}=scanContact(s,q,to)
   if (nearest>=range) {
     q.travel=(q.travel??0)+range
     return false
@@ -301,7 +326,7 @@ function impact(s:State,q:Projectile,to:Vec) {
     }
   }
   if(q.kind==='pickaxe'&&!victim&&!car&&contactInfo.surface===undefined)carveTerrain(s,at,'pickaxe')
-  const surface=g.speed&&!victim&&!car?contactInfo.surface:undefined
+  const surface=pan?'pan':g.speed&&!victim&&!car?contactInfo.surface:undefined
   effect(s,'impact',q.owner,at,{item:q.kind,target:victim?.id,surface})
   return true
 }

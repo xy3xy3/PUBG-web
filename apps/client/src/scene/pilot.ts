@@ -13,6 +13,8 @@ import {handProp} from './handProps.js'
 import type {State} from '@rift/game'
 import {throwPose,foregroundGrip} from './throwVisual.js'
 import {meleePose} from './meleePose.js'
+import {handPose,panCover} from '@rift/game'
+import {foregroundPan} from './panView.js'
 import {FreeArms} from './freeArms.js'
 
 const lining=0x181e22, edge=0x555b5b, steel=0x818889
@@ -101,15 +103,6 @@ export class Models {
     this.material.dispose()
   }
 }
-// Stow the old model before revealing the new one. The task clock also
-// drives remote avatars, including snapshots received partway through a swap.
-function handPose(p:Player){
-  const task=p.task
-  if(task?.kind!=='switch')return {slot:p.slot,travel:0}
-  const stow=task.stow??0,elapsed=task.duration-task.time
-  if(elapsed<stow)return {slot:task.fromSlot??p.slot,travel:T.MathUtils.smoothstep(elapsed,0,stow)}
-  return {slot:p.slot,travel:T.MathUtils.smoothstep(task.time,0,task.duration-stow)}
-}
 class Hand {
   group=new T.Group()
   sway=1
@@ -164,6 +157,7 @@ export class Pilot {
   private body:BodyMotion
   private tool:Hand
   private carried:Hand[]
+  private stowedPan?:T.Mesh
   private aid:Supply
   private reload=0
   private toss=0
@@ -270,7 +264,22 @@ export class Pilot {
       tool.quaternion.copy(cast.rotation)
       tool.visible=cast.ready
     }
-    this.body.reach(p,this.chest,tool,aid,loaded,reload,slot,swap,cast?.weight)
+    const pan=panCover(p,state)
+    if(pan&&!pan.held){
+      if(!this.stowedPan){
+        this.stowedPan=this.lib.tool('pan')
+        this.root.add(this.stowedPan)
+      }
+      this.stowedPan.position.copy(pan.grip)
+      this.stowedPan.quaternion.copy(pan.rotation)
+    }
+    if(this.stowedPan)this.stowedPan.visible=!!pan&&!pan.held
+    if(slot===4&&p.slots[4]?.id==='pan')tool.visible=!!pan?.held
+    if(pan?.held){
+      tool.position.copy(pan.grip)
+      tool.quaternion.copy(pan.rotation)
+    }
+    this.body.reach(p,this.chest,tool,aid,loaded,reload,slot,swap,pan?.held?1:cast?.weight)
     if(fly&&!this.canopy){
       this.canopy=new Parafoil(this.lib)
       this.root.add(this.canopy.root)
@@ -363,6 +372,7 @@ export class ViewModel {
     const {slot,travel:swap}=handPose(p)
     this.grip.update(p,slot)
     const model=this.grip.group
+    model.matrixAutoUpdate=true
     const {task,motion}=p
     const progress=actionTime(p)
     const vault=motion==='vault'
@@ -599,6 +609,15 @@ export class ViewModel {
           model.rotateOnWorldAxis(new T.Vector3(0,0,1),.56*(1-handWidth))
         }
         right.set(.24*handWidth,-.46,-.36).lerp(point,cast.weight)
+        rot.copy(model.quaternion)
+      }
+    }
+    if(slot===4&&p.slots[4]?.id==='pan'&&state&&worldCamera){
+      const pan=panCover(p,state)
+      model.visible=!!pan?.held&&foregroundPan(state,p,pan,model,worldCamera,this.camera)
+      if(pan?.held){
+        showRight=model.visible
+        right.copy(model.position)
         rot.copy(model.quaternion)
       }
     }

@@ -204,6 +204,13 @@ class Mixer {
         }
         break
       case 'impact':
+        if(e.surface==='pan'){
+          // A short, spatial two-tone ring instead of the default dull impact.
+          this.burst(out,start,.032,5100,.22)
+          this.burst(out,start,.41,1052,.12,1025)
+          this.burst(out,start+.002,.23,2181,.056,2162)
+          break
+        }
         this.burst(out,start,.14,3200,.24)
         this.burst(out,start,.12,640*vary(),.075,280)
         break

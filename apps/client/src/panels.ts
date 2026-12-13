@@ -5,17 +5,24 @@ import {controls} from './settings.js'
 import {itemArt} from './itemArt.js'
 import {inventoryDrag} from './inventoryDrag.js'
 import {inventoryCharacter} from './inventoryCharacter.js'
-import {accessibleTrunk,trunkRoom,refuelTarget} from '@rift/game'
+import {accessibleTrunk,trunkRoom,refuelTarget,foldableBike,portablePlacement} from '@rift/game'
 import {trunkPanel} from './trunk.js'
 import {fitsInPack,lootGroups,splitAction} from './lootGroups.js'
 
-export function inventory(s:State,p:Player){
+// A separate action keeps normal take / drag / split semantics, and lets
+// touch users launch a loose item even when their pack is already full.
+function portableButton(id:string,key:string){
+  return `<button type="button" class="portable-action" data-portable="${esc(id)}">${icon('ChevronRight',15)} ${t(id.startsWith('fold:')?'Pack bike':key==='bike'?'Unfold bike':'Launch raft')}</button>`
+}
+
+export function inventory(s:State,p:Player,current:()=>State=()=>s){
   const sections=['nearby','backpack','equipped']
   const old=sections.map(id=>el(id)?.scrollTop||0)
   const car=accessibleTrunk(s,p)
   const loose=p.car?[]:nearby(s,p)
   const local=[...loose,...(car?.trunk??[])]
   const collapsed=new Set([...document.querySelectorAll<HTMLElement>('#nearby details:not([open])')].map(d=>d.dataset.source))
+  const bike=foldableBike(s,p)
   const groups=lootGroups(loose,s.players)
   const training=s.config.mode==='training'
   const all:Command[]=[]
@@ -73,18 +80,21 @@ export function inventory(s:State,p:Player){
     <section id="nearby" data-target="ground">
       <h3>${t(p.car?'Ground':'Nearby')}<span>${p.car?'':loose.length}</span></h3>
       ${p.car?`<p class="inventory-empty">${t('Drop outside the vehicle')}</p>`:''}
+      ${bike?portableButton('fold:'+bike.id,'bike'):''}
       ${cargo}
       ${groups.length?`<small class="lootTip">${t('Right-click: take · Shift: half · Ctrl: choose')}</small>`:''}
       ${groups.map(g=>`<details class="lootSource" data-source="${esc(g.id)}" ${collapsed.has(g.id)?'':'open'}>
         <summary><span>${t(g.label)}${g.owner?' · '+esc(g.owner):''}</span><b>${g.rows.length}</b></summary>
-        ${g.rows.map(l=>entry(l.item,l.count,{op:'take',id:l.id,pickup:'menu'},l.hp,fitsInPack(p,l))).join('')}
-      </details>`).join('')||(!p.car?empty:'')}
+        ${g.rows.map(l=>entry(l.item,l.count,{op:'take',id:l.id,pickup:'menu'},l.hp,fitsInPack(p,l))+
+          (!l.container&&items[l.item].kind==='portable'?portableButton('deploy:'+l.id,l.item):'')).join('')}
+      </details>`).join('')||(!p.car&&!bike?empty:'')}
     </section>
     <section id="backpack" data-target="pack">
       <h3>${t('Pack')}<span>${Math.ceil(used)} / ${limit}</span>
         <meter min="0" max="${limit}" value="${used}" aria-label="${t('Pack capacity')}"></meter>
       </h3>
-      ${Object.entries(p.bag).map(([key,n])=>entry(key,n,{op:'use',id:key})).join('')||empty}
+      ${Object.entries(p.bag).map(([key,n])=>entry(key,n,{op:'use',id:key})+
+        (!p.car&&items[key].kind==='portable'?portableButton(key,key):'')).join('')||empty}
     </section>
     <div class="inventory-character">
       <div class="character-preview" aria-hidden="true">${inventoryCharacter(p)}</div>
@@ -111,8 +121,24 @@ export function inventory(s:State,p:Player){
     }
     controls.commands.push(cmd)
   }
+  function usePortable(id:string){
+    // Use the latest network snapshot, not the facing at menu-open time.
+    const world=current(),actor=world.players.find(q=>q.id===p.id)
+    if(!actor)return
+    if(actor.task){toast('Finish current action first');return}
+    if(id.startsWith('fold:')){
+      if(!foldableBike(world,actor,id.slice(5))){toast('Stop and empty the bike and make room in your pack');return}
+    }else if(!portablePlacement(world,actor,id)){
+      const kind=id.startsWith('deploy:')?local.find(l=>l.id===id.slice(7))?.item:id
+      toast(kind==='raft'?'Face open water from shore or the surface':'Face clear, level ground')
+      return
+    }
+    send({op:'use',id})
+    controls.ui('inventory')
+  }
   function activate(c:Command){
     if(c.trunk&&c.op!=='take'){send({...c,op:'drop'});return}
+    if(c.op==='use'&&items[c.id]?.kind==='portable'){usePortable(c.id);return}
     if(c.op==='use'&&c.id==='gasCan'){
       if(p.task){toast('Finish current action first');return}
       if(!refuelTarget(s,p)){toast('Stop in or beside a vehicle with room for fuel');return}
@@ -146,6 +172,7 @@ export function inventory(s:State,p:Player){
   }
   panel.onclick=e=>{
     const b=(e.target as HTMLElement).closest<HTMLElement>('button')
+    if(b?.dataset.portable){usePortable(b.dataset.portable);return}
     if(store&&b===store){
       store.setAttribute('aria-pressed',String(!storing()))
       return

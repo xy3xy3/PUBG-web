@@ -10,7 +10,7 @@ import {ImpactMarks} from './impactMarks.js'
 
 const {sin,cos,min,max}=Math
 const infer=(id:string,container?:string)=>container ? container.startsWith('drop')?'air':'crate':
-  items[id]?.kind==='gear'||guns[id]||podColors[id]||id==='mistPod'?id:items[id]?.kind
+  items[id]?.kind==='portable'||items[id]?.kind==='gear'||guns[id]||podColors[id]||id==='mistPod'?id:items[id]?.kind
 
 export class Effects {
   private fields=new T.InstancedMesh(new T.SphereGeometry(1,48,24),new T.ShaderMaterial({

@@ -15,6 +15,12 @@
   --gear-size:clamp(54px,7dvh,77px);--item-art:clamp(39px,5.2dvh,56px);
   display:grid;gap:clamp(8px,1.15vw,23px);font-variant-numeric:tabular-nums
 }
+.inventory button.portable-action{
+  display:flex;align-items:center;justify-content:center;gap:3px;width:100%;min-height:36px;
+  margin:0 0 5px;padding:5px 3px;white-space:normal;font-size:13px;line-height:1.2;
+  color:#c8fbeb;background:#15564f;border:1px solid #60bfab66;touch-action:manipulation
+}
+.inventory button.portable-action:is(:hover,:focus-visible){background:#24796d;color:white}
 .inventory>section{
   min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;
   scrollbar-width:thin;scrollbar-color:#ffffff66 #0002

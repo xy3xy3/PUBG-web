@@ -2,6 +2,11 @@
 const chinese:Record<string,string>={
   'Empty reload':'空仓换弹','1 left':'余 1 发换弹',Stow:'收起','Draw 1':'一号位掏出','Draw 2':'二号位掏出','Draw 3':'三号位掏出',
   'Partial reload':'战术换弹','Loading rounds':'逐发装填','Drawing weapon':'掏出',
+  deploy:'正在展开',fold:'正在收纳',
+  'Unfold bike':'展开自行车','Launch raft':'展开橡皮艇','Pack bike':'收起自行车',
+  'Face open water from shore or the surface':'请在岸边或水面朝向开阔深水区',
+  'Face clear, level ground':'请面向平坦空地',
+  'Stop and empty the bike and make room in your pack':'请先停车、下车并确认背包空间足够',
   'You knocked down':'你击倒了','You eliminated':'你击杀了',
   'No compatible weapon':'当前装备没有可用的配件槽','Already equipped':'已装有相同配件',
   'Not enough pack space':'背包空间不足',

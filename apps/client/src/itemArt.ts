@@ -31,6 +31,11 @@ const art:Record<string,string>={
     box(45,17,16,15,'#8af6ef',6)+[44,49,54].map(x=>box(x,14,3,20,dark)).join('')+box(9,25,5,4,gold)),
   mistPod:turn(16,oval(32,32,21,27,'#e3f2e9')+box(11,20,42,25,'#183947',4)+box(10,24,44,16,'#13adbe',4)+
     ribs(2,11,22,42,18,'#8af6ef')+[24,30,36].map(x=>box(x,28,4,8,gold)).join('')),
+  bike:[16,48].map(x=>oval(x,42,15,15,dark)+oval(x,42,12,12)+oval(x,42,10,10,'#273842')).join('')+
+    '<path d="M16 42L25 25L32 42H16M25 25L43 21L32 42M48 42L41 14H47M25 25L22 18" fill="none" stroke="#ffac35" stroke-width="3.7" stroke-linejoin="round"/>'+
+    box(15,14,15,5,linen)+box(42,11,9,5,linen)+oval(32,42,4,4,linen),
+  raft:turn(37,box(12,2,40,60,'#ee9d32',19)+box(18,8,28,48,dark,13)+box(22,11,20,42,'#38747a',10)+
+    box(16,21,32,6,linen)+box(16,38,32,6,linen)+[11,48].map(x=>box(x,16,5,32,metal)+box(x-1,41,7,13,gold)).join('')),
   aid:turn(-9,box(7,14,50,42,'#939174',8)+box(8,12,48,39,'#e5d3a6',7)+box(13,15,38,34,'#f9edd2',5)+cross('#b94439')+box(8,20,5,25,'#776747')),
   med:turn(6,box(22,5,20,14)+box(26,8,12,6,dark)+box(4,13,56,43,'#832c26',5)+box(5,14,54,37,'#da4436',5)+box(5,19,54,4,'#ff8b61')+box(12,13,5,42,dark)+box(47,13,5,42,dark)+cross('#fff')),
   bandage:turn(-24,box(6,38,50,10,'#b49a73')+box(9,24,42,19,linen)+oval(30,25,21,11,'#fff7db')+oval(30,25,13,7,'#c3ac89')+oval(30,25,10,5,linen)+oval(30,25,6,3,'#67472c')+box(18,35,12,10,'#a16848')),

@@ -20,7 +20,7 @@ import {canPractice,createGame,step,nearby,isArena,mapId,mapNames,NETWORK_HZ,typ
 import {LocalFrames} from './frames.js'
 import {initHud,hud} from './hud.js'
 import {openTactical} from './tactical.js'
-import {accessibleTrunk,refuelTarget} from '@rift/game'
+import {accessibleTrunk,refuelTarget,foldableBike} from '@rift/game'
 import {inventory,loadouts} from './panels.js'
 import {opensContainer} from './lootGroups.js'
 import {Observer,canReport,record,updateRecord,result} from './standings.js'
@@ -238,7 +238,7 @@ function frame(now:number){
 }
 function refreshInventory(s:State,p:Player){
   // A pointer-down precedes dragstart and can span several frames while moving.
-  if(document.querySelector('.inventory.dragging, .inventory .item:active'))return
+  if(document.querySelector('.inventory.dragging, .inventory .item:active, .inventory [data-portable]:active'))return
   const car=accessibleTrunk(s,p)
   const local=p.car?[]:nearby(s,p)
   const split=el('splitStack')
@@ -253,10 +253,10 @@ function refreshInventory(s:State,p:Player){
   // A network snapshot replaces the player/vehicle captured by inventory().
   // Refresh only when availability changes, not on every speed or fuel update.
   const service=p.bag.gasCan&&refuelTarget(s,p)?.id
-  const version=JSON.stringify([p.bag,p.slots,p.slot,p.throwable,p.loadout,p.car,car?.id,car?.kind,car?.trunk,(car||p.bag.gasCan)&&!!p.task,service,local,p.pack,p.helmet,p.armor])
+  const version=JSON.stringify([p.bag,p.slots,p.slot,p.throwable,p.loadout,p.car,car?.id,car?.kind,car?.trunk,(car||p.bag.gasCan)&&!!p.task,service,foldableBike(s,p)?.id,local,p.pack,p.helmet,p.armor])
   if(version===inventoryVersion&&el('backpack'))return
   inventoryVersion=version
-  inventory(s,p)
+  inventory(s,p,()=>state??s)
 }
 net.onError=message=>{
   if(!state&&!net.room)sound.stop()

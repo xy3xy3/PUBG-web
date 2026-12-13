@@ -138,3 +138,88 @@ test('prediction cannot service the live world; dropped and recovered kits keep 
   assert.equal(b.slots[3]?.uses,2)
   for(const uses of [0,-1,1.5,4])assert.equal(take(s,p,{...loot,weapon:{...weapon('repairKit'),uses}}),false)
 })
+
+function atHub(){
+  const game=setup()
+  const {p,c}=game
+  Object.assign(p,{x:c.x-2.3,y:c.y,z:c.z-1.31,pitch:-.72,yaw:Math.PI/2})
+  c.tires![0]=69
+  return game
+}
+
+test('a wheel is transferred once, retains wear, and can be fitted to its vacant hub without a kit',()=>{
+  const {s,p,c,tick,finish}=atHub()
+  const state=structuredClone(s)
+  assert.equal(repairTarget(s,p)?.part,'removeTire')
+  tick(action)
+  assert.equal(p.task?.duration,4)
+  for(let i=0;i<119;i++)tick()
+  assert.equal(c.tires?.[0],69)
+  tick()
+  assert.equal(c.tires?.[0],0)
+  assert.equal(c.missingTires,1)
+  assert.equal(p.slots[4]?.id,'spareTire')
+  assert.equal(p.slots[4]?.tireHp,69)
+  assert.equal(p.slots[3]?.uses,2)
+  const frame=applyDelta(state,makeDelta(state,s))
+  assert.equal(frame.cars[0].missingTires,1)
+  assert.equal(frame.players[0].slots[4]?.tireHp,69)
+  p.slot=4
+  p.slots[3]=null
+  tick({fire:true,actions:['readyThrow']})
+  assert.equal(p.task,null)
+  assert.equal(p.melee,undefined)
+  assert.equal(s.projectiles.length,0)
+  assert.equal(repairTarget(s,p)?.part,'installTire')
+  tick(action);finish()
+  assert.equal(c.missingTires,0)
+  assert.equal(c.tires?.[0],69)
+  assert.equal(p.slots[4],null)
+  assert.equal(p.slot,0)
+})
+
+test('empty the carry slot before removal; verify other wheels and the exact hub throughout',()=>{
+  const {s,p,c,tick,finish}=atHub()
+  p.slots[4]=weapon('pan')
+  assert.equal(repairTarget(s,p)?.blocked,'empty')
+  tick(action);finish()
+  assert.equal(p.slots[4]?.id,'pan')
+  p.slots[4]=null
+  tick(action)
+  c.tires![3]-=1
+  tick()
+  assert.equal(p.task,null)
+  tick(action)
+  c.speed=-2
+  tick()
+  assert.equal(p.task,null)
+  assert.equal(c.tires?.[0],69)
+  assert.equal(p.slots[4],null)
+  assert.equal(p.slots[3]?.uses,3)
+  c.speed=0
+  c.tires![0]=0
+  assert.equal(repairTarget(s,p)?.blocked,'spare')
+  tick(action);finish()
+  assert.equal(p.slots[4],null)
+  p.slots[4]=weapon('spareTire')
+  tick(action);finish()
+  assert.equal(p.slots[4],null)
+  assert.equal(c.tires[0],80)
+  assert.equal(p.slots[3]?.uses,3)
+})
+
+test('an exhausted kit leaves a carryable tire; dropping and recovering a worn tire cannot mint a new one',()=>{
+  const {s,p,c,tick,finish}=atHub()
+  p.slots[3]!.uses=1
+  tick(action);finish()
+  assert.equal(p.slots[3],null)
+  assert.equal(p.slot,0)
+  assert.equal(c.tires![0],0)
+  command(s,p,{op:'drop',id:'spareTire',slot:4})
+  const tire=s.loot.at(-1)!
+  assert.equal(tire.weapon?.tireHp,69)
+  assert.equal(take(s,p,{...tire,weapon:undefined}),false)
+  assert.equal(take(s,p,{...tire,weapon:{...tire.weapon!,tireHp:0}}),false)
+  assert.equal(take(s,p,tire),true)
+  assert.equal(p.slots[4]?.tireHp,69)
+})

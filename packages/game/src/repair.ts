@@ -1,19 +1,23 @@
 import {Ray,Vector3} from 'three'
-import type {Car,Input,Player,State,Weapon} from './types.js'
+import type {Car,Input,Player,State,Task,Weapon} from './types.js'
 import {distance,point} from './events.js'
 import {clear,eye,height,hitBox,trace} from './collision.js'
 import {smokeHorizon} from './smoke.js'
 import {gearMax} from './balance.js'
 import {spawnLoot} from './inventory.js'
-import {vehicleContact} from './tires.js'
+import {weapon} from './items.js'
+import {newTires,tireMax,vehicleContact} from './tires.js'
 import {vehicleSpec} from './vehicles.js'
 import {ground,world} from './world.js'
 
-export const serviceTool=(w?:Weapon|null)=>w?.id==='repairKit'
+export const serviceTool=(w?:Weapon|null)=>w?.id==='repairKit'||w?.id==='spareTire'
+type ServiceTarget=Omit<NonNullable<Task['service']>,'origin'>&{id:string;blocked?:'empty'|'spare'}
+const carried=(p:Player)=>p.slots[4]?.id==='spareTire'?p.slots[4].tireHp:undefined
 export function spawnRepairKits(s:State){
   // Append to, never perturb, the main item stream.
   if(s.config.mode==='training'){
     for(const [x,z] of [[3.4,18.15],[-19,21]])spawnLoot(s,{x,z,y:ground('training',x,z)},'repairKit')
+    spawnLoot(s,{x:-18,y:ground('training',-18,20),z:20},'spareTire',1,undefined,weapon('spareTire'))
   }else if(s.config.mode==='br'){
     const map=world('br')
     for(const [i,place] of map.places.entries()){
@@ -40,39 +44,50 @@ function gearTarget(q:Player){
 
 // A button edge is the only client input. The server chooses the first
 // unoccluded object, never an id, charge count or amount sent by a player.
-export function repairTarget(s:State,p:Player){
+export function repairTarget(s:State,p:Player):ServiceTarget|undefined{
   if(s.phase!=='playing'||!available(p))return
   const kit=p.slots[3]
-  if(p.slot!==3||kit?.id!=='repairKit'||!kit.uses||!Number.isInteger(kit.uses)||kit.uses<1||kit.uses>3)return
+  const box=p.slot===3&&kit?.id==='repairKit'&&kit.uses&&Number.isInteger(kit.uses)&&kit.uses>=1&&kit.uses<=3
+  const spare=carried(p)
+  if(!box&&!(p.slot===4&&spare))return
   const from=new Vector3().copy(eye(p)),h=Math.cos(p.pitch)
   const ray=new Ray(from,new Vector3(Math.sin(p.yaw)*h,Math.sin(p.pitch),-Math.cos(p.yaw)*h))
   const end=ray.at(3,new Vector3())
   let stop=Math.min(trace(s,from,end),smokeHorizon(s,from,end))
-  let actor:Player|undefined,car:Car|undefined
+  let actor:Player|undefined,car:Car|undefined,wheel=-1
   for(const q of s.players){
     if(q.id===p.id||!q.alive||q.car)continue
     const d=hitBox(ray,q.x,q.y,q.z,.34,height(q),.34)
     if(d<stop){stop=d;actor=q}
   }
   for(const c of s.cars){
-    const hit=vehicleContact(s,c,ray,stop)
-    if(hit){stop=hit.distance;car=c}
+    const hit=vehicleContact(s,c,ray,stop,true)
+    if(hit){stop=hit.distance;car=c;wheel=hit.tire}
   }
   if(car){
+    if(stopped(car)&&wheel>=0){
+      const tires=car.tires??newTires(car),hp=tires[wheel]
+      const hub={id:car.id,hp,max:tireMax(car),at:point(car),wheel,spare,facing:car.yaw,
+        wheels:tires.join(',')+':'+(car.missingTires??0)}
+      if(hp<=0)return {...hub,part:'installTire',blocked:spare?undefined:'spare'}
+      if(box)return {...hub,part:'removeTire',blocked:p.slots[4]?'empty':undefined}
+    }
     const max=vehicleSpec(car).hp
-    if(stopped(car)&&car.hp<max)return {id:car.id,part:'vehicle' as const,hp:car.hp,max,at:point(car)}
-  }else if(actor&&p.team===actor.team&&available(actor)){
+    if(box&&stopped(car)&&car.hp<max)return {id:car.id,part:'vehicle',hp:car.hp,max,at:point(car)}
+  }else if(box&&actor&&p.team===actor.team&&available(actor)){
     const gear=gearTarget(actor)
     if(gear)return gear
   }
-  return gearTarget(p)
+  if(box)return gearTarget(p)
 }
 
 function locked(s:State,p:Player){
   const old=p.task?.service
   if(!old||distance(p,old.origin)>.15)return
   const next=repairTarget(s,p)
-  if(next&&next.id===p.task?.target&&next.part===old.part&&next.hp===old.hp&&next.max===old.max&&distance(next.at,old.at)<.15)return next
+  if(next&&!next.blocked&&next.id===p.task?.target&&next.part===old.part&&next.hp===old.hp&&next.max===old.max&&
+      next.wheel===old.wheel&&next.wheels===old.wheels&&next.spare===old.spare&&next.facing===old.facing&&
+      distance(next.at,old.at)<.15)return next
 }
 
 export function repair(s:State,p:Player,i:Input,dt:number,predicted:boolean){
@@ -90,9 +105,9 @@ export function repair(s:State,p:Player,i:Input,dt:number,predicted:boolean){
     return true
   }
   const next=repairTarget(s,p)
-  if(!next)return false
+  if(!next||next.blocked)return false
   const {id,...record}=next
-  const duration=next.part==='vehicle'?8:6
+  const duration=next.wheel!==undefined?4:next.part==='vehicle'?8:6
   p.task={kind:'repair',target:id,time:duration,duration,service:{...record,origin:point(p)}}
   p.aim='hip'
   p.burst=0
@@ -108,9 +123,27 @@ export function settleRepairs(s:State){
     if(!hit){p.task=null;continue}
     if(p.task.time>1e-6)continue
     p.task=null
+    if(hit.part==='armor'||hit.part==='helmet')s.players.find(q=>q.id===hit.id)![hit.part].hp=hit.max
+    else{
+      const car=s.cars.find(c=>c.id===hit.id)!
+      if(hit.part==='vehicle')car.hp=hit.max
+      else{
+        const wheel=hit.wheel!,bit=1<<wheel
+        car.tires=car.tires?[...car.tires]:newTires(car)
+        if(hit.part==='installTire'){
+          car.tires[wheel]=Math.min(hit.spare!,hit.max)
+          car.missingTires=(car.missingTires??0)&~bit
+          p.slots[4]=null
+          if(p.slot===4)p.slot=0
+          if(p.holsteredSlot===4)delete p.holsteredSlot
+          continue // fitting an existing spare does not need a kit
+        }
+        car.tires[wheel]=0
+        car.missingTires=(car.missingTires??0)|bit
+        p.slots[4]={...weapon('spareTire'),tireHp:hit.hp}
+      }
+    }
     const kit=p.slots[3]!
-    if(hit.part==='vehicle')s.cars.find(c=>c.id===hit.id)!.hp=hit.max
-    else s.players.find(q=>q.id===hit.id)![hit.part].hp=hit.max
     kit.uses=kit.uses!-1
     if(!kit.uses){
       p.slots[3]=null

@@ -22,3 +22,14 @@ test('the maintenance action follows secondary click and touch rather than aimin
     }
   }
 })
+
+test('carrying a wheel changes secondary click from a throw into fitting it',()=>{
+  const p=createGame({mode:'training',teamSize:1,difficulty:'normal',seed:1,bots:false},[{id:'p',team:0,name:'P'}]).players[0]
+  p.slots[4]=weapon('spareTire')
+  p.slot=4
+  const c=new Controls(preferences())
+  c.player=()=>p
+  c.route('Mouse2',true,10)
+  c.route('Mouse2',false,20)
+  assert.deepEqual(c.sample(false,50).actions,['repair'])
+})

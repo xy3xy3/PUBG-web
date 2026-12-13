@@ -317,6 +317,7 @@ class RoadVehicle {
     this.body.position.y=inside?0:sin(this.spin*2.6)*Math.min(.012,speed*.001)
     // Sample the ground under each hub, independent of the sprung chassis.
     for(const [i,wheel] of this.wheels.entries()){
+      wheel.visible=!((c.missingTires??0)&(1<<i))
       wheel.scale.y=wheel.scale.z=tireScale(c,i)
       wheel.position.y=damp(wheel.position.y,hubHeight(s,c,i),21,dt)
       wheel.rotation.set(this.spin,i<2?-steer:0,0,'YXZ')

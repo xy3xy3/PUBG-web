@@ -50,6 +50,7 @@ export const guns:Record<string,Gun> = {
   atlas: {name:'RPD',category:'LMG',ammo:'core',mag:50,extended:110,modes:['auto'],slot:1,damage:32,interval:.107,reload:5.2,partial:4.4,speed:330,recoil:.012,spread:.038},
   bolt: {name:'Burst pistol',category:'Pistol',ammo:'spark',mag:12,extended:18,modes:['single','burst'],slot:3,damage:21,interval:.15,reload:1.8,partial:1.3,speed:200,recoil:.009,spread:.021},
   nova: {name:'Heavy pistol',category:'Pistol',ammo:'core',mag:9,extended:12,modes:['single'],slot:3,damage:34,interval:.26,reload:2.2,partial:1.65,speed:225,recoil:.015,spread:.026},
+  spareTire:{...tool('Spare tire',0,0),category:'Utility',modes:['carry']},
   repairKit:{...tool('Repair kit',0,0),category:'Utility',modes:['service'],slot:3},
   // Original, game-only timing and scoring. Hand actions are not loot.
   pan:tool('Frying pan',72,.8),
@@ -189,6 +190,7 @@ export function weapon(id:string, mods:string[]=[]):Weapon {
   }
   const w:Weapon={id, ammo:0, mode:guns[id].modes[0], mods}
   if(id==='repairKit')w.uses=3
+  if(id==='spareTire')w.tireHp=80
   w.ammo=magSize(w)
   return w
 }

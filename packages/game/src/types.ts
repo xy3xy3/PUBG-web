@@ -35,7 +35,7 @@ export type Input = {
   actions:Action[]; commands:Command[]; lag?:number
 }
 export const neutral = ():Input=>({yaw:0,pitch:0,moveX:0,moveZ:0,aim:'hip',lean:0,fire:false,sprint:false,walk:false,crouch:false,prone:false,dive:false,autoPickup:false,actions:[],commands:[]})
-export type Weapon = {id:string; ammo:number; mode:string; mods:string[]; stowedCooldown?:number;uses?:number}
+export type Weapon = {id:string; ammo:number; mode:string; mods:string[]; stowedCooldown?:number;uses?:number;tireHp?:number}
 export type Gear = {level:number;hp:number}
 export type StartingGear = {
   secondary:string; helmet:number; armor:number; pack:number; throwables:Record<string,number>
@@ -45,7 +45,8 @@ export type StartingKit = StartingGear & {primary:string}
 export type Task = {
   kind:string; time:number; duration:number; target?:string // remaining and total seconds
   fromSlot?:number; stow?:number // switch animation
-  service?:{part:'armor'|'helmet'|'vehicle';hp:number;max:number;at:Vec;origin:Vec}
+  service?:{part:'armor'|'helmet'|'vehicle'|'removeTire'|'installTire';hp:number;max:number;at:Vec;origin:Vec;
+    wheel?:number;wheels?:string;spare?:number;facing?:number}
   queuedReload?:{slot:number;id:string} // valid only for this draw
   empty?:boolean; rounds?:number // initial reload state, progressive count
   armed?:boolean; held?:boolean // independent countdown and primary-button states
@@ -84,6 +85,7 @@ export type Car = Vec & {
   flooded?:boolean
   trunk?:Loot[]; trunkSequence?:number
   fuel?:number // percent
+  missingTires?:number // bit set for each vacant hub, not a flat
   tires?:import('./tires.js').Tires // FL, FR, RL, RR; older snapshots start intact
   kind?:import('./vehicles.js').VehicleType
   id:string; yaw:number; speed:number; hp:number; pitch?:number; roll?:number; steer?:number

@@ -16,7 +16,7 @@ function game(mode:Mode='training'){
 
 test('only three tools remain: old IDs cannot grant equipment or invalidate a saved primary pair',()=>{
   assert.deepEqual(MELEE_IDS,['pan','crowbar','pickaxe'])
-  assert.deepEqual(Object.keys(guns).filter(id=>guns[id].slot===4),[...MELEE_IDS])
+  assert.deepEqual(Object.keys(guns).filter(id=>guns[id].category==='Melee'),[...MELEE_IDS])
   assert.equal(Object.hasOwn(items,'blade'),false)
   assert.equal(validSetup('blade',[]),false)
   const saved={...defaultKit(),primary:'pulse',secondary:'prism',melee:'blade'}

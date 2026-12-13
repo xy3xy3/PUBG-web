@@ -60,7 +60,7 @@ function cylinder(x:number,y:number,z:number,dx:number,dy:number,dz:number,r:num
 
 // Broad hull is unchanged for movement/visibility. Resolve a wheel only on
 // an exposed surface, not through the far side of the body or other cover.
-export function vehicleContact(s:State,c:Car,ray:Ray,limit:number){
+export function vehicleContact(s:State,c:Car,ray:Ray,limit:number,includeSockets=false){
   if(Math.abs(ray.origin.x-c.x)>limit+4||Math.abs(ray.origin.z-c.z)>limit+4)return
   const body=hitCar(ray,c)
   let tire=-1,distance=body
@@ -72,10 +72,11 @@ export function vehicleContact(s:State,c:Car,ray:Ray,limit:number){
     const width=(rough?.1595:.132)*tireWidthScale(c.kind)
     let first=Infinity
     for(let i=0;i<hubs.length;i++){
+      if(!includeSockets&&(c.missingTires??0)&(1<<i))continue
       const hub=hubs[i],angle=i<2?c.steer??0:0
       const a=Math.cos(angle),b=Math.sin(angle),x=p.x-hub.x,z=p.z-hub.z
       const t=cylinder(a*x+b*z,p.y-hubHeight(s,c,i),a*z-b*x,
-        a*v.x+b*v.z,v.y,a*v.z-b*v.x,(rough?.44:.423)*tireScale(c,i),width)
+        a*v.x+b*v.z,v.y,a*v.z-b*v.x,(rough?.44:.423)*(includeSockets?1:tireScale(c,i)),width)
       // Sedan wheels are slightly inset from the rectangular coarse hull.
       if(t<first&&t<body+.08&&t<limit){tire=i;first=t;distance=Math.min(body,t)}
     }

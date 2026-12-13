@@ -17,6 +17,7 @@ const chinese:Record<string,string>={
   'Right vehicle':'扶正载具','Recovery blocked':'车内有人或空间不足','Brake':'脚刹',
   'Burst pistol':'连发手枪','Heavy pistol':'重型手枪',
   'Mist projector':'烟雾投射器','Mist capsule':'烟雾胶囊',
+  'Repair kit':'维修盒','Spare tire':'备用轮胎',repair:'维修中',Utility:'辅助工具',
   'Frying pan':'平底锅',Crowbar:'撬棍',Pickaxe:'镐子',
   'Vertical grip':'垂直握把','Thumb grip':'拇指握把','Half grip':'半截握把','Tilted grip':'倾斜握把','Light grip':'轻型握把',
   'Cheek pad':'托腮板','Ammo loops':'子弹袋',Choke:'收束器',Duckbill:'鸭嘴枪口','Quickdraw mag':'快速弹匣','Extended quickdraw mag':'快速扩容弹匣',

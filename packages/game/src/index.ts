@@ -1,5 +1,6 @@
 export * from './types.js'
 export * from './protocol.js'
+export { canUseMedicine } from './inventory.js'
 export { MAX_AIR, SUBMERGED_Y, submerged, hasSidearm, surfaceSidearm } from './swim.js'
 export { reviverFor } from './revive.js'
 export * from './world.js'

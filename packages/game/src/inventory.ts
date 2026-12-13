@@ -164,15 +164,21 @@ export function dropAll(s:State,p:Player) {
   p.armor={hp:0,level:0}
 }
 
-export function startUse(p:Player,id:string) {
+// The wheel, quick keys and authoritative inventory command share one gate.
+// The task only reserves time; finish() rechecks the cap and spends one item.
+export function canUseMedicine(p:Player,id:string):boolean {
+  if (!p.alive || p.down || p.launched || p.task || (p.motion!=='ground' && p.motion!=='air')) return false
   const it=items[id]
-  if (!it || !p.bag[id] || p.task) return
-  const value=it.kind==='heal'?p.hp:p.boost
-  if (it.duration && it.cap && value<it.cap) {
-    p.sprint=false
-    p.burst=0
-    task(p,it.kind,it.duration,id)
-  }
+  if (!it || (it.kind!=='heal' && it.kind!=='boost') || !it.duration || !it.cap || !(p.bag[id]>=1)) return false
+  return (it.kind==='heal'?p.hp:p.boost)<it.cap
+}
+
+export function startUse(p:Player,id:string) {
+  if (!canUseMedicine(p,id)) return
+  const it=items[id]
+  p.sprint=false
+  p.burst=0
+  task(p,it.kind,it.duration!,id)
 }
 
 export function defaultMods(id:string){

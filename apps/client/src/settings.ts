@@ -14,7 +14,7 @@ const groups:Record<string,{icon:Icon;keys:Key[]}>={
   Combat:{icon:'Crosshair',keys:['fire','ads','shoulder','reload','mode','zoomIn','zoomOut','holster','slot1','slot2','slot3','slot4']},
   Items:{icon:'Backpack',keys:['interact','healWheel','heal','boost','slot5','cycle','toss','cancel']},
   Vehicles:{icon:'CarFront',keys:['seat',...seatKeys,'brake','handbrake']},
-  Interface:{icon:'SlidersHorizontal',keys:['inventory','map','scores','bench','pause']},
+  Interface:{icon:'SlidersHorizontal',keys:['inventory','map','expandMap','ping','scores','bench','pause']},
   Spectate:{icon:'Eye',keys:['next','previous']}
 }
 let page='Controls',group='Movement'

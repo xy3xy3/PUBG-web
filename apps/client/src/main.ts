@@ -15,7 +15,7 @@ import {el,modal,hide,icon,toast,esc,modes} from './ui.js'
 import {preferredLanguage,setLanguage,t} from './i18n.js'
 import {Network} from './network.js'
 import {capture,controls,settingsAction,settings} from './settings.js'
-import {chord} from './controls.js'
+import {chord,type InputMode} from './controls.js'
 import {canPractice,createGame,step,nearby,isArena,mapId,mapNames,NETWORK_HZ,type Config,type State,type Player} from '@rift/game'
 import {LocalFrames} from './frames.js'
 import {initHud,hud} from './hud.js'
@@ -50,13 +50,16 @@ function setView(name:string){
   view=name
   document.documentElement.classList.toggle('gameInput',inGame())
 }
+let checkPointerWarp=false
 function lock(){
-  if(!document.pointerLockElement&&arena.requestPointerLock&&!touchMode())
-    arena.requestPointerLock()?.catch(()=>{})
+  if(!document.pointerLockElement&&arena.requestPointerLock&&!touchMode()){
+    checkPointerWarp=true
+    arena.requestPointerLock()?.catch(()=>{checkPointerWarp=false})
+  }
 }
 function panel(name:string){
   setView(name)
-  controls.clear(!!state&&name!=='home'&&name!=='result',name==='inventory')
+  controls.clear(!!state&&name!=='home'&&name!=='result',name==='map'&&!observing?'map':name==='inventory')
   document.exitPointerLock?.()
 }
 function resume(){
@@ -124,6 +127,7 @@ async function start(s:State,id:string){
   observing=reported=false
   frames=new LocalFrames()
   initHud()
+  el('hud').classList.remove('expandedMini')
   el('hud').insertAdjacentHTML('beforeend','<div id="observer" hidden></div>')
   resetTouch=touch(arena,()=>playing()&&state?me():undefined)
   // Keep touch targets above whichever status block is present, including vehicles.
@@ -179,7 +183,7 @@ function frame(now:number){
   previous=now
   const tick=1/NETWORK_HZ
   const paused=!online&&(view==='pause'||view==='settings'||view==='bench')
-  let inputMode:boolean|'inventory'=view==='inventory'?'inventory':!playing()
+  let inputMode:InputMode=view==='map'&&!observing?'map':view==='inventory'?'inventory':!playing()
   if(!paused)carry+=dt
   while(carry>=tick){
     carry-=tick
@@ -395,6 +399,14 @@ controls.ui=k=>{
     return
   }
   if(view==='loading'){if(k==='pause')leave();return}
+  if(k==='expandMap'){
+    if(playing()&&controls.prefs.showMap&&!resetTouch){
+      const enlarged=el('hud').classList.toggle('expandedMini')
+      const mini=el<HTMLCanvasElement>('mini')
+      mini.width=mini.height=enlarged?512:300
+    }
+    return
+  }
   if(k==='bench'){rangeBench();return}
   if(k==='next'||k==='previous'){
     if(view==='spectating')observer.follow(state,me(),k==='next'?1:-1)
@@ -415,6 +427,9 @@ function route(e:Event,code:string,down:boolean){
     if(down&&code==='Escape'&&!el('overlay').hidden)resume()
     return
   }
+  // The overlay owns all pointer gestures, including user-remapped mouse buttons.
+  if(view==='map'&&!(e instanceof KeyboardEvent))return
+  const mapKey=view==='map'&&!observing&&controls.mapKey(code)
   const allowed=view==='settings'?['pause'] as const:view==='spectating'?['pause','map','scores','next','previous','pov'] as const:['pause','map','inventory','scores'] as const
   const rangeShortcut=state.config.mode==='training'&&['inventory','bench','pause'].includes(view)&&controls.prefs.bind.bench.keys.includes(code)
   const inventoryKey=view==='inventory'&&e instanceof KeyboardEvent
@@ -425,14 +440,14 @@ function route(e:Event,code:string,down:boolean){
     if(row&&row.dataset.loot)controls.commands.push({op:'take',id:row.dataset.loot,pickup:'key',trunk:row.dataset.trunk})
     return
   }
-  if(!playing()&&!rangeShortcut&&!(inventoryKey&&controls.inventoryKey(code))&&!allowed.some(k=>controls.prefs.bind[k].keys.includes(code)))return
+  if(!playing()&&!mapKey&&!rangeShortcut&&!(inventoryKey&&controls.inventoryKey(code))&&!allowed.some(k=>controls.prefs.bind[k].keys.includes(code)))return
   if(e.cancelable)e.preventDefault()
-  controls.route(code,down,performance.now(),modified)
+  controls.route(code,down,performance.now(),modified,mapKey)
 }
 window.addEventListener('keydown',e=>{if(!e.repeat)route(e,e.code,true);else if(state)e.preventDefault()})
 window.addEventListener('keyup',e=>route(e,e.code,false))
 function sideButton(e:MouseEvent){
-  if(inGame()&&(e.button===3||e.button===4)&&e.cancelable)e.preventDefault()
+  if(inGame()&&(e.button===1||e.button===3||e.button===4)&&e.cancelable)e.preventDefault()
 }
 function mouseButton(e:MouseEvent){
   sideButton(e)
@@ -456,6 +471,12 @@ window.addEventListener('wheel',e=>{
   route(e,code,false)
 },{passive:false})
 window.addEventListener('mousemove',e=>{
+  // Chromium may report the pointer's warp to the origin as a look delta
+  // when reacquiring lock. Do not discard the first real motion instead.
+  if(checkPointerWarp&&document.pointerLockElement===arena&&(e.movementX||e.movementY)){
+    checkPointerWarp=false
+    if(Math.abs(e.clientX+e.movementX)<1&&Math.abs(e.clientY+e.movementY)<1)return
+  }
   if(state&&playing()&&(document.pointerLockElement===arena||e.buttons||controls.wheel))
     controls.look(e.movementX,e.movementY,me().zoom)
 })
@@ -466,7 +487,8 @@ function clearInput(){
 window.addEventListener('blur',clearInput)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput()})
 document.addEventListener('pointerlockchange',()=>{
-  if(!document.pointerLockElement&&playing())pause()
+  if(document.pointerLockElement===arena&&view==='map')document.exitPointerLock?.()
+  else if(!document.pointerLockElement&&playing())pause()
 })
 if(import.meta.env.DEV)Object.defineProperty(window,'rift',{get:()=>({state,me:state&&me(),net,controls,view})})
 setLanguage(preferredLanguage(localStorage.getItem('riftfall.language'),navigator.language))

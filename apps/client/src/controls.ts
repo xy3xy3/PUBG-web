@@ -21,10 +21,12 @@ export function defaults(){
     seat3:key('Rear left seat','Ctrl+Digit3'),seat4:key('Rear right seat','Ctrl+Digit4'),
     healWheel:key('Medicine wheel','Backquote'),
     heal:key('Heal','KeyH'),boost:key('Boost','KeyU'),cancel:key('Interrupt','Backspace'),inventory:key('Inventory','Tab'),map:key('Tactical map','KeyM'),
+    expandMap:key('Enlarge minimap','KeyN'),ping:key('Quick mark','Mouse1'),
     bench:key('Range bench','KeyI'),scores:key('Scoreboard','KeyP'),next:key('Next player','KeyN'),previous:key('Previous player','KeyK'),pause:key('Pause / Settings','Escape')
   }
 }
 export type Key=keyof ReturnType<typeof defaults>
+export type InputMode=boolean|'inventory'|'map'
 const inventoryMovement:Key[]=['forward','back','left','right','walk','sprint','crouch','prone']
 export const keys=Object.keys(defaults()) as Key[]
 const flags=['invertX','invertY','autoPickup','aa','post','showCompass','showFeed','showMap','showFps'] as const
@@ -55,10 +57,12 @@ export function preferences(){
 }
 export type Prefs=ReturnType<typeof preferences>
 const drivingKeys:Key[]=['brake','handbrake']
+const mapMovement:Key[]=[...inventoryMovement,...drivingKeys]
 export const seatKeys:Key[]=['seat1','seat2','seat3','seat4']
 const footKeys:Key[]=['jump','vault','prone','crouch','leanL','leanR','walk','dive']
 const seatShared:Key[]=[...footKeys,'forward','back','left','right','slot1','slot2','slot3','slot4','slot5','sprint']
-export const share=(a:Key,b:Key)=>a==='jump'&&b==='vault'||a==='vault'&&b==='jump'||
+export const share=(a:Key,b:Key)=>a==='expandMap'&&b==='next'||a==='next'&&b==='expandMap'||
+  a==='jump'&&b==='vault'||a==='vault'&&b==='jump'||
   seatKeys.includes(a)&&seatShared.includes(b)||seatKeys.includes(b)&&seatShared.includes(a)||
   drivingKeys.includes(a)&&footKeys.includes(b)||drivingKeys.includes(b)&&footKeys.includes(a)
 export function assign(p:Prefs,k:Key,n:number,code:string){
@@ -129,8 +133,18 @@ export class Controls{
   player:()=>Player|undefined=()=>undefined
   wheel?:{kind:WheelKind;code:string;start:number;x:number;y:number;index:number;latched?:boolean}
   waypoint:Input['waypoint']
+  private marks:NonNullable<Input['tactical']>[]=[]
+  // Multiple map clicks can land in the same frame, but a tick carries one.
+  set tactical(mark:Input['tactical']){
+    if(!mark)this.marks=[]
+    else if(this.marks.length<32)this.marks.push(mark)
+  }
+  get tactical(){return this.marks[0]}
   ui:(k:Key)=>void=()=>{}
   constructor(public prefs:Prefs){}
+  mapKey(code:string){
+    return mapMovement.some(k=>this.prefs.bind[k].keys.includes(code))
+  }
   inventoryKey(code:string){
     return inventoryMovement.some(k=>this.prefs.bind[k].keys.includes(code))
   }
@@ -145,17 +159,27 @@ export class Controls{
     this.last.delete(k)
     this.downAt.delete(k)
   }
-  clear(preserveStance=false,keepMovement=false){
+  clear(preserveStance=false,keepMovement:boolean|'map'=false){
+    const keep=keepMovement==='map'?mapMovement:inventoryMovement
+    if(!preserveStance)this.tactical=undefined
     const stance=this.active.has('prone')?'prone':this.active.has('crouch')?'crouch':null
-    for(const code of this.held)if(!keepMovement||!this.inventoryKey(code))this.held.delete(code)
-    for(const k of this.active)if(!keepMovement||!inventoryMovement.includes(k))this.active.delete(k)
+    // An overlay can capture mouseup. Preserve keyboard movement only, so
+    // remapping throttle to a pointer button cannot leave it stuck down.
+    for(const code of this.held){
+      if(!keepMovement||keepMovement==='map'&&code.startsWith('Mouse')||
+         !keep.some(k=>this.prefs.bind[k].keys.includes(code)))this.held.delete(code)
+    }
+    for(const k of this.active){
+      const b=this.prefs.bind[k]
+      if(!keepMovement||!keep.includes(k)||keepMovement==='map'&&b.behavior==='hold'&&!b.keys.some(code=>this.held.has(code)))this.active.delete(k)
+    }
     if(preserveStance&&stance&&this.prefs.bind[stance].behavior!=='hold')this.active.add(stance)
     this.sharedAim=undefined
     this.wheel=undefined
     this.impulses.clear()
     this.meleePress=false
-    for(const k of this.last.keys())if(!keepMovement||!inventoryMovement.includes(k))this.last.delete(k)
-    for(const k of this.downAt.keys())if(!keepMovement||!inventoryMovement.includes(k))this.downAt.delete(k)
+    for(const k of this.last.keys())if(!keepMovement||!keep.includes(k))this.last.delete(k)
+    for(const k of this.downAt.keys())if(!keepMovement||!keep.includes(k))this.downAt.delete(k)
     // A focus loss can clear a held button without opening an overlay.
     this.queue=this.player()?.task?.kind==='meleeThrow'?['cancel']:[]
     this.seatRequest=undefined
@@ -212,7 +236,7 @@ export class Controls{
       }
     }
   }
-  route(code:string,down:boolean,t=performance.now(),modified?:string){
+  route(code:string,down:boolean,t=performance.now(),modified?:string,movingOnMap=false){
     if(!code||this.held.has(code)===down)return
     if(down)this.held.add(code)
     else this.held.delete(code)
@@ -230,9 +254,10 @@ export class Controls{
     const aboard=!!this.following||!!this.player()?.car
     const mod=(key:string)=>this.held.has(key+'Left')||this.held.has(key+'Right')
     const combination=modified??chord(code,mod('Control'),mod('Alt'),mod('Shift'))
-    const seat=aboard&&down?seatKeys.find(k=>this.prefs.bind[k].keys.includes(combination))??
+    const seat=aboard&&down&&!movingOnMap?seatKeys.find(k=>this.prefs.bind[k].keys.includes(combination))??
       seatKeys.find(k=>this.prefs.bind[k].keys.includes(code)):undefined
     for(const k of keys){
+      if(movingOnMap&&!mapMovement.includes(k))continue
       const b=this.prefs.bind[k]
       if(seatKeys.includes(k)){
         if(k!==seat)continue
@@ -298,10 +323,13 @@ export class Controls{
         if(toggled)this.toggle(k)
         if(b.behavior==='hold'){
           if(!this.active.has(k))this.toggle(k)
-          if(k==='fire'||k==='forward'||k==='brake'||code.startsWith('Wheel'))this.impulses.add(k)
+          if(k==='fire'||k==='forward'&&!movingOnMap||k==='brake'||code.startsWith('Wheel'))this.impulses.add(k)
         }
       }else if(k==='pov')this.fpp=!this.fpp
-      else if(['inventory','bench','map','scores','pause','next','previous'].includes(k))this.ui(k)
+      else if(k==='ping'){
+        if(!this.wheel&&this.player()?.alive)this.tactical={op:'ping'}
+      }
+      else if(['inventory','bench','map','expandMap','scores','pause','next','previous'].includes(k))this.ui(k)
       else this.queue.push(k as Action)
     }
   }
@@ -375,13 +403,13 @@ export class Controls{
     }
   }
   // Continuous inputs can be read between ticks without consuming a press.
-  movement(paused:boolean|'inventory'=false):Input{
+  movement(paused:InputMode=false):Input{
     const i=neutral()
     i.yaw=this.yaw
     i.pitch=this.pitch
     i.crouch=this.on('crouch')
     i.prone=this.on('prone')
-    if(!paused||paused==='inventory'){
+    if(paused!==true){
       i.moveX=this.stick.x||Number(this.on('right'))-Number(this.on('left'))
       i.moveZ=this.stick.z||Number(this.on('forward'))-Number(this.on('back'))
       i.sprint=this.on('sprint')
@@ -394,11 +422,11 @@ export class Controls{
     if(!paused){
       i.lean=Number(this.on('leanR'))-Number(this.on('leanL'))
       i.dive=this.on('dive')
-      if(this.driving&&this.on('brake'))i.brake=true
     }
+    if((!paused||paused==='map')&&this.driving&&this.on('brake'))i.brake=true
     return i
   }
-  sample(paused:boolean|'inventory'=false,t=performance.now()):Input{
+  sample(paused:InputMode=false,t=performance.now()):Input{
     const i=this.movement(paused)
     const p=this.player()
     if(this.wheel&&(paused||!p?.alive||p.down||p.car||p.launched||p.motion!=='ground'&&p.motion!=='air'))this.wheel=undefined
@@ -413,12 +441,14 @@ export class Controls{
       this.active.delete('shoulder')
     }
     i.commands=this.commands.splice(0)
+    if(this.marks.length)i.tactical=this.marks.shift()
     if(this.waypoint!==undefined){
       i.waypoint=this.waypoint
       this.waypoint=undefined
     }
     if(!paused||paused==='inventory')i.autoPickup=this.prefs.autoPickup
-    if(paused==='inventory')this.queue=[]
+    if(paused==='map'&&this.driving&&this.queue.includes('handbrake'))i.actions.push('handbrake')
+    if(paused==='inventory'||paused==='map')this.queue=[]
     if(paused&&(p?.task?.kind==='cook'&&p.task.held||p?.task?.kind==='meleeThrow'))i.actions.push('cancel')
     if(!paused){
       if(this.sharedAim&&t-this.sharedAim.start>=holdMs){

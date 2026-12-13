@@ -199,3 +199,27 @@
 @media (max-height:365px){
   #hud:not(:has(#stick)).auxiliary #prompt{bottom:34%}
 }
+
+/* Expand in the same corner without moving the central readout or
+   changing the map's world extent. The equipment rail keeps its row size. */
+#hud.expandedMini:not(:has(#stick)):has(#mini:not([hidden])){
+  --mini-room:calc(50vw - var(--inset-r) - var(--panel) / 2 - var(--rack) - 18px);
+  --expanded-side:max(var(--map-side),min(39dvh,31vw,510px,var(--mini-room)))
+}
+#hud.expandedMini #mini{width:var(--expanded-side);height:var(--expanded-side)}
+#hud.expandedMini #mini:not([hidden])~#zone:not(:empty){
+  width:var(--expanded-side);bottom:calc(var(--floor) + var(--expanded-side))
+}
+#hud.expandedMini #mini:not([hidden])~#loadoutRail{right:calc(var(--inset-r) + var(--expanded-side) + 10px)}
+#hud.expandedMini #mini:not([hidden])~#combatHints{bottom:calc(var(--floor) + var(--expanded-side) + 40px)}
+@media(max-width:920px){
+  #hud.expandedMini:not(:has(#stick)):has(#mini:not([hidden])){
+    --mini-room:calc(50vw - var(--inset-r) - var(--panel) / 2 - 6px)
+  }
+  #hud.expandedMini #mini:not([hidden])~#loadoutRail{bottom:calc(var(--floor) + 92px)}
+}
+@media(max-width:670px){
+  #hud.expandedMini:not(:has(#stick)):has(#mini:not([hidden])){--mini-room:40vw}
+  #hud.expandedMini #mini:not([hidden]),#hud.expandedMini #mini:not([hidden])~#loadoutRail{bottom:calc(var(--floor) + 100px)}
+  #hud.expandedMini #mini:not([hidden])~#zone:not(:empty){bottom:calc(var(--floor) + var(--expanded-side) + 100px)}
+}

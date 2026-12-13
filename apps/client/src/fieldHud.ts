@@ -33,7 +33,7 @@ export function touchSlots(p:Player){
     const w=p.slots[slot]
     if(!w)return ''
     const g=guns[w.id]
-    const counts=g.mag?`<small><span>${w.ammo}</span>/${p.bag[g.ammo]||0}</small>`:''
+    const counts=w.uses?`<small>${w.uses}/3</small>`:g.mag?`<small><span>${w.ammo}</span>/${p.bag[g.ammo]||0}</small>`:''
     return `<button type="button" data-slot="${slot}" aria-pressed="${p.slot===slot}" aria-label="${esc(t(g.name))}">${itemArt(w.id)}${counts}</button>`
   }).join('')
 }
@@ -62,6 +62,8 @@ export function activeHud(p:Player){
   if(p.slot===5)return `<span>${t(items[p.throwable].name)} · ${t(p.lowToss?'Low toss':'High toss')}</span><strong>${p.bag[p.throwable]||0}</strong>`
   if(!w)return t('Holstered')
   const g=guns[w.id]
+  if(w.uses)return `<span>${t(g.name)}</span><span class="rounds"><strong>${w.uses}</strong> <i>/</i> 3</span>`
+  if(w.tireHp)return `<span>${t(g.name)}</span><strong>${Math.ceil(w.tireHp)}</strong>`
   if(!g.mag)return t(g.name)
   const mode=t(w.mode)+(p.aim==='ads'?' '+p.zoom+'×':'')
   return `<span class="fireMode"><span>${t(g.name)}</span>${mode}</span><span class="rounds${w.ammo?'':' empty'}"><strong>${w.ammo}</strong> <i>/</i> ${p.bag[g.ammo]||0}</span>`

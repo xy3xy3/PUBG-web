@@ -11,6 +11,10 @@ const cross=(c:string)=>path('M28 22h8v9h9v8h-9v9h-8v-9h-9v-8h9z',c)
 const ribs=(n:number,x:number,y:number,w:number,dy:number,c=dark)=>Array.from({length:n},(_,i)=>box(x,y+i*dy,w,2,c,1)).join('')
 const label=(s:string,x:number,y:number)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="bold" fill="#fff">${s}</text>`
 const art:Record<string,string>={
+  repairKit:box(20,7,24,17,dark,4)+box(24,11,16,9,metal)+box(5,17,54,40,dark,5)+box(7,19,50,35,'#d78028',4)+
+    box(7,31,50,4,dark)+box(14,28,6,10,metal)+box(44,28,6,10,metal)+box(25,38,14,11,dark,1)+ribs(2,27,40,10,4,gold),
+  spareTire:oval(32,32,28,28,dark)+oval(32,32,23,23,'#4c555b')+oval(32,32,17,17,metal)+oval(32,32,12,12,dark)+
+    Array.from({length:12},(_,i)=>turn(i*30,box(30,4,4,7,'#6b7579',1))).join('')+oval(32,32,5,5,metal),
   gasCan:box(28,5,22,19,dark,4)+box(32,9,14,9,metal)+box(13,10,10,9,dark)+box(10,16,44,43,'#cd522e',6)+
     path('M14 20H20L32 32L44 20H50L36 37L50 54H44L32 42L20 54H14L28 37Z','#8c3120')+
     path('M32 25Q45 39 37 44Q32 48 27 44Q19 39 32 25Z',linen),

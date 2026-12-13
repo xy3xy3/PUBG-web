@@ -24,12 +24,14 @@ export function inventory(s:State,p:Player){
     const i=all.push(cmd)-1
     const level=def.kind==='gear'?Number(key.at(-1)):0
     const wear=level&&!key.startsWith('pack')?Math.ceil(100*(hp??gearMax(level))/gearMax(level)):null
-    const info=wear===null?(def.weight*n).toFixed(1)+' kg':t('Durability')+' '+wear+'%'
+    const carried=cmd.op==='take'&&key==='repairKit'?local.find(l=>l.id===cmd.id)?.weapon:undefined
+    const charge=cmd.op==='take'&&key==='repairKit'?(carried?.uses??3)+'/3':''
+    const info=charge||(wear===null?(def.weight*n).toFixed(1)+' kg':t('Durability')+' '+wear+'%')
     return `<div class="item" draggable="true" data-entry="${i}" data-item="${key}" ${cmd.trunk?'data-trunk="'+esc(cmd.trunk)+'"':''} ${cmd.op==='take'?'data-loot="'+esc(cmd.id)+'"':''}>
       <button data-do="item:${i}" aria-label="${t(cmd.op)} ${t(def.name)}" title="${t(cmd.op)} ${t(def.name)} | ${info}">
         <span class="thumb">${itemArt(key)}${level?`<b class="tier tier${level}">${level}</b>`:''}</span>
         <span class="itemName">${t(def.name)}${def.group&&!training?` <small>${def.group}</small>`:''}${wear===null?'':`<i class="wear"><i style="width:${wear}%;background:${wear<30?'#ff7958':'#8ae2c5'}"></i></i>`}</span>
-        ${room<n?`<span class="itemFit"><strong>${n}</strong><small>${t('Fits {0}',room)}</small></span>`:n>1?`<strong>${n}</strong>`:wear!==null?`<small>${wear}%</small>`:''}</button>
+        ${charge?`<strong>${charge}</strong>`:room<n?`<span class="itemFit"><strong>${n}</strong><small>${t('Fits {0}',room)}</small></span>`:n>1?`<strong>${n}</strong>`:wear!==null?`<small>${wear}%</small>`:''}</button>
       ${cmd.op==='use'?tool('discard:'+i,'Minus','Drop'):''}
       ${n>1?tool('split:'+i,'MoveRight','Split stack'):''}</div>`
   }
@@ -42,7 +44,7 @@ export function inventory(s:State,p:Player){
     const throwable=i===5&&p.bag[p.throwable]?p.throwable:undefined
     const key=throwable||w?.id
     const def=w&&guns[w.id]
-    const ammo=w&&def?.mag?`<span class="slot-ammo"><small>${t(items[def.ammo].name)}</small><b>${w.ammo}</b> / ${p.bag[def.ammo]??0}</span>`:''
+    const ammo=w?.uses?`<span class="slot-ammo"><b>${w.uses}</b> / 3</span>`:w&&def?.mag?`<span class="slot-ammo"><small>${t(items[def.ammo].name)}</small><b>${w.ammo}</b> / ${p.bag[def.ammo]??0}</span>`:''
     const sockets=w?['optic','tip','grip','stock','mag'].map(sock=>{
       const id=w.mods.find(k=>items[k].socket===sock)
       if(!id&&!Object.keys(items).some(k=>items[k].socket===sock&&fits(w,k)))return ''

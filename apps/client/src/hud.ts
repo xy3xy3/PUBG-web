@@ -7,6 +7,7 @@ import {t,promptLabel} from './i18n.js'
 import {controls} from './settings.js'
 import {flightReadout,showFlightHud} from './flightHud.js'
 import {FrameRate} from './diagnostics.js'
+import {repairHint} from './repairHud.js'
 import {reviverFor,MAX_AIR,SUBMERGED_Y,hasSidearm,surfaceSidearm} from '@rift/game'
 import {short,wheelItems,wheelAvailable} from './controls.js'
 import {arenaRanks,SCORE_LIMIT,vehicleSpec} from '@rift/game'
@@ -384,8 +385,10 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const key=short(controls.prefs.bind.interact.keys.find(Boolean)||'')
   const phase=rescuer?'Being revived by {0}':task?.kind==='revive'?'Reviving {0}':task?.kind==='reload'?(task.rounds?'Loading rounds':task.empty?'Empty reload':'Partial reload'):
     task?.kind==='switch'&&task.stow!==undefined?(task.duration-task.time<task.stow?'Stow':'Drawing weapon'):task?.kind
-  const label=task?.kind==='revive'?t(phase!,name(rescuer?.id??task.target)):t(phase??'')
-  const prompt=['cook','meleeThrow'].includes(task?.kind??'')||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`${touch?'':'<kbd>'+esc(key)+'</kbd> '}${esc(promptLabel(interact))}`:''
+  const service=p===me&&!controls.wheel?esc(repairHint(s,p,short(controls.prefs.bind.ads.keys.find(Boolean)||''),touch)):''
+  const label=task?.kind==='repair'&&service?service:task?.kind==='revive'?t(phase!,name(rescuer?.id??task.target)):t(phase??'')
+  const standard=['cook','meleeThrow'].includes(task?.kind??'')||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`${touch?'':'<kbd>'+esc(key)+'</kbd> '}${esc(promptLabel(interact))}`:''
+  const prompt=service&&!task?service+(standard?'<br><small>'+standard+'</small>':''):standard
   if(piloting&&!task){
     const binding=(id:'sprint'|'walk'|'forward'|'back'|'left'|'right'|'brake')=>esc(short(controls.prefs.bind[id].keys.find(Boolean)||''))
     const lever=touch?'＋/−':binding('sprint')+'/'+binding('walk')

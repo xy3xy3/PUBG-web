@@ -26,7 +26,7 @@ function interaction(s:State,p:Player,perform=false,predicted=false):string {
   if (p.motion==='drive') {
     const c=s.cars.find(v=>v.id===p.car)
     if(!c) return ''
-    if(c.flip&&Math.abs(c.flip)<Math.PI)return 'Rolling'
+    if(!c.flooded&&c.flip&&Math.abs(c.flip)<Math.PI)return 'Rolling'
     if(Math.abs(c.speed)>8) return 'Slow down to exit'
     return exitPoint(s,p,c)?'Exit vehicle':'Exit blocked'
   }
@@ -37,7 +37,7 @@ function interaction(s:State,p:Player,perform=false,predicted=false):string {
     return 'Revive '+ally.name
   }
   if (p.motion==='swim') return ''
-  const car=s.cars.find(c=>c.hp>0 && Math.abs(c.speed)<=8 && distance(c,p)<3.4 && reachable(s,p,c,1)
+  const car=s.cars.find(c=>c.hp>0 && !c.flooded && Math.abs(c.speed)<=8 && distance(c,p)<3.4 && reachable(s,p,c,1)
     && s.players.filter(v=>v.alive && v.car===c.id && v.id!==p.id).length<vehicleSpec(c).seats)
   if (car) {
     if(car.flip){
@@ -388,7 +388,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
     return vehicle
   }
   if(!predicted&&vehicle&&i.commands.length)vehicleInventory(s,p,vehicle,i.commands)
-  if(previous==='drive'&&vehicle&&p.seat&&!vehicle.flip&&!p.down&&p.alive){
+  if(previous==='drive'&&vehicle&&p.seat&&!vehicle.flip&&!vehicle.flooded&&!p.down&&p.alive){
     const passenger={...i,fire:p.aim!=='hip'&&i.fire,actions:i.actions.filter(a=>!['interact','slot4','slot5','cycle','heal','boost','toss'].includes(a)),commands:[]}
     if(p.aim==='hip')p.burst=0
     actions(s,p,passenger,dt,predicted)

@@ -325,7 +325,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const activePace=!p.down&&p.motion==='ground'&&pace>0&&!['heal','boost','revive','land'].includes(p.task?.kind??'')
   const energy=Math.ceil(p.boost)
   const touch=!!document.getElementById('stick')
-  const breath=p.motion==='swim'?oxygenHud(p):p===me&&!controls.wheel?focusHud(p,touch?undefined:controls.prefs.bind.sprint.keys.find(Boolean)):''
+  const breath=p.motion==='swim'||car?oxygenHud(p):p===me&&!controls.wheel?focusHud(p,touch?undefined:controls.prefs.bind.sprint.keys.find(Boolean)):''
   const auxiliary=!!car||p.motion==='swim'||p.motion==='plane'||!!descent
   el('hud').classList.toggle('auxiliary',auxiliary)
   const rail=touch
@@ -341,10 +341,10 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     const seats=Array.from({length:spec.seats},(_,n)=>
       `<i class="${n===p.seat?'current':occupied.has(n)?'taken':''}"></i>`
     ).join('')
-    const status=car.flip?t(Math.abs(car.flip)<Math.PI?'Rolling':'Overturned'):car.handbrake?t('Handbrake on'):
+    const status=car.flooded?t('Flooded'):car.flip?t(Math.abs(car.flip)<Math.PI?'Rolling':'Overturned'):car.handbrake?t('Handbrake on'):
       !p.seat&&p===me&&controls.on('brake')?t('Braking'):car.boosting?t('Accelerating'):''
     el('hud').classList.toggle('parked',!!car.handbrake)
-    const equipped=p.seat&&w&&g?.mag?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${p.bag[g.ammo]??0}</div>`:''
+    const equipped=!car.flooded&&p.seat&&w&&g?.mag?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${p.bag[g.ammo]??0}</div>`:''
     html('ammo',`<div>${t(spec.name)} ${occupied.size}/${spec.seats}${status?' · '+status:''}</div>${equipped}<div class="cluster">${vehicleMeters(car)}<div class="seatPlan${car.kind==='buggy'?' tandem':''}">${seats}</div><div>${car.speed<-.1?'R ':''}<strong>${Math.round(Math.abs(car.speed)*3.6)}</strong> km/h</div></div>
       <div class="bar"><i style="width:${Math.max(0,100*car.hp/spec.hp)}%;background:${car.hp<.28*spec.hp?'#ff7350':'#8fead8'}"></i></div>`)
   }else if(p.motion==='swim'){

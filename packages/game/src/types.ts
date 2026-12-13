@@ -78,6 +78,7 @@ export type Player = Vec & {
 }
 export type Loot = Vec & {id:string;item:string;count:number;container?:string;weapon?:Weapon;hp?:number}
 export type Car = Vec & {
+  flooded?:boolean
   trunk?:Loot[]; trunkSequence?:number
   fuel?:number // percent
   tires?:import('./tires.js').Tires // FL, FR, RL, RR; older snapshots start intact

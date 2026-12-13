@@ -10,7 +10,7 @@ const chinese:Record<string,string>={
   'Tire condition':'轮胎耐久',Fuel:'油量','Gas can':'汽油桶',refuel:'加油中',
   'Stop in or beside a vehicle with room for fuel':'请先停车，在车内或车旁为未加满的车加油',
   Jeep:'吉普','Sports coupe':'双人跑车',Sedan:'轿车',Buggy:'蹦蹦',
-  Handbrake:'手刹','Handbrake on':'手刹已拉起',Braking:'制动中',Accelerating:'加速中',Rolling:'翻滚中',Overturned:'已翻车',
+  Flooded:'进水熄火',Handbrake:'手刹','Handbrake on':'手刹已拉起',Braking:'制动中',Accelerating:'加速中',Rolling:'翻滚中',Overturned:'已翻车',
   'Hold breath':'屏息','Holding breath':'屏息中','Catching breath':'恢复呼吸中','Release to reset':'松开按键重置',
   'Right vehicle':'扶正载具','Recovery blocked':'车内有人或空间不足','Brake':'脚刹',
   'Burst pistol':'连发手枪','Heavy pistol':'重型手枪',Knife:'匕首',

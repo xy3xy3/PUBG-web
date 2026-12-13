@@ -293,7 +293,7 @@ test('a landing on a parked vehicle stops at the roof instead of falling into it
   assert.ok(Math.abs(p.y-c.y-1.85)<.01)
 })
 
-test('a coastal slope pitches the vehicle, stops at the water line and permits a return swim',()=>{
+test('a coastal slope pitches the vehicle, floods in deep water and permits a return swim',()=>{
   const s=createGame({mode:'br',seed:3,bots:false,difficulty:'normal',teamSize:1},[
     {id:'p',name:'Pilot',team:0},{id:'v',name:'Rival',team:1}
   ])
@@ -306,16 +306,18 @@ test('a coastal slope pitches the vehicle, stops at the water line and permits a
   assert.ok(c.pitch!<-.3 && Math.abs(c.roll!)>.01)
   assert.ok(Math.abs(c.y-ground('br',c.x,c.z))<.2)
   advance(s,110,{moveZ:1})
-  assert.ok(c.x>364 && c.x<369)
+  assert.ok(c.flooded&&c.x>371&&c.x<378&&c.speed<.2)
+  assert.ok(p.air!<15&&p.hp===100)
   advance(s,1,{actions:['interact']})
   assert.equal(p.car,'')
+  assert.equal(p.motion,'swim')
   advance(s,115,{moveZ:1,yaw:Math.PI/2})
   assert.equal(p.motion,'swim')
   advance(s,35,{dive:true})
   assert.ok(p.y<-2 && p.air!<15)
   advance(s,36,{})
   assert.ok(p.y>-1.8)
-  advance(s,115,{moveZ:1,yaw:-Math.PI/2})
+  advance(s,180,{moveZ:1,yaw:-Math.PI/2})
   assert.equal(p.motion,'ground')
   assert.equal(p.y,ground('br',p.x,p.z))
 })

@@ -4,11 +4,12 @@ import type {Player} from './types.js'
 // Use one waterline for breath, sound, rescue and the surface loadout.
 export const SUBMERGED_Y=-1.78
 export const MAX_AIR=15
-export const submerged=(p:Player)=>p.motion==='swim' && p.y<SUBMERGED_Y
+// Vehicle positions are derived from the seated eye, 1.66 above the origin.
+export const submerged=(p:Player)=>p.motion==='swim'?p.y<SUBMERGED_Y:p.motion==='drive'&&p.y+1.66<0
 // Sample before movement in both fixed-step simulation and input replay.
 // Health remains server-owned. Sight focus never touches this reserve.
 export function remainingAir(p:Player,dt:number) {
-  if(p.motion!=='swim')return MAX_AIR
+  if(p.motion!=='swim'&&p.motion!=='drive')return MAX_AIR
   const air=p.air??MAX_AIR
   return submerged(p)?Math.max(0,air-dt):Math.min(MAX_AIR,air+dt*5)
 }

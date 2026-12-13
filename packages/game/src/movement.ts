@@ -2,6 +2,7 @@ import {mapId,type State,type Player,type Input,type Car} from './types.js'
 import { world, roadDistance } from './world.js'
 import {terrainHeight,terrainRoadHeight} from './terrain.js'
 import { seatMount, vehicleSpec } from './vehicles.js'
+import {floodedAt,sink} from './waterVehicles.js'
 import {tireGrip} from './tires.js'
 import {fuelLevel,spendFuel} from './fuel.js'
 import { clear, clearLean, floor, height, solids, obstructed, trace, touchesCar, carPoint, seatPose } from './collision.js'
@@ -57,7 +58,7 @@ function mantle(p:Player,dt:number) {
 }
 
 export function ride(s:State,p:Player,c:Car,seat:number) {
-  if(!Number.isInteger(seat)||seat<0||seat>=vehicleSpec(c).seats||c.flip||!c.hp)return false
+  if(!Number.isInteger(seat)||seat<0||seat>=vehicleSpec(c).seats||c.flip||c.flooded||!c.hp)return false
   if (s.players.some(v=>v.id!==p.id && v.alive && v.car===c.id && v.seat===seat)) return false
   if(c.kind==='buggy'&&(p.car!==c.id||p.seat!==seat)){
     p.yaw=c.yaw+seatMount(seat,c.kind).facing
@@ -95,14 +96,17 @@ function seated(p:Player,c:Car) {
 }
 
 export function exitPoint(s:State,p:Player,c:Car) {
-  if (Math.abs(c.speed)>8||c.flip&&Math.abs(c.flip)<Math.PI) return
+  if (!c.flooded&&(Math.abs(c.speed)>8||c.flip&&Math.abs(c.flip)<Math.PI)) return
   const side=p.seat%2?1:-1, row=seatMount(p.seat,c.kind).forward
   // Try both doors and the tailgate. A clear destination behind a thin wall is not a valid exit.
   const from={x:c.x,y:c.y+1.05,z:c.z}
   for (const [right,forward] of [[1.85*side,row],[-1.85*side,row],[1.85*side,-row],[-1.85*side,-row],[0,-2.9]]) {
     const {x,z}=offset(c,right,forward)
-    const y=terrainRoadHeight(s,x,z)
-    if (y<-.9 || Math.abs(y-c.y)>1.6 || Math.max(Math.abs(x),Math.abs(z))>world(mapId(s.config)).radius-.35) continue
+    // Leave at the current depth. Under a bridge, the deck is not an exit.
+    const bed=terrainHeight(s,x,z)
+    const atSea=c.flooded||c.y<-.3
+    const y=atSea?(bed<-1.25?clamp(p.y,bed,-1.22):bed):terrainRoadHeight(s,x,z)
+    if (!atSea&&y<-.9 || Math.abs(y-c.y)>1.6 || Math.max(Math.abs(x),Math.abs(z))>world(mapId(s.config)).radius-.35) continue
     if (!clear(s,x,y,z,1.82) || s.players.some(v=>v.id!==p.id && v.alive && !v.car && Math.hypot(v.x-x,v.z-z)<.68)) continue
     const to={x,y:y+1,z}
     if(trace(s,from,to,.23)<distance(from,to)-.001) continue
@@ -110,8 +114,8 @@ export function exitPoint(s:State,p:Player,c:Car) {
   }
 }
 
-// Fit a plane to the four wheel contacts. Drop-offs and deep water block the leading
-// wheels before the body can cross them, but backing away always remains possible.
+// Fit a plane to the wheel contacts. Shorelines aren't invisible walls:
+// only reaching swimming depth with the chassis in water disables propulsion.
 function terrain(s:State,c:Car) {
   const sample=(side:number,front:number)=>{
     const {x,z}=offset(c,.85*side,1.31*front)
@@ -123,7 +127,6 @@ function terrain(s:State,c:Car) {
   c.y=(fl+fr+bl+br)*.25
   c.pitch=Math.atan2(fl+fr-bl-br,5.24)
   c.roll=Math.atan2(fr+br-fl-bl,3.4)
-  return Math.min(fl,fr,bl,br)>-.48
 }
 
 function rollover(c:Car,direction:number){
@@ -172,6 +175,7 @@ function contact(s:State,c:Car,driver:Player|undefined,predicted:boolean){
 
 function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:number,predicted=false) {
   if (!c.hp) { c.speed=0; return }
+  if(c.flooded||floodedAt(s,c)){sink(s,c,dt);return}
   if(c.flip){
     c.flip=Math.sign(c.flip)*Math.min(Math.PI,Math.abs(c.flip)+dt*3.65)
     return
@@ -232,14 +236,14 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
       x:c.x+Math.sin(c.yaw+turn*.5)*dist,
       z:c.z-Math.cos(c.yaw+turn*.5)*dist}
     const edge=Math.max(Math.abs(test.x),Math.abs(test.z))>world(mapId(s.config)).radius-2.4
-    const land=terrain(s,test)
+    terrain(s,test)
     const rise=Math.abs(test.pitch||0),bank=Math.abs(test.roll||0)
     const level=rise<.78&&bank<.7
     const slope=Math.max(rise/.97,bank/.89)
     const before=Math.max(Math.abs(c.pitch||0)/.97,Math.abs(c.roll||0)/.89)
     // Permit only less steep steps when recovering from an already tilted
-    // spawn/settled car. Steep ground and water still cannot be driven through.
-    const supported=land&&(island?(slope<1||before>=1&&slope<before-1e-5):level)
+    // spawn/settled car. Steep ground still cannot be driven through.
+    const supported=island?(slope<1||before>=1&&slope<before-1e-5):level
     const solid=!edge&&obstructed(s,test)
     if(!supported&&island&&!edge&&!solid){
       c.speed=0
@@ -259,6 +263,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     }
     if(!contact(s,test,driver,predicted)){c.speed=0;break}
     Object.assign(c,test)
+    if(floodedAt(s,c)){sink(s,c,0);break}
   }
 }
 
@@ -267,7 +272,7 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
   if (!current) { p.car=''; p.motion='ground';p.seat=0;p.aim='hip'; return }
   const c=predict?{...current}:current
   // Latch controls before changing seats so a simultaneous park + exit sticks.
-  if(!p.seat&&c.hp&&!c.flip){
+  if(!p.seat&&c.hp&&!c.flip&&!c.flooded){
     if(i.actions.includes('handbrake'))c.handbrake=!c.handbrake
   }
   if (i.actions.includes('interact')) {
@@ -278,7 +283,7 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
       p.seat=0
       p.aim='hip'
       p.task=null
-      p.motion='ground'
+      p.motion=exit.y<=-1.22&&terrainHeight(s,p.x,p.z)<-1.25?'swim':'ground'
       p.vx=p.vy=p.vz=0
       return
     }
@@ -289,8 +294,9 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
     for(let k=1;k<capacity;k++) if(ride(s,p,c,(p.seat+k)%capacity)) break
   }
   if (predict && !p.seat) integrate(s,c,p,i,dt,true)
+  if(c.flooded){p.task=null;p.burst=0}
   const w=p.slots[p.slot]
-  p.aim=p.seat&&!c.flip&&!p.task&&w&&p.slot<=3?i.aim:'hip'
+  p.aim=p.seat&&!c.flip&&!c.flooded&&!p.task&&w&&p.slot<=3?i.aim:'hip'
   if(p.aim!=='hip'){
     p.pitch=clamp(p.pitch,-.94,1.05)
     const {eyeX,eyeY,forward}=seatPose(p.seat,true,p.yaw-c.yaw,c.kind)
@@ -309,13 +315,14 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
 export function settleVehicles(s:State,inputs:Record<string,Input>,dt:number) {
   for(const c of s.cars) {
     const driver=s.players.find(v=>v.car===c.id && !v.seat)
-    if(!driver && !c.speed && !c.steer&&!c.flip&&!c.boosting) continue
+    if(!driver && !c.speed && !c.steer&&!c.flip&&!c.boosting&&!c.flooded&&!floodedAt(s,c)) continue
     const smoked=s.areas.some(a=>a.kind==='smoke')
     const from=smoked?point(c):null
     const speed=Math.abs(c.speed)
     integrate(s,c,driver,driver && inputs[driver.id],dt)
     if(from)disperseSmokeFromVehicle(s,from,c,Math.max(speed,Math.abs(c.speed)),c.id)
     for(const p of s.players) if(p.car===c.id) {
+      if(c.flooded){p.aim='hip';p.task=null;p.burst=0}
       if(c.flip)p.aim='hip'
       seated(p,c)
       if(!c.hp) {

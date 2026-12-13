@@ -30,7 +30,7 @@ export function accessibleTrunk(s:State,p:Player){
   if(!p.alive||p.down||p.launched||s.phase!=='playing')return
   let best:Car|undefined,distance=2
   for(const car of s.cars){
-    if(!trunkCapacity(car)||car.hp<=0||car.flip)continue
+    if(!trunkCapacity(car)||car.hp<=0||car.flip||car.flooded)continue
     if(p.car){
       if(p.motion==='drive'&&car.id===p.car&&p.seat>=0&&p.seat<vehicleSpec(car).seats)return car
       continue

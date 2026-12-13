@@ -23,7 +23,7 @@ function dropPoint(s:State,p:Player,c:Car){
 }
 
 export function vehicleInventory(s:State,p:Player,c:Car,commands:Command[]){
-  if(!p.alive||p.down||p.launched||p.task||p.motion!=='drive'||c.id!==p.car||c.flip||c.hp<=0)return
+  if(!p.alive||p.down||p.launched||p.task||p.motion!=='drive'||c.id!==p.car||c.flip||c.flooded||c.hp<=0)return
   for(const cmd of commands){
     if(cmd.trunk!==undefined){transferTrunk(s,p,cmd);continue}
     if(cmd.op!=='drop'||p.task)continue

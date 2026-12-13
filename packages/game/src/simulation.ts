@@ -12,7 +12,7 @@ import {gearMax} from './balance.js'
 import { remember, damage, ordnance, eliminatePlayer } from './combat.js'
 import { botInput } from './ai.js'
 import { control } from './controller.js'
-import { settleVehicles,advanceLaunch } from './movement.js'
+import { settleVehicles,advanceLaunch,exitPoint } from './movement.js'
 import { clamp, effect } from './events.js'
 import { reviverFor } from './revive.js'
 import { MAX_AIR, remainingAir } from './swim.js'
@@ -284,7 +284,20 @@ function vitals(s:State,p:Player,dt:number) {
   if (s.config.mode==='br' && Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>=s.zone.radius)
     damage(s,p,dt*(3+Math.floor(s.time/60)*3),'','zone')
   p.air=remainingAir(p,dt)
-  if (!p.air) damage(s,p,dt*16,'','water')
+  if (!p.air) {
+    // Damage can detach a knocked occupant. Put them beside the hull, not
+    // inside it, without refilling the reserve or lifting them to a bridge.
+    const car=p.car&&p.hp<=dt*16?s.cars.find(c=>c.id===p.car):undefined
+    const exit=car&&exitPoint(s,p,car)
+    damage(s,p,dt*16,'','water')
+    if(p.alive&&p.down&&car&&!p.car){
+      if(exit)Object.assign(p,exit)
+      p.motion=terrainHeight(s,p.x,p.z)<-1.25?'swim':'ground'
+      p.seat=0
+      p.aim='hip'
+      p.vx=p.vy=p.vz=0
+    }
+  }
 }
 
 function respawn(s:State,p:Player) {

@@ -1,4 +1,4 @@
-import {FOCUS_SECONDS,MAX_AIR,sighted,type Player} from '@rift/game'
+import {FOCUS_SECONDS,MAX_AIR,sighted,submerged,type Player} from '@rift/game'
 import {short} from './controls.js'
 import {esc} from './ui.js'
 import {t} from './i18n.js'
@@ -19,8 +19,8 @@ export function focusHud(p:Player,key:string|undefined){
 }
 
 export function oxygenHud(p:Player){
-  if(!p.alive||p.motion!=='swim')return ''
   const air=p.air??MAX_AIR
+  if(!p.alive||p.motion!=='swim'&&!(p.motion==='drive'&&(submerged(p)||air<MAX_AIR)))return ''
   return lungMeter(Math.round(100*air/MAX_AIR),t('Air'),air<5?' oxygen spent':' oxygen')
 }
 

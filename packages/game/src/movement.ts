@@ -206,7 +206,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     const grade=Math.max(Math.abs(c.pitch||0)/.78,Math.abs(c.roll||0)/.7)
     const steep=clamp((grade-.68)/.53,0,1)
     const limit=spec.cruise*(1-.74*steep)
-    if(Math.abs(c.speed)>limit)
+    if(steep>0&&Math.abs(c.speed)>limit)
       c.speed=Math.sign(c.speed)*Math.max(limit,Math.abs(c.speed)-(9+11*steep)*dt)
   }
   const travel=c.speed*dt

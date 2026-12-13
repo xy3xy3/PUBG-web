@@ -30,12 +30,16 @@ function grid(map:World) {
 
 export function solids(s:State,x:number,z:number,r:number,rz=r) {
   const bins=grid(world(mapId(s.config))), result:Box[]=[]
-  for (let i=cell(x-r); i<=cell(x+r); i++)
-    for (let j=cell(z-rz); j<=cell(z+rz); j++) {
+  const left=cell(x-r),right=cell(x+r),back=cell(z-rz),front=cell(z+rz)
+  for (let i=left; i<=right; i++)
+    for (let j=back; j<=front; j++) {
       const boxes=bins.get(i*1024+j)
       if (boxes) for (const b of boxes) {
-        if (s.doors[b.id] || Math.abs(b.x-x)>r+b.w/2 || Math.abs(b.z-z)>rz+b.d/2) continue
-        if (!result.includes(b)) result.push(b)
+        if (Math.abs(b.x-x)>r+b.w/2 || Math.abs(b.z-z)>rz+b.d/2) continue
+        // A box occupies a rectangle of cells. Emit it at the first
+        // common cell only, preserving the original order and tie breaks.
+        if (i>left&&cell(b.x-b.w/2)<i || j>back&&cell(b.z-b.d/2)<j) continue
+        if (!s.doors[b.id]) result.push(b)
       }
     }
   return result
@@ -144,8 +148,27 @@ export function clearLean(s:State,p:Player,desired:number){
   }
   return allowed
 }
+// Foot contact and headroom only need an extremum or an early exit,
+// never an allocated list. Multiple hits of the same box are idempotent.
+function column(s:State,x:number,z:number,r:number,top:number,bottom?:number) {
+  const bins=grid(world(mapId(s.config)))
+  const right=cell(x+r),back=cell(z-r),front=cell(z+r)
+  let highest=-Infinity
+  for(let i=cell(x-r);i<=right;i++)for(let j=back;j<=front;j++){
+    const boxes=bins.get(i*1024+j)
+    if(!boxes)continue
+    for(const b of boxes){
+      if(Math.abs(b.x-x)>r+b.w/2 || Math.abs(b.z-z)>r+b.d/2)continue
+      const cap=b.y+b.h
+      if(bottom===undefined){
+        if(cap<=top+.001&&cap>highest&&!s.doors[b.id])highest=cap
+      }else if(top>b.y&&bottom<cap-.001&&!s.doors[b.id])return Infinity
+    }
+  }
+  return highest
+}
 export function clear(s:State,x:number,y:number,z:number,h:number,r=.32,ignoreCar?:string) {
-  if(solids(s,x,z,r).some(b=>y+h>b.y && y<b.y+b.h-.001)) return false
+  if(column(s,x,z,r,y+h,y)===Infinity)return false
   for(const c of s.cars) {
     if(c.id===ignoreCar||Math.abs(c.x-x)>3+r || Math.abs(c.z-z)>3+r) continue
     bounds.min.set(x-r,y+.001,z-r)
@@ -155,8 +178,7 @@ export function clear(s:State,x:number,y:number,z:number,h:number,r=.32,ignoreCa
   return true
 }
 export function floor(s:State,x:number,z:number,y:number,r=.32) {
-  let g=terrainHeight(s,x,z)
-  for (const b of solids(s,x,z,r)) if (b.y+b.h<=y+.001) g=Math.max(g,b.y+b.h)
+  let g=Math.max(terrainHeight(s,x,z),column(s,x,z,r,y))
   for(const c of s.cars) {
     if(!atCar(c,x,z,r)) continue
     ray.origin.set(x,c.y+6,z)
@@ -225,6 +247,13 @@ export function canSee(s:State,a:Player,b:Player):boolean {
   const d=distance(o,t)
   if (trace(s,o,t)<d-.001) return false
   const r=beam(o,t)
-  for (const c of s.cars) if (a.car!==c.id && b.car!==c.id && hitCar(r,c)<d) return false
+  // Even fully tilted, the largest hull lies within 4 m of c:
+  // its centre lifts at most 1.37 m and the half diagonal is <2.51 m.
+  const left=Math.min(o.x,t.x)-4,right=Math.max(o.x,t.x)+4
+  const back=Math.min(o.z,t.z)-4,front=Math.max(o.z,t.z)+4
+  for(const c of s.cars) {
+    if(c.x<left||c.x>right||c.z<back||c.z>front)continue
+    if(a.car!==c.id&&b.car!==c.id&&hitCar(r,c)<d)return false
+  }
   return smokeHorizon(s,o,t)>=d
 }

@@ -45,6 +45,17 @@ class Peer {
     this.forceFull = true
   }
 
+  // Only human-powered seats treat a rise on the forward axis as a tap.
+  // Keep the ordinary movement queue and its limits unchanged elsewhere.
+  private tapThreshold(state=this.match?.state) {
+    if (!state) return
+    const rider=state.players.find(p=>p.id===this.id)
+    if (!rider?.car) return
+    const kind=state.cars.find(c=>c.id===rider.car)?.kind
+    if (kind==='bike') return .15
+    if (kind==='raft' && rider.seat>0) return .42
+  }
+
   enqueue(packet: InputFrame) {
     if (!Number.isSafeInteger(packet.seq) || packet.seq <= (this.queue.at(-1)?.seq ?? this.ack)) return
     const input = parseInput(packet.input)
@@ -53,9 +64,11 @@ class Peer {
     // Under jitter, shed old continuous samples first. Collapsing two taps or a
     // press/release pair into one tick changes the result of the action machine.
     if (this.queue.length > 4) {
+      const threshold=this.tapThreshold()
       const index = this.queue.findIndex(({input}, i) => {
         if (i === this.queue.length-1 || input.actions.length || input.commands.length || input.waypoint!==undefined || input.tactical) return false
         const last = i ? this.queue[i-1].input : this.previous
+        if (threshold!==undefined && (last.moveZ>threshold)!==(input.moveZ>threshold)) return false
         return last.fire === input.fire && last.focusKey === input.focusKey
       })
       if (index >= 0) this.queue.splice(index, 1)
@@ -75,12 +88,17 @@ class Peer {
     }
     // WebSockets deliver late input in order. Coast through a brief gap rather
     // than applying that movement both speculatively and again on arrival.
+    // Missing samples coast, but do not count as a physical key release.
+    const movementGap=this.member.connected&&this.tapThreshold(state)!==undefined
     if (this.ack && ++this.misses <= 2 && this.member.connected) {
-      return { ...this.previous, moveX:0, moveZ:0, sprint:false, dive:false }
+      const coast={ ...this.previous, moveX:0, moveZ:0, sprint:false, dive:false }
+      if(movementGap)coast.movementGap=true
+      return coast
     }
     const p = state.players.find(p => p.id === this.id)
     // A missing packet is not a deliberate release of a readied tool.
     const idle=neutral()
+    if(movementGap)idle.movementGap=true
     if(p?.task?.kind==='meleeThrow'){
       if(this.member.connected&&this.misses<=NETWORK_HZ)idle.fire=!!p.task.held
       else idle.actions.push('cancel')

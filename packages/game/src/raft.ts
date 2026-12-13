@@ -16,8 +16,13 @@ export function sampleCrew(s:State,c:Car,inputs:Record<string,Input>){
   for(const p of s.players){
     if(p.car!==c.id||!p.alive||p.down||!p.seat||p.aim!=='hip'||p.task)continue
     const input=inputs[p.id]
-    if(!input||input.fire)continue
     const previous=c.strokes?.find(row=>row.id===p.id&&row.seat===p.seat)
+    if(input?.movementGap){
+      // Keep the latch; advanceRaft still expires the active stroke.
+      if(previous)crew.push(previous)
+      continue
+    }
+    if(!input||input.fire)continue
     const held=input.moveZ>.42
     const left=held&&!previous?.held?STROKE_SECONDS:previous?.left??0
     if(held||left>0)crew.push({id:p.id,seat:p.seat,held,left})

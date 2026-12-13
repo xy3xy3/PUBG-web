@@ -1,7 +1,8 @@
-import {hasRoadTires,fuelLevel,newTires,tireMax,type Car} from '@rift/game'
+import {hasMotor,hasRoadTires,fuelLevel,newTires,tireMax,type Car} from '@rift/game'
 import {t} from './i18n.js'
 
 export function vehicleMeters(car:Car){
+  if(!hasMotor(car))return ''
   const max=tireMax(car)
   const tires=!hasRoadTires(car)?'':(car.tires??newTires(car)).map(hp=>{
     const state=hp===0?'flat':hp<max/2?'low':hp<max?'worn':''

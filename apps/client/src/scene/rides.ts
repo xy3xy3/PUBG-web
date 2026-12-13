@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {hubs,hubHeight,tireScale,tireWidthScale} from '@rift/game'
+import {hasMotor,hasRoadTires,hubs,hubHeight,tireScale,tireWidthScale} from '@rift/game'
 import {mapId,chassis,seatPose,seatMount,fleet as specs,type VehicleType,type State,type Car} from '@rift/game'
 import {roverFrame,roverGlass,roverLights,roverDistant} from './utilityBody.js'
 import {boatCabin} from './motorboat.js'
@@ -142,7 +142,7 @@ class RoadVehicle {
     this.group.add(this.lod)
     this.chassis=fleet.get('frame:'+kind,()=>kind==='rover'?roverFrame():variantFrame(kind))
     this.lights=fleet.get('lights:'+kind,()=>kind==='rover'?roverLights():variantLights(kind),fleet.lamps)
-    if(kind!=='buggy'&&kind!=='glider'&&kind!=='boat'){
+    if(kind!=='buggy'&&kind!=='glider'&&kind!=='boat'&&kind!=='bike'&&kind!=='raft'){
       this.shell=fleet.get('glass:'+kind,()=>kind==='rover'?roverGlass():variantGlass(kind),fleet.glass)
       this.body.add(this.shell)
     }
@@ -151,7 +151,7 @@ class RoadVehicle {
     this.steering.position.set(driver,1.089,-.76)
     this.needle=fleet.get('needle',()=>new Batch().box(orange,0,.026,0,.005,.063,.003),fleet.lamps)
     this.needle.position.set(driver-.11,1.117,-.812)
-    this.body.add(this.chassis,fleet.get('cabin:'+(kind==='buggy'||kind==='boat'||kind==='glider'?kind:specs[kind].seats),()=>cabin(kind),fleet.rubber),this.steering,this.needle,this.lights)
+    this.body.add(this.chassis,fleet.get('cabin:'+(kind==='buggy'||!hasRoadTires({kind})?kind:specs[kind].seats),()=>cabin(kind),fleet.rubber),this.steering,this.needle,this.lights)
     if(kind==='rover')this.body.add(fleet.get('plate',()=>new Batch()
       .part(quad,bone,0,.882,1.98,.334,.078)
       .part(quad,bone,-.956,.857,-.525,.433,.104,1,0,-axle)
@@ -163,7 +163,8 @@ class RoadVehicle {
       this.steering.position.set(0,.998,-.97)
       this.needle.visible=false
     }
-    if(kind==='boat'||kind==='glider')return
+    if(!hasMotor({kind}))this.needle.visible=this.steering.visible=false
+    if(!hasRoadTires({kind}))return
     for(const {x,z} of hubs){
       const m=fleet.get('tire:'+kind,()=>tire(kind),fleet.rubber)
       this.wheels.push(m)
@@ -190,7 +191,7 @@ class RoadVehicle {
       const root=new T.Group(),torso=new T.Group(),raised=new T.Group()
       const head=this.models.get('hood',hood)
       head.position.y=.71
-      const open=this.kind==='buggy'||this.kind==='boat'||this.kind==='glider'
+      const open=this.kind==='buggy'||!hasRoadTires({kind:this.kind})
       const arms=this.fleet.get((i?'folded':'driver')+(open?':open':''),()=>{
         const b=new Batch()
         for(const s of sides){
@@ -285,7 +286,7 @@ class RoadVehicle {
       root.position.set(hipX,hipY,-forward)
       torso.position.set((eyeX-hipX)*.67,eyeY-hipY-.725,0)
       torso.rotation.y=out?turn:0
-      legs.visible=out||c.kind==='buggy'||c.kind==='boat'||c.kind==='glider'
+      legs.visible=out||c.kind==='buggy'||!hasRoadTires(c)
       raised.visible=out
       arms.visible=!out
       head.rotation.y=out?0:clamp(facing?Math.atan2(sin(turn),cos(turn)):turn,-.83,.83)

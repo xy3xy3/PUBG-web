@@ -7,7 +7,7 @@ import {sailBody,sailLights} from './skySail.js'
 import {buggyFrame,buggyLights,buggyDistant} from './buggy.js'
 
 type Variant=Exclude<VehicleType,'rover'>
-type Road=Exclude<Variant,'buggy'|'boat'|'glider'>
+type Road=Exclude<Variant,'buggy'|'boat'|'glider'|'raft'|'bike'>
 const paint={sedan:0x307499,coupe:0xc74932}
 const axle=PI/2
 const cabin={
@@ -35,6 +35,8 @@ function flank(sport:boolean){
 }
 
 export function variantFrame(kind:Variant){
+  if(kind==='bike')return new Batch()
+  if(kind==='raft')return new Batch()
   if(kind==='boat')return boatFrame()
   if(kind==='glider')return sailBody()
   if(kind==='buggy')return buggyFrame()
@@ -125,6 +127,8 @@ export function variantGlass(kind:Road){
 }
 
 export function variantLights(kind:Variant){
+  if(kind==='bike')return new Batch()
+  if(kind==='raft')return new Batch()
   if(kind==='boat')return boatLights()
   if(kind==='glider')return sailLights()
   if(kind==='buggy')return buggyLights()
@@ -140,6 +144,8 @@ export function variantLights(kind:Variant){
 }
 
 export function variantDistant(kind:Variant){
+  if(kind==='bike')return new Batch()
+  if(kind==='raft')return new Batch()
   if(kind==='boat')return boatDistant()
   if(kind==='glider')return sailBody(true)
   const b=kind==='buggy'?buggyDistant():new Batch()

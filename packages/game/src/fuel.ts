@@ -1,4 +1,5 @@
 import type {Car,Input,Player,State} from './types.js'
+import {hasMotor} from './vehicles.js'
 import {distance,task} from './events.js'
 import {consume,spawnLoot} from './inventory.js'
 import {architecture,ground,world} from './world.js'
@@ -13,7 +14,7 @@ function roll(seed:number,index:number){
   return (x^(x>>>16))>>>0
 }
 export const initialFuel=(seed:number,index:number)=>25+roll(seed,index)%61
-export const fuelLevel=(c:Car)=>c.fuel??100 // legacy keyframes
+export const fuelLevel=(c:Car)=>hasMotor(c)?c.fuel??100:0 // legacy keyframes
 
 export function spawnGasCans(s:State){
   if(s.config.mode==='training'){
@@ -30,6 +31,7 @@ export function spawnGasCans(s:State){
 
 // Burn only while applying engine power. Empty vehicles still coast and brake.
 export function spendFuel(c:Car,throttle:number,dt:number){
+  if(!hasMotor(c))return
   const rate=(.16+.008*Math.abs(c.speed))*(c.boosting?1.7:1)
   c.fuel=Math.max(0,fuelLevel(c)-Math.abs(throttle)*rate*dt)
   if(!c.fuel)c.boosting=false
@@ -41,7 +43,7 @@ export function refuelTarget(s:State,p:Player,target?:string){
   if(s.phase!=='playing'||!p.alive||p.down||p.launched||!(p.bag.gasCan>=1))return
   let best:Car|undefined,nearest=3.4
   for(const c of s.cars){
-    if(target&&target!==c.id||!c.hp||c.flip||c.flooded||c.airborne||Math.abs(c.speed)>.1||fuelLevel(c)>=100)continue
+    if(!hasMotor(c)||target&&target!==c.id||!c.hp||c.flip||c.flooded||c.airborne||Math.abs(c.speed)>.1||fuelLevel(c)>=100)continue
     if(s.players.some(q=>q.id!==p.id&&q.task?.kind==='refuel'&&q.task.target===c.id))continue
     if(p.car){
       if(p.motion==='drive'&&p.car===c.id)return c

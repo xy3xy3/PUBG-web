@@ -28,6 +28,7 @@ export type Input = {
   waypoint?:Point|null
   seatRequest?:number
   brake?:boolean
+  movementGap?:true // Server-generated idle sample, never accepted from a client.
   focusKey?:boolean // Physical sprint binding, independent of run toggles.
   yaw:number; pitch:number; moveX:number; moveZ:number; // positive X right, Z forward
   aim:'hip'|'shoulder'|'ads'; lean:number; fire:boolean; sprint:boolean; walk:boolean;

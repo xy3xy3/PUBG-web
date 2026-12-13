@@ -7,7 +7,9 @@ const {smoothstep}=MathUtils
 // The curves are local animation offsets only; contacts belong to the game.
 export function meleePose(p:Player){
   const m=p.melee
-  if(!m||!p.alive||p.down||p.motion!=='ground'||p.car||p.task||p.wallPose||p.launched)return
+  if(!m||!p.alive||p.down||p.car||p.task||p.wallPose||p.launched)return
+  const jumpKick=m.id==='kick'&&m.airborne===true
+  if(p.motion!=='ground'&&!(jumpKick&&p.motion==='air'&&p.jumping&&!p.chuteReleased))return
   const {id}=m
   if(id==='kick'||id==='punch'?p.slot!==0:p.slot!==4||p.slots[4]?.id!==id)return
   const t=1-m.time/m.duration
@@ -20,7 +22,7 @@ export function meleePose(p:Player){
   // Handedness is replicated, never toggled while rendering. Older snapshots
   // and every one-handed prop keep the original right-handed pose.
   const hand=id==='punch'&&m.side==='left'?-1:1
-  const base={id,weight,press,hand}
+  const base={id,weight,press,hand,jumpKick}
   switch(id){
     case 'kick':return {...base,x:.26,y:-.07,z:-.23,tilt:-.65,roll:.32}
     case 'punch':return {...base,x:.18-.14*press,y:-.035+.06*press,z:-.29-.35*press,tilt:-.31,roll:.15}

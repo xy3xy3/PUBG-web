@@ -138,9 +138,13 @@ class Leg extends Chain {
     pole.lerp(new V(.08*s,-1,.01),swimming+falling)
     const kick=s>0&&body.gesture?.id==='kick'?body.gesture:undefined
     if(kick){
-      const {weight,press}=kick
-      foot.lerp(hipJoint.clone().add(new V(.06,-.44+.33*press,-.26-.56*press)),weight)
+      const {weight,press,jumpKick}=kick
+      const lift=jumpKick?.15:0
+      foot.lerp(hipJoint.clone().add(new V(.06,-.44+.33*press+lift,-.26-.56*press)),weight)
       pole.lerp(new V(.16,1,-.48),weight)
+    }else if(body.gesture?.jumpKick){
+      // Blend the trailing leg back to its plant as the jump settles.
+      foot.lerp(hipJoint.clone().add(new V(-.08,-.46,.27)),body.gesture.weight*jump)
     }
     this.solve(hipJoint,foot,pole,trailing*(1-(kick?.weight??0)))
     this.tip.rotation.set(slope+toe+(kick?kick.weight*(.25+.9*kick.press):0)-.38*jump-.31*chute-1.33*prone-1.14*(swimming+falling)-body.dive*1.45,

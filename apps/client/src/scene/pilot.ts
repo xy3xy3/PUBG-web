@@ -540,10 +540,11 @@ export class ViewModel {
       if(id==='kick'){
         // Reuse the avatar's boot and shin. Grow the foreground segment from
         // below the viewport so it enters and exits without a visibility pop.
-        const ankle=this.boot.position.set((.15-.09*press)*handWidth,
-          lerp(-.64,-.314+.158*press,weight),-.47-.29*press)
+        const lift=gesture.jumpKick?.027:0
+        const ankle=this.boot.position.set((.15-(gesture.jumpKick?.048:.09)*press)*handWidth,
+          lerp(-.64,-.314+.158*press+lift,weight),-.47-.29*press)
         this.boot.rotation.set(.08+.64*press,-.09,.08)
-        const knee=this.shin.position.set(.19*handWidth,-.59+.14*weight,-.34)
+        const knee=this.shin.position.set(.19*handWidth,-.59+(.14+lift)*weight,-.34)
         const axis=ankle.clone().sub(knee)
         this.shin.scale.y=axis.length()/.421
         this.shin.quaternion.setFromUnitVectors(down,axis.normalize())

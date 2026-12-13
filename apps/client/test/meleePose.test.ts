@@ -135,3 +135,34 @@ test('both perspectives mirror the lead and guard and keep each thumb curled inw
     }
   }
 })
+
+test('the airborne kick survives touchdown, not a fall, launch, or expired snapshot',()=>{
+  const {p,parts,lib,pose}=fixture('kick')
+  const view=new ViewModel(lib)
+  const body=new BodyMotion(lib,new T.Group(),'training')
+  const chest=new T.Mesh(),head=new T.Mesh()
+  const render=()=>{
+    body.update(p,1/60,3,chest,head,false)
+    view.render({clearDepth(){},render(){}},p,16/9,0,1/60,3)
+    return parts.boot[0].position.clone().project(view.camera)
+  }
+  pose(.39)
+  const ground=render()
+  p.motion='air'
+  p.jumping=true
+  render()
+  assert.equal(parts.boot[0].visible,false)
+  p.melee!.airborne=true
+  const air=render()
+  assert.ok(parts.boot[0].visible&&air.y>ground.y&&air.y<0)
+  assert.ok(parts.boot[2].position.z<parts.boot[1].position.z-.52)
+  for(const change of [{jumping:undefined},{chuteReleased:true},{launched:true},{motion:'fall'}] as Partial<Player>[]){
+    assert.equal(meleePose({...p,...change}),undefined)
+  }
+  p.motion='ground'
+  delete p.jumping
+  assert.deepEqual(render(),air)
+  p.melee!.time=0
+  render()
+  assert.equal(parts.boot[0].visible,false)
+})

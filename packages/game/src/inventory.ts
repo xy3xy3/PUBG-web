@@ -112,6 +112,8 @@ export function take(s:State,p:Player,l:Loot,count=l.count,slot:number|'pack'=0,
     const g=guns[id]
     // Pre-equipped loot bypasses the usual per-item attach path.
     let incoming=l.weapon
+    if(id==='repairKit'&&incoming&&(!incoming.uses||!Number.isInteger(incoming.uses)||
+        incoming.uses<1||incoming.uses>3||!Array.isArray(incoming.mods)||incoming.mods.length))return false
     if(incoming&&twoSlotKit(id)){
       if(!Array.isArray(incoming.mods))return false
       incoming={...incoming,mods:weapon(id,incoming.mods).mods}

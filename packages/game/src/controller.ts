@@ -17,6 +17,7 @@ import {hasPendingPickup,queuePickup,updatePickups} from './pickup.js'
 import {sighted,updateFocus} from './focus.js'
 import {vehicleInventory} from './vehicleInventory.js'
 import {refuel} from './fuel.js'
+import {repair,serviceTool} from './repair.js'
 import {transferTrunk} from './trunk.js'
 
 function interaction(s:State,p:Player,perform=false,predicted=false):string {
@@ -332,7 +333,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
     if(p.melee.time<=dt+1e-7||!gesturePose(p)||p.down||p.launched||p.car)delete p.melee
     else p.melee={...p.melee,time:p.melee.time-dt}
   }
-  if((p.slot===0||p.slot===4)&&i.aim!=='hip')i={...i,aim:'hip'}
+  if((p.slot===0||p.slot===4||serviceTool(p.slots[p.slot]))&&i.aim!=='hip')i={...i,aim:'hip'}
   if(p.wallPose)delete p.wallPose
   const held=p.slots[p.slot]
   const sniper=held&&guns[held.id].category==='Sniper'
@@ -385,7 +386,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
       if (p.aim==='shoulder') p.aim='hip'
     }
   }
-  if(refuel(s,p,i,dt,predicted,vehicle)){
+  if(repair(s,p,i,dt,predicted)||refuel(s,p,i,dt,predicted,vehicle)){
     p.trigger=i.fire
     return vehicle
   }

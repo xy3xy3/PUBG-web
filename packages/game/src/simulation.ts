@@ -6,6 +6,7 @@ import { ground, world } from './world.js'
 import {spawnGliders} from './glider.js'
 import { fleet, vehicleTypes } from './vehicles.js'
 import {spawnBoats} from './motorboat.js'
+import {spawnRepairKits,settleRepairs} from './repair.js'
 import {initialFuel,spawnGasCans,settleRefueling} from './fuel.js'
 import {aircraftAt,flightPlan} from './flight.js'
 import { guns, items, maxZoom, weapon, throwables, MEDICINE_IDS, MELEE_IDS, packCapacity } from './items.js'
@@ -211,6 +212,7 @@ export function createGame(config:Config,humans:Human[]):State {
     }
   }
   spawnGasCans(s)
+  spawnRepairKits(s)
   return s
 }
 
@@ -370,6 +372,7 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
   settleVehicles(s,inputs,dt)
   ordnance(s,dt)
   settleRefueling(s)
+  settleRepairs(s)
   updateTactics(s,inputs)
   for(const c of s.cars)if(c.hp<=0&&c.trunk)delete c.trunk
   if (s.events.length>96) s.events.splice(0,s.events.length-96)

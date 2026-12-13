@@ -11,7 +11,7 @@ export type Point = { x:number; z:number }
 export type Vec = Point & { y:number }
 export type Box = Vec & {id:string; w:number; h:number; d:number; kind:string} // center X,Z, bottom Y; full dimensions
 export type World = {radius:number; boxes:Box[]; spawns:Point[]; loot:Point[]; vehicles:Point[]; places:(Point & {name:string})[]}
-export type Action = 'jump'|'vault'|'crouchPress'|'interact'|'reload'|'mode'|'seat'|'handbrake'|'holster'|'slot1'|'slot2'|'slot3'|'slot4'|'slot5'|'cycle'|'toss'|'cancel'|'heal'|'boost'|'zoomIn'|'zoomOut'|'kick'|'readyThrow'
+export type Action = 'jump'|'vault'|'crouchPress'|'interact'|'reload'|'mode'|'seat'|'handbrake'|'holster'|'slot1'|'slot2'|'slot3'|'slot4'|'slot5'|'cycle'|'toss'|'cancel'|'heal'|'boost'|'zoomIn'|'zoomOut'|'kick'|'readyThrow'|'repair'
 export type PickupMethod = 'key'|'drag'|'menu'
 export type Command = {op:'take'|'drop'|'use'|'equip'|'detach'|'loadout'|'swap'|'transfer'|'practice'; id:string; count?:number; slot?:number; from?:number; pack?:boolean; pickup?:PickupMethod; trunk?:string}
 export const MAX_WAYPOINTS=4
@@ -35,7 +35,7 @@ export type Input = {
   actions:Action[]; commands:Command[]; lag?:number
 }
 export const neutral = ():Input=>({yaw:0,pitch:0,moveX:0,moveZ:0,aim:'hip',lean:0,fire:false,sprint:false,walk:false,crouch:false,prone:false,dive:false,autoPickup:false,actions:[],commands:[]})
-export type Weapon = {id:string; ammo:number; mode:string; mods:string[]; stowedCooldown?:number}
+export type Weapon = {id:string; ammo:number; mode:string; mods:string[]; stowedCooldown?:number;uses?:number}
 export type Gear = {level:number;hp:number}
 export type StartingGear = {
   secondary:string; helmet:number; armor:number; pack:number; throwables:Record<string,number>
@@ -45,6 +45,7 @@ export type StartingKit = StartingGear & {primary:string}
 export type Task = {
   kind:string; time:number; duration:number; target?:string // remaining and total seconds
   fromSlot?:number; stow?:number // switch animation
+  service?:{part:'armor'|'helmet'|'vehicle';hp:number;max:number;at:Vec;origin:Vec}
   queuedReload?:{slot:number;id:string} // valid only for this draw
   empty?:boolean; rounds?:number // initial reload state, progressive count
   armed?:boolean; held?:boolean // independent countdown and primary-button states

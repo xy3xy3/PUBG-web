@@ -3,7 +3,7 @@ import { isArena, neutral, type Action, type Config, type Command, type Input } 
 
 const actions: Action[] = [
   'jump','vault','interact','reload','mode','seat','holster','slot1','slot2','slot3','slot4',
-  'slot5','cycle','toss','cancel','heal','boost','zoomIn','zoomOut','crouchPress','handbrake','kick','readyThrow'
+  'slot5','cycle','toss','cancel','heal','boost','zoomIn','zoomOut','crouchPress','handbrake','kick','readyThrow','repair'
 ]
 const operations: Command['op'][] = ['take','drop','use','equip','detach','loadout','swap','transfer','practice']
 

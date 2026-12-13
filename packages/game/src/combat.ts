@@ -89,7 +89,7 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
   if (k && k!==p) k.damage+=taken
   if (k && item!=='fire' || amount>=3) effect(s,'hit',owner,p,{target:p.id,item,value:taken,...(guns[item]?{zone,travel}:{})})
   // Only the global BR zone permits clutch healing; combat and local hazards still interrupt.
-  if (!(item==='zone' && (p.task?.kind==='heal'||p.task?.kind==='boost')) && ['heal','boost','revive','refuel'].includes(p.task?.kind || '')) p.task=null
+  if (!(item==='zone' && (p.task?.kind==='heal'||p.task?.kind==='boost')) && ['heal','boost','revive','refuel','repair'].includes(p.task?.kind || '')) p.task=null
   p.hp-=taken
   if (p.hp>0) return
   if (p.task?.kind==='cook') release(s,p,true)
@@ -114,7 +114,7 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
 export function fire(s:State,p:Player,i:Input,predicted=false) {
   if(p.slot===0||p.slot===4)return swing(s,p,i,predicted)
   const w=p.slots[p.slot]
-  if(!w||p.sprint||p.task)return
+  if(!w||p.sprint||p.task||!guns[w.id].mag)return
   const pose=wallPose(s,p,w)
   if(pose){
     p.wallPose=pose

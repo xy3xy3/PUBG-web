@@ -61,6 +61,8 @@ const chinese:Record<string,string>={
   'Free look':'自由观察',Perspective:'切换视角','Fire / Throw':'开火 / 投掷','Shoulder aim':'肩射','Aim down sights':'开镜',Reload:'换弹','Firing mode':'射击模式','Scope in':'放大','Scope out':'缩小',
   'Primary I':'主武器一','Primary II':'主武器二',Sidearm:'副武器',Melee:'近战',Throwable:'投掷物','Throwable wheel':'投掷物轮盘','Reload / Start timer':'换弹 / 开始计时','Toss style':'投掷方式',Holster:'收起武器',Interact:'互动',
   'Change seat':'切换座位',Heal:'治疗',Boost:'能量补给',Interrupt:'中断',Inventory:'物品栏','Tactical map':'战术地图','Next player':'下一位','Previous player':'上一位','Pause / Settings':'暂停 / 设置',
+  'Open cache':'查看战利品箱','Open airdrop':'查看空投箱',Ground:'地面','Fits {0}':'可拿 {0}',
+  'Right-click: take · Shift: half · Ctrl: choose':'右键拾取 · Shift 取半 · Ctrl 拆分',
   'Drop':'丢弃','Split stack':'拆分堆叠',Empty:'空',Nearby:'附近',Airdrop:'空投',Cache:'战利品',Pack:'背包','Pack capacity':'背包容量',Equipped:'已装备',Quantity:'数量',Take:'拾取',
   'Incompatible slot':'无法放入该栏位','Next respawn':'下次重生',take:'拾取',drop:'丢弃',detach:'卸下',use:'使用',optic:'瞄具',tip:'枪口',grip:'握把',stock:'枪托',mag:'弹匣',
   Assault:'突击步枪',SMG:'冲锋枪',DMR:'精确射手步枪',Sniper:'狙击步枪',Shotgun:'霰弹枪',LMG:'轻机枪',Pistol:'手枪',single:'单发',auto:'全自动',burst:'连发',swing:'挥击',

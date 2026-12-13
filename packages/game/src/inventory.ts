@@ -1,5 +1,5 @@
 import type { State, Vec, Player, Loot, Command, Weapon, StartingKit, StartingGear } from './types.js'
-import { items, guns, weight, capacity, packCapacity, magSize, maxZoom, fits, weapon, throwables, nearby, attachmentTarget, drawTime, stowTime } from './items.js'
+import { items, guns, weight, capacity, packRoom, packCapacity, magSize, maxZoom, fits, weapon, throwables, nearby, attachmentTarget, drawTime, stowTime } from './items.js'
 import {gearMax} from './balance.js'
 import { task, effect, point } from './events.js'
 
@@ -28,8 +28,7 @@ export function consume(p:Player,id:string,n=1) {
 }
 
 function store(p:Player,id:string,count:number) {
-  const room=Math.max(0,Math.floor((capacity(p)-weight(p)+.00001)/items[id].weight))
-  const qty=Math.min(count,room)
+  const qty=Math.min(count,packRoom(p,id))
   if (qty>0) p.bag[id]=(p.bag[id] || 0)+qty
   return qty
 }
@@ -94,7 +93,8 @@ function gear(id:string) {
 }
 export function take(s:State,p:Player,l:Loot,count=l.count,slot:number|'pack'=0,auto=false) {
   const {item:id}=l, def=items[id]
-  if(auto&&discardedBy.get(l)===p.id)return false
+  // A human explicitly selects items in a cache; bots have no inventory panel.
+  if(auto&&(discardedBy.get(l)===p.id||l.container&&!p.bot))return false
   let n=1
   if(slot==='pack'){
     if(def.kind!=='mod')return false

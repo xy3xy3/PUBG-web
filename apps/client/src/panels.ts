@@ -1,26 +1,29 @@
 import {attachmentFor,attachmentTarget,capacity,gearMax,weight,nearby,items,guns,fits,isArena,type Player,type State,type Command} from '@rift/game'
-import {modal,icon,el,tool,toast} from './ui.js'
+import {modal,icon,el,tool,toast,esc} from './ui.js'
 import {t} from './i18n.js'
 import {controls} from './settings.js'
 import {itemArt} from './itemArt.js'
+import {fitsInPack,lootGroups,splitAction} from './lootGroups.js'
 
 export function inventory(s:State,p:Player){
   const sections=['nearby','backpack','equipped']
   const old=sections.map(id=>el(id)?.scrollTop||0)
   const local=nearby(s,p)
+  const collapsed=new Set([...document.querySelectorAll<HTMLElement>('#nearby details:not([open])')].map(d=>d.dataset.source))
+  const groups=lootGroups(local,s.players)
   const training=s.config.mode==='training'
   const all:Command[]=[]
-  function entry(key:string,n:number,cmd:Command,hp?:number){
+  function entry(key:string,n:number,cmd:Command,hp?:number,room=n){
     const def=items[key]
     const i=all.push(cmd)-1
     const level=def.kind==='gear'?Number(key.at(-1)):0
     const wear=level&&!key.startsWith('pack')?Math.ceil(100*(hp??gearMax(level))/gearMax(level)):null
     const info=wear===null?(def.weight*n).toFixed(1)+' kg':t('Durability')+' '+wear+'%'
-    return `<div class="item" draggable="true" data-entry="${i}" data-item="${key}">
+    return `<div class="item" draggable="true" data-entry="${i}" data-item="${key}" ${cmd.op==='take'?'data-loot="'+esc(cmd.id)+'"':''}>
       <button data-do="item:${i}" aria-label="${t(cmd.op)} ${t(def.name)}" title="${t(cmd.op)} ${t(def.name)} | ${info}">
         <span class="thumb">${itemArt(key)}${level?`<b class="tier tier${level}">${level}</b>`:''}</span>
         <span class="itemName">${t(def.name)}${def.group&&!training?` <small>${def.group}</small>`:''}${wear===null?'':`<i class="wear"><i style="width:${wear}%;background:${wear<30?'#ff7958':'#8ae2c5'}"></i></i>`}</span>
-        ${n>1?`<strong>${n}</strong>`:wear!==null?`<small>${wear}%</small>`:''}</button>
+        ${room<n?`<span class="itemFit"><strong>${n}</strong><small>${t('Fits {0}',room)}</small></span>`:n>1?`<strong>${n}</strong>`:wear!==null?`<small>${wear}%</small>`:''}</button>
       ${cmd.op==='use'?tool('discard:'+i,'Minus','Drop'):''}
       ${n>1?tool('split:'+i,'MoveRight','Split stack'):''}</div>`
   }
@@ -33,7 +36,11 @@ export function inventory(s:State,p:Player){
         return `<div data-mount="${sock}">${id?entry(id,1,{op:'detach',id,slot:i}):`<small>${t(sock)}</small>`}</div>`
       }).join('')}</div>`:t('Empty')}</div>`).join('')
   modal('Inventory',`<div class="inventory"><section id="nearby" data-target="ground"><h3>${t('Nearby')}</h3>
-    ${local.map(l=>(l.container?`<small>${t(l.container.startsWith('drop')?'Airdrop':'Cache')}</small>`:'')+entry(l.item,l.count,{op:'take',id:l.id},l.hp)).join('')||`<p>${t('Empty')}</p>`}</section>
+    ${groups.length?`<small class="lootTip">${t('Right-click: take · Shift: half · Ctrl: choose')}</small>`:''}
+    ${groups.map(g=>`<details class="lootSource" data-source="${esc(g.id)}" ${collapsed.has(g.id)?'':'open'}>
+      <summary><span>${t(g.label)}${g.owner?' · '+esc(g.owner):''}</span><b>${g.rows.length}</b></summary>
+      ${g.rows.map(l=>entry(l.item,l.count,{op:'take',id:l.id},l.hp,fitsInPack(p,l))).join('')}
+    </details>`).join('')||`<p>${t('Empty')}</p>`}</section>
     <section id="backpack" data-target="pack"><h3>${t('Pack')} &nbsp; ${Math.ceil(weight(p))} / ${capacity(p)}</h3>
       <meter min="0" max="${capacity(p)}" value="${weight(p)}" aria-label="${t('Pack capacity')}"></meter>
       ${Object.entries(p.bag).map(([key,n])=>entry(key,n,{op:'use',id:key})).join('')}</section>
@@ -45,8 +52,9 @@ export function inventory(s:State,p:Player){
   sections.forEach((id,i)=>el(id).scrollTop=old[i])
   const panel=document.querySelector<HTMLElement>('.inventory')!
   function send(cmd:Command){
-    const key=cmd.op==='detach'?cmd.id:cmd.pack?local.find(l=>l.id===cmd.id)?.item:undefined
-    if(key&&weight(p)+items[key].weight>capacity(p)+.00001){
+    const loot=cmd.op==='take'?local.find(l=>l.id===cmd.id):undefined
+    const key=cmd.op==='detach'?cmd.id:cmd.pack?loot?.item:undefined
+    if((loot&&!fitsInPack(p,loot))||(key&&weight(p)+items[key].weight>capacity(p)+.00001)){
       toast('Not enough pack space')
       return
     }
@@ -70,8 +78,10 @@ export function inventory(s:State,p:Player){
   panel.oncontextmenu=e=>{
     e.preventDefault()
     if(pointer==='touch'||pointer==='pen')return
-    const entry=(e.target as HTMLElement).closest<HTMLElement>('[data-entry]')?.dataset.entry
-    if(entry!==undefined)activate(all[+entry])
+    const row=(e.target as HTMLElement).closest<HTMLElement>('[data-entry]')
+    if(!row)return
+    const c=all[Number(row.dataset.entry)]
+    if(c&&!quickSplit(e,c,row))activate(c)
   }
   panel.onclick=e=>{
     const b=(e.target as HTMLElement).closest<HTMLElement>('button')
@@ -80,30 +90,43 @@ export function inventory(s:State,p:Player){
     if(!c)return
     if(act==='item'&&(!e.detail||pointer==='touch'||pointer==='pen'))activate(c)
     if(act==='discard')send({...c,op:'drop'})
-    if(act==='split'){
-      const ground=c.op==='take'
-      const loot=ground?local.find(l=>l.id===c.id):undefined
-      const n=loot?.count??p.bag[c.id]
-      if(!n||n<=1)return
-      const count=Math.floor(n/2)
-      el('splitStack')?.remove()
-      const row=b!.closest('.item')!
-      row.insertAdjacentHTML('afterend',`<form id="splitStack">
-        <div class="row"><strong>${t(items[loot?.item??c.id].name)}</strong><output>${count} / ${n}</output></div>
-        <input type="range" aria-label="${t('Quantity')}" min="1" max="${n-1}" value="${count}">
-        <div class="row"><button type="reset">${icon('X',16)} ${t('Cancel')}</button><button type="submit">${icon('Check',16)} ${t(ground?'Take':'Drop')}</button></div>
-      </form>`)
-      const form=el<HTMLFormElement>('splitStack')
-      const slider=form.querySelector('input')!
-      slider.oninput=()=>form.querySelector('output')!.value=slider.value+' / '+n
-      form.onreset=()=>form.remove()
-      form.onsubmit=e=>{
-        e.preventDefault()
-        send({...c,op:ground?'take':'drop',count:slider.valueAsNumber})
-        form.remove()
-      }
-      form.scrollIntoView({block:'nearest'})
+    if(act==='split')choose(c,b!.closest<HTMLElement>('.item')!)
+  }
+  function choose(c:Command,row:HTMLElement){
+    const ground=c.op==='take'
+    const loot=ground?local.find(l=>l.id===c.id):undefined
+    const n=loot?.count??p.bag[c.id]
+    if(!n||n<=1)return
+    const max=loot?Math.min(n-1,fitsInPack(p,loot)):n-1
+    if(!max){toast('Not enough pack space');return}
+    const count=Math.min(max,Math.floor(n/2))
+    el('splitStack')?.remove()
+    row.insertAdjacentHTML('afterend',`<form id="splitStack">
+      <div class="row"><strong>${t(items[loot?.item??c.id].name)}</strong><output>${count} / ${n}</output></div>
+      <input type="range" aria-label="${t('Quantity')}" min="1" max="${max}" value="${count}">
+      <div class="row"><button type="reset">${icon('X',16)} ${t('Cancel')}</button><button type="submit">${icon('Check',16)} ${t(ground?'Take':'Drop')}</button></div>
+    </form>`)
+    const form=el<HTMLFormElement>('splitStack')
+    form.dataset.count=String(n)
+    if(ground)form.dataset.loot=c.id
+    else form.dataset.item=c.id
+    const slider=form.querySelector('input')!
+    slider.oninput=()=>form.querySelector('output')!.value=slider.value+' / '+n
+    form.onreset=()=>form.remove()
+    form.onsubmit=e=>{
+      e.preventDefault()
+      send({...c,op:ground?'take':'drop',count:slider.valueAsNumber})
+      form.remove()
     }
+    form.scrollIntoView({block:'nearest'})
+  }
+  function quickSplit(e:MouseEvent,c:Command,row:HTMLElement){
+    const total=c.op==='take'?local.find(l=>l.id===c.id)?.count:p.bag[c.id]
+    const move=splitAction(c,total??0,e.shiftKey,e.ctrlKey||e.metaKey)
+    if(!move)return false
+    if(move==='choose')choose(c,row)
+    else send(move)
+    return true
   }
   const dragType='application/x-riftfall-item'
   panel.ondragstart=e=>{
@@ -149,6 +172,8 @@ export function inventory(s:State,p:Player){
     if(!idx)return
     const c=all[Number(idx)]
     if(!c||!target)return
+    const row=panel.querySelector<HTMLElement>('[data-entry="'+Number(idx)+'"]')
+    if(row&&((target==='ground'&&c.op==='use')||(target==='pack'&&c.op==='take'))&&quickSplit(e,c,row))return
     if(target==='ground'){
       if(c.op!=='take')send({...c,op:'drop'})
     }else if(target==='pack'){

@@ -57,6 +57,14 @@ th{color:var(--faded)}
 #hitLabel{position:absolute;left:50%;top:57%;transform:translateX(-50%);color:#ffd88c;text-align:center;font-size:16px;z-index:2}
 .inventory section{max-height:65dvh;overflow:auto;scrollbar-width:thin;min-height:35dvh}
 .inventory h3{margin-bottom:10px}
+.lootTip{display:block;font-size:12px;color:var(--faded);margin:0 0 8px}
+@media (pointer:coarse){.lootTip{display:none}}
+.lootSource{margin:0 0 9px}
+.lootSource summary{padding:6px 8px;margin-bottom:4px;background:#ffffff10;cursor:pointer;color:var(--faded);font:700 15px var(--fit);overflow-wrap:anywhere}
+.lootSource[data-source]:not([data-source=""]) summary{color:var(--accent);background:#ffbb4214}
+.lootSource summary b{float:right;color:#fff;padding-left:4px}
+.itemFit{display:grid;justify-items:end}
+.itemFit small{font-size:12px;color:#ffbe93}
 #backpack meter{width:100%;display:block;margin:0 0 7px;height:10px}
 .inventory.dragging .dropTarget{outline:2px solid var(--accent);outline-offset:-2px;background:#ffbb4214}
 .inventory.dragging #backpack.dropTarget{outline-color:#8ae2c5;background:#8ae2c518}

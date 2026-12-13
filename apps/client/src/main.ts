@@ -18,6 +18,7 @@ import {LocalFrames} from './frames.js'
 import {initHud,hud} from './hud.js'
 import {openTactical} from './tactical.js'
 import {inventory,loadouts} from './panels.js'
+import {opensContainer} from './lootGroups.js'
 import {Observer,canReport,record,updateRecord,result} from './standings.js'
 import {career,showResult,scores,liveScores,spectatorBar} from './scoreboard.js'
 import type {Renderer} from './render.js'
@@ -171,11 +172,17 @@ function frame(now:number){
   previous=now
   const tick=1/NETWORK_HZ
   const paused=!online&&(view==='pause'||view==='settings'||view==='bench')
-  const inputMode=view==='inventory'?'inventory':!playing()
+  let inputMode:boolean|'inventory'=view==='inventory'?'inventory':!playing()
   if(!paused)carry+=dt
   while(carry>=tick){
     carry-=tick
     const input=controls.sample(inputMode)
+    // Resolve once after key binding / touch processing, before any server-side pickup.
+    if(playing()&&input.actions.includes('interact')&&opensContainer(state,me())){
+      input.actions=input.actions.filter(a=>a!=='interact')
+      controls.ui('inventory')
+      inputMode='inventory'
+    }
     if(online)net.tick(input)
     else {
       if(carry<tick)frames.capture(state)
@@ -223,8 +230,17 @@ function frame(now:number){
 }
 function refreshInventory(s:State,p:Player){
   // A pointer-down precedes dragstart and can span several frames while moving.
-  if(document.querySelector('.inventory.dragging, .inventory .item:active, #splitStack'))return
-  const version=JSON.stringify([p.bag,p.slots,p.slot,p.throwable,p.loadout,nearby(s,p),p.pack,p.helmet,p.armor])
+  if(document.querySelector('.inventory.dragging, .inventory .item:active'))return
+  const local=nearby(s,p)
+  const split=el('splitStack')
+  if(split){
+    // A source may be folded, go out of reach or be looted by a teammate.
+    const {loot,item,count}=split.dataset
+    const current=loot?local.find(l=>l.id===loot)?.count:p.bag[item!]
+    if(!split.closest('details:not([open])')&&current===Number(count))return
+    split.remove()
+  }
+  const version=JSON.stringify([p.bag,p.slots,p.slot,p.throwable,p.loadout,local,p.pack,p.helmet,p.armor])
   if(version===inventoryVersion&&el('backpack'))return
   inventoryVersion=version
   inventory(s,p)
@@ -395,8 +411,9 @@ function route(e:Event,code:string,down:boolean){
   const inventoryKey=view==='inventory'&&e instanceof KeyboardEvent
   if(inventoryKey&&controls.prefs.bind.interact.keys.includes(code)){
     e.preventDefault()
-    const loot=down&&nearby(state,me())[0]
-    if(loot)controls.commands.push({op:'take',id:loot.id})
+    // A closed group should never donate an invisible item. Respect the split dialog.
+    const id=down&&!el('splitStack')&&document.querySelector<HTMLElement>('#nearby details[open] [data-loot]')?.dataset.loot
+    if(id)controls.commands.push({op:'take',id})
     return
   }
   if(!playing()&&!rangeShortcut&&!(inventoryKey&&controls.inventoryKey(code))&&!allowed.some(k=>controls.prefs.bind[k].keys.includes(code)))return

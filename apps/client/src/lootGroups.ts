@@ -1,0 +1,38 @@
+import {items,packRoom,promptFor,type Command,type Loot,type Player,type State} from '@rift/game'
+
+// The prompt already resolves higher-priority interactions (e.g. rescuing a teammate).
+export function opensContainer(s:State,p:Player){
+  if(p.task)return false
+  const prompt=promptFor(s,p)
+  return prompt==='Open cache'||prompt==='Open airdrop'
+}
+
+type Source={id:string; label:'Ground'|'Cache'|'Airdrop'; owner?:string; rows:Loot[]}
+export function lootGroups(local:Loot[],players:Pick<Player,'id'|'name'>[]){
+  const groups=new Map<string,Source>()
+  // Keep the first (nearest) source first; never merge distinct server loot IDs.
+  for(const row of local){
+    const id=row.container??''
+    let group=groups.get(id)
+    if(!group){
+      const label=!id?'Ground':id.startsWith('drop')?'Airdrop':'Cache'
+      const owner=id.startsWith('cache-')?players.find(p=>p.id===id.slice(6))?.name:undefined
+      group={id,label,owner,rows:[]}
+      groups.set(id,group)
+    }
+    group.rows.push(row)
+  }
+  return [...groups.values()]
+}
+
+// Gear and direct equip can bypass backpack space. The server rechecks actual capacity.
+export function fitsInPack(p:Player,l:Loot){
+  const kind=items[l.item].kind
+  return kind==='weapon'||kind==='gear'||kind==='mod'?l.count:Math.min(l.count,packRoom(p,l.item))
+}
+
+export function splitAction(c:Command,total:number,shift:boolean,custom:boolean):Command|'choose'|undefined {
+  if(total<2||!['take','use'].includes(c.op))return
+  if(custom)return 'choose'
+  if(shift)return {...c,op:c.op==='take'?'take':'drop',count:Math.floor(total/2)}
+}

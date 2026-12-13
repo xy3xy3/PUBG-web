@@ -55,7 +55,9 @@ function interaction(s:State,p:Player,perform=false,predicted=false):string {
       refillTraining(p,perform)) return 'Resupply'
   const loot=nearby(s,p)
   if (loot.length) {
-    if (perform) for (const l of loot) if (take(s,p,l)) break
+    const source=loot[0].container
+    if(source&&!p.bot)return source.startsWith('drop')?'Open airdrop':'Open cache'
+    if (perform) for (const l of loot) if ((!l.container||p.bot)&&take(s,p,l)) break
     const {name,group}=items[loot[0].item]
     return 'Take '+name+(group?' ('+group+')':'')
   }

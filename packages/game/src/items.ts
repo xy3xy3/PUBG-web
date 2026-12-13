@@ -95,6 +95,10 @@ for (const part of ['helmet','armor','pack']) for (let i=1; i<=3; i++)
 export const packCapacity=(level:number)=>95+level*70
 export const capacity = (p:Player) => packCapacity(p.pack)
 export const weight = (p:Player) => Object.entries(p.bag).reduce((sum,[id,n])=>sum+items[id].weight*n,0)
+export function packRoom(p:Player,id:string){
+  const unit=items[id].weight
+  return unit>0?Math.max(0,Math.floor((capacity(p)-weight(p)+.00001)/unit)):Infinity
+}
 export const magSize = (w:Weapon) => w.mods.map(modType).some(m=>m==='extended'||m==='combo') ? guns[w.id].extended??guns[w.id].mag : guns[w.id].mag
 export function reloadPlan(w:Weapon,reserve=Infinity){
   const g=guns[w.id],mods=w.mods.map(modType)

@@ -2,7 +2,7 @@ import {chromium,type Page} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {guns,weapon} from '@rift/game'
+import {guns,weapon,magSize,reloadTime} from '@rift/game'
 import {shotCues,cycleCues,spriteSeconds} from '../apps/client/src/shotCues.js'
 
 const host=process.env.GAME_URL??'http://localhost:5173'
@@ -636,15 +636,15 @@ async function equipment(p:Page){
   await p.keyboard.press('1')
   await wait(p,'rift.me.slot===1&&rift.me.task?.kind==="switch"')
   const duration=await p.evaluate('rift.me.task.duration')
-  assert.equal(duration,.9*.4+.76)
+  assert.equal(duration,.76*.4+.64)
   await wait(p,'!rift.me.task')
   await pixel(p,'#arena')
   await snap(p,'equipment-held')
-  await p.evaluate('rift.me.slots[1].ammo=0')
+  const empty=await p.evaluate('Object.assign(rift.me.slots[1],{ammo:0})') as ReturnType<typeof weapon>
   await p.keyboard.press('r')
-  await wait(p,'rift.me.task?.duration===2.1&&rift.me.task?.time<1.5')
+  await wait(p,'rift.me.task?.kind==="reload"&&rift.me.task.duration==='+reloadTime(empty)+'&&rift.me.task.time<1.5')
   await snap(p,'equipment-reload')
-  await wait(p,'!rift.me.task&&rift.me.slots[1].ammo===30')
+  await wait(p,'!rift.me.task&&rift.me.slots[1].ammo==='+magSize(empty))
   await leave(p)
 }
 async function armory(p:Page){

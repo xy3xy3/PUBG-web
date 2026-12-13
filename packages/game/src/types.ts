@@ -35,6 +35,7 @@ export type StartingKit = StartingGear & {primary:string}
 export type Task = {
   kind:string; time:number; duration:number; target?:string // remaining and total seconds
   fromSlot?:number; stow?:number // switch animation
+  queuedReload?:{slot:number;id:string} // valid only for this draw
   empty?:boolean; rounds?:number // initial reload state, progressive count
   armed?:boolean; held?:boolean // independent countdown and primary-button states
 }

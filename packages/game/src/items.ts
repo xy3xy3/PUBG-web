@@ -17,14 +17,16 @@ export type Item = {
 
 // Stable identifiers keep previous kit selections and network packets valid.
 // Display names and approximate game stats come from the supplied PC tables.
-// Reload is the empty time. Partial is a game estimate for a non-empty
+// Reload is the empty time (local values, not a current PC timing table).
+// Flux uses a shorter empty animation inspired by the direction of PC 30.1.
+// Partial is a game estimate for a non-empty
 // refill, per round for the two progressive actions (scatter and zenith).
 export const guns:Record<string,Gun> = {
   pulse: {name:'M416',category:'Assault',ammo:'cell',mag:30,extended:40,modes:['auto','burst','single'],slot:1,damage:40,interval:60/700,reload:2.1,partial:1.6,speed:780,recoil:.008,spread:.024},
   helix: {name:'AUG',category:'Assault',ammo:'cell',mag:30,extended:40,modes:['auto','single'],slot:1,damage:41,interval:60/700,reload:3.66,partial:2.86,speed:890,recoil:.0089,spread:.027},
   forge: {name:'Beryl M762',category:'Assault',ammo:'core',mag:30,extended:40,modes:['auto','single'],slot:1,damage:44,interval:60/700,reload:2.9,partial:2.2,speed:740,recoil:.013,spread:.031},
   echo: {name:'ACE32',category:'Assault',ammo:'core',mag:30,extended:40,modes:['auto','single'],slot:1,damage:43,interval:60/680,reload:3.66,partial:2.86,speed:720,recoil:.0108,spread:.025},
-  flux: {name:'MP5K',category:'SMG',ammo:'spark',mag:30,extended:40,modes:['auto','single'],slot:1,damage:33,interval:60/900,reload:3.1,partial:2.35,speed:380,recoil:.006,spread:.02},
+  flux: {name:'MP5K',category:'SMG',ammo:'spark',mag:30,extended:40,modes:['auto','single'],slot:1,damage:33,interval:60/900,reload:2.65,partial:2.35,speed:380,recoil:.006,spread:.02},
   drift: {name:'UMP',category:'SMG',ammo:'spark',mag:25,extended:35,modes:['auto','single'],slot:1,damage:42,interval:60/670,reload:3.1,partial:2.4,speed:360,recoil:.0074,spread:.022},
   vectora: {name:'Vector',category:'SMG',ammo:'spark',mag:19,extended:33,modes:['auto','burst','single'],slot:1,damage:31,interval:60/1110,reload:2.2,partial:1.65,speed:350,recoil:.005,spread:.025},
   prism: {name:'Mini14',category:'DMR',ammo:'cell',mag:20,extended:30,modes:['single'],slot:1,damage:42,interval:60/330,reload:3.6,partial:2.85,speed:990,recoil:.012,spread:.03},
@@ -118,12 +120,16 @@ export function reloadPlan(w:Weapon,reserve=Infinity){
     const rounds=Math.max(1,missing)
     return {duration:rounds*g.partial*factor,rounds}
   }
-  return {duration:(w.ammo?g.partial:g.reload)*factor}
+  // Trim the recovery tail only for conventional partial refills. Leave the
+  // existing empty, heavy and progressive clocks independent of this tuning.
+  const shorter=g.category==='Assault'||g.category==='SMG'||g.category==='DMR'
+  const partial=shorter?g.partial*.9:g.partial
+  return {duration:(w.ammo?partial:g.reload)*factor}
 }
 export const reloadTime=(w:Weapon)=>reloadPlan(w).duration
 
 // Estimated animation lengths in seconds, shared by the preview and simulation.
-const draw:Record<Family,number>={Assault:.76,SMG:.64,DMR:.82,Sniper:.9,Shotgun:.78,LMG:1,Pistol:.42,Melee:.32}
+const draw:Record<Family,number>={Assault:.64,SMG:.60,DMR:.70,Sniper:.76,Shotgun:.66,LMG:.84,Pistol:.36,Melee:.28}
 export const drawTime=(w:Weapon,slot:number)=>draw[guns[w.id].category]*(slot===2?.85:1)
 export const stowTime=(w:Weapon)=>draw[guns[w.id].category]*.4
 export const maxZoom = (w?:Weapon|null) => zoomRange(w)?.max ?? (w?.mods.some(id=>id==='holo'||id==='dot') ? 1.6 : 1.25)

@@ -136,6 +136,32 @@ function bufferThrow(p:Player,i:Input){
   if(i.actions.includes('reload'))p.task.armed=true
 }
 
+function startReload(s:State,p:Player,predicted:boolean){
+  const w=p.slots[p.slot]
+  if(!w||w.ammo>=magSize(w))return false
+  const reserve=p.bag[guns[w.id].ammo]
+  if(!reserve)return false
+  p.burst=0
+  const plan=reloadPlan(w,reserve)
+  p.task={kind:'reload',time:plan.duration,target:w.id,empty:w.ammo===0,...plan}
+  if(!predicted)effect(s,'reload',p.id,p,{item:w.id})
+  return true
+}
+
+// A brief tap near the end of a draw used to disappear, even on its last
+// tick. Keep it on this task only; another action supersedes the request.
+function bufferReload(p:Player,i:Input){
+  const t=p.task
+  if(t?.kind!=='switch'||t.time>.15+1e-6)return
+  const w=p.slots[p.slot]
+  if(!w||p.slot>3||p.motion!=='ground'||p.sprint||i.fire||i.commands.length||
+    i.actions.some(a=>a!=='reload')){
+    delete t.queuedReload
+  }else if(i.actions.includes('reload')){
+    t.queuedReload={slot:p.slot,id:w.id}
+  }
+}
+
 function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   const a=i.actions
   if(!predicted&&p.task&&s.config.mode==='training'){
@@ -195,6 +221,7 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     else {
       if(!predicted && p.motion!=='swim')applyCommands(s,p,i)
       bufferThrow(p,i)
+      bufferReload(p,i)
       const action=p.task
       const previous=action.time
       action.time=Math.max(0,previous-dt)
@@ -210,6 +237,9 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
         if(action.kind==='switch'&&p.slot===5){
           prepareThrow(s,p,!!action.held,!!action.armed,predicted)
           if(action.held&&!i.fire)release(s,p,false,predicted)
+        }else if(action.kind==='switch'&&action.queuedReload?.slot===p.slot&&
+          action.queuedReload.id===p.slots[p.slot]?.id){
+          startReload(s,p,predicted)
         }
       }
       return
@@ -267,12 +297,8 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   }
   const range=zoomRange(w)
   if(range)p.zoom=clamp(p.zoom+Number(a.includes('zoomIn'))-Number(a.includes('zoomOut')),range.min,range.max)
-  if (a.includes('reload') && w.ammo<magSize(w) && p.bag[g.ammo]) {
-    p.burst=0
-    const plan=reloadPlan(w,p.bag[g.ammo])
-    p.task={kind:'reload',time:plan.duration,target:w.id,empty:w.ammo===0,...plan}
-    if (!predicted) effect(s,'reload',p.id,p,{item:w.id})
-  } else fire(s,p,i,predicted)
+  if (a.includes('reload') && startReload(s,p,predicted))return
+  fire(s,p,i,predicted)
 }
 
 export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {

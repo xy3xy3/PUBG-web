@@ -66,7 +66,7 @@ test('other single-shot kits keep their view, and switching slots ends scope hol
 })
 
 test('empty and partial reference times finish on the first eligible tick for every ranged kit',()=>{
-  const expected:Record<string,number>={pulse:2.1,helix:3.66,echo:3.66,forge:2.9,flux:3.1,
+  const expected:Record<string,number>={pulse:2.1,helix:3.66,echo:3.66,forge:2.9,flux:2.65,
     drift:3.1,vectora:2.2,prism:3.6,relay:3.5,arc:3.68,dragon:3.8,surge:4.2,zenith:4,
     frost:3,twin:3,scatter:5,storm:5.96,atlas:5.2,bolt:1.8,nova:2.2}
   for(const [id,duration] of Object.entries(expected))for(const ammo of [0,1]){

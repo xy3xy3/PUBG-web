@@ -1,4 +1,4 @@
-import {guns,items,fits,defaultMods,magSize,previewDamage,reloadTime,drawTime,stowTime,tuning,weapon,zones,throwables,MEDICINE_IDS,defaultKit,startingWeight,throwableBudget,validKit,type Player,type State} from '@rift/game'
+import {guns,items,isStarter,fits,defaultMods,magSize,previewDamage,reloadTime,drawTime,stowTime,tuning,weapon,zones,throwables,MEDICINE_IDS,defaultKit,startingWeight,throwableBudget,validKit,type Player,type State} from '@rift/game'
 import {displayModel} from './preview.js'
 import {pointReport} from './pointReport.js'
 import {drawPatterns,pattern,patternRuns,recorded,type TestPose} from './pattern.js'
@@ -12,7 +12,7 @@ import './armory.css'
 type Session={state:State;player:Player;apply:(id:string)=>void}
 const options=(keys:string[],labels:string[])=>keys.map((k,i)=>`<option value="${k}">${t(labels[i])}</option>`).join('')
 function catalog(primaryOnly=false){
-  const keys=Object.keys(guns).filter(k=>guns[k].mag&&guns[k].category!=='Utility'&&(!primaryOnly||guns[k].slot===1))
+  const keys=Object.keys(guns).filter(k=>guns[k].mag&&guns[k].category!=='Utility'&&(!primaryOnly||isStarter(k)))
   return [...new Set(keys.map(k=>guns[k].category))].map(type=>{
     const list=keys.filter(k=>guns[k].category===type)
     return `<optgroup label="${t(type)}">${options(list,list.map(k=>guns[k].name))}</optgroup>`
@@ -136,13 +136,13 @@ export function armory(session?:Session){
   }
   function refresh(){
     const g=guns[setup.id],m=tuning(setup)
-    el('family').textContent=t(g.category)+' / '+t(items[g.ammo].name)
+    el('family').textContent=(g.supplyOnly?t('Air supply')+' / ':'')+t(g.category)+' / '+t(g.ammo?items[g.ammo].name:'Sealed charge')
     el('dmgTitle').textContent=t(g.pellets?'Per pellet':'Damage')
     el('spec').innerHTML=stat('Damage',g.damage+(g.pellets?' &times; '+g.pellets:''))+stat('Rate',Math.round(60/g.interval)+' RPM')+
       stat('Capacity',magSize(setup))+stat('Velocity',g.speed+' m/s')
     const seconds=(n:number)=>n.toFixed(2)+' s'
-    el('timings').innerHTML=stat('Empty reload',seconds(reloadTime({...setup,ammo:0})))+
-      stat('1 left',seconds(reloadTime({...setup,ammo:1})))+stat('Stow',seconds(stowTime(setup)))+
+    el('timings').innerHTML=(g.ammo?stat('Empty reload',seconds(reloadTime({...setup,ammo:0})))+
+      stat('1 left',seconds(reloadTime({...setup,ammo:1}))):stat('Capacity',t('Sealed charge')))+stat('Stow',seconds(stowTime(setup)))+
       (g.slot===1?stat('Draw 1',seconds(drawTime(setup,1)))+stat('Draw 2',seconds(drawTime(setup,2))):
         stat('Draw 3',seconds(drawTime(setup,3))))
     const changes=[m.vertical,m.horizontal,m.first*m.vertical,m.recovery,m.ads,m.shake,m.sway,m.spread,m.spread*m.hipSpread]
@@ -157,7 +157,7 @@ export function armory(session?:Session){
       el('practice').dataset.do=el('benchReport').hidden?'testSetup':'testSetup:'+id
       slots.forEach((key,i)=>{
         const btn=el(i?'setSecond':'setKit')
-        btn.hidden=g.slot!==1
+        btn.hidden=!isStarter(setup.id)
         btn.setAttribute('aria-pressed',String(profile.kit[key]===setup.id))
         btn.onclick=()=>assignSlot(key,setup.id)
       })
@@ -194,6 +194,7 @@ export function armory(session?:Session){
   }
   model.onchange=()=>preview(model.value)
   function assignSlot(key:typeof slots[number],id:string){
+    if(!isStarter(id))return
     profile.kit[key]=id
     preview(id)
     saveKit()

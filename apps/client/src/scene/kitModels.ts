@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mistProjector} from './mist.js'
+import {paintSupply} from './supplyFrames.js'
 import {bloomModel} from './bloom.js'
 import {isScope,modelEnds} from '@rift/game'
 import {Batch,hoop,soft,tube} from './geometry.js'
@@ -12,7 +13,7 @@ const walnut=0x925334, heartwood=0x613525, copper=0xca8650, orange=0xfa7629, min
 const sides=[-1,1]
 type Line=number[]
 
-class Paint {
+export class Paint {
   batch=new Batch()
 
   // Give the stepped outlines a small bevel so they catch the ambient key.
@@ -105,6 +106,7 @@ class Paint {
 
 // Reuse identical decorative shapes in the base mesh and the animated view model.
 const cells:Record<string,[number,number,number,number,number,number]>={
+  aurora:[13,-5,10,8,.8,0x375b66],ember:[-12,-5,16,8.5,5,0x884634],iris:[-13,-6,14,8,1.6,0x4b6050],
   pulse:[13,-4,16,7.6,3,slate],helix:[-10,-4,15,8.4,2.8,sand],
   forge:[13,-4,18,7.9,7.6,charcoal],echo:[13,-5,16,8.5,3.5,sand],
   flux:[12,-4,16,4.8,4.2,slate],drift:[13,-4,18,5,2.3,charcoal],
@@ -568,6 +570,7 @@ export function kitModel(id:string,mods:string[],separate:boolean){
   if(id==='mist')return mistProjector()
   if(id==='orb')return bloomModel()
   const p=new Paint()
+  paintSupply(p,id)
   frame(p,id,mods)
   longFrame(p,id)
   special(p,id,mods.includes('extended')||mods.includes('combo'))

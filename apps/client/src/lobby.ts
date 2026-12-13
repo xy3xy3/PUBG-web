@@ -2,10 +2,10 @@ import {esc, el, tool, icon, modes, modal, choices, languagePicker} from './ui.j
 import {t} from './i18n.js'
 import {fullscreenTool} from './fullscreen.js'
 import type {Config} from '@rift/game'
-import {guns,isArena,mapId,mapNames} from '@rift/game'
+import {guns,isStarter,isArena,mapId,mapNames} from '@rift/game'
 import {loadStartingKit} from './presets.js'
 export const config:Config={mode:'br',teamSize:1,bots:true,seed:1,difficulty:'normal'}
-const kits=Object.keys(guns).filter(key=>guns[key].slot===1&&guns[key].category!=='Utility')
+const kits=Object.keys(guns).filter(isStarter)
 export const profile={
   ping:0,
   name:localStorage.getItem('callsign')||'Vanguard',

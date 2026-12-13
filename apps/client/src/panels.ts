@@ -1,4 +1,4 @@
-import {attachmentFor,attachmentTarget,capacity,gearMax,weight,nearby,items,guns,fits,isArena,type Player,type State,type Command} from '@rift/game'
+import {attachmentFor,attachmentTarget,capacity,gearMax,weight,nearby,items,guns,isStarter,fits,isArena,type Player,type State,type Command} from '@rift/game'
 import {modal,icon,el,tool,toast,esc} from './ui.js'
 import {t} from './i18n.js'
 import {controls} from './settings.js'
@@ -51,7 +51,7 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
     const throwable=i===5&&p.bag[p.throwable]?p.throwable:undefined
     const key=throwable||w?.id
     const def=w&&guns[w.id]
-    const ammo=w?.uses?`<span class="slot-ammo"><b>${w.uses}</b> / 3</span>`:w&&def?.mag?`<span class="slot-ammo"><small>${t(items[def.ammo].name)}</small><b>${w.ammo}</b> / ${p.bag[def.ammo]??0}</span>`:''
+    const ammo=w?.uses?`<span class="slot-ammo"><b>${w.uses}</b> / 3</span>`:w&&def?.mag?`<span class="slot-ammo"><small>${t(def.ammo?items[def.ammo].name:'Sealed charge')}</small><b>${w.ammo}</b> / ${p.bag[def.ammo]??0}</span>`:''
     const sockets=w?['optic','tip','grip','stock','mag'].map(sock=>{
       const id=w.mods.find(k=>items[k].socket===sock)
       if(!id&&!Object.keys(items).some(k=>items[k].socket===sock&&fits(w,k)))return ''
@@ -311,5 +311,5 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
   }
 }
 export function loadouts(p:Player){
-  return `<label>${t('Next respawn')}</label><div class="kitList">${Object.entries(guns).filter(([,g])=>g.slot===1&&g.category!=='Utility').map(([id,g])=>`<button data-do="loadout:${id}" aria-pressed="${id===p.loadout}">${t(g.name)}</button>`).join('')}</div>`
+  return `<label>${t('Next respawn')}</label><div class="kitList">${Object.entries(guns).filter(([id])=>isStarter(id)).map(([id,g])=>`<button data-do="loadout:${id}" aria-pressed="${id===p.loadout}">${t(g.name)}</button>`).join('')}</div>`
 }

@@ -1,5 +1,5 @@
 import type { State, Vec, Player, Loot, Command, Weapon, StartingKit, StartingGear } from './types.js'
-import { items, guns, weight, capacity, packRoom, packCapacity, magSize, maxZoom, fits, weapon, throwables, MEDICINE_IDS, nearby, attachmentTarget, drawTime, stowTime } from './items.js'
+import { items, guns, isStarter, weight, capacity, packRoom, packCapacity, magSize, maxZoom, fits, weapon, throwables, MEDICINE_IDS, nearby, attachmentTarget, drawTime, stowTime } from './items.js'
 import {gearMax} from './balance.js'
 import {twoSlotKit} from './kitProfiles.js'
 import { task, effect, point } from './events.js'
@@ -119,6 +119,8 @@ export function take(s:State,p:Player,l:Loot,count=l.count,slot:number|'pack'=0,
         incoming.uses<1||incoming.uses>3||!Array.isArray(incoming.mods)||incoming.mods.length))return false
     if(incoming&&id==='orb'&&(!Array.isArray(incoming.mods)||incoming.mods.length||
       incoming.ammo!==0||!g.modes.includes(incoming.mode)))return false
+    if(incoming&&g.supplyOnly&&(!validSetup(id,incoming.mods)||!g.modes.includes(incoming.mode)||
+      !Number.isInteger(incoming.ammo)||incoming.ammo<0||incoming.ammo>magSize(incoming)))return false
     if(incoming&&twoSlotKit(id)){
       if(!Array.isArray(incoming.mods))return false
       incoming={...incoming,mods:weapon(id,incoming.mods).mods}
@@ -226,7 +228,7 @@ export function primarySetup(id:string){
   const [key,...parts]=id.split('.')
   // A plain ID keeps the default sights. ".none" means the player removed them.
   const mods=parts.length===1&&parts[0]==='none'?[]:parts
-  if(!validSetup(key,mods)||guns[key].slot!==1)return
+  if(!isStarter(key)||!validSetup(key,mods))return
   return {id:key,mods:parts.length?mods:undefined}
 }
 
@@ -316,7 +318,7 @@ export function practice(s:State,p:Player,id:string){
   p.slot=0
   setSlot(p,slot,true)
   p.cooldown=0
-  store(p,ammo,Math.max(0,2*next.ammo-(p.bag[ammo]??0)))
+  if(ammo)store(p,ammo,Math.max(0,2*next.ammo-(p.bag[ammo]??0)))
   effect(s,'practice',p.id,p,{item:key})
   return true
 }

@@ -5,6 +5,7 @@ import type {Player,State,Weapon} from './types.js'
 // Shared with the Three.js side-profile artwork. Each point is .01 world units.
 export const modelEnds:Record<string,number>={pulse:59,helix:49,forge:64,echo:51,vectora:36,drift:42,flux:38,
   prism:70,relay:71,arc:73,dragon:80,surge:85,zenith:80,frost:61,twin:72,scatter:66,
+  aurora:89,onyx:82,ember:48,iris:53,
   storm:73,atlas:57,bolt:25,nova:24,mist:25}
 
 export function wallPose(s:State,p:Player,w:Weapon):1|-1|undefined{

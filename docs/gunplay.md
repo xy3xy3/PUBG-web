@@ -10,6 +10,14 @@ This is Riftfall's own interpretation of five reference kits: M416, Beryl M762, 
 - The two LMGs keep their legacy internal IDs and expose only magazine and stock slots, an explicit Riftfall rule rather than the PUBG slot matrix. The in-game capacities are 75 / 150 for M249 and 50 / 110 for RPD, informed by versioned [M249](https://pubg.com/zh-cn/news/4713) and [RPD](https://pubg.com/en/news/10885) announcements. [44.1](https://pubg.com/en/news/11338) ended the temporary LMG balance rotation; do not treat its trial settings as current measurements.
 - Projectile speed and Riftfall's map-scale gravity are not estimated from any of these recoil plots. This pass is not a physics-engine migration.
 
+## Island supply deck
+
+Each scheduled island drop gives one card from a shuffled four-card deck. Three drops mean three different cards, even if a team empties an earlier crate. The usual protection, optics and medical item stay in each package, and one still includes a Rift bloom. The deck has no effect on ordinary world loot, bot starting kits or starting-loadout menus.
+
+The front practice racks and the range bench include all four. Aurora (AWM) gets its own Star charges. Onyx (Lynx AMR) has a sealed counter; sharing, dropping or recovering it does not restore uses. Ember (Groza) and Iris (FAMAS) use existing resources. The four profiles, art, sounds, charge budgets, clocks and scoring are original match tuning.
+
+Reference scope: the [PC AR](https://pubg.com/en/game-info/weapons/ar) and [PC SR](https://pubg.com/en/game-info/weapons/sr) directories list these game labels. [22.2](https://pubg.com/en/news/4555) documents the FAMAS special spawns and three game modes of fire. [32.1](https://pubg.com/en/news/7810) added a capacity socket and expanded the Lynx AMR to care packages on all maps. These are historical game changes, not a current complete slot matrix or a published probability distribution.
+
 ## Run the same test again
 
 From the project root after dependency install:

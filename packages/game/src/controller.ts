@@ -7,7 +7,7 @@ import { task, effect, distance, clamp } from './events.js'
 import {canRevive,rescueTarget} from './revive.js'
 import {hasSidearm,remainingAir,submerged,surfaceSidearm} from './swim.js'
 import { command, consume, setSlot, startUse, take, refillTraining, practice } from './inventory.js'
-import { magSize, guns, throwables, nearby, items, reloadPlan } from './items.js'
+import { magSize, guns, needsCycle, throwables, nearby, items, reloadPlan } from './items.js'
 import {zoomRange} from './optics.js'
 import { fire, prepareThrow, release, handleToolThrow } from './combat.js'
 import { move, drive, ride, exitPoint } from './movement.js'
@@ -147,7 +147,7 @@ function bufferThrow(p:Player,i:Input){
 
 function startReload(s:State,p:Player,predicted:boolean){
   const w=p.slots[p.slot]
-  if(!w||w.ammo>=magSize(w))return false
+  if(!w||!guns[w.id].ammo||w.ammo>=magSize(w))return false
   const reserve=p.bag[guns[w.id].ammo]
   if(!reserve)return false
   p.burst=0
@@ -338,7 +338,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   if((p.slot===0||p.slot===4||serviceTool(p.slots[p.slot])||p.slots[p.slot]?.id==='orb')&&i.aim!=='hip')i={...i,aim:'hip'}
   if(p.wallPose)delete p.wallPose
   const held=p.slots[p.slot]
-  const sniper=held&&guns[held.id].category==='Sniper'
+  const sniper=held&&needsCycle(held.id)
   const waiting=p.scopeHold
   if(p.scopeHold){
     if(sniper&&i.fire&&p.aim==='ads'&&!p.task&&!p.down&&!p.burn)i={...i,aim:'ads'}

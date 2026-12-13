@@ -3,11 +3,13 @@ import assert from 'node:assert/strict'
 import {statSync} from 'node:fs'
 import {guns} from '@rift/game'
 import shots from '../src/shots.json'
-import {cycleCues,shotCues,spriteSeconds} from '../src/shotCues.js'
+import {cycleCues,shotCues,spriteSeconds,supplyNotes} from '../src/shotCues.js'
 
-test('the shot sprite covers every ranged game item with two distinct takes',()=>{
+test('every ranged game item has two sprite takes or a unique synthesized supply cue',()=>{
   const ids=Object.keys(guns).filter(id=>guns[id].mag&&guns[id].category!=='Utility')
-  assert.deepEqual(Object.keys(shots.clips).sort(),ids.sort())
+  assert.deepEqual([...Object.keys(shots.clips),...supplyNotes.keys()].sort(),ids.sort())
+  assert.deepEqual([...supplyNotes.keys()].sort(),ids.filter(id=>guns[id].supplyOnly))
+  assert.equal(new Set(supplyNotes.values()).size,supplyNotes.size)
   for(const [id,takes] of Object.entries(shots.clips)){
     assert.equal(takes.length,2,id)
     assert.notDeepEqual(takes[0],takes[1],id)

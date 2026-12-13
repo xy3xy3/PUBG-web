@@ -16,3 +16,7 @@ for(const [id,takes] of Object.entries(shots.clips)){
 }
 export const cycleCues=new Map(Object.entries(shots.cycles).map(([id,entry])=>[id,reserve(entry[2])]))
 export const spriteSeconds=cursor/1000
+
+// The supply series has its own synthesized, alternate-pitch cues instead of
+// increasing the size of the downloaded sprite.
+export const supplyNotes=new Map<string,number>([['aurora',226],['onyx',132],['ember',202],['iris',311]])

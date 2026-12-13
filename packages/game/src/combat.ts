@@ -1,7 +1,7 @@
 import {fragRadius,fragDamage,zoneSeconds,throwableZoneRadius,fireSeconds,fireStartRadius,flameRadius} from './throwableArea.js'
 import { Ray,Vector3 } from 'three'
 import {isArena,mapId,type State,type Player,type Vec,type Projectile,type Input,type HitZone} from './types.js'
-import { guns, modType, throwables, MELEE_IDS } from './items.js'
+import { guns, needsCycle, modType, throwables, MELEE_IDS } from './items.js'
 import { point, clamp, effect, distance, task } from './events.js'
 import {vehicleContact,hurtTire} from './tires.js'
 import { atCar, beam, eye, floor, height, hitBox, hitCar, trace, solids } from './collision.js'
@@ -147,7 +147,7 @@ export function fire(s:State,p:Player,i:Input,predicted=false) {
     }
     return
   }
-  if(g.category==='Sniper'&&p.aim==='ads')p.scopeHold=true
+  if(needsCycle(w.id)&&p.aim==='ads')p.scopeHold=true
   const {kick,spread,side}=handling(p)
   const start=eye(p)
   const count=g.pellets??1

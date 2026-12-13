@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {breastStroke,swimCadence} from './swimPose.js'
-import {diveAngle,ground,terrainHeight,guns,surfaceSidearm,leanPose,type MapId,type Player} from '@rift/game'
+import {diveAngle,ground,terrainHeight,guns,needsCycle,surfaceSidearm,leanPose,type MapId,type Player} from '@rift/game'
 import * as suit from './flightSuit.js'
 import {fitHead} from './headClearance.js'
 import type {State} from '@rift/game'
@@ -269,7 +269,7 @@ export function pickupPose(p:Player,time:number){
 
 export function cyclePose(p:Player){
   const w=p.slots[p.slot]
-  if(!w||p.scopeHold||p.cooldown<=0||p.task||guns[w.id].category!=='Sniper')return 0
+  if(!w||p.scopeHold||p.cooldown<=0||p.task||!needsCycle(w.id))return 0
   const t=1-p.cooldown/guns[w.id].interval
   return envelope(clamp((t-.08)/.8,0,1),.32)
 }

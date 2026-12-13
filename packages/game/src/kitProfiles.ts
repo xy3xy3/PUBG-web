@@ -10,6 +10,11 @@ const twoSlots=new Set([...mags,'stock','heavy'])
 // Explicitly opt in each item. Adding another catalog entry with a familiar
 // socket or group must not change these models' saved-loadout validation.
 const profiles=new Map<string,ReadonlySet<string>>([
+  // Deliberately separate slot pools for the four Riftfall supply rewards.
+  ['aurora',new Set([...optics,'scope8','cheek','quickSR','comboSR','extendedSR','suppressorSR','compensatorSR','shroudSR'])],
+  ['onyx',new Set([...optics,'scope8'])],
+  ['ember',new Set([...optics,'suppressor',...mags])],
+  ['iris',new Set([...optics,...tips,...mags])],
   ['storm',twoSlots],['atlas',twoSlots],
   ['pulse',new Set([...optics,...tips,...grips,'stock','heavy',...mags])],
   ['forge',new Set([...optics,...tips,...grips,...mags])],

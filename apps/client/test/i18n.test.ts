@@ -21,7 +21,7 @@ test('localization covers controls, items and map labels without changing player
     ...Object.values(mapNames),
     ...Object.keys(mapNames).flatMap(id=>world(id as MapId).places.map(p=>p.name))
   ]
-  const models=['M416','Beryl M762','ACE32','AUG','MP5K','UMP','Vector','M24','Kar98k','Mini14','Mk12','SLR','Dragunov','S12K','S686','S1897','M249','RPD']
+  const models=['M416','Beryl M762','ACE32','AUG','MP5K','UMP','Vector','M24','Kar98k','Mini14','Mk12','SLR','Dragunov','S12K','S686','S1897','M249','RPD','AWM','Lynx AMR','Groza','FAMAS']
   for(const model of models){
     assert.ok(labels.includes(model),model)
     assert.equal(t(model),model)

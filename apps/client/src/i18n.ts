@@ -12,6 +12,7 @@ const chinese:Record<string,string>={
   'Not enough pack space':'背包空间不足',
   Trunk:'后备箱','Store in trunk':'存入后备箱','Trunk full':'后备箱空间不足','Finish current action first':'请先完成当前动作',
   'Drop outside the vehicle':'拖到这里丢至车外',
+  'Star charge':'星辉能量','Air supply':'空投限定','Sealed charge':'不可补充',
   'Rift bloom':'裂隙脉冲',Near:'近档',Mid:'中档',Far:'远档',
   'Tire condition':'轮胎耐久',Fuel:'油量','Gas can':'汽油桶',refuel:'加油中',
   'Stop in or beside a vehicle with room for fuel':'请先停车，在车内或车旁为未加满的车加油',

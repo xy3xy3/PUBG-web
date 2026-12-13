@@ -1,6 +1,6 @@
 import {hasMotor, mapId, submerged, eye, roadDistance, trace, type Effect, type Player, type State, type Vec } from '@rift/game'
 import {forecast} from './scene/weather.js'
-import {cycleCues,shotCues,spriteSeconds} from './shotCues.js'
+import {cycleCues,shotCues,spriteSeconds,supplyNotes} from './shotCues.js'
 
 const distance = (a: Vec, b: Vec) => Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z)
 const pitch: Record<string, number> = {
@@ -197,6 +197,17 @@ class Mixer {
             src.connect(low).connect(new GainNode(this.c,{gain:v})).connect(out)
           } else src.connect(out)
           src.start(start,cue.offset,cue.duration)
+          break
+        }
+        const note=supplyNotes.get(id)
+        if(note){
+          const second=this.alternate.has(id)
+          if(second)this.alternate.delete(id)
+          else this.alternate.add(id)
+          const hz=note*(second?1.04:1)
+          this.burst(out,start,.074,hz*12,.52*v,hz*3)
+          this.burst(out,start+.01,.22,hz*1.5,.41*v,hz*.7)
+          this.burst(out,start+.032,.14,hz*4,.18*v,hz*3)
           break
         }
         const root=(pitch[id]??150)*vary()

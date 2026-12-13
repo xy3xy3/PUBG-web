@@ -1,4 +1,4 @@
-import {defaultKit,guns,items,startingMedicines,validKit,validSetup,type StartingKit} from '@rift/game'
+import {defaultKit,guns,isStarter,items,startingMedicines,validKit,validSetup,type StartingKit} from '@rift/game'
 
 const prefix='riftfall.armory.'
 
@@ -17,7 +17,7 @@ export function loadStartingKit():Required<StartingKit>{
       }
     }
     const previous=localStorage.getItem('starting-kit')
-    if(previous&&Object.hasOwn(guns,previous)&&guns[previous].slot===1&&guns[previous].category!=='Utility')fallback.primary=previous
+    if(previous&&isStarter(previous))fallback.primary=previous
   }catch{
     // An unreadable profile falls back to a fresh set of items.
   }
@@ -80,7 +80,7 @@ export function savePreset(id:string,mods:string[]){
 }
 
 export function tdmKit(id:string):string{
-  if(!Object.hasOwn(guns,id)||guns[id].slot!==1||guns[id].category==='Utility')id='pulse'
+  if(!isStarter(id))id='pulse'
   const mods=loadPreset(id)
   // Missing presets get the match default. Removing every mod is explicit.
   if(!mods)return id

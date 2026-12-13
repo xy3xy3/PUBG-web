@@ -1,4 +1,4 @@
-import {canUseMedicine,zoomRange,guns,MEDICINE_IDS,neutral,throwables,type Action,type Command,type Input,type Car,type Player} from '@rift/game'
+import {canUseMedicine,zoomRange,needsCycle,MEDICINE_IDS,neutral,throwables,type Action,type Command,type Input,type Car,type Player} from '@rift/game'
 import {seatMount,serviceTool} from '@rift/game'
 import {focusZoom} from './focusZoom.js'
 export type Behavior='hold'|'toggle'|'tap'|'double'
@@ -471,7 +471,7 @@ export class Controls{
     const p=this.player()
     if(this.wheel&&(paused||!p?.alive||p.down||p.car||p.launched||p.motion!=='ground'&&p.motion!=='air'))this.wheel=undefined
     const held=p?.slots[p.slot]
-    if(p&&held&&guns[held.id].category==='Sniper'&&p.cooldown>0&&(!p.scopeHold||!this.on('fire'))){
+    if(p&&held&&needsCycle(held.id)&&p.cooldown>0&&(!p.scopeHold||!this.on('fire'))){
       this.active.delete('ads')
       if(this.sharedAim?.hold==='ads')this.sharedAim=undefined
     }

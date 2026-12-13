@@ -11,6 +11,16 @@ const cross=(c:string)=>path('M28 22h8v9h9v8h-9v9h-8v-9h-9v-8h9z',c)
 const ribs=(n:number,x:number,y:number,w:number,dy:number,c=dark)=>Array.from({length:n},(_,i)=>box(x,y+i*dy,w,2,c,1)).join('')
 const label=(s:string,x:number,y:number)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="bold" fill="#fff">${s}</text>`
 const art:Record<string,string>={
+  aurora:turn(-23,path('M2 26H34L46 29H63V33H42L34 36H22L19 43H15L16 35H10L3 40Z',dark)+
+    path('M17 25H36L46 30H22Z',linen)+box(5,28,10,2,'#54efe9')+box(24,31,16,2,'#54efe9')+box(24,34,5,7,metal)),
+  onyx:turn(-19,path('M1 23H45L52 28H63V34H49L43 38H24L20 44H16L17 36H7L2 41Z',dark)+
+    path('M3 25H22L17 32H3Z','#6e5a92')+box(23,25,24,10,'#51496c')+ribs(2,28,27,14,4,'#c5a4ff')+box(57,27,6,8,metal)),
+  ember:turn(-24,path('M4 23H42L51 28H62V33H48L45 40H40L37 34H31L28 45H23L24 34H17L21 48H15L10 34L4 41Z',dark)+
+    box(7,24,28,9,'#b35631')+box(11,27,20,2,'#ffbf60')+box(35,25,14,8,metal)+box(54,28,3,5,'#ff9b33')),
+  iris:turn(-22,path('M3 24H17V18H45V24L53 27H63V31H48L43 36H33L30 45H25L26 33H20L21 47H14L12 35H7L3 41ZM21 21V24H41V21Z',dark)+
+    box(6,24,19,10,'#596f57')+box(8,28,15,2,'#c2e553')+box(30,28,16,3,linen)+box(56,27,3,5,'#c2e553')),
+  starCharge:path('M32 4L54 15V46L32 60L10 46V15Z',dark)+path('M32 7L50 17V44L32 56L14 44V17Z','#376a75')+
+    path('M32 10L36 26L47 30L36 34L32 51L28 34L16 30L28 26Z','#97ffef')+oval(32,30,4,4,linen),
   repairKit:box(20,7,24,17,dark,4)+box(24,11,16,9,metal)+box(5,17,54,40,dark,5)+box(7,19,50,35,'#d78028',4)+
     box(7,31,50,4,dark)+box(14,28,6,10,metal)+box(44,28,6,10,metal)+box(25,38,14,11,dark,1)+ribs(2,27,40,10,4,gold),
   spareTire:oval(32,32,28,28,dark)+oval(32,32,23,23,'#4c555b')+oval(32,32,17,17,metal)+oval(32,32,12,12,dark)+

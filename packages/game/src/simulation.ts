@@ -12,7 +12,8 @@ import {spawnBoats} from './motorboat.js'
 import {spawnRepairKits,settleRepairs} from './repair.js'
 import {initialFuel,spawnGasCans,settleRefueling} from './fuel.js'
 import {aircraftAt,flightPlan} from './flight.js'
-import { guns, items, maxZoom, weapon, throwables, MEDICINE_IDS, MELEE_IDS, packCapacity } from './items.js'
+import {supplyIds,supplyOrder} from './supplyGear.js'
+import { guns, items, isStarter, maxZoom, weapon, throwables, MEDICINE_IDS, MELEE_IDS, packCapacity } from './items.js'
 import { defaultMods, loadout, spawnLoot, defaultKit, validKit, startingMedicines, primarySetup } from './inventory.js'
 import {gearMax} from './balance.js'
 import { remember, damage, ordnance, eliminatePlayer } from './combat.js'
@@ -32,8 +33,8 @@ export {zonePlan} from './zone.js'
 export const SCORE_LIMIT=30
 export const timeLimit=(mode:Mode)=>mode==='br'?BLUE_ZONE_CLOSE_TIME:isArena(mode)?240:0
 const aliases=['Vesper','Omen','Delta','Wisp','Atlas','Crux','Rook','Comet','Polaris','Fable','Sol','Mercury','Halo','Reef','Juno','Apex','Echo','Janus','Quartz','Mira','Aster','Zephyr','Nova','Arrow']
-const primary=Object.keys(guns).filter(id=>guns[id].slot===1&&guns[id].category!=='Utility')
-const catalog=Object.keys(guns).filter(id=>guns[id].mag&&guns[id].category!=='Utility')
+const primary=Object.keys(guns).filter(isStarter)
+const catalog=Object.keys(guns).filter(id=>guns[id].mag&&guns[id].category!=='Utility'&&!guns[id].supplyOnly)
 
 function freeSpawn(s:State,team:number,id:string){
   const layout=mapId(s.config)
@@ -220,6 +221,14 @@ export function createGame(config:Config,humans:Human[]):State {
   // Independent field charges; don't add a consumable to the unlimited practice catalog.
   if(training)for(const x of [-3.4,3.4])spawnLoot(s,{x,y:ground(layout,x,21.7),z:21.7},'orb')
   spawnPortables(s)
+  // Append rather than inserting into the regular catalog: keep seeded
+  // spawns, previously occupied racks and other pickup IDs unchanged.
+  if(training)for(const [i,id] of supplyIds.entries()){
+    const pos=anchors[i],point={...pos,y:ground(layout,pos.x,pos.z)}
+    const g=guns[id]
+    spawnLoot(s,point,id)
+    if(g.ammo)spawnLoot(s,point,g.ammo,g.mag*3)
+  }
   return s
 }
 
@@ -235,7 +244,11 @@ function island(s:State,dt:number) {
     const x=s.zone.x+Math.sin(angle)*radius*.42,z=s.zone.z+Math.cos(angle)*radius*.42
     const point={x,z,y:100}
     const id='drop'+mark
-    for (const item of ['surge','scope','helmet3','armor3','med','core']) spawnLoot(s,point,item,item==='core'?40:1,id)
+    const prize=supplyOrder(s.config.seed)[drops.indexOf(mark)]
+    for(const item of [prize,'scope','helmet3','armor3','med'])spawnLoot(s,point,item,1,id)
+    const g=guns[prize]
+    // Sealed rewards have their entire allowance inside the item.
+    if(g.ammo)spawnLoot(s,point,g.ammo,g.mag*2,id)
     if(mark===drops[(s.config.seed>>>0)%drops.length])spawnLoot(s,point,'orb',1,id)
     effect(s,'drop','',point,{target:id})
   }

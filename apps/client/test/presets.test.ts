@@ -33,6 +33,18 @@ test('the two starting slots resolve their current saved attachments without rep
   assert.equal(loadStartingKit().primary,'helix')
 })
 
+test('supply bench selections never become arena starters, including through legacy storage',()=>{
+  for(const id of ['aurora','onyx','ember','iris']){
+    const base=loadStartingKit()
+    localStorage.setItem('starting-kit',id)
+    assert.equal(loadStartingKit().primary,base.primary)
+    assert.ok(savePreset(id,['scope']))
+    assert.deepEqual(loadPreset(id),['scope'])
+    assert.ok(!saveStartingKit({...base,secondary:id}))
+    assert.equal(tdmKit(id),'pulse')
+  }
+})
+
 test('each model remembers its own setup and distinguishes no mods from no preset',()=>{
   assert.equal(tdmKit('pulse'),'pulse')
   assert.ok(savePreset('pulse',['dot','grip','heavy','combo']))

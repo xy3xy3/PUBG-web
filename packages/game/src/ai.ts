@@ -404,6 +404,7 @@ function chooseSlot(p: Player,d: number) {
     const w=p.slots[n]
     if (!w) continue
     const g=guns[w.id]
+    if (g.category==='Utility') continue
     if (!w.ammo && g.mag && !p.bag[g.ammo]) continue
     let score=n<=2 ? 10 : n===3 ? 4 : 0
     if (d<10 && ['SMG','Shotgun'].includes(g.category) || d>38 && ['DMR','Sniper'].includes(g.category)) score+=4

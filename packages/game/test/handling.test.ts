@@ -19,7 +19,7 @@ test('ADS, shoulder and hip have increasing kick and projectile dispersion for e
   ctx.mock.method(Math,'random',()=>.5)
   const {s,p}=range()
   for(const [id,g] of Object.entries(guns)){
-    if(!g.mag)continue
+    if(!g.mag||g.category==='Utility')continue
     p.slot=g.slot
     const shot=(aim:Input['aim'],speed:number)=>{
       p.slots[p.slot]=weapon(id)

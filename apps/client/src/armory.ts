@@ -12,7 +12,7 @@ import './armory.css'
 type Session={state:State;player:Player;apply:(id:string)=>void}
 const options=(keys:string[],labels:string[])=>keys.map((k,i)=>`<option value="${k}">${t(labels[i])}</option>`).join('')
 function catalog(primaryOnly=false){
-  const keys=Object.keys(guns).filter(k=>guns[k].mag&&(!primaryOnly||guns[k].slot===1))
+  const keys=Object.keys(guns).filter(k=>guns[k].mag&&guns[k].category!=='Utility'&&(!primaryOnly||guns[k].slot===1))
   return [...new Set(keys.map(k=>guns[k].category))].map(type=>{
     const list=keys.filter(k=>guns[k].category===type)
     return `<optgroup label="${t(type)}">${options(list,list.map(k=>guns[k].name))}</optgroup>`
@@ -56,7 +56,7 @@ function startingPanel(){
 
 export function armory(session?:Session){
   const p=session?.player,held=p?.slots[p.slot]
-  const current=held&&guns[held.id].mag?held:p?.slots[1]
+  const current=held&&guns[held.id].mag&&guns[held.id].category!=='Utility'?held:p?.slots[1]
   const initial=current?.id??lastModel(profile.kit.primary)
   function restore(id:string){
     const mods=loadPreset(id)

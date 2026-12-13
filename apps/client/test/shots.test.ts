@@ -6,7 +6,7 @@ import shots from '../src/shots.json'
 import {cycleCues,shotCues,spriteSeconds} from '../src/shotCues.js'
 
 test('the shot sprite covers every ranged game item with two distinct takes',()=>{
-  const ids=Object.keys(guns).filter(id=>guns[id].category!=='Melee')
+  const ids=Object.keys(guns).filter(id=>guns[id].mag&&guns[id].category!=='Utility')
   assert.deepEqual(Object.keys(shots.clips).sort(),ids.sort())
   for(const [id,takes] of Object.entries(shots.clips)){
     assert.equal(takes.length,2,id)

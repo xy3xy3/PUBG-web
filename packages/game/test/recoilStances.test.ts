@@ -15,7 +15,7 @@ function mean(id:string,position:Position){
 }
 test('each ranged game weapon has the same ordered recoil positions for a fixed 20-round comparison',()=>{
   for(const [id,g] of Object.entries(guns)){
-    if(!g.mag)continue
+    if(!g.mag||g.category==='Utility')continue
     const [drive,stand,crouch,prone]=(['drive','stand','crouch','prone'] as const).map(p=>mean(id,p))
     assert.ok(drive>stand&&stand>crouch&&crouch>prone,id)
     const lateral=(p:Position)=>pattern(id,p).reduce((n,r)=>n+Math.abs(r.side),0)

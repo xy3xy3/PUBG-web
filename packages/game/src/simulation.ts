@@ -28,7 +28,7 @@ export const SCORE_LIMIT=30
 export const timeLimit=(mode:Mode)=>mode==='br'?BLUE_ZONE_CLOSE_TIME:isArena(mode)?240:0
 const aliases=['Vesper','Omen','Delta','Wisp','Atlas','Crux','Rook','Comet','Polaris','Fable','Sol','Mercury','Halo','Reef','Juno','Apex','Echo','Janus','Quartz','Mira','Aster','Zephyr','Nova','Arrow']
 const primary=Object.keys(guns).filter(id=>guns[id].slot===1)
-const catalog=Object.keys(guns).filter(id=>guns[id].mag)
+const catalog=Object.keys(guns).filter(id=>guns[id].mag&&guns[id].category!=='Utility')
 
 function freeSpawn(s:State,team:number,id:string){
   const layout=mapId(s.config)

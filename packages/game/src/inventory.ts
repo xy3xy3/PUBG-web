@@ -200,7 +200,7 @@ export function defaultMods(id:string){
 }
 
 export function validSetup(id:string,mods:unknown):mods is string[] {
-  if(typeof id!=='string'||!Object.hasOwn(guns,id)||!guns[id].mag||!Array.isArray(mods)||mods.length>5)return false
+  if(typeof id!=='string'||!Object.hasOwn(guns,id)||!guns[id].mag||guns[id].category==='Utility'||!Array.isArray(mods)||mods.length>5)return false
   const base=weapon(id)
   const occupied=new Set<string>()
   for(const mod of mods){

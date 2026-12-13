@@ -71,7 +71,7 @@ export type Player = Vec & {
   burn?:number; burnOwner?:string; ringing?:number; shock?:number
   drift:number; chain:number; sinceShot:number
   trigger?:boolean; scopeHold?:boolean; burst?:number; air?:number; knockedBy?:string;
-  mantle?:{from:Vec;to:Vec;top:number}
+  mantle?:{from:Vec;to:Vec;top:number;drop?:true}
   jumping?:true // voluntary jump, never a launch, a ledge fall or a cut parachute
   launched?:number
   focus?:{left:number;locked:boolean;holding:boolean;blend:number;time:number}

@@ -1,5 +1,5 @@
-import {mapId,type State,type Player,type Input,type Car} from './types.js'
-import { world, roadDistance } from './world.js'
+import {mapId,type State,type Player,type Input,type Car,type Box,type Vec} from './types.js'
+import { world, roadDistance, standingSill, windowOpening } from './world.js'
 import {terrainHeight,terrainRoadHeight} from './terrain.js'
 import {advanceBike} from './mountainBike.js'
 import {flyGlider} from './glider.js'
@@ -10,7 +10,7 @@ import {advanceBoat} from './motorboat.js'
 import {floodedAt,sink} from './waterVehicles.js'
 import {tireGrip} from './tires.js'
 import {fuelLevel,spendFuel} from './fuel.js'
-import { clear, clearLean, floor, height, solids, obstructed, trace, touchesCar, carPoint, seatPose } from './collision.js'
+import { beam, hitBox, clear, clearLean, floor, height, solids, obstructed, trace, touchesCar, carPoint, seatPose } from './collision.js'
 import { clamp, task, point, effect, distance } from './events.js'
 import { damage, release } from './combat.js'
 import { canCutChute,endFlight,steerFlight } from './flight.js'
@@ -20,12 +20,31 @@ import {boostPerks,remainingBoost} from './boost.js'
 import {updateFocus} from './focus.js'
 import {disperseSmokeFromVehicle} from './smoke.js'
 
-function traverse(s:State,p:Player) {
+// Sweep the avatar through both faces of a reveal. Sampling alone can
+// skip a corner when the path just grazes the far jamb at an angle.
+function throughWindow(s:State,b:Box,from:Vec,to:Vec,body:number){
+  const across=b.w>b.d?'z':'x'
+  const a=from[across]-b[across], end=to[across]-b[across]
+  if(a*end>=0||Math.abs(end)<Math.min(b.w,b.d)/2+.32)return false
+  const y=b.y+b.h+.001
+  const dx=Math.abs(to.x-from.x), dz=Math.abs(to.z-from.z)
+  const ray=beam({x:from.x,y,z:from.z},{x:to.x,y,z:to.z})
+  const length=Math.hypot(dx,dz)
+  for(const part of solids(s,(from.x+to.x)/2,(from.z+to.z)/2,dx/2+.32,dz/2+.32)){
+    if(hitBox(ray,part.x,part.y-body,part.z,part.w/2+.32,part.h+body,part.d/2+.32)<=length)return false
+  }
+  return true
+}
+
+function traverse(s:State,p:Player,jumpInPlace:boolean) {
   const dirX=Math.sin(p.yaw),dirZ=-Math.cos(p.yaw)
   for (let d=.25;d<=1.55;d+=.15) {
     const x=p.x+dirX*d,z=p.z+dirZ*d
     const b=solids(s,x,z,.16).find(b=>b.y+b.h>p.y+.34 && b.y<p.y+1.5)
     if (!b) continue
+    // The combined Jump/Vault binding can still land on a low ledge.
+    // Jump first, then steer; forward + the same key commits to crossing.
+    if(jumpInPlace&&standingSill(b))return false
     const top=b.y+b.h
     if (top-p.y>2.65 || b.kind==='door') break
     // Choose a clear ledge or, for thin obstacles, a landing on the far side.
@@ -33,10 +52,19 @@ function traverse(s:State,p:Player) {
     const target=d+(thin?1.05:.74)
     const to={x:p.x+dirX*target,y:top,z:p.z+dirZ*target}
     if (thin) to.y=floor(s,to.x,to.z,top)
+    const opening=b.kind==='sill'&&s.config.mode==='br'
+    // Clear the upper opening, then let normal gravity handle the descent.
+    const drop=opening&&to.y<p.y-.4
+    if(drop)to.y=p.y
     if (!clear(s,to.x,to.y,to.z,1.82)) return false
+    const tuck=opening&&height(p)>windowOpening(b)
+    const body=opening&&!tuck?height(p):1.28
+    if(opening&&!throughWindow(s,b,p,to,body))return false
     for(let r=0;r<target;r+=.16)
-      if (!clear(s,p.x+dirX*r,top,p.z+dirZ*r,1.28,.24)) return false
+      if (!clear(s,p.x+dirX*r,top,p.z+dirZ*r,body,opening?.32:.24)) return false
+    if(tuck)p.stance='crouch'
     p.mantle={from:point(p),top,to}
+    if(drop)p.mantle.drop=true
     p.motion='vault'
     p.sprint=false
     p.vx=p.vz=p.vy=0
@@ -56,7 +84,7 @@ function mantle(p:Player,dt:number) {
   p.z=m.from.z+(m.to.z-m.from.z)*along
   p.y=m.from.y+(m.top-m.from.y)*clamp(progress/.3,0,1)-(m.top-m.to.y)*clamp((progress-.75)/.25,0,1)
   if(progress>=1) {
-    p.motion='ground'
+    p.motion=m.drop?'air':'ground'
     p.task=null
     p.mantle=undefined
   }
@@ -499,7 +527,7 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   p.aim=p.sprint || glide || swim || p.down || p.task || !p.slots[p.slot]?'hip':i.aim
   const angle=p.yaw, sin=Math.sin(angle),cos=Math.cos(angle)
   if (!p.down && p.motion==='ground' && p.task?.kind!=='land' && p.slots[p.slot]?.id!=='orb') {
-    if (p.task?.kind!=='cook'&&actions.includes('vault') && traverse(s,p)) return
+    if (p.task?.kind!=='cook'&&actions.includes('vault') && traverse(s,p,jumping&&i.moveZ<=.1)) return
     if (jumping && p.stance!=='prone') {
       if(p.task?.kind!=='cook')p.task=null
       p.jumping=true

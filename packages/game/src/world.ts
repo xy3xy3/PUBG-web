@@ -131,9 +131,16 @@ export function mountainSite(x:number,z:number,radius:number){
 }
 
 const cache = new Map<MapId,World>()
+// The opening is measured from the physical sill up to the lintel. These
+// profiles are shared by map solids, the visual reveal and traversal.
+const ledge=.77, privacy=1.30, standard=.93
+const lintel=(sill:number)=>sill===ledge?2.80:sill===privacy?2.70:2.60
+export const windowOpening=(sill:Pick<Box,'h'>)=>lintel(sill.h)-sill.h
+export const standingSill=(b:Box)=>b.kind==='sill' && b.h===ledge
 type Style = 'depot'|'lodge'|'station'|'store'|'barracks'|'works'
 export type Building = Point & {
   y:number; w:number; d:number; h:number; levels:number; front:number; style:Style; seed:number; parts:Box[]
+  home?:'cottage'|'townhouse'|'warehouse'
 }
 const plans = new Map<MapId,Building[]>()
 export function architecture(mode:MapId) {
@@ -148,6 +155,7 @@ export function world(mode:MapId):World {
   const map:World={radius,boxes:[],loot:[],spawns:[],vehicles:[],places:[]}
   const {boxes,spawns,loot,vehicles}=map
   const buildings:Building[]=[]
+  const finishRoofs:(()=>void)[]=[]
   plans.set(mode,buildings)
   let seed=2302
   const rng=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
@@ -162,11 +170,19 @@ export function world(mode:MapId):World {
     const h=industrial?5.1:3.5
     const y=ground(mode,x,z)
     const parts:Box[]=[]
-    buildings.push({x,z,w,d,front,y,h,levels,style,parts,seed:buildings.length*7919+23})
+    const site:Building={x,z,w,d,front,y,h,levels,style,parts,seed:buildings.length*7919+23}
+    if(mode==='br') site.home=industrial?'warehouse':levels===1?'cottage':'townhouse'
+    buildings.push(site)
     function add(kind:string,u:number,v:number,width:number,depth:number,height:number,base=0) {
       const b={kind,x:x+u,z:z+front*v,y:y+base,w:width,d:depth,h:height,id:String(boxes.length)}
       boxes.push(b)
       parts.push(b)
+    }
+    function windowAt(u:number,v:number,width:number,base:number,low:boolean,side=false) {
+      const sill=!site.home?standard:low?ledge:privacy
+      const depth=sill===ledge?.46:.30, top=lintel(sill)
+      add('sill',u,v,side?depth:width,side?width:depth,sill,base)
+      add('wall',u,v,side?.3:width,side?width:.3,h-top,base+top)
     }
     // Only the holes are traversable. Every solid surface, including the treads,
     // has one source of truth for rendering, movement, visibility and projectiles.
@@ -175,15 +191,15 @@ export function world(mode:MapId):World {
       const span=industrial?4:1.9
       const panel=(w-span)/2
       for(const side of [-1,1]) {
-        const u=side*(w+span)/4, glass=panel*.62
+        const ratio=site.home==='warehouse'?.72:site.home==='townhouse'?.50:.62
+        const u=side*(w+span)/4, glass=panel*ratio
         const edge=(panel-glass)/2
         for (const sign of [-1,1]) add('wall',u+sign*(glass+edge)/2,d/2,edge,.3,h,base)
-        add('sill',u,d/2,glass,.3,.93,base)
-        add('wall',u,d/2,glass,.3,h-2.6,base+2.6)
+        windowAt(u,d/2,glass,base,side>0)
         const dx=side*(w-.3)/2
         for(const sign of [-1,1]) add('wall',dx,sign*(d+2.5)/4,.3,(d-3.1)/2,h,base)
-        add('sill',dx,0,.3,2.8,.93,base)
-        add('wall',dx,0,.3,2.8,h-2.6,base+2.6)
+        // Each residential floor pairs a low side opening with a high one.
+        windowAt(dx,0,2.8,base,side<0&&!industrial,true)
       }
       if (!level) {
         add('door',0,d/2,span,.22,2.5)
@@ -191,8 +207,7 @@ export function world(mode:MapId):World {
       } else add('wall',0,d/2,span,.3,h,base)
       if(levels===1) {
         for (const side of [-1,1]) add('wall',side*(w+3.6)/4,-d/2,(w-3.6)/2,.3,h)
-        add('sill',0,-d/2,3.6,.3,.93)
-        add('wall',0,-d/2,3.6,.3,h-2.6,2.6)
+        windowAt(0,-d/2,3.6,0,industrial)
       } else add('wall',0,-d/2,w,.3,h,base)
       if (level>0) {
         add('deck',0,1.25,w-.6,d-2.8,.17,base-.17)
@@ -208,7 +223,15 @@ export function world(mode:MapId):World {
       }
     }
     add('roof',0,0,w+.7,d+1,.32,levels*h)
-    if (industrial || levels>1) add('plant',w*.28,1.15,2.2,1.52,1.1,levels*h+.32)
+    if(site.home==='cottage'||(site.home==='townhouse'&&levels===2)) {
+      // Stepped solids support landings and foot travel up both sides of
+      // the pitch. Reuse the former rooftop unit's index on two-storey
+      // sites, then append extra solids to preserve every existing door ID.
+      const rise=levels===1?.14:.18
+      const layer=(i:number)=>add('roofSlope',0,0,w+.7,d+1-(d+.6)*i/8,rise,levels*h+.32+i*rise)
+      if(levels===2)layer(0)
+      finishRoofs.push(()=>{for(let i=levels===2?1:0;i<9;i++)layer(i)})
+    } else if (industrial || levels>1) add('plant',w*.28,1.15,2.2,1.52,1.1,levels*h+.32)
     add('lockers',-w/2+.83,d/2-1.47,.84,1.9,2.05)
     if (industrial) {
       add('cargo',w*.28,-1,2.4,5.6,2.35)
@@ -216,7 +239,8 @@ export function world(mode:MapId):World {
       add('crate',-w*.34,-d*.31,1.65,1.45,1.1)
     } else {
       add(style==='lodge'||style==='barracks'?'bunk':'counter',-w*.26,1.25,2.1,.92,style==='barracks'?1.8:1.04)
-      add('desk',w/2-.92,-.58,1.16,1.8,.8)
+      // Keep the approach to the new high opening free from both sides.
+      add('desk',w/2-.92,site.home?-2.10:-.58,1.16,1.8,.8)
     }
     loot.push({x,z},{x:x+w/2-1.5,z:z+front*(d/2-1.3)},{x:x-2,z:z-front*(d/2-(levels===1?1.3:3.15))})
   }
@@ -364,6 +388,20 @@ export function world(mode:MapId):World {
       box('pine',x,z,width,width,width*16,-.45)
     }
   }
+  // Adjacent buildings can share a side alley narrower than an avatar.
+  // Close only those reveals rather than proposing a landing inside a wall.
+  for(const site of buildings)if(site.home){
+    for(const sill of site.parts){
+      if(sill.kind!=='sill'||sill.w>=sill.d)continue
+      if(buildings.some(b=>b!==site&&Math.abs(b.x-sill.x)<b.w/2+.15+.64&&
+          Math.abs(b.z-sill.z)<(b.d+sill.d)/2&&b.y+b.h*b.levels>sill.y)){
+        sill.kind='wall'
+        sill.w=.30
+        sill.h=lintel(sill.h)
+      }
+    }
+  }
+  for(const build of finishRoofs)build()
   cache.set(mode,map)
   return map
 }

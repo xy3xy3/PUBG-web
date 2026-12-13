@@ -3,7 +3,7 @@ import * as suit from './flightSuit.js'
 import {gearModel,hood,Outfit} from './gear.js'
 import {textile} from './tailoring.js'
 import {detail} from './expedition.js'
-import {BodyMotion,actionTime,cyclePose,envelope,strideLength,transformPoint} from './bodyMotion.js'
+import {BodyMotion,actionTime,cyclePose,envelope,pickupPose,strideLength,transformPoint} from './bodyMotion.js'
 import {Parafoil,fabric} from './parafoil.js'
 import {surfaceSidearm,type Player,type Weapon,type MapId,throwables,modType,tuning,leanPose,wallPitch} from '@rift/game'
 import {Batch,hoop,padded,soft,tube,wear} from './geometry.js'
@@ -446,7 +446,18 @@ export class ViewModel {
       rot.setFromAxisAngle(X,1.15)
       showLeft=showRight=true
     }
-    this.left.pose(left,rot,showLeft,aspect,framedWeight)
+    // Reach in from the lower left even when empty-handed. Keep the other
+    // hand, held object and camera on their original tracks.
+    const pickup=pickupPose(p,time)*(1-ads)
+    let leftRotation=rot
+    if(pickup>0){
+      const x=-min(.202,aspect*.17)
+      if(!showLeft)left.set(x,-.48,-.4)
+      left.lerp(new T.Vector3(x,-.208,-.63),pickup)
+      leftRotation=rot.clone().slerp(new T.Quaternion().setFromEuler(new T.Euler(-.54,-.25,.36)),pickup)
+      showLeft=true
+    }
+    this.left.pose(left,leftRotation,showLeft,aspect,framedWeight)
     this.right.pose(right,rot,showRight,aspect,framedWeight)
     this.camera.zoom=1-.31*(1-width)*framedWeight
     this.camera.aspect=aspect

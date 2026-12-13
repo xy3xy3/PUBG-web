@@ -12,6 +12,7 @@ const {damp,lerp,clamp,smoothstep}=T.MathUtils
 const V=T.Vector3
 const down=new V(0,-1,0)
 const up=new V(0,1,0)
+const palmDown=new T.Quaternion().setFromEuler(new T.Euler(-.62,-.24,.36))
 
 // One cycle is two steps. Shorten the stride when side-stepping so the
 // trailing ankle can clear the lead leg without crossing the centerline.
@@ -151,6 +152,11 @@ class Arm extends Chain {
       -.582+.11*body.run+.134*sprint+.104*abs(swing),-.089-(.205+.16*body.run)*swing*body.front))
     reach.lerp(grip.point,loaded?max(armed,healing):healing)
     if(p.down||!loaded)reach.lerp(new V(.29*s,.084,-.54+.21*sin(cycle)*walk),prone)
+    if(s<0&&body.pickup){
+      const goal=shoulder.clone().add(new V(.065,-.542,-.396-.15*prone))
+      goal.y=max(.107,goal.y)
+      reach.lerp(goal,body.pickup)
+    }
     if(p.mantle) {
       const m=p.mantle
       const travel=(m.to.x-p.x)*sin(p.yaw)-(m.to.z-p.z)*cos(p.yaw)
@@ -169,6 +175,7 @@ class Arm extends Chain {
     this.solve(shoulder,reach,pole)
     this.tip.rotation.set(-1.13,s*.25,.11*s)
     this.tip.quaternion.slerp(grip.rotation,clamp(armed+healing,0,1))
+    if(s<0&&body.pickup)this.tip.quaternion.slerp(palmDown,body.pickup)
   }
 }
 
@@ -181,6 +188,18 @@ export function actionTime(p:Player) {
 }
 export function envelope(t:number,fade=.2) {
   return smoothstep(t,0,fade)*(1-smoothstep(t,1-fade,1))
+}
+
+// Sample the authoritative pickup once on the simulation clock. A repeated
+// snapshot or a camera switch must never start the reach over again.
+export function pickupPose(p:Player,time:number){
+  if(p.pickupAt===undefined)return 0
+  const age=time-p.pickupAt
+  if(!(age>0&&age<.32)||!p.alive||p.down||p.motion!=='ground'||p.aim!=='hip'||
+    p.trigger||p.cooldown>0||p.scopeHold||p.flash>0||p.wallPose||
+    (p.task&&p.task.kind!=='switch'))return 0
+  // A collected item can start its own equip transition on the same tick.
+  return envelope(age/.32,.45)
 }
 
 export function cyclePose(p:Player){
@@ -211,6 +230,7 @@ export class BodyMotion {
   chute=0
   armed=0
   healing=0
+  pickup=0
   lean=0
   shoulder=0
   landing=0
@@ -257,6 +277,7 @@ export class BodyMotion {
       this.side=blend(this.side,(p.vx*c+p.vz*sn)/speed,21)
       this.front=blend(this.front,(p.vx*sn-p.vz*c)/speed,21)
     }
+    this.pickup=pickupPose(p,time)
     this.lean=p.lean
     const lean=leanPose(p.lean)
     this.crouch=blend(this.crouch,(p.stance==='crouch'||task?.kind==='revive')&&onFoot)

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {architecture,world,ground,type MapId,type State} from '@rift/game'
 import {radial,quad,texture,wear} from './geometry.js'
 import {DistrictBatch,signMaterial} from './architecture.js'
+import {homePaint,homeDoor} from './homes.js'
 import {Foundry} from './foundry.js'
 import {InletBridge} from './bridge.js'
 import {SiteMaterials} from './surfaces.js'
@@ -31,7 +32,13 @@ export class Sites {
       if (!patches.has(key)) patches.set(key,new DistrictBatch())
       return patches.get(key)!
     }
-    for(const b of architecture(mode)) patchAt(b.x,b.z).building(b)
+    const frontDoors=new Map<string,number>()
+    for(const b of architecture(mode)){
+      patchAt(b.x,b.z).building(b)
+      if(b.home&&b.home!=='warehouse'){
+        for(const part of b.parts)if(part.kind==='door')frontDoors.set(part.id,homePaint(b).accent)
+      }
+    }
     const shadows=new T.InstancedMesh(quad,shadow,all.length)
     const obj=new T.Object3D()
     obj.rotation.x=-Math.PI/2
@@ -46,7 +53,8 @@ export class Sites {
       }
       if (b.kind==='pine'||b.kind==='rock') continue
       if(b.kind==='door'){
-        const m=shutter(b,metal)
+        const color=frontDoors.get(b.id)
+        const m=color===undefined?shutter(b,metal):homeDoor(b,metal,color)
         this.doors.set(b.id,m)
         scene.add(m)
       } else if (b.kind==='crate' || b.kind==='cargo' || b.kind==='fence') {

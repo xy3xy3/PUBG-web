@@ -352,12 +352,17 @@ export function shutter(b:Box,material:T.Material) {
 export function slideShutter(m:T.Mesh,open:boolean,dt:number,eye:T.Vector3,distance:number) {
   m.visible=m.position.distanceTo(eye)<distance
   if(!m.visible)return
-  const {height,baseY,travel}=m.userData
+  const {height,baseY,halfWidth,baseX,travel}=m.userData
   const next=T.MathUtils.clamp(travel+(open?1:-1)*dt*3.91,0,1)
   if(next===travel)return
-  // Slats slide at constant size and disappear into the upper casing.
+  // Residential panels slide sideways, commercial slats roll upwards.
   const pos=m.geometry.attributes.position
-  for(let i=0;i<pos.count;i++)pos.setY(i,Math.min(height+.066,baseY[i]+next*(height+.066)))
+  if(baseX){
+    for(let i=0;i<pos.count;i++){
+      const x=baseX[i]
+      pos.setX(i,Math.sign(x)*Math.min(halfWidth,Math.abs(x)+next*halfWidth))
+    }
+  }else for(let i=0;i<pos.count;i++)pos.setY(i,Math.min(height+.066,baseY[i]+next*(height+.066)))
   pos.needsUpdate=true
   m.geometry.setDrawRange(0,next===1?0:Infinity)
   m.userData.travel=next

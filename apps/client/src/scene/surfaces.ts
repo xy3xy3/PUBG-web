@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Building} from '@rift/game'
 import {Batch,texture} from './geometry.js'
+import {roofMaterial} from './homes.js'
 
 // Base colour and tangent normals are paired; the last dimensions are metres per tile.
 const finishes={
@@ -11,18 +12,20 @@ const finishes={
   cement:['concrete_wall_004',.92,0,1.36,3.7,3.7],
   granite:['rock_face_03',.93,.01,1.06,3.5,3.5]
 } as const
-export type Finish=keyof typeof finishes
+export type Finish=keyof typeof finishes|'tiles'|'stucco'
 
 function material(id:Finish){
-  const [source,roughness,metalness,gain,width,height]=finishes[id]
+  if(id==='tiles')return roofMaterial()
+  const [source,roughness,metalness,gain,width,height]=finishes[id==='stucco'?'plaster':id]
   const map=texture(source+'_diff_1k'),normalMap=texture(source+'_nor_gl_1k',false)
   for(const tex of [map,normalMap])tex.repeat.set(1/width,1/height)
-  const strength=id==='sheet'?.79:id==='granite'?1.15:.57
+  const strength=id==='stucco'?.27:id==='sheet'?.79:id==='granite'?1.15:.57
   const m=new T.MeshStandardMaterial({
     color:new T.Color().setScalar(gain),vertexColors:true,normalMap,map,
     normalScale:new T.Vector2(strength,strength),roughness,metalness,
   })
   if(id==='granite')return m
+  m.customProgramCacheKey=()=>id==='stucco'?'painted-render':'site-surface'
   m.onBeforeCompile=shader=>{
     shader.vertexShader=`attribute vec4 room;attribute vec2 story;
       varying vec4 vRoom;varying vec3 vStory;
@@ -33,6 +36,8 @@ function material(id:Finish){
       vStory=vec3(story,dot(normal.xz,outward));`)
     shader.fragmentShader='varying vec4 vRoom;varying vec3 vStory;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
+      // Limewash leaves part of the underlying plaster grain visible.
+      ${id==='stucco'?'diffuseColor.rgb=mix(diffuseColor.rgb,vColor.rgb,.43);':''}
       vec2 margin=vRoom.zw-abs(vRoom.xy);
       float wallDistance=min(margin.x,margin.y);
       float inside=1.-smoothstep(-.3,.5,vStory.z);

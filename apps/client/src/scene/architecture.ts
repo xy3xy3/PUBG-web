@@ -4,6 +4,7 @@ import {Batch,painted,quad,random,tube} from './geometry.js'
 import {Surfaces} from './surfaces.js'
 import {dressRooms} from './interiors.js'
 import {windowTrim} from './windowTrim.js'
+import {homePaint,facade,facadeWindow} from './homes.js'
 
 const ink=0x202932,steel=0x49575c,linen=0xf9edd2,pine=0xb18b61,slate=0x36424a
 const signs=['RELAY WEST','EXPRESS','NORTH QUAY','PARCEL','MARKET','PHARMACY','LODGE','RADIO','STATION','OUTPOST','DEPOT 12','FREIGHT','REPAIR','SUPPLY','WORKS','GARAGE']
@@ -94,11 +95,12 @@ export class DistrictBatch {
     const heavy=h>4
     const rng=random(b.seed)
     const masonry=style==='station'||style==='barracks'
-    const base=masonry?0xfff7ea:heavy?0xcad8dd:[0xffe4d4,0xffecce,0xf9efdb,0xc8e7dc,0xa4c9d5][b.seed%5]
-    const accent=[0x6a8677,0xad5e3f,0xb48953,0x506e79,0x905241,0x415561][b.seed%6]
+    const paint=b.home&&!heavy?homePaint(b):undefined
+    const base=paint?.base??(masonry?0xfff7ea:heavy?0xcad8dd:[0xffe4d4,0xffecce,0xf9efdb,0xc8e7dc,0xa4c9d5][b.seed%5])
+    const accent=paint?.accent??[0x6a8677,0xad5e3f,0xb48953,0x506e79,0x905241,0x415561][b.seed%6]
     const top=y+levels*h,face=z+front*d/2
     this.count++
-    const wall=this.surfaces.get(heavy?'sheet':masonry?'brick':'plaster')
+    const wall=this.surfaces.get(heavy?'sheet':paint?'stucco':masonry?'brick':'plaster')
     const floor=this.surfaces.get(style==='lodge'||style==='store'?'timber':'cement')
     const m=this.trim, f=this.fittings
     // Interior floor, ground-level grime band, cast concrete lintels and window reveals.
@@ -117,12 +119,18 @@ export class DistrictBatch {
       const {x:a,y:j,z:k,w:u,d:v,h:t,kind}=part
       if(kind==='wall' || kind==='sill') {
         const wallTint=new T.Color(base).multiplyScalar(.95+rng()*.09)
-        wall.box(wallTint,a,j+t/2,k,u,t,v)
-        if(j===y) {
+        if(paint&&levels>1&&j<y+h){
+          this.surfaces.get('brick').box(levels===2?0xffdfd0:0xe2ded6,a,j+t/2,k,u,t,v)
+        }else wall.box(wallTint,a,j+t/2,k,u,t,v)
+        if(paint&&j===y){
+          this.surfaces.get('cement').box(0x8d8b7f,a,j+.194,k,u+.027,.372,v+.027)
+          m.box(slate,a,j+.399,k,u+.066,.056,v+.066)
+        }else if(j===y) {
           this.surfaces.get('cement').box(accent,a,j+.46,k,u+.014,.78,v+.014)
           m.box(steel,a,j+.083,k,u+.026,.16,v+.026)
         }
         if(kind==='sill') {
+          if(b.home){facadeWindow(b,part,this,accent);continue}
           const side=u<v
           for(const [i,trim] of windowTrim(part).entries()){
             const batch=i===0?m:f
@@ -147,7 +155,8 @@ export class DistrictBatch {
         floor.box(kind==='step'?0xe2d6be:0xf7f4ea,a,j+t/2,k,u,t,v)
         if(kind==='step') f.box(ink,a-u/2,j+t-.026,k,.035,.052,v)
       } else if(kind==='roof'){
-        m.box(slate,a,j+t/2,k,u,t,v)
+        m.box(paint?0xc2b7a2:slate,a,j+t/2,k,u,t,v)
+        if(paint&&levels<=2)continue
         this.surfaces.get('sheet').box(heavy?0xad7961:0x828889,a,j+t+.01,k,u-.25,.064,v-.25)
         for(let i=-u/2+.4;i<u/2-.3;i+=.85)
           f.box(ink,a+i,j+t+.058,k,.032,.041,v-.37)
@@ -155,7 +164,7 @@ export class DistrictBatch {
     }
     for(let level=0;level<levels;level++){
       const ceiling=y+(level+1)*h
-      const color=level===levels-1?slate:accent
+      const color=paint?0xcfc7b5:level===levels-1?slate:accent
       // A story band follows the outside only; preserve the stairwell gap.
       for(const side of [-1,1]){
         m.box(color,x,ceiling-.14,z+side*d/2,w+.1,.23,.43)
@@ -170,6 +179,12 @@ export class DistrictBatch {
         f.box(ink,x,ceiling-.42,v,1.8,.11,.32)
         f.box(0xffeabe,x,ceiling-.48,v,1.7,.045,.24)
       }
+    }
+    if(paint){
+      facade(b,this,accent)
+      dressRooms(b,this.fittings,this.posters,this.lamps)
+      this.surfaces.seal(b)
+      return
     }
     for (const side of [-1,1]) {
       // Rainwater downpipes, brackets and entry canopy supports.

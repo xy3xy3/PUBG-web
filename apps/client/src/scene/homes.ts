@@ -3,6 +3,7 @@ import {windowOpening,type Box,type Building} from '@rift/game'
 import type {DistrictBatch} from './architecture.js'
 import {Batch,painted,tube} from './geometry.js'
 import {windowTrim} from './windowTrim.js'
+import {havenShop,shopPaint,shopRoof,shopAwning} from './havenShop.js'
 
 // Original residential kit. Gameplay still owns every solid, stair and opening.
 // The palette mixes faded painted render with natural clay and slate roofs.
@@ -11,6 +12,7 @@ const clay=[0xb84e35,0xcc6540,0xa54a34,0xba593c]
 const shutters=[0x486959,0x5d756e,0x435f78,0x7e5241]
 const sides=[-1,1]
 export function homePaint(b:Building){
+  if(havenShop(b))return shopPaint
   const cottage=b.home==='cottage',apartment=b.levels>2
   return {
     base:(cottage?[0xe6d1a6,0xf3dfb4,0xbfd3bb,0xd8e3d4]:
@@ -58,6 +60,7 @@ export function roofProfile(b:Building){
 export function roofCover(b:Building,site:DistrictBatch){
   const p=roofProfile(b)
   if(!p)return
+  if(havenShop(b))return shopRoof(b,site,p)
   const {edge,ridge,run,rise,half,cap,width}=p
   const {x,z}=b,{roof,base}=homePaint(b)
   const tiles=site.surfaces.get('tiles'),m=site.trim,f=site.fittings
@@ -98,10 +101,12 @@ export function facadeWindow(b:Building,sill:Box,site:DistrictBatch,accent:numbe
     f.box(color,x+(isSide?offset:u),y+h+v,z+(isSide?u:offset),
       isSide?depth:width,tall,isSide?width:depth)
   }
-  frame(stone,0,.087+height,span+.34,.169,.099)
+  const awning=!isSide&&normal===b.front&&havenShop(b)
+  if(awning)shopAwning(b,sill,site)
+  else frame(stone,0,.087+height,span+.34,.169,.099)
   for(const dir of sides){
     frame(stone,dir*(span/2+.077),height/2,.135,height,.067)
-    if(!isSide&&!apartment&&normal===b.front){
+    if(!isSide&&!apartment&&normal===b.front&&!awning){
       const panel=dir*(span/2+.353)
       frame(accent,panel,height/2,.392,height,.084)
       for(let n=1;n<=6;n++)frame(dark,panel,height*n/7,.32,.031,.095)

@@ -7,6 +7,7 @@ import {facadeWindow,homeDoor,homePaint,roofCover,roofProfile} from '../src/scen
 import {slideShutter,shutter} from '../src/scene/industry.js'
 import type {SiteMaterials} from '../src/scene/surfaces.js'
 import {windowTrim} from '../src/scene/windowTrim.js'
+import {havenShop,shopPaint} from '../src/scene/havenShop.js'
 
 const material=new T.MeshBasicMaterial({side:T.DoubleSide})
 const buildings=architecture('br')
@@ -85,8 +86,8 @@ test('both grades of opening are clear from sill to lintel, for front, rear and 
 
 test('each side of the rendered pitch tracks the actual walking surface, including the ridge',()=>{
   const materials={get:()=>material} as unknown as SiteMaterials
-  for(const levels of [1,2]){
-    const b=buildings.find(b=>b.levels===levels&&residential(b))!
+  const roofs=[1,2].map(levels=>buildings.find(b=>b.levels===levels&&residential(b))!)
+  for(const b of [...roofs,buildings.find(havenShop)!]){
     const site=new DistrictBatch()
     roofCover(b,site)
     site.surfaces.seal(b)
@@ -100,6 +101,31 @@ test('each side of the rendered pitch tracks the actual walking surface, includi
       const top=slope.filter(t=>Math.abs(dz)<=t.d/2+1e-6).at(-1)!
       assert.ok(surface,'visible roof cannot have gaps')
       assert.ok(Math.abs(surface.point.y-top.y-top.h)<top.h/2+.021,JSON.stringify({i,dz,y:surface.point.y,top}))
+    }
+  }
+})
+
+test('the Haven shop keeps its door and five map-authored window openings free of static parts',()=>{
+  const shops=buildings.filter(havenShop)
+  assert.equal(shops.length,1)
+  const [b]=shops
+  assert.equal(homePaint(b),shopPaint)
+  const site=new DistrictBatch()
+  site.building(b)
+  const surfaces=[...site.surfaces.meshes({get:()=>material} as unknown as SiteMaterials)]
+  const meshes=[...surfaces,site.trim.mesh(material),site.fittings.mesh(material),site.lamps.mesh(material)]
+  const holes=b.parts.filter(part=>part.kind==='door'||part.kind==='sill')
+  assert.equal(holes.length,6)
+  for(const a of holes){
+    const side=a.w<a.d,door=a.kind==='door'
+    const axis=side?new T.Vector3(Math.sign(a.x-b.x),0,0):new T.Vector3(0,0,Math.sign(a.z-b.z))
+    const width=side?a.d:a.w,bottom=door?a.y:a.y+a.h,height=door?a.h:windowOpening(a)
+    // From just inside the wall through the full exterior trim. An existing
+    // locker sits further inside, behind the high front window.
+    for(const t of [-1,-.5,0,.5,1])for(const v of [.06,height*.5,height-.06]){
+      const offset=t*(width*.5-.07)
+      const start=new T.Vector3(a.x+(side?0:offset),bottom+v,a.z+(side?offset:0)).addScaledVector(axis,-.33)
+      assert.equal(new T.Raycaster(start,axis,0,1).intersectObjects(meshes).length,0,a.kind+' '+a.id)
     }
   }
 })

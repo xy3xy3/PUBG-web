@@ -277,7 +277,7 @@ class Mixer {
     target(this.wind.frequency,p.motion==='fall'?440+airspeed*23:chute?480+airspeed*20:600,t,.16)
     target(this.wind.gain,p.motion==='fall'?.16+airspeed*.006:chute?.12+airspeed*.009:.07+.02*Math.sin(.5*t),t,.13)
     target(this.surf.gain,p.motion==='swim'?.21:origin.y<5?.037:.01,t)
-    const outside=s.config.mode==='br' && Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>s.zone.radius
+    const outside=s.config.mode==='br' && p.alive && !!p.zoneExposure
     target(this.storm.gain,outside?.09+.045*Math.sin(t*7):0,t)
     let speed=0,intensity=0,pan=0,rolling=0
     for (const car of s.cars) {

@@ -383,7 +383,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const prompt=['cook','meleeThrow'].includes(task?.kind??'')||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`${touch?'':'<kbd>'+esc(key)+'</kbd> '}${esc(promptLabel(interact))}`:''
   html('prompt',task?.kind==='reload'?'':prompt)
   html('reloadNotice',task?.kind==='reload'?prompt:'')
-  const warning=mode==='br'&&Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>s.zone.radius
+  const warning=mode==='br'&&p.alive&&!!p.zoneExposure
   html('notice',s.phase==='countdown'?String(Math.ceil(-s.time)):!me.alive&&mode!=='br'?t('Respawn')+' '+Math.max(0,Math.ceil(me.respawn)):p.down?t('Downed'):warning?t('Outside zone'):p.protection>0?t('Protected')+' '+Math.ceil(p.protection):'')
   const hit=recent.some(e=>e.kind==='hit'&&e.owner===p.id&&s.time-e.time<.22)
   if(mode==='training'){

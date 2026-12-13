@@ -1,6 +1,7 @@
 import {guns,modType,type Family} from './items.js'
 import type {HitZone,Player,Weapon} from './types.js'
 import {clamp} from './events.js'
+import {kitProfile} from './kitProfiles.js'
 
 export const zones:HitZone[]=['head','chest','abdomen','arm','leg']
 // Original match balance for Skeld's compact map. Distances are measured
@@ -45,11 +46,27 @@ const modifiers:Record<string,Mod>={
   stock:{vertical:.8,horizontal:.8,recovery:1.15,shake:.9,sway:.9},
   heavy:{vertical:.95,horizontal:.95,recovery:1.05,ads:.9,hipSpread:1.1}
 }
+// Game UI percentages mapped to independent animation multipliers. Retain
+// local defaults where no corresponding stat exists; sway is not camera shake.
+// Grip animation: https://pubg.com/en/news/1730 (20.1), /7582 (31.1), /9926 (41.1).
+// Brake: https://pubg.com/en/news/7810 (32.1), then /8725 (36.1).
+const profiledModifiers:Record<string,Mod>={
+  ...modifiers,
+  thumb:{...modifiers.thumb,sway:.8},
+  half:{...modifiers.half,sway:1.1},
+  light:{...modifiers.light,sway:.8},
+  brake:{vertical:.9,horizontal:.92,shake:.65}
+}
 export function tuning(w:Weapon){
   const profile={...baseline}
-  for(const id of w.mods.map(modType)){
+  const allowed=kitProfile(w.id)
+  const table=allowed?profiledModifiers:modifiers
+  for(const key of w.mods){
+    // A stale item must not inherit bonuses by losing its class suffix.
+    if(allowed&&!allowed.has(key))continue
+    const id=modType(key)
     if(w.id==='frost'&&(id==='suppressor'||id==='compensator'))profile.spread*=.9
-    const mod=modifiers[id]
+    const mod=table[id]
     if(!mod)continue
     for(const k of Object.keys(mod) as (keyof Mod)[])profile[k]*=mod[k]!
   }

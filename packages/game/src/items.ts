@@ -1,5 +1,6 @@
 import type { Player, Weapon, State, Loot } from './types.js'
 import { reachable } from './collision.js'
+import {kitProfile} from './kitProfiles.js'
 
 export type Family='Assault'|'SMG'|'DMR'|'Sniper'|'Shotgun'|'LMG'|'Pistol'|'Melee'
 export type Gun = {
@@ -122,6 +123,8 @@ export function fits(w:Weapon,mod:string) {
   const type=guns[w.id]?.category
   if (!type||type==='Melee' || items[mod]?.kind!=='mod') return false
   const id=w.id
+  const profile=kitProfile(id)
+  if(profile)return profile.has(mod)
   const group=items[mod].group
   if(group){
     const supported=type==='DMR'?['AR','SR']:type==='Sniper'?['SR']:type==='Pistol'||type==='SMG'?['SMG']:['AR']
@@ -132,7 +135,7 @@ export function fits(w:Weapon,mod:string) {
   if (mod==='duck')return id==='scatter'
   if (mod==='loops')return ['twin','scatter','zenith'].includes(id)
   if (mod==='cheek')return type==='Sniper'||id==='arc'||id==='dragon'
-  if (mod==='stock'||mod==='heavy')return ['pulse','echo','flux','vectora'].includes(id)||type==='LMG'
+  if (mod==='stock'||mod==='heavy')return ['echo','flux','vectora'].includes(id)||type==='LMG'
   if (items[mod].socket==='grip'){
     if(id==='vectora')return mod==='half'||mod==='grip'
     return type==='Assault'||type==='SMG'||id==='relay'||type==='LMG'

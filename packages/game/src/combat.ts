@@ -77,12 +77,14 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
   const k=s.players.find(v=>v.id===owner)
   if (k && k!==p && k.team===p.team) return
   const direct=guns[item]&&item!=='orb'
+  let coveredHit=false
   if (direct || item==='frag') {
     if(direct)amount*=damageFactor(item,zone,travel)
     const covered=protection(zone)
     const part=covered&&p[covered]
     if (part&&part.hp>0) {
       const saved=Math.min(part.hp,amount*gearReduction[part.level])
+      coveredHit=saved>0
       part.hp-=saved
       if (part.hp<=0) part.level=0
       amount-=saved
@@ -90,7 +92,7 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
   }
   const taken=Math.min(amount,p.hp)
   if (k && k!==p) k.damage+=taken
-  if (k && item!=='fire' || amount>=3) effect(s,'hit',owner,p,{target:p.id,item,value:taken,...(direct?{zone,travel}:{})})
+  if (k && item!=='fire' || amount>=3) effect(s,'hit',owner,p,{target:p.id,item,value:taken,...(direct?{zone,travel,...(coveredHit?{surface:'armor'}:{})}:{})})
   // Only the global BR zone permits clutch healing; combat and local hazards still interrupt.
   if (!(item==='zone' && (p.task?.kind==='heal'||p.task?.kind==='boost')) && ['heal','boost','revive','refuel','repair'].includes(p.task?.kind || '')) p.task=null
   p.hp-=taken
@@ -516,7 +518,7 @@ export function prepareThrow(s:State,p:Player,held:boolean,arm:boolean,predicted
   if(current?.kind!=='cook')return
   if(held&&!current.held){
     current.held=true
-    if(!current.armed&&!predicted)effect(s,'pin_pull',p.id,p,{item:p.throwable})
+    if(p.throwable!=='fire'&&!current.armed&&!predicted)effect(s,'pin_pull',p.id,p,{item:p.throwable})
   }
   if(arm&&!current.armed){
     current.armed=true

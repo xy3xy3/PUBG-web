@@ -1,4 +1,5 @@
-import {hasMotor, mapId, submerged, eye, roadDistance, trace, type Effect, type Player, type State, type Vec } from '@rift/game'
+import {hasMotor, mapId, submerged, eye, trace, type Effect, type Player, type State, type Vec } from '@rift/game'
+import {fakePinCues,footMaterial,hitCues,reloadCues,stepCues,toolDrawCues,type Burst} from './fieldAudio.js'
 import {forecast} from './scene/weather.js'
 import {cycleCues,shotCues,spriteSeconds,supplyNotes} from './shotCues.js'
 
@@ -63,6 +64,7 @@ class Mixer {
   private alternate=new Set<string>()
   private steps=new Map<string,number>()
   private lastState:State['phase']|null=null
+  private lastTool=''
   private lastMotion:Player['motion']|null=null
   private lastTime=-Infinity
 
@@ -126,14 +128,18 @@ class Mixer {
     }
   }
 
+  private foley(out:AudioNode,time:number,cues:readonly Burst[],gain=1){
+    const speed=vary()
+    for(const a of cues)this.burst(out,time+a.at,a.seconds,a.hz*speed,a.gain*gain,a.end)
+  }
+
   private play(s:State,p:Player,e:Effect) {
     const me=e.owner===p.id
     const d=distance(p,e)
     const t=this.c.currentTime
     if (e.kind==='hit') {
       if (e.target===p.id) {
-        this.burst(this.world,t,.22,134,.52,39)
-        this.burst(this.world,t,.26,590,.7)
+        this.foley(this.world,t,hitCues(e))
       } else if (me) this.burst(this.world,t,.09,1300,.085,790)
       return
     }
@@ -161,6 +167,9 @@ class Mixer {
         this.burst(out,start,.065,5500,.21)
         this.burst(out,start+.036,.16,2450,.074,1880)
         this.burst(out,start+.087,.12,3460,.048,2680)
+        break
+      case 'pin_reset':
+        this.foley(out,start,fakePinCues)
         break
       case 'spoon_release':
         this.burst(out,start,.105,4000,.36)
@@ -251,10 +260,7 @@ class Mixer {
         break
       }
       case 'reload':
-        this.burst(out,start,.22,2900,.15)
-        this.burst(out,start+.12,.25,1020,.32)
-        this.burst(out,start+.75,.15,2000,.28)
-        this.burst(out,start+.83,.12,170,.1,125)
+        this.foley(out,start,reloadCues(e.item))
         break
       case 'land': case 'jump': case 'door': case 'throw':
         this.burst(out,start,.29,800,.41)
@@ -273,12 +279,8 @@ class Mixer {
       if (speed<.95 || (this.steps.get(v.id)??-1)>s.time) continue
       this.steps.set(v.id,s.time+Math.max(.24,1.56/speed))
       const out=v===p || v.id===p.id ? this.world : this.at(s,p,v,2)
-      const road=roadDistance(mapId(s.config),v.x,v.z)<2.4
-      const vol=Math.min(1,speed/5)
-      const t=this.c.currentTime
-      this.burst(out,t,.17,(road?132:92)*vary(),.14*vol,45)
-      this.burst(out,t,.19,(road?1850:1120)*vary(),.23*vol)
-      this.burst(out,t+.047,v.motion==='swim'?.48:.18,2800,.09*vol)
+      const vol=Math.min(1,speed/5)*(v.stance==='prone'?.45:v.stance==='crouch'?.66:1)
+      this.foley(out,this.c.currentTime,stepCues[footMaterial(s,v)],vol)
     }
   }
 
@@ -327,12 +329,16 @@ class Mixer {
     target(this.motor.frequency,flight?48:51+speed*3.7,t)
     target(this.motor.gain,flight?.11:.13*intensity,t)
     target(this.rumble.gain,flight?.52:.39*intensity+.085*rolling,t)
-    if (s.time<this.lastTime-.5) { this.lastEvent=0; this.steps.clear() }
+    if (s.time<this.lastTime-.5) { this.lastEvent=0; this.lastTool='';this.steps.clear() }
     this.lastTime=s.time
     for (const e of s.events) if (e.id>this.lastEvent) {
       this.lastEvent=e.id
       if (s.time-e.time<.45 && volume>0 && effects>0) this.play(s,p,e)
     }
+    const tool=p.alive&&!p.down&&(p.slot===4||p.slot===5)?(p.slot===4?p.slots[4]?.id??'':p.throwable):''
+    if(tool&&tool!==this.lastTool&&s.phase==='playing'&&volume>0)
+      this.foley(this.world,t,toolDrawCues)
+    this.lastTool=tool
     if (s.phase==='playing' && volume>0) this.footfalls(s,p)
     if (this.lastMotion==='fall' && chute) this.burst(this.world,t,.64,1650,.66)
     if (s.phase==='over' && this.lastState!=='over') {

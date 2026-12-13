@@ -219,6 +219,7 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     }
     const changeSlot=slot===0||slot>0&&!!p.slots[slot]
     if(a.includes('cancel')||changeSlot||choice&&choice!==p.throwable){
+      if(!predicted&&p.throwable!=='fire'&&current.held&&!current.armed)effect(s,'pin_reset',p.id,p,{item:p.throwable})
       release(s,p,true,predicted)
       p.task=null
       if(changeSlot)setSlot(p,slot)

@@ -1,6 +1,6 @@
 # Supplies and medicine
 
-- **Battle Royale (parachute):** the pre-match loadout does not change your initial two bandages. Extra attachments, healing and boost items spawn in the island's normal loot locations. The island now has 864 opening stacks instead of 720: 108 extra attachments, 18 normal healing items and 18 normal boost items. Loot is generated at match creation; consumed items do not respawn mid-match. Scheduled care packages are unchanged.
+- **Battle Royale (parachute):** the pre-match loadout does not change your initial two bandages. Extra attachments, healing and boost items spawn in the island's normal loot locations. The island's 864 original supply stacks (plus 18 tool drops) include: 108 extra attachments, 18 normal healing items and 18 normal boost items. Loot is generated at match creation; consumed items do not respawn mid-match. Scheduled care packages are unchanged.
 - **Starting loadout:** set a quantity for each medicine before entering the practice range, team match or free-for-all. A quantity of zero leaves that item out. The default kit includes two of each. Medicines and throwables share a supply budget; the game reserves room for ammunition.
 - **Medicine wheel:** press the `~` / backtick key to choose from carried supplies. Change the binding under **Settings → Key Bindings → Items**. Use the same health/boost limits and item-use durations as inventory or quick healing. Opening or exiting the wheel without choosing does not consume an item.
 

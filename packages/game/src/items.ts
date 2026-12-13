@@ -3,7 +3,7 @@ import { reachable } from './collision.js'
 import {isScope,zoomRange} from './optics.js'
 import {kitProfile,twoSlotKit} from './kitProfiles.js'
 
-export type Family='Assault'|'SMG'|'DMR'|'Sniper'|'Shotgun'|'LMG'|'Pistol'|'Melee'
+export type Family='Assault'|'SMG'|'DMR'|'Sniper'|'Shotgun'|'LMG'|'Pistol'|'Melee'|'Utility'
 export type Gun = {
   name:string; category:Family; ammo:string; mag:number; modes:string[]; slot:number
   damage:number; interval:number; reload:number; partial:number; speed:number; recoil:number; spread:number
@@ -139,13 +139,13 @@ export function reloadPlan(w:Weapon,reserve=Infinity){
 export const reloadTime=(w:Weapon)=>reloadPlan(w).duration
 
 // Estimated animation lengths in seconds, shared by the preview and simulation.
-const draw:Record<Family,number>={Assault:.64,SMG:.60,DMR:.70,Sniper:.76,Shotgun:.66,LMG:.84,Pistol:.36,Melee:.28}
+const draw:Record<Family,number>={Assault:.64,SMG:.60,DMR:.70,Sniper:.76,Shotgun:.66,LMG:.84,Pistol:.36,Melee:.28,Utility:.3}
 export const drawTime=(w:Weapon,slot:number)=>draw[guns[w.id].category]*(slot===2?.85:1)
 export const stowTime=(w:Weapon)=>draw[guns[w.id].category]*.4
 export const maxZoom = (w?:Weapon|null) => zoomRange(w)?.max ?? (w?.mods.some(id=>id==='holo'||id==='dot') ? 1.6 : 1.25)
 export function fits(w:Weapon,mod:string) {
   const type=guns[w.id]?.category
-  if (!type||type==='Melee' || items[mod]?.kind!=='mod') return false
+  if (!type||type==='Melee'||type==='Utility' || items[mod]?.kind!=='mod') return false
   const id=w.id
   const profile=kitProfile(id)
   if(profile)return profile.has(mod)

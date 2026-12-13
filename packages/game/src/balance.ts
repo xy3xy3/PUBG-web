@@ -18,7 +18,8 @@ const curves:Record<Family,Curve>={
   LMG:curve(47,187,.62,1.73,1,.9,.7,.64),
   Shotgun:curve(8,48,.21,1.35,1,.91,.78,.74),
   Pistol:curve(16,84,.42,1.64,1,.92,.75,.7),
-  Melee:curve(0,1,1,1.4,1,1,.86,.86)
+  Melee:curve(0,1,1,1.4,1,1,.86,.86),
+  Utility:curve(0,1,1,0,0,0,0,0)
 }
 export const gearReduction=[0,.235,.35,.465]
 export const gearMax=(level:number)=>level*50

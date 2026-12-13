@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {botInput,createGame,ground,guns,step,type Player} from '../src/index.js'
+import {architecture,botInput,createGame,ground,guns,nearby,step,weapon,type Player} from '../src/index.js'
 import {spawnLoot} from '../src/inventory.js'
 
 const config={mode:'br',teamSize:1,bots:true,seed:771,difficulty:'normal'} as const
@@ -44,6 +44,43 @@ test('a missing or blocked stack does not strand a new arrival, and unseen suppl
   assert.ok(blocked.heading(2.1)>.9)
   assert.equal(blocked.s.loot.length,2)
   assert.ok(blocked.p.slots.every(w=>!w))
+})
+
+test('an item moving within the list is still targeted, not the prior array slot',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  const {s,left,right,heading}=fixture()
+  assert.ok(heading(0)<-.9)
+  // A nearer item appears at the old index. Preserve the selected goal.
+  s.loot.unshift({...right,id:'nearer',x:3})
+  assert.ok(heading(.1)<-.9)
+  // Another actor takes the goal and leaves a different item; length is unchanged.
+  s.loot[s.loot.indexOf(left)]={...right,id:'replacement'}
+  assert.ok(heading(.2)>.9)
+})
+
+test('stack checks preserve ties and only reuse visibility inside one query',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  const {s,p}=fixture(),h=s.players[0]
+  const b=architecture('br')[0],door=b.parts.find(v=>v.kind==='door')!
+  Object.assign(p,{x:door.x,y:door.y,z:door.z+b.front,yaw:b.front===1?0:Math.PI,slot:1})
+  p.slots[1]=weapon('pulse')
+  Object.assign(h,{x:door.x,y:door.y,z:door.z-b.front})
+  s.loot=[]
+  const first=spawnLoot(s,h,'drink')
+  const second=spawnLoot(s,h,'bandage')
+  spawnLoot(s,{...h,y:h.y+4},'med')
+  const last=spawnLoot(s,h,'aid')
+  assert.deepEqual(nearby(s,p),[])
+  s.doors[door.id]=true
+  assert.deepEqual(nearby(s,p),[first,second,last])
+  s.loot.reverse()
+  assert.deepEqual(nearby(s,p),[last,second,first])
+  assert.equal(botInput(s,p,dt).aim,'shoulder')
+  s.doors[door.id]=false
+  assert.deepEqual(nearby(s,p),[])
+  // The next input is before the periodic observation, but loses sight now.
+  s.time+=dt
+  assert.equal(botInput(s,p,dt).aim,'hip')
 })
 
 test('a human squad lead and a rally marker still override the independent drop plan',()=>{

@@ -46,6 +46,7 @@ class Memory {
   interactAt = 0
   investigate?: Goal
   lootGoal?: string
+  lootIndex = -1
   bypass?: {id:string;until:number}
   wanderUntil = 0
   offset = Math.random() * 8
@@ -219,9 +220,9 @@ function findCover(s: State,p: Player,source: Point) {
   }
 }
 
-function visible(s:State,p:Player,v:Player) {
+function visible(s:State,p:Player,v:Player,d=distance(p,v)) {
   const range=tuning[s.config.difficulty].vision*(isArena(s.config.mode) ? .42 : 1)
-  return v.alive && v.motion!=='plane' && distance(p,v)<=range &&
+  return v.alive && v.motion!=='plane' && d<=range &&
     Math.abs(delta(p.yaw,direction(p,v)))<=1.26 && canSee(s,p,v)
 }
 
@@ -254,10 +255,11 @@ function observe(s: State, p: Player, m: Memory) {
   m.scan = s.time+.14+jitter(.04)
   let target: Player | undefined, best = Infinity
   for (const v of s.players) {
-    if (v.team===p.team) continue
+    if (v.team===p.team || !v.alive || v.motion==='plane' ||
+        Math.abs(v.x-p.x)>level.vision || Math.abs(v.z-p.z)>level.vision) continue
     const d = distance(p,v)
     const cost = d + (v.down ? 50 : 0) - (m.enemy===v.id ? 8 : 0)
-    if (cost>=best || !visible(s,p,v)) continue
+    if (cost>=best || !visible(s,p,v,d)) continue
     // An unfamiliar contact near the edge of vision may go unnoticed for a scan.
     const edge=Math.abs(delta(p.yaw,direction(p,v)))/1.26
     if (m.enemy!==v.id && Math.random()<level.lapse*(.5+edge)) continue
@@ -283,7 +285,7 @@ function observe(s: State, p: Player, m: Memory) {
       m.cover=findCover(s,p,target)
       m.coverUntil=s.time+1.7
     }
-    return
+    return target
   }
   m.enemy=''
   if (m.alertUntil<s.time) m.clue=undefined
@@ -326,6 +328,14 @@ function useful(p: Player,l: Loot) {
 
 const needsGear=(p:Player)=>!p.slots.slice(1,4).some(w=>w&&guns[w.id].mag&&guns[w.id].category!=='Utility')
 
+// Usually the target is at its old index. A previous pickup can shift it
+// during this same tick, so check its ID and fall back to the live list.
+function stillPresent(s: State,m: Memory) {
+  if(!m.lootGoal||s.loot[m.lootIndex]?.id===m.lootGoal)return true
+  m.lootIndex=s.loot.findIndex(l=>l.id===m.lootGoal)
+  return m.lootIndex>=0
+}
+
 function patrol(s: State,p: Player,m: Memory): Goal {
   const br=s.config.mode==='br'
   const unarmed=br&&needsGear(p)
@@ -349,7 +359,7 @@ function patrol(s: State,p: Player,m: Memory): Goal {
   }
   if (m.investigate && s.time<m.wanderUntil &&
       (horizontal(p,m.investigate)>1.25 || Math.abs(p.y-(m.investigate.y??p.y))>1.7) &&
-      (!m.lootGoal||s.loot.some(l=>l.id===m.lootGoal))) return m.investigate
+      stillPresent(s,m)) return m.investigate
   m.lootGoal=undefined
   let goal:Goal|undefined
   if (br) {
@@ -357,7 +367,8 @@ function patrol(s: State,p: Player,m: Memory): Goal {
     // At the landing site look farther for the first real firearm and route
     // around local doors; only the standard pickup reach can transfer an item.
     const radius=unarmed?45:17
-    for (const l of s.loot) {
+    for (let k=0;k<s.loot.length;k++) {
+      const l=s.loot[k]
       if (Math.abs(l.x-p.x)>radius || Math.abs(l.z-p.z)>radius || !useful(p,l)) continue
       if(unarmed&&m.bypass?.id===l.id&&s.time<m.bypass.until)continue
       const d = distance(l,p)
@@ -367,6 +378,7 @@ function patrol(s: State,p: Player,m: Memory): Goal {
       best=priority
       goal=point(l)
       m.lootGoal=l.id
+      m.lootIndex=k
     }
     if(unarmed&&previous!==m.lootGoal)m.replan=0
     if (!goal && unarmed) {
@@ -549,8 +561,10 @@ export function botInput(s: State,p: Player,dt: number): Input {
   }
   if (p.flash>1) { i.crouch=true; return i }
   i.autoPickup=true
-  if (s.time>=m.scan) observe(s,p,m)
-  const enemy=m.enemy ? s.players.find(v=>v.id===m!.enemy && visible(s,p,v)) : undefined
+  // observe() just checked the selected target in this call. Between scans
+  // always recheck live visibility, including moving vehicles and smoke.
+  const enemy=s.time>=m.scan ? observe(s,p,m) :
+    m.enemy ? s.players.find(v=>v.id===m!.enemy && visible(s,p,v)) : undefined
   if (!enemy) m.enemy=''
   const d=enemy ? distance(enemy,p) : Infinity
   const zone=s.config.mode==='br' && horizontal(p,s.zone)>s.zone.radius*.89

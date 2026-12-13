@@ -1,11 +1,12 @@
 import { randomBytes, randomInt } from 'node:crypto'
 import { WebSocket } from 'ws'
 import {
-  ARENA_CAPACITY, createGame, forfeit, INTERPOLATION_TIME, isArena, makeDelta, mapId, neutral, NETWORK_HZ, SNAPSHOT_TICKS, step,
+  ARENA_CAPACITY, createGame, forfeit, INTERPOLATION_TIME, isArena, mapId, neutral, NETWORK_HZ, SNAPSHOT_TICKS, step,
   type ClientPacket, type Config, type Input, type InputFrame,
   validKit, type StartingKit, type Member, type Room, type ServerPacket, type State
 } from '@rift/game'
 import { parseConfig, parseInput, parseName } from './validation.js'
+import {broadcast,squadState} from './broadcast.js'
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const graceMs = 45_000
@@ -107,18 +108,6 @@ class Peer {
   }
 }
 
-// Filter squad-only data on keyframes, reconnects and incremental snapshots.
-function squadData(s:State,team:number){
-  const markers:State['markers']={},tactics:State['tactics']={}
-  for(const p of s.players){
-    if(p.team!==team)continue
-    if(s.markers[p.id])markers[p.id]=s.markers[p.id]
-    if(s.tactics[p.id])tactics[p.id]=s.tactics[p.id]
-  }
-  return {markers,tactics}
-}
-const squadState=(s:State,team:number)=>({...s,...squadData(s,team)})
-
 class Match {
   peers: Peer[] = []
   capacity: number
@@ -179,21 +168,7 @@ class Match {
   }
 
   sendState() {
-    const state = this.state!
-    const delta = this.previous && makeDelta(this.previous, state)
-    for (const peer of this.peers) {
-      if (!peer.member.connected) continue
-      if (peer.socket.bufferedAmount > 192 * 1024 && state.phase !== 'over') {
-        peer.forceFull = true
-        continue
-      }
-      const { ack, ping } = peer
-      const team=peer.member.team
-      if (!delta || peer.forceFull) peer.send({ type:'state', ack, ping, state:squadState(state,team) })
-      else peer.send({ type:'delta', ack, ping, delta:delta.markers||delta.tactics?{...delta,...squadData(state,team)}:delta })
-      peer.forceFull = false
-    }
-    this.previous = structuredClone(state)
+    this.previous=broadcast(this.previous,this.state!,this.peers)
   }
 
   advance() {

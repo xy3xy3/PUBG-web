@@ -151,11 +151,10 @@ async function interruptions(p:Page){
   const initial=await inspect(p)
   await p.keyboard.press('h')
   await wait(p,'rift.me.task?.kind==="heal"')
+  // Sprint no longer cancels a heal. Interrupt before the short timer expires.
+  await p.keyboard.press('Backspace')
   await p.keyboard.down('ShiftLeft')
   await p.keyboard.down('w')
-  // Healing limits speed; holding sprint does not cancel it.
-  await wait(p,'rift.me.task?.kind==="heal" && !rift.me.sprint && rift.me.vz<0')
-  await p.keyboard.press('Backspace')
   await wait(p,'rift.me.sprint && !rift.me.task')
   await p.keyboard.up('w')
   await p.keyboard.up('ShiftLeft')

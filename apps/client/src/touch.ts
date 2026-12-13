@@ -2,7 +2,7 @@ import {el,icon,type Icon} from './ui.js'
 import {t} from './i18n.js'
 import {controls} from './settings.js'
 import {fullscreenTool} from './fullscreen.js'
-import type {Key} from './controls.js'
+import {holdMs,type Key} from './controls.js'
 import type {Player} from '@rift/game'
 
 export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
@@ -13,7 +13,7 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
     <div id="touchMenu">${button('pause','CirclePause')}${button('inventory','Backpack')}${button('map','MapPin')}${button('pov','Eye')}${fullscreenTool()}</div>
     <div id="stick"><i></i></div>
     <div id="touchAction">${button('jump','ChevronRight')}${button('interact','Check')}${button('ads','Crosshair')}${button('fire','Target')}${button('seat','Users')}${button('brake','CirclePause')}${button('handbrake','CircleParking')}</div>
-    <div id="touchQuick">${button('reload','RotateCcw')}${button('heal','HeartPulse')}${button('cycle','Bomb')}${button('slot1','Aperture')}${button('slot3','CircleDot')}${button('crouch','ChevronDown')}${button('dive','ChevronDown')}</div>
+    <div id="touchQuick">${button('reload','RotateCcw')}${button('heal','HeartPulse','Tap to heal · Hold for wheel')}${button('cycle','Bomb')}${button('slot1','Aperture')}${button('slot3','CircleDot')}${button('crouch','ChevronDown')}${button('dive','ChevronDown')}</div>
     </div>`)
   const pad=el('touchPad')
   const resets:(()=>void)[]=[]
@@ -81,9 +81,30 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
       controls.route('touch:'+k,down)
       if(k==='jump')controls.route('touch:vault',down)
     }
+    // Reuse the heart button without crowding narrow screens. A tap
+    // keeps quick healing; a hold owns a drag until release or cancellation.
+    if(k==='heal'){
+      let pending=0
+      track(b,{
+        start:()=>{pending=window.setTimeout(()=>{
+          pending=0
+          controls.route('touch:healWheel',true)
+        },holdMs)},
+        move:(_,dx,dy)=>{if(controls.wheel?.code==='touch:healWheel')controls.look(dx,dy,1)},
+        end:cancelled=>{
+          if(pending){
+            clearTimeout(pending)
+            pending=0
+            if(!cancelled){send(true);send(false)}
+          }else if(cancelled)controls.cancelTouch('healWheel')
+          else controls.route('touch:healWheel',false)
+        }
+      })
+      continue
+    }
     track(b,{
       start:()=>send(true),
-      move:(_,dx,dy)=>{if(k==='cycle'&&controls.wheel)controls.look(dx,dy,1)},
+      move:(_,dx,dy)=>{if(k==='cycle'&&controls.wheel?.code==='touch:cycle')controls.look(dx,dy,1)},
       end:cancelled=>{
         if(!cancelled){send(false);return}
         controls.cancelTouch(k)

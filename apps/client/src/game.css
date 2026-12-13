@@ -148,6 +148,12 @@ th{color:var(--faded)}
   background:conic-gradient(from -35.5deg,var(--fill) 71deg,transparent 71deg);
   mask:radial-gradient(circle,transparent 33%,#000 33.5%)
 }
+#throwWheel[data-kind=healWheel] .sector::before{
+  background:conic-gradient(from -29.5deg,var(--fill) 59deg,transparent 59deg)
+}
+#throwWheel[data-kind=healWheel] strong{align-content:center;gap:3px;line-height:1.12}
+#throwWheel strong small{color:var(--paper);font-size:.78em}
+#throwWheel[data-kind=healWheel] .sector.selected.depleted{--fill:#ab5a49;opacity:.8}
 #throwWheel .sector.selected{--fill:#e8a631c9}
 #throwWheel .sector.depleted{opacity:.45}
 #throwWheel .sector>div{

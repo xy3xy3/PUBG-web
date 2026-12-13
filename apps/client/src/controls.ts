@@ -1,4 +1,4 @@
-import {guns,neutral,throwables,type Action,type Command,type Input,type Car,type Player} from '@rift/game'
+import {canUseMedicine,guns,MEDICINE_IDS,neutral,throwables,type Action,type Command,type Input,type Car,type Player} from '@rift/game'
 export type Behavior='hold'|'toggle'|'tap'|'double'
 type Setting={label:string;keys:string[];behavior:Behavior;continuous:boolean}
 function key(label:string,code:string,behavior:Behavior='tap'):Setting{
@@ -17,6 +17,7 @@ export function defaults(){
     brake:key('Brake','Space','hold'),handbrake:key('Handbrake','KeyZ'),
     seat1:key('Driver seat','Ctrl+Digit1'),seat2:key('Front passenger','Ctrl+Digit2'),
     seat3:key('Rear left seat','Ctrl+Digit3'),seat4:key('Rear right seat','Ctrl+Digit4'),
+    healWheel:key('Medicine wheel','Backquote'),
     heal:key('Heal','KeyH'),boost:key('Boost','KeyU'),cancel:key('Interrupt','Backspace'),inventory:key('Inventory','Tab'),map:key('Tactical map','KeyM'),
     bench:key('Range bench','KeyI'),scores:key('Scoreboard','KeyP'),next:key('Next player','KeyN'),previous:key('Previous player','KeyK'),pause:key('Pause / Settings','Escape')
   }
@@ -41,7 +42,10 @@ export type CameraSide=typeof cameraSides[number]
 export const aimStyles=['separate','tapADS','tapShoulder'] as const
 export type AimStyle=typeof aimStyles[number]
 export const defaultAim: AimStyle='tapADS'
-const holdMs=190
+export const holdMs=190
+type WheelKind='cycle'|'healWheel'
+export const wheelItems=(kind:WheelKind):readonly string[]=>kind==='healWheel'?MEDICINE_IDS:throwables
+export const wheelAvailable=(p:Player,kind:WheelKind,id:string)=>kind==='healWheel'?canUseMedicine(p,id):!!p.bag[id]
 export function preferences(){
   return {bind:defaults(),values:Object.fromEntries(Object.entries(ranges).map(([k,v])=>[k,v[3]])) as Record<Range,number>,
     cameraSide:'follow' as CameraSide,
@@ -98,7 +102,7 @@ export function parsePrefs(raw:string,local=false){
     shoulder.keys[0]==='Mouse3'&&!shoulder.keys[1]&&shoulder.behavior==='hold')p.aimStyle=defaultAim
   return p
 }
-export const short=(s:string)=>s.replace(/\b(Key|Digit)(?=\w)/,'').replace('Left',' L').replace('Right',' R').replace('Mouse0','LMB').replace('Mouse1','MMB').replace('Mouse2','RMB').replace('Control','Ctrl')||'-'
+export const short=(s:string)=>s.replace(/\b(Key|Digit)(?=\w)/,'').replace('Left',' L').replace('Right',' R').replace('Mouse0','LMB').replace('Mouse1','MMB').replace('Mouse2','RMB').replace('Control','Ctrl').replace('Backquote','~ / `')||'-'
 export const chord=(code:string,ctrl:boolean,alt:boolean,shift:boolean)=>
   (ctrl?'Ctrl+':'')+(alt?'Alt+':'')+(shift?'Shift+':'')+code
 export class Controls{
@@ -119,7 +123,7 @@ export class Controls{
   private heading=0
   commands:Command[]=[]
   player:()=>Player|undefined=()=>undefined
-  wheel?:{start:number;x:number;y:number;index:number}
+  wheel?:{kind:WheelKind;code:string;start:number;x:number;y:number;index:number;latched?:boolean}
   waypoint:Input['waypoint']
   ui:(k:Key)=>void=()=>{}
   constructor(public prefs:Prefs){}
@@ -128,9 +132,9 @@ export class Controls{
   }
   cancelTouch(k:Key){
     if(!this.held.delete('touch:'+k))return
+    if(this.wheel?.code==='touch:'+k)this.wheel=undefined
     const binding=this.prefs.bind[k]
     if(binding.keys.some(code=>this.held.has(code)))return
-    if(k==='cycle')this.wheel=undefined
     if(binding.behavior==='hold')this.active.delete(k)
     this.impulses.delete(k)
     this.last.delete(k)
@@ -169,22 +173,31 @@ export class Controls{
       else this.active.delete(tap)
     }
   }
-  private selectThrow(t:number,click=false){
+  private selectWheel(t:number,click=false){
     const wheel=this.wheel,p=this.player()
     this.wheel=undefined
     if(!wheel||!p?.alive||p.down||p.car)return
-    const id=throwables[wheel.index]
-    if(id&&p.bag[id])this.commands.push({op:'equip',id})
-    else if(!id&&!click&&t-wheel.start<holdMs)this.queue.push('cycle')
+    // A tap opens the menu, never spends an item. A touch hold has
+    // already passed the threshold before opening the wheel.
+    const tap=!click&&t-wheel.start<holdMs
+    if(wheel.kind==='healWheel'&&tap&&!wheel.code.startsWith('touch:')){
+      this.wheel={...wheel,latched:true}
+      return
+    }
+    const id=wheelItems(wheel.kind)[wheel.index]
+    if(id&&wheelAvailable(p,wheel.kind,id)){
+      this.commands.push({op:wheel.kind==='healWheel'?'use':'equip',id})
+    }else if(wheel.kind==='cycle'&&!id&&tap)this.queue.push('cycle')
   }
-  private scrollThrow(step:number){
+  private scrollWheel(step:number){
     const wheel=this.wheel,p=this.player()
     if(!wheel||!p)return
-    const start=wheel.index>=0?wheel.index:throwables.indexOf(p.throwable)
-    const n=throwables.length
+    const ids=wheelItems(wheel.kind),n=ids.length
+    const initial=wheel.kind==='cycle'?ids.indexOf(p.throwable):step>0?-1:0
+    const start=wheel.index>=0?wheel.index:initial
     for(let i=1;i<=n;i++){
       const index=(start+i*step+n)%n
-      if(p.bag[throwables[index]]){
+      if(wheelAvailable(p,wheel.kind,ids[index])){
         wheel.index=index
         wheel.x=40*Math.sin(index*2*Math.PI/n)
         wheel.y=-40*Math.cos(index*2*Math.PI/n)
@@ -196,10 +209,13 @@ export class Controls{
     if(!code||this.held.has(code)===down)return
     if(down)this.held.add(code)
     else this.held.delete(code)
+    // Only the control that opened a wheel may confirm it on release.
+    if(!down&&this.wheel?.code===code)this.selectWheel(t)
     if(this.wheel&&down){
-      if(code==='WheelDown'||code==='WheelUp'){this.scrollThrow(code==='WheelUp'?-1:1);return}
-      if(code==='Mouse0'||code==='touch:fire'){this.selectThrow(t,true);return}
-      if(code==='Mouse2'||this.prefs.bind.cancel.keys.includes(code)||this.prefs.bind.pause.keys.includes(code)){
+      if(code==='WheelDown'||code==='WheelUp'){this.scrollWheel(code==='WheelUp'?-1:1);return}
+      if(code==='Mouse0'||code==='touch:fire'){this.selectWheel(t,true);return}
+      if(code==='Escape'||code==='Mouse2'||this.prefs.bind.cancel.keys.includes(code)||
+        this.prefs.bind.pause.keys.includes(code)||this.wheel.latched&&this.prefs.bind.healWheel.keys.includes(code)){
         this.wheel=undefined
         return
       }
@@ -229,7 +245,6 @@ export class Controls{
       }
       const toggled=b.behavior==='toggle'||b.behavior==='double'
       if(!down){
-        if(k==='cycle')this.selectThrow(t)
         if(b.behavior==='hold'){
           if(this.held.has('touch:'+k)||b.keys.some(c=>this.held.has(c)))continue
           this.active.delete(k)
@@ -243,7 +258,7 @@ export class Controls{
         continue
       }
       this.downAt.set(k,t)
-      if(b.behavior==='double'){
+      if(b.behavior==='double'&&code!=='touch:healWheel'){
         const last=this.last.get(k)??-Infinity
         this.last.set(k,t)
         if(t-last>280)continue
@@ -252,10 +267,10 @@ export class Controls{
       if(k===seat){
         this.seatRequest=seatKeys.indexOf(k)
         this.downAt.delete(k)
-      }else if(k==='cycle'){
+      }else if(k==='cycle'||k==='healWheel'){
         const p=this.player()
-        if(p?.alive&&!p.down&&(p.motion==='ground'||p.motion==='air')){
-          this.wheel={start:t,x:0,y:0,index:-1}
+        if(!this.wheel&&p?.alive&&!p.down&&!p.car&&!p.launched&&(p.motion==='ground'||p.motion==='air')){
+          this.wheel={kind:k,code,start:t,x:0,y:0,index:-1}
         }
       }else if(b.continuous){
         if(k==='crouch'&&b.behavior!=='tap')this.queue.push('crouchPress')
@@ -310,7 +325,7 @@ export class Controls{
   }
   look(x:number,y:number,zoom:number){
     if(this.wheel){
-      const w=this.wheel,n=throwables.length
+      const w=this.wheel,n=wheelItems(w.kind).length
       const scale=Math.max(1,Math.hypot(w.x+x,w.y+y)/85)
       w.x=(w.x+x)/scale
       w.y=(w.y+y)/scale
@@ -353,7 +368,7 @@ export class Controls{
   sample(paused:boolean|'inventory'=false,t=performance.now()):Input{
     const i=this.movement(paused)
     const p=this.player()
-    if(this.wheel&&(!p?.alive||p.down||p.car))this.wheel=undefined
+    if(this.wheel&&(paused||!p?.alive||p.down||p.car||p.launched||p.motion!=='ground'&&p.motion!=='air'))this.wheel=undefined
     const held=p?.slots[p.slot]
     if(p&&held&&guns[held.id].category==='Sniper'&&p.cooldown>0&&(!p.scopeHold||!this.on('fire'))){
       this.active.delete('ads')

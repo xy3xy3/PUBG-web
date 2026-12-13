@@ -12,7 +12,7 @@ const tabs=['Graphics','Audio','Sensitivity','Controls','Gameplay']
 const groups:Record<string,{icon:Icon;keys:Key[]}>={
   Movement:{icon:'Navigation',keys:['forward','back','left','right','sprint','walk','jump','vault','crouch','prone','leanL','leanR','dive','free','pov']},
   Combat:{icon:'Crosshair',keys:['fire','ads','shoulder','reload','mode','zoomIn','zoomOut','holster','slot1','slot2','slot3','slot4']},
-  Items:{icon:'Backpack',keys:['interact','heal','boost','slot5','cycle','toss','cancel']},
+  Items:{icon:'Backpack',keys:['interact','healWheel','heal','boost','slot5','cycle','toss','cancel']},
   Vehicles:{icon:'CarFront',keys:['seat',...seatKeys,'brake','handbrake']},
   Interface:{icon:'SlidersHorizontal',keys:['inventory','map','scores','bench','pause']},
   Spectate:{icon:'Eye',keys:['next','previous']}

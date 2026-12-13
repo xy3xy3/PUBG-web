@@ -6,8 +6,8 @@ import {controls} from './settings.js'
 import {flightReadout,showFlightHud} from './flightHud.js'
 import {FrameRate} from './diagnostics.js'
 import {reviverFor,MAX_AIR,SUBMERGED_Y,hasSidearm,surfaceSidearm} from '@rift/game'
-import {short} from './controls.js'
-import {arenaRanks,SCORE_LIMIT,throwables,vehicleSpec} from '@rift/game'
+import {short,wheelItems,wheelAvailable} from './controls.js'
+import {arenaRanks,SCORE_LIMIT,vehicleSpec} from '@rift/game'
 import {itemArt} from './itemArt.js'
 import {approach,drawMarkers,drawRoute,mapView,markerReadout} from './tactical.js'
 
@@ -189,13 +189,18 @@ function throwHud(p:Player){
   const wheel=controls.wheel,ring=el('throwWheel')
   ring.hidden=!wheel
   if(wheel){
-    const selected=throwables[wheel.index]
-    const sectors=throwables.map((id,index)=>{
-      const angle=360*index/throwables.length
-      return `<div class="sector${selected===id?' selected':''}${p.bag[id]?'':' depleted'}" style="--angle:${angle}deg">
+    const ids=wheelItems(wheel.kind),selected=ids[wheel.index]
+    if(ring.dataset.kind!==wheel.kind)ring.dataset.kind=wheel.kind
+    const sectors=ids.map((id,index)=>{
+      const angle=360*index/ids.length
+      const available=wheelAvailable(p,wheel.kind,id)
+      return `<div data-item="${id}" class="sector${selected===id?' selected':''}${available?'':' depleted'}" style="--angle:${angle}deg">
         <div>${itemArt(id)}<b>${p.bag[id]||0}</b></div></div>`
     })
-    html('throwWheel',sectors.join('')+`<strong>${selected?t(items[selected].name):t('Throwable')}</strong>`)
+    const label=selected?items[selected].name:wheel.kind==='healWheel'?'Medicine wheel':'Throwable'
+    const hint=!selected?wheel.code.startsWith('touch:')?'Drag to choose':'Move or scroll':
+      !wheelAvailable(p,wheel.kind,selected)?'Cannot use':wheel.latched?'Click to use':'Release to use'
+    html('throwWheel',sectors.join('')+`<strong>${t(label)}${wheel.kind==='healWheel'?'<small>'+t(hint)+'</small>':''}</strong>`)
   }
   const timer=el('throwTimer'),task=p.task
   timer.hidden=task?.kind!=='cook'||!task.armed

@@ -114,6 +114,10 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
   }})
   const mini=el('mini')
   mini.setAttribute('aria-label',t(controls.prefs.bind.map.label))
+  // Suppress the delayed compatibility click, which can hit the new map's
+  // close button at the same screen location on a narrow phone.
+  const suppressMapClick=(e:TouchEvent)=>{if(e.cancelable)e.preventDefault()}
+  mini.ontouchend=suppressMapClick
   track(mini,{start:()=>tap('map')})
 
   // Either thumb can own fire. Losing a pointer on one side must not end
@@ -121,6 +125,7 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
   let fireOwners=0
   for(const b of pad.querySelectorAll<HTMLElement>('[data-touch]')){
     const k=b.dataset.touch as Key
+    if(k==='map')b.ontouchend=suppressMapClick
     const send=(down:boolean)=>{
       controls.route('touch:'+k,down)
       if(k==='jump')controls.route('touch:vault',down)

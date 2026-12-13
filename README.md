@@ -44,7 +44,7 @@ Visit the production build once on localhost or HTTPS in a service-worker-capabl
 
 ### Equipment and practice
 
-Open **Armory > Starting loadout** (also linked under **Settings > Gameplay > Items**) to select two slots, armor, backpack, and counts for throwables and medicines. New profiles start with ACE32, M24, level 2 gear and two of each throwable and medicine. See [supplies and medicine](docs/medicine.md). The browser remembers per-model attachments and both slots across team, free-for-all and training matches. Profiles with an existing primary selection keep it. The reset button restores the starting loadout while preserving per-model attachments. A portion of pack capacity is reserved for supplies. Changes to inventory during an arena match last for that life. Survival matches use world loot.
+Open **Armory > Starting loadout** to select two slots, armor, backpack, and counts for throwables and medicines. New profiles start with ACE32, M24, level 2 gear and two of each throwable and medicine. See [supplies and medicine](docs/medicine.md). The browser remembers per-model attachments and both slots across team, free-for-all and training matches. Profiles with an existing primary selection keep it. The reset button restores the starting loadout while preserving per-model attachments. A portion of pack capacity is reserved for supplies. Changes to inventory during an arena match last for that life. Survival matches use world loot.
 
 **Settings > Graphics > Performance** shows the active WebGL renderer and a switch for the live FPS display. Some browsers hide their renderer details. In that case the acceleration status is unknown.
 

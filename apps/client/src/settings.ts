@@ -79,7 +79,6 @@ export function settings(){
       title('Third-person camera')+choices('cameraSide',p.cameraSide,[...cameraSides],['Follow lean','Right shoulder','Left shoulder'])+
       title('Effects')+toggle('aa','Anti-aliasing')+toggle('post','Post-processing'):
     page==='Gameplay'?title('Items')+toggle('autoPickup','Auto pickup')+
-      (el('home').hidden?'':`<button data-do="armory">${icon('Backpack',18)} ${t('Starting supplies')} · ${t('Medicines')} ${icon('ChevronRight',16)}</button>`)+
       title('Interface')+
       toggle('showCompass','Compass')+toggle('showFeed','Elimination feed')+toggle('showMap','Minimap'):
     title('Audio')+slider('volume')+slider('effectsVolume')+slider('ambientVolume')

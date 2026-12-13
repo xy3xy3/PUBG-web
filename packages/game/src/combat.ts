@@ -15,6 +15,7 @@ import {panDistance,panMount,type PanCover} from './panCover.js'
 import {wallPose,wallPitch} from './clearance.js'
 import {focusSway} from './focus.js'
 import {castBloom,advanceBloom} from './riftBloom.js'
+import {advanceMist,updateMistCloud} from './mistCloud.js'
 
 type Pose=Vec & { h:number; yaw:number;lean:number; alive:boolean; deaths:number; pan?:PanCover }
 type Frame={time:number; poses:Pose[]}
@@ -139,6 +140,8 @@ export function fire(s:State,p:Player,i:Input,predicted=false) {
     if(!predicted){
       const q=toss(s,{...p,throwable:'smoke',lowToss:false})
       q.mistPod=true
+      q.mistStart=point(q)
+      q.time=8 // out-of-play cleanup, never the ordinary throw's automatic opening
       s.projectiles.push(q)
       effect(s,'throw',p.id,q,{item:'mistPod'})
     }
@@ -396,7 +399,7 @@ function bounce(s:State,q:Projectile,dt:number,preview=false) {
     const b=solids(s,to.x,to.z,.1).find(b=>to.y>b.y-.1 && to.y<b.y+b.h+.1)
     const c=s.cars.find(c=>to.y>c.y-.1 && to.y<c.y+1.95 && atCar(c,to.x,to.z,.1))
     if (to.y<y+.1 || b || c) {
-      if(q.mistPod)return true // unfold here, no bounce cue
+      if(q.mistPod)return true // first contact, no bounce cue
       const strength=Math.hypot(q.vx,q.vy,q.vz)
       if(!preview&&strength>1.6&&q.kind!=='fire')effect(s,'bounce',q.owner,q,{item:q.kind,value:strength})
       if(q.kind==='fire')return true
@@ -580,6 +583,8 @@ function explode(s:State,q:Projectile) {
 }
 
 function updateAreas(s:State,dt:number){
+  // Advance field clouds before any other area reads coverage, irrespective of list order.
+  for(const a of s.areas)if(a.mist)updateMistCloud(s,a)
   const covered=(v:Vec)=>s.areas.some(a=>a.kind==='smoke'&&distance(a,v)<a.radius&&!smokeClearedAt(a,v,s.time))
   // Multiple overlapping patches cannot stack the same lingering effect.
   const burning=new Set<Player>()
@@ -630,6 +635,11 @@ export function ordnance(s:State,dt:number) {
       if(advanceBloom(s,q,dt,damage))s.projectiles.push(q)
       continue
     }
+    if(q.mistPod){
+      const contact=!q.landed&&bounce(s,q,dt)
+      if(advanceMist(s,q,dt,contact))s.projectiles.push(q)
+      continue
+    }
     q.time-=dt
     if(q.thrown){
       if(!moveTool(s,q,dt))s.projectiles.push(q)
@@ -643,7 +653,7 @@ export function ordnance(s:State,dt:number) {
       const expired=q.time<=1e-6
       const waitForGround=q.kind==='rift'&&!q.landed&&q.time>-5
       const hit=(!expired||waitForGround)&&bounce(s,q,dt)
-      if(((q.kind==='fire'||q.mistPod)&&hit)||(expired&&(!waitForGround||q.landed)))explode(s,q)
+      if((q.kind==='fire'&&hit)||(expired&&(!waitForGround||q.landed)))explode(s,q)
       else s.projectiles.push(q)
     }
   }

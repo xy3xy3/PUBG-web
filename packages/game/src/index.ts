@@ -31,4 +31,4 @@ export { step, createGame, forfeit, arenaRanks, SCORE_LIMIT, timeLimit, zonePlan
 
 export {zoneMultiplier,BLUE_ZONE_PHASES,BLUE_ZONE_CLOSE_TIME} from './zone.js'
 
-export {smokeClearedAt,smokeGapRadius} from './smoke.js'
+export {smokeClearedAt,smokeGapRadius,SMOKE_RADIUS} from './smoke.js'

@@ -44,7 +44,7 @@ test('paired mist supplies use the utility slot and a dedicated reserve, never t
   assert.equal(p.slots[3]?.ammo,0)
 })
 
-test('a predicted charge cannot double-spawn; a server orb unfolds ordinary smoke without damage',()=>{
+test('a predicted charge cannot double-spawn; a near capsule waits three seconds after contact, not after release',()=>{
   const {s,p,drop,tick}=scene()
   const victim=s.players[1]
   p.slot=3
@@ -62,6 +62,8 @@ test('a predicted charge cannot double-spawn; a server orb unfolds ordinary smok
   assert.ok(s.projectiles[0].mistPod)
   const remote=applyDelta(before,JSON.parse(JSON.stringify(makeDelta(before,s))))
   assert.ok(remote.projectiles[0].mistPod)
+  assert.deepEqual(remote.projectiles[0].mistStart,s.projectiles[0].mistStart)
+  assert.notEqual(s.projectiles[0].mistStart?.z,s.projectiles[0].z)
   assert.equal(remote.players[0].slots[3]?.ammo,0)
   assert.equal(p.bag.smoke,2)
   assert.equal(p.throwable,'flash')
@@ -72,20 +74,40 @@ test('a predicted charge cannot double-spawn; a server orb unfolds ordinary smok
   p.protection=victim.protection=0
   Object.assign(victim,{x:p.x,y:p.y,z:p.z-1})
   const hp=[p.hp,victim.hp],craters=s.terrainCuts
-  for(let i=0;i<30&&!s.areas.length;i++){
-    tick({fire:true})
-    assert.ok(!s.events.some(e=>['shot','hit','impact','bounce'].includes(e.kind)))
-  }
+  for(let i=0;i<30&&!s.projectiles[0]?.landed;i++)tick({fire:true})
+  const waiting=structuredClone(s)
+  const stopped=waiting.projectiles[0]
+  assert.equal(stopped.landed,true)
+  assert.equal(stopped.time,3)
+  assert.ok(!s.areas.length)
+  assert.deepEqual([stopped.vx,stopped.vy,stopped.vz],[0,0,0])
+  // Moving the owner away must not turn the first contact into a far one.
+  p.x+=13
+  for(let i=0;i<89;i++)tick({fire:true})
+  assert.equal(s.areas.length,0)
+  assert.equal(s.projectiles[0].z,stopped.z)
+  assert.ok(!s.events.some(e=>['shot','hit','impact','bounce','blast','mist'].includes(e.kind)))
+  tick()
   assert.deepEqual([p.hp,victim.hp],hp)
   assert.equal(s.terrainCuts,craters)
   assert.equal(s.projectiles.length,0)
   assert.equal(s.areas.length,1)
   const area=s.areas[0]
-  assert.ok(Math.hypot(area.x-victim.x,area.z-victim.z)<area.radius)
   assert.equal(area.kind,'smoke')
   assert.equal(area.owner,p.id)
-  assert.equal(area.radius,SMOKE_RADIUS)
+  assert.equal(area.mist,'near')
+  assert.ok(area.radius>0&&area.radius<SMOKE_RADIUS)
+  const resumed=applyDelta(waiting,JSON.parse(JSON.stringify(makeDelta(waiting,s))))
+  assert.deepEqual(resumed.areas,s.areas)
+  assert.deepEqual(resumed.projectiles,[])
   assert.ok(Math.abs(area.time-(SMOKE_SECONDS-dt))<1e-6)
+  const first=area.radius
+  for(let i=0;i<12;i++)tick()
+  assert.ok(area.radius>first&&area.radius<SMOKE_RADIUS)
+  for(let i=0;i<12;i++)tick()
+  assert.equal(area.radius,SMOKE_RADIUS)
+  assert.ok(Math.hypot(area.x-victim.x,area.z-victim.z)<area.radius)
+  assert.equal(s.events.filter(e=>e.kind==='mist').length,1)
 })
 
 test('only completing the refill spends a capsule; cancellation and an empty reserve spend nothing',()=>{

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {items,guns,modType,trajectory,terrainHeight,smokeGapRadius,type State,type Player,type Vec,type Weapon} from '@rift/game'
+import {items,guns,modType,trajectory,terrainHeight,smokeGapRadius,SMOKE_RADIUS,type State,type Player,type Vec,type Weapon} from '@rift/game'
 import {radial,quad,tube} from './geometry.js'
 import {Models,podColors} from './pilot.js'
 import {flare,plume} from './plumes.js'
@@ -202,7 +202,7 @@ export class Effects {
       }
       if(q.thrown&&guns[q.kind]?.slot===4)this.loot('prop:'+q.kind+':'+i,q.kind,q,0,(q.travel??0)*.88,true)
       else if(guns[q.kind])this.draw('spark',q.x,q.y,q.z,.073,.17)
-      else this.loot('shot'+i,q.mistPod?'mistPod':q.kind,q,0,q.time*6,true)
+      else this.loot('shot'+i,q.mistPod?'mistPod':q.kind,q,0,q.mistPod&&q.landed?0:q.time*6,true)
     }
     for(const [k,obj] of this.active)if(!obj.visible){
       this.scene.remove(obj)
@@ -255,9 +255,10 @@ export class Effects {
         const X=x+sin(phase)*r,Z=z+cos(phase)*r
         const t=s.time+i*.372
         if(kind==='smoke'){
+          const fill=a.mist?min(1,radius/SMOKE_RADIUS):1
           const billow=sin(t*.65+i)*.56
-          const size=(4.48+billow)*wait
-          this.draw('smoke',x+(X-x)*.75+billow,y+1.56+sin(phase*12+s.time*.46)*1.08,z+(Z-z)*.75,size,size,.38*sin(t*.6),areaIndex)
+          const size=(4.48+billow)*wait*fill
+          this.draw('smoke',x+(X-x)*.75+billow*fill,y+1.56+sin(phase*12+s.time*.46)*1.08*fill,z+(Z-z)*.75,size,size,.38*sin(t*.6),areaIndex)
         }else if(kind==='rift'){
           const theta=i*6.283/density+t*.022
           const d=sin(i*3.1+s.time*4)

@@ -143,9 +143,12 @@ class Mixer {
       return
     }
     if (d>175 || e.kind==='impact' && d>18 || e.kind==='pickup' && !me) return
-    const out=me && e.kind!=='impact' && e.kind!=='blast' && e.kind!=='bounce' ? this.world : this.at(s,p,e,e.kind==='blast'?12:5)
+    const out=me && e.kind!=='mist' && e.kind!=='impact' && e.kind!=='blast' && e.kind!=='bounce' ? this.world : this.at(s,p,e,e.kind==='blast'?12:5)
     const start=t+(me ? 0 : d/430)
     switch(e.kind) {
+      case 'mist':
+        this.burst(out,start,.94,2150,.34)
+        break
       case 'orbEcho':
         this.burst(out,start,.27,330,.18,990)
         this.burst(out,start+.04,.38,660,.11,1320)

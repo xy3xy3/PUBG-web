@@ -1,0 +1,201 @@
+/* One baseline for the three peripheral groups. Keep the central readout
+   independent from the size of the map and the number of occupied slots. */
+#hud{
+  --floor:max(env(safe-area-inset-bottom),2.7dvh,9px);
+  --inset-r:max(env(safe-area-inset-right),1.8vw,10px);
+  --inset-l:max(env(safe-area-inset-left),1.8vw,10px);
+  --map-side:clamp(130px,min(16vw,24dvh),330px);
+  --rack:clamp(100px,10vw,190px);
+  --panel:clamp(332px,22vw,460px);
+  --readout:clamp(37px,4.2dvh,51px)
+}
+#mini,#zone{right:var(--inset-r);width:var(--map-side)}
+#mini{
+  bottom:var(--floor);height:var(--map-side);opacity:.91;
+  background:#17272a;border:1px solid #faece583;box-shadow:0 1px 6px #0007
+}
+#zone:not(:empty){
+  bottom:calc(var(--floor) + var(--map-side));display:flex;align-items:center;
+  padding:1px 4px 3px;gap:4px;font-size:clamp(15px,1.1vw,19px);
+  background:linear-gradient(transparent,#0710189c);border-bottom:3px solid #6ac1ec
+}
+#zone strong{font-size:1.14em;font-variant-numeric:tabular-nums}
+#zone span{margin-left:auto}
+#mini[hidden]~#zone{bottom:var(--floor)}
+#metrics{
+  left:var(--inset-l);top:max(env(safe-area-inset-top),3%);display:flex;gap:8px;
+  font-size:14px;line-height:21px;color:#a7eee4;font-variant-numeric:tabular-nums
+}
+#ping{color:white}
+#roster{bottom:var(--floor);left:var(--inset-l);width:clamp(134px,12vw,220px)}
+#roster>div{
+  display:grid;grid-template-columns:1.2em 1fr;align-items:center;gap:2px 6px;
+  margin-top:6px;font-size:clamp(14px,1vw,18px);background:linear-gradient(90deg,#09121799,transparent)
+}
+#roster bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:none}
+#roster span{background:#daaa39;text-align:center;color:#151920;text-shadow:none}
+#roster>div:nth-child(2) span{background:#88bedc}
+#roster>div:nth-child(3) span{background:#d48c68}
+#roster .bar{grid-column:1/-1;height:4px}
+#roster .bar i{background:#fff}
+#roster .down .bar i{background:#ff7350}
+#roster .out{opacity:.5}
+
+/* The hand list is read-only. Only displays items the observed player owns. */
+#loadoutRail{
+  bottom:var(--floor);right:calc(var(--inset-r) + var(--map-side) + 10px);
+  width:var(--rack);filter:drop-shadow(0 1px 3px #0009)
+}
+#loadoutRail:empty{display:none}
+#mini[hidden]~#loadoutRail{right:var(--inset-r);bottom:calc(var(--floor) + 33px)}
+#loadoutRail>div{
+  height:calc(var(--map-side) / 5);display:flex;align-items:center;
+  justify-content:flex-end;gap:5px;opacity:.63;color:white
+}
+#loadoutRail .itemArt{width:calc(100% - 25px);height:84%;object-position:right center;filter:brightness(0) invert(1)}
+#loadoutRail>div:is([data-slot="3"],[data-slot="4"]) .itemArt{width:42%;height:74%}
+#loadoutRail>div>span{
+  color:#152126;background:#fff;padding:0 2px;min-width:1.1em;max-width:40%;
+  text-shadow:none;font-size:clamp(11px,.9vw,15px);line-height:1.05;text-align:center;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis
+}
+#loadoutRail>div>span:empty{background:none}
+#loadoutRail .current{opacity:1}
+#loadoutRail .current>span:not(:empty){background:var(--accent)}
+#loadoutRail [data-slot="5"]{gap:3px;opacity:1}
+#loadoutRail small{display:flex;align-items:center;opacity:.65;font-size:14px;min-width:0}
+#loadoutRail small.chosen{opacity:1;color:var(--accent)}
+#loadoutRail small .itemArt{height:22px;width:clamp(9px,1.2vw,22px);min-width:0}
+#combatHints{right:var(--inset-r);bottom:calc(var(--floor) + var(--map-side) + 40px)}
+
+/* Keep the ammo count over the middle of the bar even with an active boost.
+   The normal breathing outline occupies the same cell as the live meter. */
+#vitals{
+  bottom:var(--floor);width:var(--panel);left:50%;transform:translateX(-50%);
+  font-variant-numeric:tabular-nums;line-height:1;text-align:center
+}
+#vitals .readout{
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:var(--readout);
+  padding:2px 8px;gap:5px;background:linear-gradient(90deg,#0b141baa,#0b141b75 50%,#0b141baa)
+}
+#condition,#wornHud,.gear,#ammo,.boost-pace{display:flex;align-items:center}
+#wornHud{gap:clamp(4px,.55vw,11px)}
+#wornHud .gear{position:relative;font-size:13px;gap:1px;padding-bottom:3px}
+#wornHud .gear i{height:2px;position:absolute;bottom:0;left:0}
+.posture{
+  position:absolute;right:calc(100% + 7px);display:grid;justify-items:center;
+  white-space:nowrap;font-size:12px;gap:2px;filter:drop-shadow(0 1px 2px #0009)
+}
+.posture svg{width:24px;height:25px}
+#condition{justify-content:flex-end;gap:clamp(4px,.45vw,8px)}
+#condition b{font-size:clamp(17px,1.2vw,21px)}
+.focusGauge,.idleLungs{width:24px;height:24px;color:#ebf7ff;filter:drop-shadow(0 1px 2px #000)}
+.idleLungs{opacity:.42}
+.focusGauge.held{color:#87f9da}
+.focusGauge.spent{color:#ff705d}
+.boost-pace{color:#ffd876;white-space:nowrap;font-size:13px}
+#meters .bar.energy{height:4px;margin:1px 0}
+#meters .bar:last-child{
+  height:clamp(11px,1.6dvh,18px);position:relative;box-shadow:0 1px 3px #0006
+}
+#meters .bar:last-child::after{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#13161566 calc(25% - 1px) 25%)
+}
+#ammo{justify-content:center;gap:10px;font-size:16px;white-space:nowrap}
+#ammo .fireMode{text-align:right;font-size:14px;color:#ffd379;line-height:1.08}
+#ammo .fireMode span{display:block;color:white;font-size:13px}
+#ammo strong{font:clamp(25px,3dvh,35px)/1 var(--poster)}
+#ammo .rounds{font-size:clamp(18px,1.35vw,25px)}
+#ammo .rounds i{font-style:normal;color:#fffa;margin-inline:2px}
+#ammo .empty strong{color:#ff8469}
+#hud.auxiliary #ammo{display:block;font-size:14px;line-height:1.12;padding-block:2px}
+#hud.auxiliary #ammo>div:first-child{color:#ffda86}
+#ammo .cluster{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:3px}
+#ammo .bar{height:4px;margin:3px 0 0}
+#ammo .breath{min-width:90px}
+#hud.auxiliary #ammo strong{font-size:23px}
+#hud.auxiliary #condition{grid-column:3}
+#hud.auxiliary #ammo:empty{display:none}
+
+/* Compact sizes apply to keyboard users in narrow windows too. */
+@media(max-width:1000px),(max-height:620px){
+  #hud{--floor:max(7px,env(safe-area-inset-bottom));--map-side:clamp(72px,min(16vw,22dvh),150px);
+    --rack:clamp(65px,10vw,102px);--panel:clamp(265px,35vw,336px);--readout:32px}
+  #vitals .readout{padding-inline:5px;gap:3px}
+  #wornHud{gap:4px}
+  #wornHud .gear{font-size:11px}
+  #wornHud .gear svg{width:14px;height:14px}
+  .focusGauge,.idleLungs{width:20px;height:20px}
+  .boost-pace svg,.idleLungs{display:none}
+  #condition b{font-size:15px}
+  .boost-pace,#ammo .fireMode,#ammo .fireMode span,.posture{font-size:11px}
+  #ammo{font-size:13px;gap:5px}
+  #ammo .rounds{font-size:16px}
+  #ammo strong{font-size:22px}
+  #loadoutRail>div{min-height:18px}
+  #loadoutRail small:not(.chosen){display:none}
+  #loadoutRail small .itemArt{height:16px;width:16px}
+  #zone:not(:empty){font-size:12px;padding:1px 2px;gap:1px;border-width:2px}
+  #zone svg{display:none}
+  #roster{width:min(18vw,128px)}
+  #roster>div{font-size:12px;margin-top:3px;gap:1px 4px}
+  #roster .bar{height:3px}
+  #hud.auxiliary #ammo{font-size:12px}
+  #hud.auxiliary #ammo strong{font-size:17px}
+  #hud.auxiliary #ammo kbd{font-size:11px;padding:0 3px}
+}
+@media(max-height:550px) and (orientation:landscape){
+  #hud{--map-side:min(21dvh,15vw)}
+}
+@media(max-width:700px){
+  #hud{--rack:60px;--panel:255px}
+  #loadoutRail{right:calc(var(--inset-r) + var(--map-side) + 5px)}
+  #loadoutRail>div:not(.current){display:none}
+  #loadoutRail small{font-size:12px}
+  #loadoutRail>div.current{height:24px}
+  #hud.auxiliary #ammo{white-space:normal;overflow-wrap:anywhere}
+  #hud.auxiliary #wornHud .gear{display:none}
+  #metrics{font-size:12px;top:max(8%,env(safe-area-inset-top))}
+  #zone:not(:empty){font-size:11px}
+  #hud.auxiliary #condition{min-width:24px}
+}
+@media(max-width:540px){
+  #hud{--map-side:clamp(65px,21vw,104px);--panel:calc(100vw - var(--map-side) - var(--inset-r) - var(--inset-l) - 8px)}
+  #vitals{left:var(--inset-l);transform:none}
+  #vitals .readout{grid-template-columns:auto 1fr auto}
+  #condition{gap:3px}
+  .posture{position:static;display:block;font-size:11px;max-width:44px;white-space:normal}
+  .posture svg{width:15px;height:16px}
+  .posture:has(svg)>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #wornHud{gap:2px}
+  #wornHud .gear{display:grid;justify-items:center;gap:0;font-size:10px}
+  #wornHud .gear svg{width:13px;height:13px}
+  #ammo .fireMode span{max-width:58px;overflow:hidden;text-overflow:ellipsis}
+  #ammo .rounds{font-size:14px}
+  #ammo .rounds i{margin:0}
+  #ammo strong{font-size:19px}
+  #condition:has(.focusGauge) .boost-pace{display:none}
+  #roster{bottom:calc(var(--floor) + 55px);width:30vw}
+  #loadoutRail{display:none}
+  #hud.auxiliary #ammo>div:first-child{max-width:142px}
+  #metrics,#status{top:max(10%,73px)}
+  #feed{top:max(15%,108px)}
+}
+@media (min-width:541px) and (max-width:980px){
+  #personalNotice{max-width:39vw}
+}
+@media (min-width:541px) and (max-height:550px){
+  #compass{width:32%}
+  #status{top:3%;font-size:13px}
+  #feed{top:calc(3% + 34px)}
+}
+@media (max-width:540px){
+  #hud:not(:has(#stick)) #prompt{bottom:38%;font-size:13px}
+  #hud:not(:has(#stick)) #roster{bottom:calc(var(--floor) + 104px)}
+  #hud:not(:has(#stick)) #personalNotice{bottom:calc(var(--floor) + 57px);left:var(--inset-l);transform:none;width:var(--panel)}
+  #hud:not(:has(#stick)).auxiliary #personalNotice{bottom:calc(var(--floor) + 93px)}
+}
+@media (max-height:365px){
+  #hud:not(:has(#stick)).auxiliary #prompt{bottom:34%}
+}

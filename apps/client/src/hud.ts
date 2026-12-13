@@ -1,5 +1,5 @@
 import {boostPerks} from '@rift/game'
-import {mapId,gearMax,ground,roadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,type MapId,type State,type Player,type Vec} from '@rift/game'
+import {mapId,ground,roadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {PersonalNotices} from './combatNotice.js'
 import {icon,el,esc,modes} from './ui.js'
 import {t,promptLabel} from './i18n.js'
@@ -12,7 +12,8 @@ import {arenaRanks,SCORE_LIMIT,vehicleSpec} from '@rift/game'
 import {itemArt} from './itemArt.js'
 import {showScope} from './scopeOverlay.js'
 import {approach,drawMarkers,drawRoute,mapView,markerReadout} from './tactical.js'
-import {focusHud} from './focusHud.js'
+import {focusHud,idleLungs} from './focusHud.js'
+import {activeHud,slotHud,wornHud} from './fieldHud.js'
 
 const atlases=new Map<MapId,HTMLCanvasElement>()
 function atlas(mode:MapId){
@@ -165,7 +166,8 @@ function updateFps(now:number){
   if(fps!==undefined)fpsLabel.textContent=(fps<1?'<1':Math.round(fps))+' FPS'
 }
 export function initHud(){
-  el('hud').innerHTML=`<div id="compass"></div><div id="status"></div><div id="feed"></div><canvas id="mini" width="300" height="300"></canvas><div id="zone"></div><div id="roster"></div><div id="vitals"></div><div id="ammo"></div><div id="prompt"></div><div id="marks"></div><div id="reticle"></div><div id="coverDot" hidden></div><div id="notice"></div><div id="personalNotice" role="status" aria-live="polite"></div><div id="combatHints"><div id="hitLabel"></div><div id="reloadNotice"></div></div><div id="damage"></div><div id="flash"></div>`
+  el('hud').innerHTML=`<div id="compass"></div><div id="status"></div><div id="feed"></div><canvas id="mini" width="300" height="300"></canvas><div id="zone"></div><div id="roster"></div><div id="loadoutRail"></div>
+    <div id="vitals"><div class="readout"><div id="wornHud"></div><div id="ammo"></div><div id="condition"></div></div><div id="meters"></div></div><div id="prompt"></div><div id="marks"></div><div id="reticle"></div><div id="coverDot" hidden></div><div id="notice"></div><div id="personalNotice" role="status" aria-live="polite"></div><div id="combatHints"><div id="hitLabel"></div><div id="reloadNotice"></div></div><div id="damage"></div><div id="flash"></div>`
   el('hud').insertAdjacentHTML('beforeend','<div id="throwWheel" hidden></div><div id="throwTimer" hidden></div>')
   el('flash').insertAdjacentHTML('beforebegin','<div id="exposure"></div><canvas id="afterimage" width="480" height="270"></canvas>')
   el('hud').insertAdjacentHTML('beforeend','<div id="metrics"><span id="fps" hidden></span><span id="ping"></span></div>')
@@ -257,8 +259,8 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const alive=s.players.filter(v=>v.alive)
   if(mode==='br'){
     const {closing,done,seconds,phase}=zonePlan(s.config.seed,s.time)
-    html('zone',`${icon('CircleDot',15)} ${done?t('Final zone'):t('Phase {0}',phase+1)} ${closing?icon('ChevronsRight',15):''} <strong>${clock(seconds)}</strong>`)
-  }
+    html('zone',`<strong>${clock(seconds)}</strong>${closing?icon('ChevronsRight',15):''}<span>${done?t('Final zone'):t('Phase {0}',phase+1)}</span>`)
+  }else html('zone','')
   const status=mode==='ffa'?`<b>#${arenaRanks(s).findIndex(v=>v.id===me.id)+1}</b> &nbsp; ${clock(s.remaining)}`:
     mode==='tdm'?`<b>${s.scores[0]}</b> / ${s.scores[1]} &nbsp; ${clock(s.remaining)}`:mode==='br'?`${alive.length} ${t('alive')} &nbsp; &middot; &nbsp; ${icon('CircleDot',16)} ${Math.ceil(s.zone.radius)}m`:modes[mode].title
   html('ping',t(ping))
@@ -273,7 +275,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     markerReadout(s,p)
   }
   const team=s.players.filter(q=>q.team===p.team&&q.id!==p.id)
-  html('roster',team.map(q=>`<div>${q.down?' + ':''}${esc(q.name)}<div class="bar"><i style="width:${q.hp}%"></i></div></div>`).join(''))
+  html('roster',team.map((q,i)=>`<div class="${!q.alive?'out':q.down?'down':''}"><span>${i+1}</span><bdi>${q.down?' + ':''}${esc(q.name)}</bdi><div class="bar"><i style="width:${q.alive?q.hp:0}%"></i></div></div>`).join(''))
   const pins=s.players.filter(q=>q.team===p.team&&s.markers[q.id]).map(q=>{
     const point=s.markers[q.id]
     const pos=project({...point,y:Math.max(0,roadHeight(mapId(s.config),point.x,point.z))+2})
@@ -287,10 +289,6 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   }).join(''))
   const descent=flightReadout(s,p)
   showFlightHud(el('flightHud'),descent)
-  const gear=(['helmet','armor'] as const).map(key=>{
-    const part=p[key],remaining=part.level?100*part.hp/gearMax(part.level):0
-    return `<span class="gear">${icon(key==='helmet'?'HardHat':'Shield',16)} ${part.level}<i style="width:${remaining}%;background:${remaining<30?'#ff8364':'white'}"></i></span>`
-  }).join('')+`<span>${icon('Backpack',16)} ${p.pack}</span>`
   const car=s.cars.find(c=>c.id===p.car)
   el('hud').classList.toggle('inCar',!!car)
   el('hud').classList.toggle('atWheel',!!car&&!p.seat)
@@ -300,9 +298,12 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const activePace=!p.down&&p.motion==='ground'&&pace>0&&!['heal','boost','revive','land'].includes(p.task?.kind??'')
   const energy=Math.ceil(p.boost)
   const breath=p===me&&!controls.wheel?focusHud(p,controls.prefs.bind.sprint.keys.find(Boolean)):''
-  html('vitals',`${breath}<div class="row">${gear}<i class="spacer"></i>${activePace?`<span class="boost-pace" title="${t('Boost')} +${pace}%">${icon('Zap',15)} +${pace}%</span>`:''}${t(p.down?'Downed':motion)} <b>${Math.ceil(p.hp)}</b></div>
-    <div class="bar energy boost-gauge" role="meter" aria-label="${t('Boost')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${energy}"><i style="width:${p.boost}%"></i></div><div class="bar"><i style="width:${p.hp}%;background:${p.hp<35?'#ff522c':'white'}"></i></div>`)
-  const grenade=t(items[p.throwable].name)+' &times; '+(p.bag[p.throwable]||0)
+  const auxiliary=!!car||p.motion==='swim'||p.motion==='plane'||!!descent
+  el('hud').classList.toggle('auxiliary',auxiliary)
+  html('loadoutRail',auxiliary?'':slotHud(p,controls.prefs.bind))
+  html('wornHud',wornHud(p,motion))
+  html('condition',`${activePace?`<span class="boost-pace" title="${t('Boost')} +${pace}%">${icon('Zap',13)} +${pace}%</span>`:''}${breath||(!auxiliary&&p.alive&&!p.down?idleLungs:'')}<b>${Math.ceil(p.hp)}</b>`)
+  html('meters',`<div class="bar energy boost-gauge" role="meter" aria-label="${t('Boost')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${energy}"><i style="width:${p.boost}%"></i></div><div class="bar"><i style="width:${p.hp}%;background:${p.hp<35?'#ff522c':'white'}"></i></div>`)
   if(car){
     const spec=vehicleSpec(car)
     const occupied=new Set(s.players.filter(a=>a.alive&&a.car===car.id).map(a=>a.seat))
@@ -319,7 +320,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     const depth=Math.max(0,SUBMERGED_Y-p.y),air=p.air??MAX_AIR
     const key=(id:'dive'|'slot3')=>{
       const code=controls.prefs.bind[id].keys.find(Boolean)
-      return code&&!navigator.maxTouchPoints?`<kbd>${esc(short(code))}</kbd> `:''
+      return code&&!document.getElementById('stick')?`<kbd>${esc(short(code))}</kbd> `:''
     }
     const ready=surfaceSidearm(p)
     const equipment=ready&&w&&g?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${p.bag[g.ammo]??0}</div>`:
@@ -336,7 +337,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   }else if(descent){
     html('ammo','')
   }else{
-    html('ammo',`<div>${icon('Bomb',16)} ${grenade}</div>${p.slot===5?t(p.lowToss?'Low toss':'High toss'):w&&g?`<div>${t(g.name)} &nbsp; ${t(w.mode)} ${p.aim==='ads'?p.zoom+'x':''}</div>${g.mag?`<strong>${w.ammo}</strong> / ${p.bag[g.ammo]||0}`:''}`:t('Holstered')}`)
+    html('ammo',activeHud(p))
   }
   const rescuer=p.down?reviverFor(s,p):undefined
   const task=rescuer?.task??p.task
@@ -346,7 +347,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const phase=rescuer?'Being revived by {0}':task?.kind==='revive'?'Reviving {0}':task?.kind==='reload'?(task.rounds?'Loading rounds':task.empty?'Empty reload':'Partial reload'):
     task?.kind==='switch'&&task.stow!==undefined?(task.duration-task.time<task.stow?'Stow':'Drawing weapon'):task?.kind
   const label=task?.kind==='revive'?t(phase!,name(rescuer?.id??task.target)):t(phase??'')
-  const prompt=task?.kind==='cook'||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`<kbd>${key}</kbd> ${esc(promptLabel(interact))}`:''
+  const prompt=['cook','meleeThrow'].includes(task?.kind??'')||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`<kbd>${key}</kbd> ${esc(promptLabel(interact))}`:''
   html('prompt',task?.kind==='reload'?'':prompt)
   html('reloadNotice',task?.kind==='reload'?prompt:'')
   const warning=mode==='br'&&Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>s.zone.radius

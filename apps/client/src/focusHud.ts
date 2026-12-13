@@ -5,6 +5,7 @@ import {t} from './i18n.js'
 
 // A single compound outline gives both lungs an identical, bottom-up fill.
 const lungs='M11 7C8 5 2 13 2 21Q2 25 6 24L10 23Q12 22 12 19V10Q12 8 11 7ZM17 7C20 5 26 13 26 21Q26 25 22 24L18 23Q16 22 16 19V10Q16 8 17 7Z'
+export const idleLungs=`<svg class="idleLungs" viewBox="0 0 28 28" aria-hidden="true"><path d="${lungs}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`
 export function focusHud(p:Player,key:string|undefined){
   if(!p.focus||!p.alive||p.down||p.launched||p.task||p.motion!=='ground')return ''
   const {left,holding,locked}=p.focus

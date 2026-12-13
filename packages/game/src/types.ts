@@ -73,7 +73,9 @@ export type Projectile = Vec & {kind:string; owner:string; vx:number; vy:number;
 export type Area = Vec & {kind:string; owner:string; radius:number;time:number;wood?:boolean}
 export type HitZone='head'|'chest'|'abdomen'|'arm'|'leg'
 export type Effect = Vec & {id:number; kind:string; owner:string; time:number; target?:string; item?:string; end?:Vec; value?:number;zone?:HitZone;travel?:number;aimX?:number;aimY?:number;surface?:string} // time = s.time at event
+export type TerrainCut=Point & {radius:number;depth:number}
 export type State = {
+  terrainCuts?:TerrainCut[]
   flight:import('./flight.js').Flight
   markers:Record<string,Point>
   endReason?:'score'|'time'|'survival'|'forfeit'

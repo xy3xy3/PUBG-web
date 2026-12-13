@@ -122,6 +122,14 @@ export function ground(mode:MapId,x:number,z:number) {
   return y
 }
 
+// Only elevated, ungraded BR terrain is editable. The whole footprint
+// must be clear of town pads, the shoreline and the road carriageway.
+export function mountainSite(x:number,z:number,radius:number){
+  return x*x+z*z<(345-radius)**2 && ground('br',x,z)>=20 &&
+    roadDistance('br',x,z)>radius*1.5+7 &&
+    !sites.some(s=>(x-s.x)**2+(z-s.z)**2<(s.radius+radius+3)**2)
+}
+
 const cache = new Map<MapId,World>()
 type Style = 'depot'|'lodge'|'station'|'store'|'barracks'|'works'
 export type Building = Point & {

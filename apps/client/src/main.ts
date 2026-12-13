@@ -232,7 +232,7 @@ function frame(now:number){
 function refreshInventory(s:State,p:Player){
   // A pointer-down precedes dragstart and can span several frames while moving.
   if(document.querySelector('.inventory.dragging, .inventory .item:active'))return
-  const local=nearby(s,p)
+  const local=p.car?[]:nearby(s,p)
   const split=el('splitStack')
   if(split){
     // A source may be folded, go out of reach or be looted by a teammate.
@@ -241,7 +241,7 @@ function refreshInventory(s:State,p:Player){
     if(!split.closest('details:not([open])')&&current===Number(count))return
     split.remove()
   }
-  const version=JSON.stringify([p.bag,p.slots,p.slot,p.throwable,p.loadout,local,p.pack,p.helmet,p.armor])
+  const version=JSON.stringify([p.bag,p.slots,p.slot,p.throwable,p.loadout,p.car,local,p.pack,p.helmet,p.armor])
   if(version===inventoryVersion&&el('backpack'))return
   inventoryVersion=version
   inventory(s,p)

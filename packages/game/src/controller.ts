@@ -15,6 +15,7 @@ import {remainingBoost} from './boost.js'
 import {canCutChute} from './flight.js'
 import {hasPendingPickup,queuePickup,updatePickups} from './pickup.js'
 import {sighted,updateFocus} from './focus.js'
+import {vehicleInventory} from './vehicleInventory.js'
 
 function interaction(s:State,p:Player,perform=false,predicted=false):string {
   if (p.motion==='plane') return 'Jump'
@@ -351,6 +352,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
       if (p.aim==='shoulder') p.aim='hip'
     }
   }
+  if(!predicted&&vehicle&&i.commands.length)vehicleInventory(s,p,vehicle,i.commands)
   if(previous==='drive'&&vehicle&&p.seat&&!vehicle.flip&&!p.down&&p.alive){
     const passenger={...i,fire:p.aim!=='hip'&&i.fire,actions:i.actions.filter(a=>!['interact','slot4','slot5','cycle','heal','boost','toss'].includes(a)),commands:[]}
     if(p.aim==='hip')p.burst=0

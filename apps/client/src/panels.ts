@@ -9,7 +9,7 @@ import {fitsInPack,lootGroups,splitAction} from './lootGroups.js'
 export function inventory(s:State,p:Player){
   const sections=['nearby','backpack','equipped']
   const old=sections.map(id=>el(id)?.scrollTop||0)
-  const local=nearby(s,p)
+  const local=p.car?[]:nearby(s,p)
   const collapsed=new Set([...document.querySelectorAll<HTMLElement>('#nearby details:not([open])')].map(d=>d.dataset.source))
   const groups=lootGroups(local,s.players)
   const training=s.config.mode==='training'
@@ -61,12 +61,12 @@ export function inventory(s:State,p:Player){
   const empty=`<p class="inventory-empty">${t('Empty')}</p>`
   modal('Inventory',`<div class="inventory">
     <section id="nearby" data-target="ground">
-      <h3>${t('Nearby')}<span>${local.length}</span></h3>
+      <h3>${t(p.car?'Ground':'Nearby')}<span>${p.car?'':local.length}</span></h3>
       ${groups.length?`<small class="lootTip">${t('Right-click: take · Shift: half · Ctrl: choose')}</small>`:''}
       ${groups.map(g=>`<details class="lootSource" data-source="${esc(g.id)}" ${collapsed.has(g.id)?'':'open'}>
         <summary><span>${t(g.label)}${g.owner?' · '+esc(g.owner):''}</span><b>${g.rows.length}</b></summary>
         ${g.rows.map(l=>entry(l.item,l.count,{op:'take',id:l.id,pickup:'menu'},l.hp,fitsInPack(p,l))).join('')}
-      </details>`).join('')||empty}
+      </details>`).join('')||(p.car?`<p class="inventory-empty">${t('Drop outside the vehicle')}</p>`:empty)}
     </section>
     <section id="backpack" data-target="pack">
       <h3>${t('Pack')}<span>${Math.ceil(used)} / ${limit}</span>

@@ -5,6 +5,7 @@ const chinese:Record<string,string>={
   'You knocked down':'你击倒了','You eliminated':'你击杀了',
   'No compatible weapon':'当前装备没有可用的配件槽','Already equipped':'已装有相同配件',
   'Not enough pack space':'背包空间不足',
+  'Drop outside the vehicle':'拖到这里丢至车外',
   Jeep:'吉普','Sports coupe':'双人跑车',Sedan:'轿车',Buggy:'蹦蹦',
   Handbrake:'手刹','Handbrake on':'手刹已拉起',Braking:'制动中',Accelerating:'加速中',Rolling:'翻滚中',Overturned:'已翻车',
   'Hold breath':'屏息','Holding breath':'屏息中','Catching breath':'恢复呼吸中','Release to reset':'松开按键重置',

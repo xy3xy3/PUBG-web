@@ -1,6 +1,7 @@
 import * as T from 'three'
-import {ground,roadDistance,world,type MapId,type Box} from '@rift/game'
+import {ground,roadDistance,world,type MapId,type Box,type State} from '@rift/game'
 import {random,painted,texture,Tau} from './geometry.js'
+import {cutsNear,cutVersion} from './terrainCuts.js'
 
 // Extra near-field fronds fill the volume between the baked profiles.
 function needles(){
@@ -311,12 +312,13 @@ export class Foliage{
     this.scree=batch(scene,new T.DodecahedronGeometry(.5),
       new T.MeshStandardMaterial({map:texture('rocky_terrain_02_diff_1k'),roughness:1}),500)
   }
-  update(eye:T.Vector3,time:number,high:boolean,wetness=0){
+  update(eye:T.Vector3,time:number,high:boolean,wetness=0,cuts?:State['terrainCuts']){
     this.time.value=time
     this.wet.value=wetness
     const cx=Math.round(eye.x/4)*4,cz=Math.round(eye.z/4)*4
     const airborne=eye.y>ground(this.mode,cx,cz)+33
-    const key=[cx,cz,high,airborne].join(':')
+    const nearby=airborne?[]:cutsNear(cuts,cx,cz,27)
+    const key=[cx,cz,high,airborne,cutVersion(nearby)].join(':')
     if(key===this.previous)return
     this.previous=key
     this.needles.count=this.field.count=this.shrubs.count=this.scree.count=0
@@ -331,7 +333,7 @@ export class Foliage{
       this.needles.setColorAt(this.needles.count,tint.setRGB(.33,.4,.52))
       set(this.needles,t.x,t.y,t.z,width,t.h,width,t.x)
     }
-    if(!airborne)this.plant(cx,cz,high)
+    if(!airborne)this.plant(cx,cz,high,nearby)
     for(const m of [this.trunks,this.stems,this.needles,this.field,this.shrubs,this.scree]){
       if(!m.count)continue
       m.instanceMatrix.clearUpdateRanges()
@@ -345,7 +347,7 @@ export class Foliage{
     }
   }
   // Regenerate only on a 4 m cell crossing. Coordinates seed the tufts so they stay rooted.
-  private plant(cx:number,cz:number,high:boolean){
+  private plant(cx:number,cz:number,high:boolean,cuts:ReturnType<typeof cutsNear>){
     const roofs=this.roofs.filter(r=>Math.abs(r.x-cx)<50&&Math.abs(r.z-cz)<50)
     const map=world(this.mode)
     const extent=high?51:42
@@ -358,6 +360,7 @@ export class Foliage{
       const density=.89+.24*Math.sin(x*1.28+z*.27)+.28*Math.sin(.74*z)
       if(rng()>density||roadDistance(this.mode,x,z)<3.7||Math.max(Math.abs(x),Math.abs(z))>map.radius+4)continue
       if(roofs.some(r=>Math.abs(r.x-x)<r.w*.5+.3&&Math.abs(r.z-z)<r.d*.5+.3))continue
+      if(cuts.some(c=>(x-c.x)**2+(z-c.z)**2<(c.radius+.18)**2))continue
       const y=this.surface(x,z)
       if(y<.65)continue
       const h=Math.min(.45,(.11+.2*rng())*density+.1)

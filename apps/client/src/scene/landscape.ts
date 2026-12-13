@@ -1,9 +1,10 @@
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
-import {ground,roadDistance,beltProfile,localRoads,inletBridge,world,type MapId} from '@rift/game'
+import {ground,roadDistance,beltProfile,localRoads,inletBridge,world,type MapId,type State} from '@rift/game'
 import {texture} from './geometry.js'
 import {Foliage} from './foliage.js'
 import {Weather} from './weather.js'
+import {cutMesh,cutsNear,cutVersion} from './terrainCuts.js'
 import type {ShadowLevel} from '../controls.js'
 
 // Shared height and canopy mask, aligned to the simulation's world coordinates.
@@ -48,6 +49,7 @@ function tile(mode:MapId, span:number, cx:number, cz:number, n:number) {
       .5+.2*Math.sin(x*.45+z*.2)+.15*Math.cos(x*.12-z*.29)+.15*Math.sin(x*.08))
   }
   grid.setAttribute('fields',new T.Float32BufferAttribute(fields,3))
+  grid.setAttribute('excavation',new T.Float32BufferAttribute(new Float32Array(pos.count),1))
   grid.computeVertexNormals()
   if(mode!=='br')return {grid,far:grid.index}
   const ix:number[]=[], row=n+1, block=4
@@ -88,8 +90,8 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
     shader.uniforms.rain=weather.wetness
     shader.uniforms.windTime=weather.time
     shader.uniforms.radius={value:world(mode).radius}
-    shader.vertexShader='attribute vec3 fields; varying vec4 vFields;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\n vFields=vec4(fields,normal.y);')
+    shader.vertexShader='attribute vec3 fields; attribute float excavation; varying vec4 vFields; varying float vCut;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\n vFields=vec4(fields,normal.y); vCut=excavation;')
     // Evaluate from the shared profile per fragment. Interpolating an
     // unsigned distance across a coarse triangle erases narrow stretches.
     const roads=mode==='br'?`
@@ -109,7 +111,7 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
     shader.fragmentShader=`${mode==='foundry'?'#define FOUNDRY':''}
       uniform sampler2D pebble,forest,surface,road,turfMap,aerial;
       uniform float radius,rain,windTime;
-      varying vec4 vFields;\n`+shader.fragmentShader.replace(
+      varying vec4 vFields; varying float vCut;\n`+shader.fragmentShader.replace(
       '#include <map_fragment>',`
       vec3 rock=texture2D(map,vMapUv).rgb;
       vec3 gravel=texture2D(pebble,vMapUv*2.43).rgb;
@@ -155,6 +157,9 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
         puddle=max(puddle,yard*smoothstep(.03,.23,field.r+gravel.g*.32)*(.44+.55*rain));
       #endif
       float cloud=texture2D(aerial,worldXZ*.004+vec2(windTime*.0035,0.)).g;
+      float exposed=smoothstep(.008,.095,vCut);
+      dirt=mix(dirt,gravel*vec3(.78,.65,.49),exposed*.64);
+      grass*=1.-exposed;
       diffuseColor.rgb=mix(dirt,turf,grass)*mix(vec3(.52,.58,.57),vec3(1.),wet)
         *(.86+.18*smoothstep(.04,.23,cloud))*(1.-.39*puddle);
       float submerged=1.-smoothstep(-.33,.61,vFields.y);
@@ -172,22 +177,45 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
     `)
   }
   const count=mode==='br'?9:2, span=(world(mode).radius+10)*2/count
-  const pieces:{cx:number;cz:number;mesh:T.Mesh;near:T.BufferAttribute|null;far:T.BufferAttribute|null}[]=[]
+  type Piece={cx:number;cz:number;mesh:T.Mesh<T.PlaneGeometry>;base:T.PlaneGeometry;
+    near:T.BufferAttribute|null;far:T.BufferAttribute|null;cutState:ReturnType<typeof cutsNear>;wanted:string;key:string}
+  const pieces:Piece[]=[]
   for(let i=0;i<count;i++) for(let j=0;j<count;j++){
     const cx=span*(i+.5-count/2),cz=span*(j+.5-count/2)
     const {grid,far}=tile(mode,span,cx,cz,mode==='br'?52:49)
     const mesh=new T.Mesh(grid,material)
     mesh.receiveShadow=true
-    pieces.push({cx,cz,near:grid.index,far,mesh})
+    pieces.push({cx,cz,near:grid.index,far,mesh,base:grid,cutState:[],wanted:'',key:''})
     scene.add(mesh)
   }
-  return (eye:T.Vector3,range:number)=>{
+  let previous:State['terrainCuts']
+  const update=(eye:T.Vector3,range:number,s:State)=>{
     if(mode!=='br')return
-    for(const {cx,cz,near,far,mesh} of pieces) {
+    const refresh=s.terrainCuts!==previous
+    previous=s.terrainCuts
+    for(const piece of pieces) {
+      const {cx,cz,near,far,mesh,base}=piece
+      if(refresh){
+        piece.cutState=cutsNear(s.terrainCuts,cx,cz,span/2)
+        piece.wanted=cutVersion(piece.cutState)
+      }
       const distance=Math.hypot(eye.x-cx,eye.z-cz)
-      mesh.geometry.index=distance<range && eye.y<95 ? near : far
+      const close=distance<range && eye.y<95
+      // Rebuild only edited tiles within the game LOD range, not the island.
+      const key=close?piece.wanted:''
+      if(piece.key!==key){
+        if(mesh.geometry!==base)mesh.geometry.dispose()
+        mesh.geometry=key?cutMesh(base,cx,cz,{config:s.config,terrainCuts:piece.cutState}):base
+        piece.key=key
+      }
+      if(!key)mesh.geometry.index=close?near:far
     }
   }
+  const dispose=()=>{
+    // The scene will release the active geometry. Dispose detached originals.
+    for(const {mesh,base} of pieces)if(mesh.geometry!==base)base.dispose()
+  }
+  return {update,dispose}
 }
 
 function skybox(sky:T.Texture,alps:T.Texture) {
@@ -393,14 +421,14 @@ export class Landscape {
     }
     this.scene.environment=active?this.reflections?.texture??null:null
   }
-  animate(eye:T.Vector3,clock:number,shadows:boolean,distance:number,high:boolean,seed:number,level?:ShadowLevel) {
+  animate(eye:T.Vector3,clock:number,shadows:boolean,distance:number,high:boolean,seed:number,level:ShadowLevel|undefined,s:State) {
     this.weather.animate(eye,clock,seed)
     const cover=this.weather.cloud.value
     this.sun.intensity=(this.dusk?4.57:3.72)-cover*2.96
     this.scene.environmentIntensity=(this.dusk?.55:.7)*(1.-.42*cover)
     this.ambient.intensity=(this.scene.environment?1.32:1.83)-cover*.31
-    this.terrain(eye,high?310:220)
-    this.foliage.update(eye,clock,high,this.weather.wetness.value)
+    this.terrain.update(eye,high?310:220,s)
+    this.foliage.update(eye,clock,high,this.weather.wetness.value,s.terrainCuts)
     this.sea.material.uniforms.time.value=clock
     this.dome.position.copy(eye)
     this.dome.material.uniforms.time.value=clock
@@ -430,6 +458,7 @@ export class Landscape {
     }
   }
   dispose(){
+    this.terrain.dispose()
     this.mirror?.dispose()
     this.reflections?.dispose()
     this.sun.shadow.dispose()

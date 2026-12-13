@@ -10,7 +10,7 @@ export type Gun = {
   pellets?:number; extended?:number
 }
 export type Item = {
-  name:string; kind:'weapon'|'ammo'|'throwable'|'gear'|'mod'|'heal'|'boost'|'fuel'; weight:number
+  name:string; kind:'weapon'|'ammo'|'throwable'|'gear'|'mod'|'heal'|'boost'|'fuel'|'portable'; weight:number
   duration?:number; amount?:number; cap?:number; socket?:string
   variantOf?:string; group?:'AR'|'SR'|'SMG'
 }
@@ -67,6 +67,8 @@ export const guns:Record<string,Gun> = {
 export const MEDICINE_IDS=['med','aid','bandage','drink','pain','stim'] as const
 export const throwables = ['frag','smoke','flash','fire','rift']
 export const items:Record<string,Item> = {
+  bike:{name:'Mountain bike',kind:'portable',weight:70},
+  raft:{name:'Inflatable boat',kind:'portable',weight:30},
   gasCan:{name:'Gas can',kind:'fuel',weight:12},
   cell:{name:'5.56 mm',kind:'ammo',weight:.23},
   core:{name:'7.62 mm',kind:'ammo',weight:.4},

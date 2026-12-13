@@ -17,7 +17,7 @@ test('BR supplements are seeded, limited to common supplies and spread over the 
     assert.deepEqual(s.loot,game(seed).loot)
     assert.equal(new Set(s.loot.map(l=>l.id)).size,s.loot.length)
     const extra=s.loot.slice(baseCount,baseCount+144)
-    const regular=s.loot.filter(l=>l.item!=='repairKit'&&l.item!=='orb')
+    const regular=s.loot.filter(l=>items[l.item].kind!=='portable'&&l.item!=='repairKit'&&l.item!=='orb')
     const mist=regular.slice(baseCount+144+18,baseCount+144+18+12)
     assert.equal(mist.filter(l=>l.item==='mist').length,6)
     assert.equal(mist.filter(l=>l.item==='mistPod').length,6)
@@ -43,7 +43,8 @@ test('new BR drops are visible to ground pickup without a container',()=>{
     const {x,y,z}=loot
     assert.equal(loot.container,undefined)
     assert.equal(y,ground('br',x,z))
-    assert.ok(world('br').loot.some(pos=>pos.x===x&&pos.z===z))
+    // Folded vehicles have separate roadside and shoreline anchors.
+    if(items[loot.item].kind!=='portable')assert.ok(world('br').loot.some(pos=>pos.x===x&&pos.z===z))
     assert.ok(clear(s,x,y,z,1.82,.22))
     Object.assign(p,{x,y,z})
     assert.ok(nearby(s,p).includes(loot))

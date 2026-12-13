@@ -103,7 +103,7 @@ export function take(s:State,p:Player,l:Loot,count=l.count,slot:number|'pack'=0,
   if(!Object.hasOwn(items,id)||l.weapon&&l.weapon.id!==id)return false
   // A human explicitly selects items in a cache; bots have no inventory panel.
   if(id==='orb'&&(auto||p.bot))return false
-  if(auto&&(def.kind==='fuel'||discardedBy.get(l)===p.id||l.container&&!p.bot))return false
+  if(auto&&(def.kind==='fuel'||def.kind==='portable'||discardedBy.get(l)===p.id||l.container&&!p.bot))return false
   let n=1
   if(slot==='pack'){
     if(def.kind!=='mod')return false

@@ -7,6 +7,7 @@ import {spawnMotorcycles} from './motorcycle.js'
 import {spawnGliders} from './glider.js'
 import { fleet, vehicleTypes } from './vehicles.js'
 import {settleRaftWrecks} from './raft.js'
+import {spawnPortables,settlePortableVehicles} from './portableVehicles.js'
 import {spawnBoats} from './motorboat.js'
 import {spawnRepairKits,settleRepairs} from './repair.js'
 import {initialFuel,spawnGasCans,settleRefueling} from './fuel.js'
@@ -159,7 +160,7 @@ export function createGame(config:Config,humans:Human[]):State {
   spawnBoats(s)
   spawnGliders(s)
   spawnMotorcycles(s)
-  const pool=Object.keys(items).filter(id=>!['ammo','weapon','fuel'].includes(items[id].kind))
+  const pool=Object.keys(items).filter(id=>!['ammo','weapon','fuel','portable'].includes(items[id].kind))
   for(const [n,pos] of map.loot.entries()) {
     const point={...pos,y:ground(layout,pos.x,pos.z)}
     if (training) {
@@ -218,6 +219,7 @@ export function createGame(config:Config,humans:Human[]):State {
   spawnRepairKits(s)
   // Independent field charges; don't add a consumable to the unlimited practice catalog.
   if(training)for(const x of [-3.4,3.4])spawnLoot(s,{x,y:ground(layout,x,21.7),z:21.7},'orb')
+  spawnPortables(s)
   return s
 }
 

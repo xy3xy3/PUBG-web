@@ -82,6 +82,7 @@ export type Player = Vec & {
 }
 export type Loot = Vec & {id:string;item:string;count:number;container?:string;weapon?:Weapon;hp?:number}
 export type Car = Vec & {
+  rowing?:number; strokes?:import('./raft.js').Stroke[]
   power?:number; airborne?:boolean; climb?:number // motor glider: lever, flight mode, vertical motion
   flooded?:boolean
   trunk?:Loot[]; trunkSequence?:number

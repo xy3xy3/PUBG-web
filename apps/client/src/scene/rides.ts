@@ -2,6 +2,7 @@ import * as T from 'three'
 import {hasMotor,hasRoadTires,hubs,hubHeight,tireScale,tireWidthScale} from '@rift/game'
 import {mapId,chassis,seatPose,seatMount,fleet as specs,type VehicleType,type State,type Car} from '@rift/game'
 import {roverFrame,roverGlass,roverLights,roverDistant} from './utilityBody.js'
+import {Paddles,raftCabin} from './raft.js'
 import {boatCabin} from './motorboat.js'
 import {variantFrame,variantDistant,variantGlass,variantLights} from './vehicleBodies.js'
 import {Batch,padded,quad,soft,tube,radial} from './geometry.js'
@@ -17,6 +18,7 @@ const {damp,clamp}=T.MathUtils
 const axle=PI/2
 export function cabinView(seat:number,kind?:VehicleType) {
   const {eyeX,eyeY,forward}=seatPose(seat,false,0,kind)
+  if(kind==='raft')return seat<2?new T.Vector3(eyeX,eyeY+.129,-forward+.072):new T.Vector3(eyeX*.49,eyeY+.12,-forward)
   if(kind==='boat')return seat<2?new T.Vector3(eyeX,1.408,-.372):new T.Vector3(eyeX*.49,1.585,.55)
   if(kind==='glider'||kind==='buggy'&&seat===1)return new T.Vector3(eyeX,eyeY,-forward)
   return seat<2 ? new T.Vector3(eyeX,1.391,-.333)
@@ -63,6 +65,7 @@ function tire(kind:VehicleType) {
 }
 
 export function cabin(kind:VehicleType){
+  if(kind==='raft')return raftCabin()
   if(kind==='boat')return boatCabin()
   if(kind==='glider')return sailCockpit()
   const b=new Batch()
@@ -130,6 +133,7 @@ class RoadVehicle {
   private wheels:T.Mesh[]=[]
   private seats=new Map<number,Rider>()
   private previousSpeed=0
+  private paddles?:Paddles
   private rotor?:T.Mesh
   private spin=0
   private contact?:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>
@@ -163,6 +167,7 @@ class RoadVehicle {
       this.steering.position.set(0,.998,-.97)
       this.needle.visible=false
     }
+    if(kind==='raft')this.paddles=new Paddles(this.body,fleet)
     if(!hasMotor({kind}))this.needle.visible=this.steering.visible=false
     if(!hasRoadTires({kind}))return
     for(const {x,z} of hubs){
@@ -270,6 +275,7 @@ class RoadVehicle {
       this.chassis.material=this.wreckPaint
     }
     this.lights.visible=!!c.hp&&!c.flooded&&!c.flip&&(!!c.speed||this.fleet.metal.roughness<.4)
+    this.paddles?.update(s,c,range)
     for(const rider of this.seats.values())rider.root.visible=false
     for(const p of s.players) {
       if(p.car!==c.id||!p.alive||inside&&p.id===id)continue
@@ -288,7 +294,7 @@ class RoadVehicle {
       torso.rotation.y=out?turn:0
       legs.visible=out||c.kind==='buggy'||!hasRoadTires(c)
       raised.visible=out
-      arms.visible=!out
+      arms.visible=!out&&(!this.paddles||!!p.task||p.down)
       head.rotation.y=out?0:clamp(facing?Math.atan2(sin(turn),cos(turn)):turn,-.83,.83)
       head.rotation.x=out?p.pitch*.54:0
       raised.rotation.x=p.pitch+p.recoil

@@ -349,11 +349,12 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     ).join('')
     const glide=car.kind==='glider'&&!car.flooded
     const height=glide?Math.max(0,Math.round(car.y-Math.max(0,terrainRoadHeight(s,car.x,car.z)))):0
-    const status=glide&&!car.handbrake?`${t('Throttle')} ${Math.round((car.power??0)*100)}% · ${height}m`:
+    const rowing=car.kind==='raft'&&p.aim==='hip'
+    const status=rowing?(p.seat?t('Tap forward to paddle'):t('Paddle')):glide&&!car.handbrake?`${t('Throttle')} ${Math.round((car.power??0)*100)}% · ${height}m`:
       car.flooded?t('Flooded'):car.flip?t(Math.abs(car.flip)<Math.PI?'Rolling':'Overturned'):car.handbrake?t('Handbrake on'):
       !p.seat&&p===me&&controls.on('brake')?t('Braking'):car.boosting?t('Accelerating'):''
     el('hud').classList.toggle('parked',!!car.handbrake)
-    const equipped=!car.flooded&&p.seat&&w&&g?.mag?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${p.bag[g.ammo]??0}</div>`:''
+    const equipped=!rowing&&!car.flooded&&p.seat&&w&&g?.mag?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${p.bag[g.ammo]??0}</div>`:''
     html('ammo',`<div>${t(spec.name)} ${occupied.size}/${spec.seats}${status?' · '+status:''}</div>${equipped}<div class="cluster">${vehicleMeters(car)}<div class="seatPlan${car.kind==='buggy'||glide?' tandem':''}">${seats}</div><div>${car.speed<-.1?'R ':''}<strong>${Math.round(Math.abs(car.speed)*3.6)}</strong> km/h</div></div>
       <div class="bar"><i style="width:${Math.max(0,100*car.hp/spec.hp)}%;background:${car.hp<.28*spec.hp?'#ff7350':'#8fead8'}"></i></div>`)
   }else if(p.motion==='swim'){

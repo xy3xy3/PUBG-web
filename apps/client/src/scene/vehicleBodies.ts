@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {VehicleType} from '@rift/game'
 import {Batch,soft,padded,tube} from './geometry.js'
 import {pane,black,blue,iron,bone,aluminium,sides,PI} from './fleet.js'
+import {raftHull} from './raft.js'
 import {boatFrame,boatLights,boatDistant} from './motorboat.js'
 import {sailBody,sailLights} from './skySail.js'
 import {buggyFrame,buggyLights,buggyDistant} from './buggy.js'
@@ -36,7 +37,7 @@ function flank(sport:boolean){
 
 export function variantFrame(kind:Variant){
   if(kind==='bike')return new Batch()
-  if(kind==='raft')return new Batch()
+  if(kind==='raft')return raftHull()
   if(kind==='boat')return boatFrame()
   if(kind==='glider')return sailBody()
   if(kind==='buggy')return buggyFrame()
@@ -145,7 +146,7 @@ export function variantLights(kind:Variant){
 
 export function variantDistant(kind:Variant){
   if(kind==='bike')return new Batch()
-  if(kind==='raft')return new Batch()
+  if(kind==='raft')return raftHull(true)
   if(kind==='boat')return boatDistant()
   if(kind==='glider')return sailBody(true)
   const b=kind==='buggy'?buggyDistant():new Batch()

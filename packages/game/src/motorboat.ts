@@ -51,8 +51,11 @@ export function advanceBoat(s:State,c:Car,i:Input|undefined,dt:number){
   if(Math.abs(c.steer)<.001)c.steer=0
   if(power)spendFuel(c,power,dt)
   if(!c.speed)return
-  const turns=c.steer*clamp(c.speed/4,-1,1)*dt
-  const travel=c.speed*dt,n=Math.max(1,Math.ceil(Math.abs(travel)/.2))
+  sweepKeel(s,c,dt,c.steer*clamp(c.speed/4,-1,1)*dt)
+}
+
+export function sweepKeel(s:State,c:Car,dt:number,turns:number){
+  const travel=c.speed*dt,n=Math.max(1,Math.ceil((Math.abs(travel)+2.3*Math.abs(turns))/.2))
   for(let j=0;j<n;j++){
     const yaw=c.yaw+turns/n
     const x=c.x+Math.sin(yaw)*travel/n,z=c.z-Math.cos(yaw)*travel/n

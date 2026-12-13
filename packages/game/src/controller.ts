@@ -1,6 +1,6 @@
 import {mapId,type State,type Input,type Player} from './types.js'
 import { world } from './world.js'
-import { vehicleSpec } from './vehicles.js'
+import { vehicleSpec, watercraft } from './vehicles.js'
 import { task, effect, distance, clamp } from './events.js'
 import {canRevive,rescueTarget} from './revive.js'
 import {hasSidearm,remainingAir,submerged,surfaceSidearm} from './swim.js'
@@ -39,7 +39,7 @@ function interaction(s:State,p:Player,perform=false,predicted=false):string {
     return 'Revive '+ally.name
   }
   if(p.motion==='swim'&&submerged(p))return ''
-  const car=s.cars.find(c=>(p.motion!=='swim'||c.kind==='boat') && c.hp>0 && !c.airborne && !c.flooded && Math.abs(c.speed)<=8 && distance(c,p)<3.4 && reachable(s,p,c,1)
+  const car=s.cars.find(c=>(p.motion!=='swim'||watercraft(c)) && c.hp>0 && !c.airborne && !c.flooded && Math.abs(c.speed)<=8 && distance(c,p)<3.4 && reachable(s,p,c,1)
     && s.players.filter(v=>v.alive && v.car===c.id && v.id!==p.id).length<vehicleSpec(c).seats)
   if (car) {
     if(car.flip){
@@ -400,7 +400,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
     actions(s,p,i,dt,predicted)
   // The server advances a freshly boarded launch at the end of this same
   // tick. Replay just its movement, never the interact/seat edge a second time.
-  if(predicted&&previous!=='drive'&&p.car&&!p.seat&&s.cars.some(c=>c.id===p.car&&(c.kind==='boat'||c.kind==='glider'))){
+  if(predicted&&previous!=='drive'&&p.car&&!p.seat&&s.cars.some(c=>c.id===p.car&&(watercraft(c)||c.kind==='glider'))){
     const local={...s,players:s.players.map(v=>v.id===p.id?p:v)}
     vehicle=drive(local,p,{...i,actions:[],seatRequest:undefined},dt,true)
   }

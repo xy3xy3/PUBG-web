@@ -329,7 +329,7 @@ function impact(s:State,q:Projectile,to:Vec) {
     // A single contact spends damage once, never on both the tire and hull.
     if(tire>=0)hurtTire(car,tire,g.damage)
     else car.hp=Math.max(0,car.hp-g.damage)
-    if (!car.hp) {
+    if (!car.hp && car.kind!=='raft') {
       car.speed=0
       effect(s,'blast',q.owner,car,{item:'fire'})
       for (const p of s.players) if (p.car===car.id) {

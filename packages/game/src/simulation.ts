@@ -5,6 +5,7 @@ import {clear} from './collision.js'
 import { ground, world } from './world.js'
 import {spawnGliders} from './glider.js'
 import { fleet, vehicleTypes } from './vehicles.js'
+import {settleRaftWrecks} from './raft.js'
 import {spawnBoats} from './motorboat.js'
 import {spawnRepairKits,settleRepairs} from './repair.js'
 import {initialFuel,spawnGasCans,settleRefueling} from './fuel.js'
@@ -375,6 +376,7 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
   }
   settleVehicles(s,inputs,dt)
   ordnance(s,dt)
+  settleRaftWrecks(s,dt,exitPoint)
   settleRefueling(s)
   settleRepairs(s)
   updateTactics(s,inputs)

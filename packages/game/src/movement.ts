@@ -2,7 +2,8 @@ import {mapId,type State,type Player,type Input,type Car} from './types.js'
 import { world, roadDistance } from './world.js'
 import {terrainHeight,terrainRoadHeight} from './terrain.js'
 import {flyGlider} from './glider.js'
-import { seatMount, vehicleSpec } from './vehicles.js'
+import {advanceRaft,sampleCrew} from './raft.js'
+import { seatMount, vehicleSpec, watercraft } from './vehicles.js'
 import {advanceBoat} from './motorboat.js'
 import {floodedAt,sink} from './waterVehicles.js'
 import {tireGrip} from './tires.js'
@@ -108,7 +109,7 @@ export function exitPoint(s:State,p:Player,c:Car) {
   // A tilted wreck on the bank can obstruct two doors at once. Spread
   // swimmers over both ends and wider side positions, still testing every
   // route against the shore, bridge supports, hulls and previous occupants.
-  if(c.flooded||c.kind==='boat')for(const sign of [side,-side]){
+  if(c.flooded||watercraft(c))for(const sign of [side,-side]){
     for(const z of [0,1.25,-1.25])exits.push([2.45*sign,z])
     for(const x of [0,.92,-.92])exits.push([x,3.15*sign])
   }
@@ -116,7 +117,7 @@ export function exitPoint(s:State,p:Player,c:Car) {
     const {x,z}=offset(c,right,forward)
     // Leave at the current depth. Under a bridge, the deck is not an exit.
     const bed=terrainHeight(s,x,z)
-    const atSea=c.flooded||c.kind==='boat'||c.y<-.3
+    const atSea=c.flooded||watercraft(c)||c.y<-.3
     const y=atSea?(bed<-1.25?clamp(p.y,bed,-1.22):bed):c.kind==='glider'?floor(s,x,z,c.y+.5):terrainRoadHeight(s,x,z)
     if (!atSea&&y<-.9 || Math.abs(y-c.y)>1.6 || Math.max(Math.abs(x),Math.abs(z))>world(mapId(s.config)).radius-.35) continue
     if (!clear(s,x,y,z,1.82) || s.players.some(v=>v.id!==p.id && v.alive && !v.car && Math.hypot(v.x-x,v.z-z)<.68)) continue
@@ -188,6 +189,7 @@ function contact(s:State,c:Car,driver:Player|undefined,predicted:boolean){
 function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:number,predicted=false) {
   if(c.kind==='glider'&&!c.flooded&&!floodedAt(s,c))return flyGlider(s,c,driver?i:undefined,dt)
   if (!c.hp) { c.speed=0; return }
+  if(c.kind==='raft'){advanceRaft(s,c,i,dt);return}
   if(c.kind==='boat'){advanceBoat(s,c,i,dt);return}
   if(c.flooded||floodedAt(s,c)){sink(s,c,dt);return}
   if(c.flip){
@@ -287,7 +289,7 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
   const c=predict?{...current}:current
   // Latch controls before changing seats so a simultaneous park + exit sticks.
   if(!p.seat&&c.hp&&!c.flip&&!c.flooded&&!c.airborne){
-    if(i.actions.includes('handbrake'))c.handbrake=!c.handbrake
+    if(c.kind!=='raft'&&i.actions.includes('handbrake'))c.handbrake=!c.handbrake
   }
   if (i.actions.includes('interact')) {
     const exit=exitPoint(s,p,c)
@@ -329,7 +331,12 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
 export function settleVehicles(s:State,inputs:Record<string,Input>,dt:number) {
   for(const c of s.cars) {
     const driver=s.players.find(v=>v.car===c.id && !v.seat)
-    if(!driver && !c.airborne && !c.speed && !c.steer&&!c.flip&&!c.boosting&&!c.flooded&&!floodedAt(s,c)) continue
+    if(c.kind==='raft'){
+      if(!c.hp)continue // a punctured raft is settled separately, after impacts
+      sampleCrew(s,c,inputs)
+      if(!driver)c.rowing=0
+    }
+    if(!driver && !c.strokes && !c.airborne && !c.speed && !c.steer&&!c.flip&&!c.boosting&&!c.flooded&&!floodedAt(s,c)) continue
     const smoked=s.areas.some(a=>a.kind==='smoke')
     const from=smoked?point(c):null
     const speed=Math.abs(c.speed)

@@ -14,3 +14,14 @@ export const fleet={
 
 // Old snapshots predate the fleet and always describe the original four-seat rover.
 export const vehicleSpec=(car:Pick<Car,'kind'>)=>fleet[car.kind??'rover']
+
+// Cab mounts in vehicle space. Positive forward points toward the front axle.
+// The buggy has one central cockpit and a raised, rear-facing pillion.
+const rows=[0,1,2,3].map(i=>({x:i%2?.44:-.44,y:.762,forward:i<2?.47:-.62,facing:0}))
+const tandem=[
+  {x:0,y:.762,forward:.47,facing:0},
+  {x:0,y:1.125,forward:-.805,facing:Math.PI}
+]
+export function seatMount(seat:number,kind?:VehicleType){
+  return (kind==='buggy'?tandem[seat]:rows[seat])??rows[0]
+}

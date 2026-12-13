@@ -4,6 +4,7 @@ import {mapId,type World,type Box,type Vec,type State,type Player,type Car} from
 import { world } from './world.js'
 import { terrainHeight } from './terrain.js'
 import { clamp, distance } from './events.js'
+import { seatMount,type VehicleType } from './vehicles.js'
 import { leanPose } from './lean.js'
 
 const cell=(v:number)=>Math.floor(v/10)
@@ -59,10 +60,14 @@ export function carPoint(c:Car,right:number,up:number,forward:number){
   return new Vector3(right,up,-forward).applyEuler(orientation).add(base)
 }
 // The pelvis stays on the sill while the torso turns and rises above the roof.
-export function seatPose(seat:number,out:boolean,relativeYaw:number){
-  const side=seat%2?1:-1,forward=seat<2?.47:-.62
+export function seatPose(seat:number,out:boolean,relativeYaw:number,kind?:VehicleType){
+  const {x,y,forward}=seatMount(seat,kind)
+  // The open rear perch has no window sill. Keep the hips and eyes on the
+  // centreline while turning, including shoulder and first-person views.
+  if(kind==='buggy')return {hipX:x,hipY:y,eyeX:x,eyeY:y+.728,forward}
+  const side=seat%2?1:-1
   const across=Math.max(0,-side*Math.sin(relativeYaw))
-  const hipX=side*(out?.945:.44),hipY=out?1.195:.762
+  const hipX=out?side*.945:x,hipY=out?1.195:y
   const eyeX=out?side*(1.15-.12*across):hipX
   const eyeY=out?2.17+.12*across:1.49
   return {hipX,hipY,eyeX,eyeY,forward}

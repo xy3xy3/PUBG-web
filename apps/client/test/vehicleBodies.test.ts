@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {fleet,seatPose,vehicleTypes,type VehicleType} from '@rift/game'
-import {cabinView} from '../src/scene/rides.js'
+import {fleet,seatMount,seatPose,vehicleTypes,type VehicleType} from '@rift/game'
+import {cabinView,cabin,cabinLook,clipsBuggy} from '../src/scene/rides.js'
 import {variantFrame,variantDistant,variantLights} from '../src/scene/vehicleBodies.js'
 import {roverFrame,roverDistant,roverLights} from '../src/scene/utilityBody.js'
 
@@ -14,9 +14,10 @@ test('opaque bodies leave the shared seats and default cabin sightlines clear',(
   for(const kind of vehicleTypes){
     const body=frame(kind)
     for(let seat=0;seat<fleet[kind].seats;seat++){
-      const {eyeX,eyeY,forward}=seatPose(seat,false,0)
+      const {eyeX,eyeY,forward}=seatPose(seat,false,0,kind)
       const eye=new T.Vector3(eyeX,eyeY,-forward)
-      const ray=new T.Raycaster(cabinView(seat),new T.Vector3(0,seat<2?-.11:0,-1).normalize(),0,4)
+      const rear=kind==='buggy'&&seat===1
+      const ray=new T.Raycaster(cabinView(seat,kind),new T.Vector3(0,seat<2&&!rear?-.11:0,rear?1:-1).normalize(),0,4)
       assert.equal(ray.intersectObject(body).length,0,kind+' seat '+seat)
       ray.set(eye,new T.Vector3(0,1,0))
       ray.far=.115
@@ -59,4 +60,42 @@ test('open cage keeps the roof and front wheel wells open across the LOD transit
       }
     }
   }
+})
+
+test('buggy cabin seats and default view axes point away from one another',()=>{
+  const car={id:'b',kind:'buggy' as const,x:0,y:0,z:0,yaw:2.8,hp:270,speed:4}
+  const interior=cabin(car.kind).mesh(material)
+  const shell=frame(car.kind)
+  for(const seat of [0,1]){
+    const layout=seatMount(seat,car.kind)
+    const origin=cabinView(seat,car.kind)
+    assert.equal(origin.x,0)
+    assert.ok(seat?origin.z>.6:origin.z<-.3)
+    assert.equal(layout.facing,seat*Math.PI)
+    const rest=cabinLook(car,seat,car.yaw+layout.facing,0)
+    const axis=new T.Vector3(0,0,-1).applyEuler(new T.Euler(rest.pitch,-rest.yaw,0,'YXZ'))
+    assert.ok(seat?axis.z>.98:axis.z<-.98)
+    const ray=new T.Raycaster(origin,axis,0,4)
+    assert.equal(ray.intersectObjects([interior,shell]).length,0)
+    // A cushion underneath, a backrest behind, and no second cockpit next to the driver.
+    ray.set(origin,new T.Vector3(0,-1,0))
+    assert.ok(ray.intersectObject(interior).length>0)
+    ray.set(new T.Vector3(0,layout.y+.21,-layout.forward),new T.Vector3(0,0,seat?-1:1))
+    ray.far=.3
+    assert.ok(ray.intersectObject(interior).length>0)
+    for(const side of [-1,1]){
+      const yaw=car.yaw+layout.facing+side*.55
+      const look=cabinLook(car,seat,yaw-2*Math.PI,0)
+      assert.ok(Math.abs(look.yaw-layout.facing-side*.55)<1e-6)
+    }
+  }
+})
+
+test('a pitched rear frame triggers the cabin fallback before the chase camera clips it',()=>{
+  const car={id:'rear',x:-16,z:-124,y:8,kind:'buggy' as const,yaw:Math.PI*1.5,pitch:.14072,roll:-.18812,speed:0,hp:275}
+  const world=(x:number,y:number,z:number)=>new T.Vector3(x,y,z).applyEuler(new T.Euler(car.pitch,-car.yaw,car.roll,'YXZ')).add(car)
+  const close=world(-.078,.409,1.829)
+  assert.ok(clipsBuggy(car,close))
+  assert.ok(!clipsBuggy(car,world(0,2.3,4)))
+  assert.ok(!clipsBuggy({...car,kind:'coupe'},close))
 })

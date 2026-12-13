@@ -365,3 +365,24 @@ test('chase camera crosses north, allows free look, then eases back to the drive
   c.follow(car,1)
   assert(Math.abs(Math.sin(c.yaw-car.yaw))<.01)
 })
+
+test('buggy seat switches recenter just once and preserve a passenger head turn across north',()=>{
+  const c=new Controls(preferences())
+  const car={id:'tandem',kind:'buggy' as const,x:0,y:0,z:0,hp:275,yaw:Math.PI-.13,speed:9}
+  c.follow(car,.1,0)
+  assert.equal(c.yaw,car.yaw)
+  c.follow(car,.1,1)
+  assert.equal(c.yaw,car.yaw+Math.PI)
+  c.look(90,-25,1)
+  const {pitch,yaw}=c
+  assert.notEqual(yaw,car.yaw+Math.PI)
+  c.follow(car,2,1)
+  assert.equal(c.yaw,yaw)
+  assert.equal(c.pitch,pitch)
+  car.yaw=-Math.PI+.08
+  c.follow(car,.1,1)
+  assert.ok(Math.abs(c.yaw-yaw-.21)<1e-6)
+  c.follow(car,.1,0)
+  assert.equal(c.yaw,car.yaw)
+  assert.equal(c.pitch,0)
+})

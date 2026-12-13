@@ -249,7 +249,7 @@ export class Network {
         if(local.car&&local.seat>0){
           const c=cars.find(v=>v.id===local.car)
           if(c){
-            const {eyeX,eyeY,forward}=seatPose(local.seat,local.aim!=='hip',local.yaw-c.yaw)
+            const {eyeX,eyeY,forward}=seatPose(local.seat,local.aim!=='hip',local.yaw-c.yaw,c.kind)
             const at=carPoint(c,eyeX,eyeY,forward)
             return {...local,x:at.x,y:at.y-1.66,z:at.z}
           }

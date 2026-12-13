@@ -6,7 +6,7 @@ import {Landscape} from './scene/landscape.js'
 import {cameraEye,cameraReach,compressedView,coverContact,coverMarker,followArm,leftShoulderWeight,pivotHeight} from './camera.js'
 import {graphicsInfo} from './diagnostics.js'
 import {Sites} from './scene/sites.js'
-import {Rides,cabinView} from './scene/rides.js'
+import {Rides,cabinView,cabinLook,clipsBuggy} from './scene/rides.js'
 import {Models,Pilot,ViewModel} from './scene/pilot.js'
 import {Effects} from './scene/effects.js'
 import {trackAssets} from './scene/geometry.js'
@@ -267,17 +267,17 @@ export class Renderer {
       }
     }
     // Stay inside the cabin rather than looking through the car when a wall blocks the chase camera.
-    const inside=car&&!car.flip&&(interior||distance<1.85||passengerAim)
+    const inside=car&&!car.flip&&(interior||distance<1.85||passengerAim||clipsBuggy(car,cam.position))
     if(passengerAim){
       cam.position.copy(eye(p))
       cam.rotation.set(p.pitch+p.recoil,-p.yaw-p.drift,0,'YXZ')
     }else if(car&&inside){
       const rotation=new T.Euler(car.pitch??0,-car.yaw,car.roll??0,'YXZ')
-      cam.position.copy(cabinView(p.seat)).applyEuler(rotation).add(vec(car))
+      cam.position.copy(cabinView(p.seat,car.kind)).applyEuler(rotation).add(vec(car))
       cam.rotation.copy(rotation)
-      const relative=Math.atan2(Math.sin(yaw-car.yaw),Math.cos(yaw-car.yaw))
-      cam.rotateY(-T.MathUtils.clamp(relative,-1.94,1.94))
-      cam.rotateX(T.MathUtils.clamp(v.pitch-(p.seat<2?.11:0),-.76,.67))
+      const look=cabinLook(car,p.seat,yaw,v.pitch)
+      cam.rotateY(-look.yaw)
+      cam.rotateX(look.pitch)
     }
     const zoom=vehicle&&!passengerAim?1:lerp(1,Math.max(1.2,focusZoom(p,v.zoom)),this.ads)+this.shoulder*.22
     const target=inside?v.fov:(orbit?66:v.fov)+(p.sprint?4:0)+Math.min(5,Math.abs(car?.speed??0)*.3)

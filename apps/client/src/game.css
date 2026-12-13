@@ -42,6 +42,8 @@ th{color:var(--faded)}
 #hud{pointer-events:none;font:700 18px var(--fit);text-transform:uppercase;text-shadow:0 1px 3px #000,0 1px 7px #0009}
 #hud>*{position:absolute}
 .seatPlan{display:grid;grid-template-columns:10px 10px;gap:4px}
+.seatPlan.tandem{grid-template-columns:10px}
+.seatPlan.tandem i:last-child{transform:rotate(180deg)}
 .seatPlan i{height:13px;border:1px solid #fff9;border-radius:2px 2px 0 0;background:#16171888}
 .seatPlan .taken{background:#8fead8}
 .seatPlan .current{background:var(--accent);border-color:var(--accent)}

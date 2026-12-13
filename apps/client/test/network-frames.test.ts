@@ -104,3 +104,21 @@ test('a moving driver gets a continuous camera between ticks and switching seats
   assert.equal(passenger.players[0].seat,1)
   assert.equal(passenger.cars[0].z,car.z)
 })
+
+test('network preview keeps the rear buggy passenger on the moving centreline',()=>{
+  const {net,state,deliver}=fixture()
+  const p=state.players[0],c=state.cars.find(c=>c.kind==='buggy')!
+  Object.assign(p,{car:c.id,seat:1,motion:'drive',yaw:c.yaw+Math.PI})
+  state.time+=tick*2
+  deliver(0)
+  for(let k=0;k<6;k++){
+    c.x+=.12;c.yaw+=.1
+    state.time+=tick*2
+    deliver(0)
+    const sample=net.sample(tick*.5,500+k*66,neutral())!
+    const u=sample.players[0],v=sample.cars.find(a=>a.id===c.id)!
+    const dx=u.x-v.x,dz=u.z-v.z
+    assert.ok(Math.abs(dx*Math.cos(v.yaw)+dz*Math.sin(v.yaw))<1e-6)
+    assert.ok(dz*Math.cos(v.yaw)-dx*Math.sin(v.yaw)>.6)
+  }
+})

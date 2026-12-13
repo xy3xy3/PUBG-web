@@ -1,3 +1,4 @@
+import {seatMount} from '@rift/game'
 import {Batch,soft,tube} from './geometry.js'
 import {black,iron,aluminium,sides,PI,pane} from './fleet.js'
 
@@ -5,15 +6,15 @@ const amber=0xeaa437, rust=0xb25124, steel=0x787875
 const axle=PI/2
 const front=-1.31,rear=1.31
 
-// The open two-seater keeps the same suspension contacts and sightlines as
-// the other shells. The pod stops inside the hubs; no solid hood across them.
+// A centre cockpit and a rear perch share the original suspension contacts.
+// Keep the rear crossbar behind the passenger and the power pod below the boots.
 export function buggyFrame(){
   const b=new Batch()
   b.box(black,0,.494,-.286,1.45,.136,1.664)
     .box(iron,0,.567,1.282,.798,.297,1.306)
     .box(amber,0,.685,-1.425,.701,.215,1.068,-.26)
     .box(iron,0,.924,-1.033,1.463,.157,.193)
-    .box(black,0,.824,.638,1.134,.399,.647)
+    .box(black,0,.785,.638,1.134,.337,.647)
   for(const s of sides){
     const x=s*.805,top=s*.695
     // Front bumper to hoop, sill to rear, with a tapered double roll bar.
@@ -56,12 +57,12 @@ export function buggyFrame(){
       }
     }
     // Rear power pod with paired pipes, ribs and exposed gearbox.
-    b.part(soft,iron,s*.278,.855,1.369,.354,.365,.721)
+    b.part(soft,iron,s*.278,.755,1.369,.354,.275,.721)
       .part(tube,steel,s*.372,.984,1.53,.139,.729,.139,axle)
       .part(tube,black,s*.372,.984,1.896,.089,.017,.089,axle)
       .beam(steel,[s*.34,.765,1.024],[s*.372,.984,1.216],.075)
       .beam(black,[s*.339,.504,-1.976],[s*.267,.421,-1.739],.075)
-    for(let i=0;i<6;i++)b.box(steel,s*.265,1.049,1.114+i*.08,.266,.039,.035)
+    for(let i=0;i<6;i++)b.box(steel,s*.265,.907,1.114+i*.08,.266,.039,.035)
   }
   for(const z of [-.511,.175])b.beam(black,[-.701,1.82,z],[.701,1.82,z],.075)
   b.beam(black,[-.441,.534,-1.966],[.441,.534,-1.966],.081)
@@ -71,8 +72,8 @@ export function buggyFrame(){
     .beam(iron,[-.68,1.749,.173],[.676,.573,.312],.055)
     .beam(iron,[.68,1.749,.173],[-.676,.573,.312],.055)
     .beam(iron,[-.412,.472,2.019],[.412,.472,2.019],.058)
-    .beam(black,[-.58,1.341,.947],[.58,1.341,.947],.059)
-    .part(soft,rust,0,1.064,.702,1.037,.218,.458)
+    .beam(black,[-.77,1.304,.223],[.77,1.304,.223],.059)
+    .part(soft,rust,0,.966,.702,1.037,.101,.458)
     .part(tube,iron,0,.744,1.597,.372,.542,.372,axle)
     .part(tube,steel,0,.744,1.867,.256,.057,.256,axle)
     .part(tube,black,0,.744,1.904,.186,.063,.186,axle)
@@ -107,7 +108,10 @@ export function buggyDistant(){
       .box(black,x,1.161,.226,.098,1.332,.109,-.087)
       .box(amber,x,1.276,1.016,.086,.088,2.031,.566)
       .box(amber,x,.831,-.839,.105,.112,1.881,-.258)
-      .box(iron,s*.44,1.061,-.236,.48,.826,.152)
+  }
+  for(const seat of [0,1]){
+    const {x,y,forward,facing}=seatMount(seat,'buggy')
+    b.box(iron,x,y+.266,-forward+(facing?-.222:.222),.52,seat?.55:.81,.154)
   }
   return b
 }

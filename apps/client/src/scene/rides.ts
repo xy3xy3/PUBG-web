@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {mapId,terrainRoadHeight,chassis,seatPose,fleet as specs,type VehicleType,type State,type Car} from '@rift/game'
+import {mapId,terrainRoadHeight,chassis,seatPose,seatMount,fleet as specs,type VehicleType,type State,type Car} from '@rift/game'
 import {roverFrame,roverGlass,roverLights,roverDistant} from './utilityBody.js'
 import {variantFrame,variantDistant,variantGlass,variantLights} from './vehicleBodies.js'
 import {Batch,padded,quad,soft,tube,radial} from './geometry.js'
@@ -12,11 +12,27 @@ import {forecast} from './weather.js'
 
 const {damp,clamp}=T.MathUtils
 const axle=PI/2
-const seatX=(i:number)=>i%2?.44:-.44
-const seatZ=(i:number)=>i<2?-.47:.62
-export function cabinView(seat:number) {
-  return seat<2 ? new T.Vector3(seatX(seat),1.391,-.333)
-    : new T.Vector3(seatX(seat)*.59,1.485,.547)
+export function cabinView(seat:number,kind?:VehicleType) {
+  const {eyeX,eyeY,forward}=seatPose(seat,false,0,kind)
+  if(kind==='buggy'&&seat===1)return new T.Vector3(eyeX,eyeY,-forward)
+  return seat<2 ? new T.Vector3(eyeX,1.391,-.333)
+    : new T.Vector3(eyeX*.59,1.485,.547)
+}
+export function cabinLook(car:Car,seat:number,yaw:number,pitch:number){
+  const {facing}=seatMount(seat,car.kind)
+  const offset=yaw-car.yaw-facing
+  const relative=Math.atan2(sin(offset),cos(offset))
+  const dip=seat<2&&facing===0?.11:0
+  return {yaw:facing+clamp(relative,-1.94,1.94),pitch:clamp(pitch-dip,-.76,.67)}
+}
+
+// A steep hill can compress the chase camera into a tilted nose or tail
+// before the distance-to-pivot fallback kicks in. This is visual only.
+export function clipsBuggy(car:Car,point:T.Vector3){
+  if(car.kind!=='buggy')return false
+  const rotation=new T.Euler(car.pitch??0,-car.yaw,car.roll??0,'YXZ')
+  const local=point.clone().sub(car).applyQuaternion(new T.Quaternion().setFromEuler(rotation).invert())
+  return Math.abs(local.x)<1.17&&Math.abs(local.z)<2.22&&local.y>-.12&&local.y<2.12
 }
 
 function tire(kind:VehicleType) {
@@ -42,7 +58,7 @@ function tire(kind:VehicleType) {
   return b
 }
 
-function cabin(kind:VehicleType){
+export function cabin(kind:VehicleType){
   const b=new Batch()
   if(kind!=='buggy')b.part(soft,black,0,.813,-1.09,1.743,.512,.314)
     .part(padded,iron,0,1.017,-1.082,1.62,.127,.356)
@@ -54,16 +70,25 @@ function cabin(kind:VehicleType){
     .beam(black,[0,1.618,-.812],[0,1.712,-.714],.023)
   else b.beam(black,[-.757,.982,-.934],[.757,.982,-.934],.11)
     .box(iron,0,.699,-.387,.205,.143,1.31)
-  b.part(soft,black,-.44,1.109,-.949,.495,.21,.154)
-    .part(tube,iron,-.44,.979,-.871,.148,.221,.148,1.34)
+  const driver=seatMount(0,kind).x
+  b.part(soft,black,driver,1.109,-.949,.495,.21,.154)
+    .part(tube,iron,driver,.979,-.871,.148,.221,.148,1.34)
   for(let i=0;i<specs[kind].seats;i++){
-    const x=seatX(i),z=seatZ(i)
+    const {x,y,forward,facing}=seatMount(i,kind),z=-forward
+    if(facing){
+      // Seat two looks out over the rear deck, with the backrest against the cage.
+      b.part(padded,black,x,y-.037,z,.567,.153,.475)
+        .part(padded,iron,x,y+.198,z-.222,.542,.517,.153,-.13)
+        .part(padded,black,x,y+.204,z-.19,.463,.434,.14,-.13)
+        .part(soft,black,x,y-.221,z+.437,.457,.059,.298)
+      continue
+    }
     b.part(padded,iron,x,.725,z,.532,.172,.582)
       .part(padded,black,x,1.015,z+.222,.534,.685,.183,.13)
       .part(padded,iron,x,1.015,z+.196,.466,.589,.175,.13)
       .part(padded,black,x,1.417,z+.243,.345,.24,.166)
   }
-  for(const x of [-.55,-.33]) {
+  for(const x of [driver-.11,driver+.11]) {
     b.part(tube,aluminium,x,1.117,-.859,.147,.036,.147,axle)
     b.part(tube,black,x,1.117,-.838,.13,.027,.13,axle)
     for(let i=0;i<11;i++) b.box(bone,x+sin(i*.44-2.2)*.051,1.117+cos(i*.44-2.2)*.051,-.823,.006,.016,.005,0,0,2.2-i*.44)
@@ -114,9 +139,10 @@ class RoadVehicle {
       this.body.add(this.shell)
     }
     this.steering=fleet.get('steering',wheel,fleet.rubber)
-    this.steering.position.set(-.44,1.089,-.76)
+    const driver=seatMount(0,kind).x
+    this.steering.position.set(driver,1.089,-.76)
     this.needle=fleet.get('needle',()=>new Batch().box(orange,0,.026,0,.005,.063,.003),fleet.lamps)
-    this.needle.position.set(-.55,1.117,-.812)
+    this.needle.position.set(driver-.11,1.117,-.812)
     this.body.add(this.chassis,fleet.get('cabin:'+(kind==='buggy'?kind:specs[kind].seats),()=>cabin(kind),fleet.rubber),this.steering,this.needle,this.lights)
     if(kind==='rover')this.body.add(fleet.get('plate',()=>new Batch()
       .part(quad,bone,0,.882,1.98,.334,.078)
@@ -152,11 +178,6 @@ class RoadVehicle {
       const arms=this.fleet.get((i?'folded':'driver')+(open?':open':''),()=>{
         const b=new Batch()
         for(const s of sides){
-          // The closed shells conceal the footwell, but a cage exposes the
-          // seated legs. Bake them with the resting pose, not the lean-out rig.
-          if(open)b.beam(iron,[s*.095,.08,0],[s*.11,.096,-.271],.152)
-            .beam(iron,[s*.11,.096,-.271],[s*.11,-.126,-.37],.124)
-            .part(soft,black,s*.11,-.128,-.437,.144,.11,.206)
           b.part(padded,orange,s*.21,.463,0,.18,.177,.183)
           b.beam(iron,[s*.212,.413,0],[s*.252,.228,-.146],.132)
           b.beam(iron,[s*.252,.228,-.146],[s*.15,i?.123:.293,-.314],.105)
@@ -164,7 +185,14 @@ class RoadVehicle {
         }
         return b
       },this.fleet.rubber)
-      const legs=this.fleet.get('windowSeat',()=>{
+      // Seated legs stay on the rest when an open-cage passenger turns.
+      const legs=open?this.fleet.get('tandemLegs',()=>{
+        const b=new Batch()
+        for(const s of sides)b.beam(iron,[s*.095,.08,0],[s*.11,.096,-.271],.152)
+          .beam(iron,[s*.11,.096,-.271],[s*.11,-.126,-.37],.124)
+          .part(soft,black,s*.11,-.128,-.437,.144,.11,.206)
+        return b
+      },this.fleet.rubber):this.fleet.get('windowSeat',()=>{
         const b=new Batch()
         b.part(padded,iron,.04,.068,0,.31,.29,.36)
           .part(padded,iron,.106,.226,0,.285,.29,.32)
@@ -225,14 +253,18 @@ class RoadVehicle {
       const rider=this.passenger(p.seat)
       const {root,torso,head,arms,legs,raised}=rider
       rider.outfit.update(p,head,torso)
-      const {hipX,hipY,eyeX,eyeY,forward}=seatPose(p.seat,out,p.yaw-c.yaw)
+      const {hipX,hipY,eyeX,eyeY,forward}=seatPose(p.seat,out,p.yaw-c.yaw,c.kind)
+      const {facing}=seatMount(p.seat,c.kind)
+      const turn=c.yaw+facing-p.yaw
       root.visible=true
+      root.rotation.y=-facing
       root.position.set(hipX,hipY,-forward)
       torso.position.set((eyeX-hipX)*.67,eyeY-hipY-.725,0)
-      torso.rotation.y=out?c.yaw-p.yaw:0
-      legs.visible=raised.visible=out
+      torso.rotation.y=out?turn:0
+      legs.visible=out||c.kind==='buggy'
+      raised.visible=out
       arms.visible=!out
-      head.rotation.y=out?0:clamp(c.yaw-p.yaw,-.83,.83)
+      head.rotation.y=out?0:clamp(facing?Math.atan2(sin(turn),cos(turn)):turn,-.83,.83)
       head.rotation.x=out?p.pitch*.54:0
       raised.rotation.x=p.pitch+p.recoil
       const held=p.slots[p.slot]

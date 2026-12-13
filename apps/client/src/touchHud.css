@@ -93,6 +93,7 @@
 #hud:has(#stick).auxiliary #ammo strong{font-size:17px}
 #hud:has(#stick).auxiliary #ammo .cluster{margin:1px 0}
 #hud:has(#stick).auxiliary .seatPlan{grid-template-columns:8px 8px;gap:2px}
+#hud:has(#stick).auxiliary .seatPlan.tandem{grid-template-columns:8px}
 #hud:has(#stick).auxiliary .seatPlan i{height:9px}
 #hud:has(#stick) #personalNotice{
   bottom:calc(var(--slot-bottom) + var(--slot-height) + 5px);

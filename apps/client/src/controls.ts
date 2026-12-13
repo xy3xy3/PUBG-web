@@ -1,4 +1,5 @@
 import {canUseMedicine,zoomRange,guns,MEDICINE_IDS,neutral,throwables,type Action,type Command,type Input,type Car,type Player} from '@rift/game'
+import {seatMount} from '@rift/game'
 import {focusZoom} from './focusZoom.js'
 export type Behavior='hold'|'toggle'|'tap'|'double'
 type Setting={label:string;keys:string[];behavior:Behavior;continuous:boolean}
@@ -119,6 +120,7 @@ export class Controls{
   private meleePress=false
   private sharedAim?:{code:string;start:number;tap:'ads'|'shoulder';hold:'ads'|'shoulder'}
   private following=''
+  private seatFacing=0
   private driving=false
   private wingTurn=0
   private lookGrace=0
@@ -320,9 +322,12 @@ export class Controls{
       this.following=''
       return
     }
-    if(car.id!==this.following){
+    const facing=seatMount(seat,car.kind).facing
+    if(car.id!==this.following||facing!==this.seatFacing){
       this.following=car.id
-      this.heading=this.yaw=car.yaw
+      this.seatFacing=facing
+      this.heading=car.yaw
+      this.yaw=car.yaw+facing
       this.pitch=0
       this.lookGrace=0
     }

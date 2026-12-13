@@ -1,7 +1,7 @@
 import {mapId,type State,type Player,type Input,type Car} from './types.js'
 import { world, roadDistance } from './world.js'
 import {terrainHeight,terrainRoadHeight} from './terrain.js'
-import { vehicleSpec } from './vehicles.js'
+import { seatMount, vehicleSpec } from './vehicles.js'
 import { clear, clearLean, floor, height, solids, obstructed, trace, touchesCar, carPoint, seatPose } from './collision.js'
 import { clamp, task, point, effect, distance } from './events.js'
 import { damage, release } from './combat.js'
@@ -56,6 +56,10 @@ function mantle(p:Player,dt:number) {
 export function ride(s:State,p:Player,c:Car,seat:number) {
   if(!Number.isInteger(seat)||seat<0||seat>=vehicleSpec(c).seats||c.flip||!c.hp)return false
   if (s.players.some(v=>v.id!==p.id && v.alive && v.car===c.id && v.seat===seat)) return false
+  if(c.kind==='buggy'&&(p.car!==c.id||p.seat!==seat)){
+    p.yaw=c.yaw+seatMount(seat,c.kind).facing
+    p.pitch=0
+  }
   p.motion='drive'
   delete p.stanceShift
   p.task=null
@@ -77,7 +81,7 @@ function offset(c:Car,right:number,forward:number) {
 }
 
 function seated(p:Player,c:Car) {
-  const {eyeX,eyeY,forward}=seatPose(p.seat,p.aim!=='hip',p.yaw-c.yaw)
+  const {eyeX,eyeY,forward}=seatPose(p.seat,p.aim!=='hip',p.yaw-c.yaw,c.kind)
   const {x,y,z}=carPoint(c,eyeX,eyeY,forward)
   p.x=x
   p.z=z
@@ -89,7 +93,7 @@ function seated(p:Player,c:Car) {
 
 export function exitPoint(s:State,p:Player,c:Car) {
   if (Math.abs(c.speed)>8||c.flip&&Math.abs(c.flip)<Math.PI) return
-  const side=p.seat%2?1:-1, row=p.seat<2?.47:-.62
+  const side=p.seat%2?1:-1, row=seatMount(p.seat,c.kind).forward
   // Try both doors and the tailgate. A clear destination behind a thin wall is not a valid exit.
   const from={x:c.x,y:c.y+1.05,z:c.z}
   for (const [right,forward] of [[1.85*side,row],[-1.85*side,row],[1.85*side,-row],[-1.85*side,-row],[0,-2.9]]) {
@@ -280,7 +284,7 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
   p.aim=p.seat&&!c.flip&&!p.task&&w&&p.slot<=3?i.aim:'hip'
   if(p.aim!=='hip'){
     p.pitch=clamp(p.pitch,-.94,1.05)
-    const {eyeX,eyeY,forward}=seatPose(p.seat,true,p.yaw-c.yaw)
+    const {eyeX,eyeY,forward}=seatPose(p.seat,true,p.yaw-c.yaw,c.kind)
     const from=carPoint(c,Math.sign(eyeX)*.44,1.49,forward)
     const edge=carPoint(c,eyeX,1.49,forward)
     const to=carPoint(c,eyeX,eyeY,forward)

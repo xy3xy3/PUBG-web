@@ -3,12 +3,13 @@ import {carPoint,clear,floor,trace} from './collision.js'
 import {command} from './inventory.js'
 import {distance} from './events.js'
 import {world} from './world.js'
+import {seatMount} from './vehicles.js'
 import {transferTrunk} from './trunk.js'
 
 // Seat origins can be below the road or above a bridge. Place loose items on
 // a reachable surface outside the chassis, not at that animated origin.
 function dropPoint(s:State,p:Player,c:Car){
-  const side=p.seat%2?1:-1,row=p.seat<2?.47:-.62
+  const side=p.seat%2?1:-1,row=seatMount(p.seat,c.kind).forward
   const from=carPoint(c,0,1,0)
   const limit=world(mapId(s.config)).radius-.35
   for(const [right,forward] of [[1.65*side,row],[-1.65*side,row],[0,-2.8]]){

@@ -60,3 +60,28 @@ test('leaving and reentering ADS while still holding the key never rearms an exh
     assert.ok(p.focus.holding)
   }
 })
+
+test('only the lung silhouette fills and recovers, with no separate bar or timer',()=>{
+  const s=createGame({mode:'training',seed:8,bots:false,difficulty:'normal',teamSize:1},[{id:'p',name:'A',team:0}])
+  const c=new Controls(preferences()),p=s.players[0]
+  c.player=()=>p
+  const tick=(n:number)=>{for(let i=0;i<n;i++)step(s,{p:c.sample()},1/30)}
+  const toggle=()=>{c.route('Mouse2',true,0);c.route('Mouse2',false,30)}
+  const draw=()=>focusHud(p,'ShiftLeft')
+  toggle()
+  c.route('ShiftLeft',true)
+  tick(120)
+  assert.match(draw(),/^<svg class="focusGauge held"/)
+  assert.match(draw(),/offset="50%"/)
+  assert.doesNotMatch(draw(),/<(i|b|span|rect|progress|kbd)\b/)
+  tick(120)
+  assert.match(draw(),/class="focusGauge spent"/)
+  assert.match(draw(),/offset="0%"/)
+  c.route('ShiftLeft',false)
+  toggle()
+  tick(96)
+  assert.match(draw(),/offset="50%"/)
+  assert.equal(focusHud({...p,motion:'swim'},'ShiftLeft'),'')
+  tick(96)
+  assert.equal(draw(),'')
+})

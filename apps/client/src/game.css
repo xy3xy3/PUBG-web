@@ -51,23 +51,16 @@ th{color:var(--faded)}
 #vitals{width:min(28%,360px);left:50%;transform:translateX(-50%);bottom:4%}
 #vitals .focusGauge{
   position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);
-  display:flex;align-items:center;gap:7px;padding:3px 9px 6px;background:#0c171cbb;
-  color:#dbf8fc;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums
+  width:28px;height:28px;color:#ebf7ff;filter:drop-shadow(0 1px 2px #000) drop-shadow(0 0 1px #000)
 }
-#vitals .focusGauge b{min-width:35px;text-align:right}
 #vitals .focusGauge.held{color:#87f9da}
-#vitals .focusGauge.spent{color:#ff876d}
-#vitals .focusGauge i{position:absolute;bottom:0;left:0;height:3px;background:currentColor}
-#hud:has(#stick) .focusGauge:not(.held,.spent){display:none}
-/* The lower corners close in on the health bar in narrow portrait views.
-   Keep the entire prompt above both panels, including the exhausted label. */
+#vitals .focusGauge.spent{color:#ff705d}
+/* Compact touch controls occupy the entire space above the health meter. */
 @media(max-width:540px) and (orientation:portrait){
-  #vitals .focusGauge{bottom:30dvh;max-width:93vw;gap:5px;font-size:13px}
-  #vitals .focusGauge kbd{display:inline-block;max-width:25vw;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+  #vitals .focusGauge{bottom:30dvh}
 }
-@media(max-width:540px) and (orientation:landscape){
-  #vitals .focusGauge{gap:4px;font-size:12px}
-  #vitals .focusGauge b,#vitals .focusGauge.spent kbd{display:none}
+@media(orientation:landscape){
+  #hud:has(#stick) #vitals .focusGauge{bottom:54dvh;width:23px;height:23px}
 }
 @media(max-height:465px) and (orientation:landscape){
   #hud:not(:has(#stick)):has(.focusGauge) #prompt{bottom:calc(4% + 89px)}

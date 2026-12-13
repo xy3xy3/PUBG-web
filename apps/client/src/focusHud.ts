@@ -3,16 +3,23 @@ import {short} from './controls.js'
 import {esc} from './ui.js'
 import {t} from './i18n.js'
 
-const breathIcon='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3v7m-5 5 5-5 5 5M9 9V7C6 6 2 14 2 19c0 3 7 1 7-1v-3m6-6V7c3-1 7 7 7 12 0 3-7 1-7-1v-3"/></svg>'
-
+// A single compound outline gives both lungs an identical, bottom-up fill.
+const lungs='M11 7C8 5 2 13 2 21Q2 25 6 24L10 23Q12 22 12 19V10Q12 8 11 7ZM17 7C20 5 26 13 26 21Q26 25 22 24L18 23Q16 22 16 19V10Q16 8 17 7Z'
 export function focusHud(p:Player,key:string|undefined){
-  if(!sighted(p)||!p.focus)return ''
+  if(!p.focus||!p.alive||p.down||p.launched||p.task||p.motion!=='ground')return ''
   const {left,holding,locked}=p.focus
+  // Continue showing recovery if the player lowers the sight.
+  if(!sighted(p)&&!locked&&left>=FOCUS_SECONDS)return ''
   const percent=Math.round(100*left/FOCUS_SECONDS)
   const label=locked?t(left<FOCUS_SECONDS*.25?'Catching breath':'Release to reset'):
-    holding?t('Holding breath'):t('Hold breath')
-  const hint=key&&!holding?'<kbd>'+esc(short(key))+'</kbd> ':''
-  return `<div class="focusGauge${locked?' spent':holding?' held':''}" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
-    ${breathIcon}<span>${hint}${label}</span><b>${left.toFixed(1)} s</b><i style="width:${percent}%"></i>
-  </div>`
+    holding?t('Holding breath'):left<FOCUS_SECONDS?t('Catching breath'):t('Hold breath')
+  const hint=key&&!holding?' · '+esc(short(key)):''
+  return `<svg class="focusGauge${locked?' spent':holding?' held':''}" viewBox="0 0 28 28" role="meter" aria-label="${label}${hint}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
+    <defs><linearGradient id="lungFill" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="${percent}%" stop-color="currentColor"/><stop offset="${percent}%" stop-color="#09151e" stop-opacity=".82"/>
+    </linearGradient></defs>
+    <path d="${lungs}" fill="url(#lungFill)" stroke="currentColor" stroke-width="1.6"/>
+    <path d="M14 2v9m-6 5 6-5 6 5" stroke="currentColor" fill="none" stroke-linecap="round" stroke-width="2"/>
+    <path d="M8 16l4-3.4m4 0 4 3.4" stroke="#10222b" fill="none" stroke-linecap="round" stroke-width="1.5"/>
+  </svg>`
 }

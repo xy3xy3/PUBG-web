@@ -3,7 +3,7 @@ import * as suit from './flightSuit.js'
 import {gearModel,hood,Outfit} from './gear.js'
 import {textile} from './tailoring.js'
 import {detail} from './expedition.js'
-import {BodyMotion,actionTime,cyclePose,envelope,pickupPose,strideLength,transformPoint} from './bodyMotion.js'
+import {BodyMotion,actionTime,armBeat,cyclePose,envelope,pickupPose,strideLength,transformPoint} from './bodyMotion.js'
 import {Parafoil,fabric} from './parafoil.js'
 import {isScope,surfaceSidearm,type Player,type Weapon,type MapId,throwables,modType,tuning,leanPose,wallPitch} from '@rift/game'
 import {Batch,hoop,padded,soft,tube,wear} from './geometry.js'
@@ -244,6 +244,15 @@ export class Pilot {
     tool.position.z-=.046*prone
     tool.position.y+=.143*prone
     tool.rotation.set(pitch,.18*reload+.68*sprint+.12*swap,roll+leanPose(lean).roll-.91*reload)
+    if(slot===1||slot===2){
+      // Both hands stay on the same moving prop; easing out for deliberate actions
+      // leaves aiming, reload and the near-wall pose on their existing tracks.
+      const drift=walk*(1-shoulder)*(1-swap)*(1-reload)*(1-prone)*(1-use)
+      const rock=drift*armBeat(phase*2*PI,body.run,sprint)
+      tool.position.z-=.035*rock
+      tool.position.y+=.016*drift*sin(4*PI*phase-.68)
+      tool.rotation.y-=.066*rock
+    }
     const cycling=cyclePose(p)
     tool.rotation.z-=.29*cycling
     tool.position.y-=.04*cycling
@@ -257,7 +266,7 @@ export class Pilot {
       tool.rotation.set(p.wallPose*wallPitch,0,-.14*p.wallPose)
     }
     tool.visible=tool.visible&&launched<.22
-    this.body.reach(p,this.chest,tool,aid,loaded,reload)
+    this.body.reach(p,this.chest,tool,aid,loaded,reload,slot,swap)
     if(fly&&!this.canopy){
       this.canopy=new Parafoil(this.lib)
       this.root.add(this.canopy.root)
@@ -405,6 +414,18 @@ export class ViewModel {
       model.position.y+=swap*(slot===1?.14:-.26)
       model.rotation.x+=swap*(slot===1?1.19:-.22)
     }
+    // One-handed items move with the wrist, not with the two-hand camera rig.
+    // Keep the return arc low, and let the other sleeve swing into the frame.
+    const handWidth=min(1,.78*aspect)
+    const held=slot===4&&model.visible&&!p.wallPose
+    const run=T.MathUtils.smoothstep(speed,1.6,3.6)
+    const swing=armBeat(this.gait,run,carry)*this.step*(1-swap)
+    if(held){
+      model.position.set((.225-.039*swing-.38*this.turn+.23*swap)*handWidth,
+        -.182+.039*swing+.017*carry-.32*swap-.46*use-.067*landing-air-bob*.46,
+        -.495-(.055+.03*carry)*swing+.116*swap)
+      model.rotation.set(-.69+.143*swing-.69*swap,.42+.085*swing,(-.18+.14*swing)*handWidth)
+    }
     if(p.wallPose){
       model.position.set(.21*narrow,-.084-p.wallPose*.088,-.51)
       model.rotation.set(p.wallPose*wallPitch,0,-.12*p.wallPose)
@@ -421,6 +442,11 @@ export class ViewModel {
     const right=transformPoint(model,.018,-.085,.034)
     if(cycling)right.lerp(transformPoint(model,.071,.018,.048+.075*cycling),cycling)
     let showLeft=(slot<3||reloading)&&model.visible,showRight=model.visible
+    if(held){
+      right.copy(model.position)
+      left.set(-(.218+.043*swing)*handWidth,-.375+.152*this.step-.074*swing-.24*swap,-.472+.083*swing)
+      showLeft=this.step>.04
+    }
     if(reloading){
       const offset=cell?this.grip.center.clone().add(cell.position):new T.Vector3(-.035,-.05-.21*shift,-.125)
       if(task.empty&&!task.rounds&&progress>.74){
@@ -449,12 +475,13 @@ export class ViewModel {
     // Reach in from the lower left even when empty-handed. Keep the other
     // hand, held object and camera on their original tracks.
     const pickup=pickupPose(p,time)*(1-ads)
-    let leftRotation=rot
+    let leftRotation=held&&!aid.visible
+      ?new T.Quaternion().setFromEuler(new T.Euler(-.45-.21*swing,-.44,.22)):rot
     if(pickup>0){
       const x=-min(.202,aspect*.17)
       if(!showLeft)left.set(x,-.48,-.4)
       left.lerp(new T.Vector3(x,-.208,-.63),pickup)
-      leftRotation=rot.clone().slerp(new T.Quaternion().setFromEuler(new T.Euler(-.54,-.25,.36)),pickup)
+      leftRotation=leftRotation.clone().slerp(new T.Quaternion().setFromEuler(new T.Euler(-.54,-.25,.36)),pickup)
       showLeft=true
     }
     this.left.pose(left,leftRotation,showLeft,aspect,framedWeight)

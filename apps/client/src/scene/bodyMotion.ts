@@ -20,6 +20,12 @@ export function strideLength(speed:number,side:number,crouch:number){
   return clamp(1.08+.34*speed,1.2,3.38)*(1-.2*abs(side))*(1-.16*crouch)
 }
 
+// The wrist trails the torso, then catches up as foot contact shortens at speed.
+// Both cameras sample this same stride, never a second wall-clock oscillator.
+export function armBeat(gait:number,run:number,sprint:number){
+  return cos(gait+.025+.29*run+.17*sprint)
+}
+
 class Chain {
   private axis=new V()
   private joint=new V()
@@ -142,14 +148,25 @@ class Arm extends Chain {
     this.upper.scale.x=side
     this.tip.scale.x=-side
   }
-  pose(p:Player,body:BodyMotion,chest:T.Object3D,grip:ArmGoal,loaded:boolean) {
+  pose(p:Player,body:BodyMotion,chest:T.Object3D,grip:ArmGoal,loaded:boolean,carry=false,swap=0) {
     const {walk,phase,sprint,swimming,falling,prone,mantle,chute,armed,healing}=body
     const s=this.side,cycle=phase*PI*2+(s===1?0:PI)
     const tuckedArm=s<0?max(0,-body.lean):0
     const shoulder=new V((.219-.075*tuckedArm)*s,.485,0).applyQuaternion(chest.quaternion).add(chest.position)
-    const swing=s*body.swing
-    const reach=shoulder.clone().add(new V(s*(.07+.032*walk)+.082*body.side*swing,
-      -.582+.11*body.run+.134*sprint+.104*abs(swing),-.089-(.205+.16*body.run)*swing*body.front))
+    const {run,crouch,front,side}=body
+    const swing=s*armBeat(phase*2*PI,run,sprint)*walk
+    const arc=swing*(front+.32*side*side)*(1-.28*crouch)
+    // Shorten the pendulum at speed. The forward half curls up farther
+    // than the return half; a sidestep keeps both wrists outside the hips.
+    const reach=shoulder.clone().add(new V(
+      s*(.079+.027*run-.023*arc)+.046*side*swing,
+      -.59+.109*run+.071*sprint+.045*crouch+.081*arc*arc+(.028+.088*run)*arc,
+      -.075-.073*run-(.214+.102*run+.045*sprint)*arc))
+    if(carry){
+      reach.y+=.057
+      reach.z-=.078
+      if(swap)reach.lerp(transformPoint(chest,.327,.064,.103),swap)
+    }
     reach.lerp(grip.point,loaded?max(armed,healing):healing)
     if(p.down||!loaded)reach.lerp(new V(.29*s,.084,-.54+.21*sin(cycle)*walk),prone)
     if(s<0&&body.pickup){
@@ -170,11 +187,12 @@ class Arm extends Chain {
     reach.lerp(new V(.66*s-.14*body.side,1.38+.19*s,.31*body.front),body.launched)
     if(s<0&&p.flash>0&&!p.down)reach.lerp(transformPoint(chest,-.023,.745,-.23),min(1,p.flash*2))
     const pole=new V(s*(.41+.31*sprint-.38*tuckedArm),-1,.24)
+    if(!loaded)pole.lerp(new V(s*(.3+.18*sprint),-.42,1),1-healing)
     pole.lerp(new V(s*.6,-1,.16),prone)
     pole.lerp(new V(s,-.02,.43),falling+swimming+chute)
     this.solve(shoulder,reach,pole)
-    this.tip.rotation.set(-1.13,s*.25,.11*s)
-    this.tip.quaternion.slerp(grip.rotation,clamp(armed+healing,0,1))
+    this.tip.rotation.set((carry?-.83:-1.13)+.31*arc-.49*swap,s*(.25+.08*arc),s*(.11-.19*arc))
+    this.tip.quaternion.slerp(grip.rotation,clamp((loaded?armed:0)+healing,0,1))
     if(s<0&&body.pickup)this.tip.quaternion.slerp(palmDown,body.pickup)
   }
 }
@@ -342,19 +360,25 @@ export class BodyMotion {
     this.neck.quaternion.setFromUnitVectors(up,axis.normalize())
     for(const leg of this.legs)leg.pose(p,this.mode,this.hip,this)
   }
-  reach(p:Player,chest:T.Mesh,tool:T.Group,aid:T.Group,loaded:boolean,reload:number) {
+  reach(p:Player,chest:T.Mesh,tool:T.Group,aid:T.Group,loaded:boolean,reload:number,slot=p.slot,swap=0) {
     const right=transformPoint(tool,.017,-.084,.014)
     const cycle=cyclePose(p)
     if(cycle)right.lerp(transformPoint(tool,.084,.018,.074+.07*cycle),cycle)
     const left=transformPoint(tool,-.036-.033*reload,-.059-.146*reload,-.199+.143*reload)
-    if(p.slot>2)left.copy(transformPoint(chest,-.24,.054+this.sprint*.14,-.116+.165*this.swing*this.front))
+    const carry=slot===4&&loaded&&!p.wallPose
     const rot=tool.quaternion.clone()
     if(this.healing>.01){
       right.lerp(transformPoint(aid,.069,0,0),this.healing)
       left.lerp(transformPoint(aid,-.081,0,0),this.healing)
       rot.slerp(aid.quaternion,this.healing)
     }
-    this.arms[0].pose(p,this,chest,{point:left,rotation:rot},loaded)
-    this.arms[1].pose(p,this,chest,{point:right,rotation:rot},loaded)
+    this.arms[0].pose(p,this,chest,{point:left,rotation:rot},loaded&&(slot<3||reload>.01))
+    this.arms[1].pose(p,this,chest,{point:right,rotation:rot},loaded&&!carry,carry,carry?swap:0)
+    if(carry){
+      // Keep the item attached to the actual solved palm, even at full extension.
+      const palm=this.arms[1].tip
+      tool.position.copy(palm.position)
+      tool.quaternion.copy(palm.quaternion)
+    }
   }
 }

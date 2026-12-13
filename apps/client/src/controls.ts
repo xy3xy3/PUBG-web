@@ -36,12 +36,15 @@ export const ranges={
   effectsVolume:['Sound effects',0,100,100],ambientVolume:['Environment',0,100,100]
 } as const
 export type Range=keyof typeof ranges
+export const cameraSides=['follow','right','left'] as const
+export type CameraSide=typeof cameraSides[number]
 export const aimStyles=['separate','tapADS','tapShoulder'] as const
 export type AimStyle=typeof aimStyles[number]
 export const defaultAim: AimStyle='tapADS'
 const holdMs=190
 export function preferences(){
   return {bind:defaults(),values:Object.fromEntries(Object.entries(ranges).map(([k,v])=>[k,v[3]])) as Record<Range,number>,
+    cameraSide:'follow' as CameraSide,
     invertX:false,invertY:false,autoPickup:false,showCompass:true,showFeed:true,showMap:true,showFps:true,aa:true,shadows:'medium' as ShadowLevel,post:true,aimStyle:defaultAim as AimStyle,aimVersion:2,quality:'medium' as 'low'|'medium'|'high'}
 }
 export type Prefs=ReturnType<typeof preferences>
@@ -72,6 +75,7 @@ export function parsePrefs(raw:string,local=false){
   if(['low','medium','high'].includes(data.quality))p.quality=data.quality
   if(typeof data.shadows==='boolean')p.shadows=data.shadows?p.quality:'off'
   else if(shadowLevels.includes(data.shadows))p.shadows=data.shadows
+  if(cameraSides.includes(data.cameraSide))p.cameraSide=data.cameraSide
   if(aimStyles.includes(data.aimStyle))p.aimStyle=data.aimStyle
   for(const k of Object.keys(ranges) as Range[]){
     const n=data.values?.[k]

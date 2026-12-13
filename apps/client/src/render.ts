@@ -1,14 +1,14 @@
 import * as T from 'three'
 import {mapId,trace,eye,leanPose,tuning,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {Landscape} from './scene/landscape.js'
-import {cameraReach,coverContact,coverMarker} from './camera.js'
+import {cameraEye,cameraReach,coverContact,coverMarker,leftShoulderWeight,pivotHeight} from './camera.js'
 import {graphicsInfo} from './diagnostics.js'
 import {Sites} from './scene/sites.js'
 import {Rides,cabinView} from './scene/rides.js'
 import {Models,Pilot,ViewModel} from './scene/pilot.js'
 import {Effects} from './scene/effects.js'
 import {trackAssets} from './scene/geometry.js'
-import type {ShadowLevel} from './controls.js'
+import type {CameraSide,ShadowLevel} from './controls.js'
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js'
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js'
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js'
@@ -19,7 +19,7 @@ import {FXAAShader} from 'three/addons/shaders/FXAAShader.js'
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 export type View={fpp:boolean; yaw:number; pitch:number; fov:number; zoom:number; quality:'low'|'medium'|'high'
-  shadows:boolean; shadowLevel?:ShadowLevel; distance:number; scale:number; aa:boolean; post:boolean}
+  cameraSide?:CameraSide; shadows:boolean; shadowLevel?:ShadowLevel; distance:number; scale:number; aa:boolean; post:boolean}
 
 const {damp,lerp}=T.MathUtils
 const vec=(p:Vec)=>new T.Vector3(p.x,p.y,p.z)
@@ -189,13 +189,15 @@ export class Renderer {
     const inflation=p.motion==='chute'?p.deploy??1:0
     const orbit=plane||vehicle||falling
     const lean=leanPose(p.lean)
-    const viewHeight=eye(p).y-p.y+lean.lower
+    const origin=cameraEye(p)
+    const viewHeight=origin.y-p.y+lean.lower
+    const left=leftShoulderWeight(v.cameraSide??'follow',p.lean)
     if(this.observer!==p.id){
       this.observer=p.id
       this.reach=Infinity
       this.ads=+ads
       this.shoulder=+(p.aim==='shoulder')
-      this.leftShoulder=Math.max(0,-p.lean)
+      this.leftShoulder=left
       this.offset=+(orbit||(!v.fpp&&!ads))
       this.height=viewHeight
       this.gliding=+falling
@@ -206,7 +208,7 @@ export class Renderer {
     const focus=ads?mods?.ads??1:1
     this.ads=damp(this.ads,+ads,21*focus,dt)
     this.shoulder=damp(this.shoulder,+(p.aim==='shoulder'),16,dt)
-    this.leftShoulder=damp(this.leftShoulder,Math.max(0,-p.lean),24,dt)
+    this.leftShoulder=damp(this.leftShoulder,left,24,dt)
     this.offset=damp(this.offset,+(orbit||(!v.fpp&&!ads)),18*focus,dt)
     this.gliding=damp(this.gliding,+falling,10,dt)
     this.spread=falling?inflation:damp(this.spread,0,8,dt)
@@ -230,9 +232,10 @@ export class Renderer {
       center.y+=(vehicle?2.2:lerp(this.height-lean.lower,1.08,this.gliding)+1.82*this.spread)+step
       if(p.chain&&p.sinceShot<.1)center.y+=.012*(mods?.shake??1)*Math.sin(65*p.sinceShot)*(1-10*p.sinceShot)
     }
+    if(p.motion==='ground')center.y=pivotHeight(s,origin,center.y)
     const aerialBack=lerp(4.1,Math.max(8.4,7.65/cam.aspect)+Math.abs(pitch)*1.35,this.spread)
     const back=plane?Math.max(28,24/cam.aspect):vehicle?7:lerp(lerp(2.55,1.73,this.shoulder),aerialBack,this.gliding)
-    const side=orbit?0:lerp(.67,.54*(1-2*this.leftShoulder),this.shoulder)*Math.min(cam.aspect*1.41,1)
+    const side=orbit?0:lerp(.67,.54,this.shoulder)*(1-2*this.leftShoulder)*Math.min(cam.aspect*1.41,1)
     const displacement=new T.Vector3(side,orbit?0:lerp(.315,.094,this.shoulder),back)
       .multiplyScalar(this.offset).applyQuaternion(cam.quaternion)
     let distance=displacement.length()

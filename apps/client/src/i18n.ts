@@ -47,6 +47,7 @@ const chinese:Record<string,string>={
   Controls:'操作',Sensitivity:'灵敏度',Graphics:'画面',Audio:'声音',Action:'操作',Primary:'主按键',Secondary:'备用按键',Behavior:'触发方式',primary:'主按键',secondary:'备用按键',behavior:'触发方式',
   'Key Bindings':'按键绑定',Gameplay:'游戏性','On foot':'步行',Combat:'战斗',Items:'物品',Vehicles:'载具',Interface:'界面',
   'Driver seat':'驾驶座','Front passenger':'副驾驶座','Rear left seat':'后排左座','Rear right seat':'后排右座',
+  'Third-person camera':'第三人称镜头','Follow lean':'跟随探身','Right shoulder':'固定右肩','Left shoulder':'固定左肩',
   'Quality preset':'画面预设','Field of view':'视野',Effects:'画面效果',Mouse:'鼠标',Optics:'瞄具',
   Performance:'性能','Lobby GPU':'大厅 GPU','Match GPU':'对局 GPU','Show FPS in matches':'对局中显示帧率 (FPS)',
   'GPU renderer detected':'检测到 GPU 渲染器','Software rendering (CPU)':'软件渲染 (CPU)','GPU use unknown':'无法确认 GPU 加速','WebGL 2 unavailable':'WebGL 2 不可用',

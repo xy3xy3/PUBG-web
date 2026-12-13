@@ -1,7 +1,27 @@
-import {solids,trace,type State} from '@rift/game'
+import {eye,solids,trace,type Player,type State,type Vec} from '@rift/game'
+import type {CameraSide} from './controls.js'
 import {Box3,MathUtils,Matrix4,Mesh,Vector3,type PerspectiveCamera} from 'three'
 
 const pad=.11
+
+// A standing helper kneels in the animation. Match that pose without changing
+// the networked stance or forcing a second crouch on a swimmer or prone helper.
+export function cameraEye(p:Player){
+  const kneeling=p.motion==='ground'&&p.stance==='stand'&&p.task?.kind==='revive'
+  return eye(kneeling?{...p,stance:'crouch'}:p)
+}
+
+// Test from the actual eye, not the smoothed pivot: during a drop the pivot
+// can still be above a thin ceiling, leaving even a retracted camera outside.
+export function pivotHeight(s:State,origin:Vec,y:number){
+  if(y<=origin.y+.025)return y
+  const free=trace(s,origin,{x:origin.x,y,z:origin.z},pad)
+  return free<y-origin.y?origin.y+Math.max(0,free-.01):y
+}
+
+export function leftShoulderWeight(side:CameraSide,lean:number){
+  return side==='left'?1:side==='right'?0:MathUtils.clamp(-lean,0,1)
+}
 
 // Only mark near cover when the offset camera can see beyond the actor's view.
 export function coverContact(s:State,origin:Vector3,forward:Vector3,cam:PerspectiveCamera){

@@ -204,6 +204,7 @@ function frame(now:number){
   renderer.render(displayed,target,{
     fpp:controls.fpp,yaw:target===viewer?controls.yaw+controls.offsetX:target.yaw,
     pitch:target===viewer?controls.pitch+controls.offsetY:target.pitch,
+    cameraSide:p.cameraSide,
     zoom:target.zoom,fov:controls.fpp?p.values.fpp:p.values.tpp,quality:p.quality,shadows:p.shadows!=='off',shadowLevel:p.shadows,
     distance:p.values.distance,scale:p.values.scale/100,post:p.post,aa:p.aa
   },paused?0:dt)

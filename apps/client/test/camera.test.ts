@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {BoxGeometry,Mesh,PerspectiveCamera,Vector3} from 'three'
-import {createGame,trace} from '@rift/game'
-import {cameraReach,coverContact,coverMarker} from '../src/camera.js'
+import {createGame,eye,ground,trace,world,type Player} from '@rift/game'
+import {cameraSides,parsePrefs,preferences} from '../src/controls.js'
+import {cameraEye,cameraReach,coverContact,coverMarker,leftShoulderWeight,pivotHeight} from '../src/camera.js'
 
 const s=createGame({mode:'training',seed:1,bots:false,difficulty:'normal',teamSize:1},[{id:'me',name:'Player',team:0}])
 
@@ -87,4 +88,48 @@ test('a clear view stays at its natural distance and a new obstruction stops it 
   assert.ok(Math.abs(full-offset.length()+.065)<.001)
   const blocked=cameraReach(s,new Vector3(-13,5.16,-16.5),offset,full,1/60)
   assert.ok(blocked>0&&blocked<.5)
+})
+
+
+test('a standing helper lowers the camera on land only and returns to the original stance',()=>{
+  const p:Player={...s.players[0],stance:'stand',motion:'ground',task:null}
+  const before=eye(p)
+  const task={kind:'revive',time:1,duration:4}
+  assert.deepEqual(cameraEye(p),before)
+  p.task=task
+  assert.deepEqual(cameraEye(p),eye({...p,stance:'crouch'}))
+  assert.equal(p.stance,'stand')
+  for(const pose of [{stance:'prone'},{stance:'crouch'},{motion:'swim'},{down:true}] as const){
+    const helper={...p,...pose}
+    assert.deepEqual(cameraEye(helper),eye(helper))
+  }
+  p.task=null
+  assert.deepEqual(cameraEye(p),before)
+})
+
+test('when dropping under a stair tread the camera pivot never starts above it',()=>{
+  const br=createGame({...s.config,mode:'br'},[{id:'p',name:'P',team:0}])
+  const tread=world('br').boxes.find(b=>b.kind==='step'&&b.y-ground('br',b.x,b.z)>1.35)!
+  const origin={x:tread.x,z:tread.z,y:tread.y-.25}
+  const height=pivotHeight(br,origin,tread.y+.6)
+  assert.ok(height>origin.y&&height<tread.y-.11)
+  assert.equal(pivotHeight(br,origin,origin.y-.15),origin.y-.15)
+  assert.equal(pivotHeight(s,{x:-13,y:5.16,z:-7.5},6.35),6.35)
+})
+
+test('third-person shoulder preference survives export and legacy settings follow lean',()=>{
+  const prefs=preferences()
+  for(const cameraSide of cameraSides){
+    const raw=JSON.stringify({...prefs,cameraSide})
+    assert.equal(parsePrefs(raw).cameraSide,cameraSide)
+    assert.equal(parsePrefs(raw,true).cameraSide,cameraSide)
+  }
+  for(const cameraSide of [undefined,'unknown']){
+    assert.equal(parsePrefs(JSON.stringify({...prefs,cameraSide}),true).cameraSide,'follow')
+  }
+  for(const lean of [-1,-.4,0,.4,1]){
+    assert.equal(leftShoulderWeight('right',lean),0)
+    assert.equal(leftShoulderWeight('left',lean),1)
+    assert.equal(leftShoulderWeight('follow',lean),lean<0?-lean:0)
+  }
 })

@@ -1,4 +1,4 @@
-import {assign, aimStyles, Controls, defaultAim, defaults, seatKeys, parsePrefs, preferences, ranges, short, shadowLevels, type AimStyle, type Flag, type Key, type Behavior,type Range} from './controls.js'
+import {assign, aimStyles, cameraSides, Controls, defaultAim, defaults, seatKeys, parsePrefs, preferences, ranges, short, shadowLevels, type AimStyle, type Flag, type Key, type Behavior,type Range} from './controls.js'
 import {el, esc, modal, choices, tool, toast, languagePicker,icon,type Icon} from './ui.js'
 import {graphicsInfo} from './diagnostics.js'
 import {t} from './i18n.js'
@@ -75,7 +75,9 @@ export function settings(){
     page==='Graphics'?title('Performance')+gpuStatus()+toggle('showFps','Show FPS in matches')+
       title('Quality preset')+choices('quality',p.quality,['low','medium','high'])+
       `<label>${t('Shadow quality')}</label>`+choices('shadow',p.shadows,[...shadowLevels])+slider('scale')+slider('distance')+
-      title('Field of view')+slider('fpp')+slider('tpp')+title('Effects')+toggle('aa','Anti-aliasing')+toggle('post','Post-processing'):
+      title('Field of view')+slider('fpp')+slider('tpp')+
+      title('Third-person camera')+choices('cameraSide',p.cameraSide,[...cameraSides],['Follow lean','Right shoulder','Left shoulder'])+
+      title('Effects')+toggle('aa','Anti-aliasing')+toggle('post','Post-processing'):
     page==='Gameplay'?title('Items')+toggle('autoPickup','Auto pickup')+title('Interface')+
       toggle('showCompass','Compass')+toggle('showFeed','Elimination feed')+toggle('showMap','Minimap'):
     title('Audio')+slider('volume')+slider('effectsVolume')+slider('ambientVolume')
@@ -104,6 +106,7 @@ export function settingsAction(act:string,arg:string,n:string,button:HTMLElement
     case 'settings':settings();return
     case 'tab': page=arg; el('scroll').scrollTop=0;break
     case 'group':group=arg;el('scroll').scrollTop=0;break
+    case 'cameraSide':p.cameraSide=arg as typeof p.cameraSide;break
     case 'aimStyle':p.aimStyle=arg as AimStyle;break
     case 'quality':
       p.quality=arg as typeof p.quality

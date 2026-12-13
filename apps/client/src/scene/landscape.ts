@@ -178,14 +178,14 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
   }
   const count=mode==='br'?9:2, span=(world(mode).radius+10)*2/count
   type Piece={cx:number;cz:number;mesh:T.Mesh<T.PlaneGeometry>;base:T.PlaneGeometry;
-    near:T.BufferAttribute|null;far:T.BufferAttribute|null;cutState:ReturnType<typeof cutsNear>;wanted:string;key:string}
+    near:T.BufferAttribute|null;far:T.BufferAttribute|null;cutState:ReturnType<typeof cutsNear>;key:string}
   const pieces:Piece[]=[]
   for(let i=0;i<count;i++) for(let j=0;j<count;j++){
     const cx=span*(i+.5-count/2),cz=span*(j+.5-count/2)
     const {grid,far}=tile(mode,span,cx,cz,mode==='br'?52:49)
     const mesh=new T.Mesh(grid,material)
     mesh.receiveShadow=true
-    pieces.push({cx,cz,near:grid.index,far,mesh,base:grid,cutState:[],wanted:'',key:''})
+    pieces.push({cx,cz,near:grid.index,far,mesh,base:grid,cutState:[],key:''})
     scene.add(mesh)
   }
   let previous:State['terrainCuts']
@@ -193,19 +193,19 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
     if(mode!=='br')return
     const refresh=s.terrainCuts!==previous
     previous=s.terrainCuts
+    // The same cut must enter/exit the LOD on both sides of a tile seam.
+    const visible=new Set(eye.y<95?s.terrainCuts?.filter(c=>Math.hypot(c.x-eye.x,c.z-eye.z)<range):[])
     for(const piece of pieces) {
       const {cx,cz,near,far,mesh,base}=piece
-      if(refresh){
-        piece.cutState=cutsNear(s.terrainCuts,cx,cz,span/2)
-        piece.wanted=cutVersion(piece.cutState)
-      }
+      if(refresh)piece.cutState=cutsNear(s.terrainCuts,cx,cz,span/2)
       const distance=Math.hypot(eye.x-cx,eye.z-cz)
       const close=distance<range && eye.y<95
       // Rebuild only edited tiles within the game LOD range, not the island.
-      const key=close?piece.wanted:''
+      const cuts=piece.cutState.filter(c=>visible.has(c))
+      const key=cutVersion(cuts)
       if(piece.key!==key){
         if(mesh.geometry!==base)mesh.geometry.dispose()
-        mesh.geometry=key?cutMesh(base,cx,cz,{config:s.config,terrainCuts:piece.cutState}):base
+        mesh.geometry=key?cutMesh(base,cx,cz,{config:s.config,terrainCuts:cuts}):base
         piece.key=key
       }
       if(!key)mesh.geometry.index=close?near:far

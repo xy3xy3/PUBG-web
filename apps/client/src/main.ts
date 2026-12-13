@@ -6,6 +6,7 @@ import {startPilot} from './pilot.js'
 import './game.css'
 import './inventoryMobile.css'
 import './fieldHud.css'
+import './touchHud.css'
 import {lobby,profile,config,matchConfig,options,connection} from './lobby.js'
 import {armory} from './armory.js'
 import {matchKit,saveStartingKit,tdmKit} from './presets.js'
@@ -124,6 +125,8 @@ async function start(s:State,id:string){
   initHud()
   el('hud').insertAdjacentHTML('beforeend','<div id="observer" hidden></div>')
   resetTouch=touch(arena,()=>playing()&&state?me():undefined)
+  // Keep touch targets above whichever status block is present, including vehicles.
+  if(resetTouch)el('vitals').prepend(el('loadoutRail'))
   arena.hidden=el('hud').hidden=false
   el('home').hidden=true
   setView('loading')

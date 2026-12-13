@@ -157,7 +157,7 @@
   #hud.auxiliary #ammo{white-space:normal;overflow-wrap:anywhere}
   #hud.auxiliary #wornHud .gear{display:none}
   #metrics{font-size:12px;top:max(8%,env(safe-area-inset-top))}
-  #zone:not(:empty){font-size:11px}
+  #zone:not(:empty){font-size:10px;white-space:nowrap}
   #hud.auxiliary #condition{min-width:24px}
 }
 @media(max-width:540px){
@@ -191,7 +191,7 @@
   #feed{top:calc(3% + 34px)}
 }
 @media (max-width:540px){
-  #hud:not(:has(#stick)) #prompt{bottom:38%;font-size:13px}
+  #hud:not(:has(#stick)) #prompt{bottom:38%;font-size:13px;max-width:39vw;padding-inline:4px}
   #hud:not(:has(#stick)) #roster{bottom:calc(var(--floor) + 104px)}
   #hud:not(:has(#stick)) #personalNotice{bottom:calc(var(--floor) + 57px);left:var(--inset-l);transform:none;width:var(--panel)}
   #hud:not(:has(#stick)).auxiliary #personalNotice{bottom:calc(var(--floor) + 93px)}

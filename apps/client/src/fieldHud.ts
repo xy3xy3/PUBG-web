@@ -1,4 +1,4 @@
-import {gearMax,guns,items,throwables,type Player} from '@rift/game'
+import {gearMax,guns,hasSidearm,items,submerged,throwables,type Player} from '@rift/game'
 import {short,type Prefs} from './controls.js'
 import {itemArt} from './itemArt.js'
 import {esc,icon} from './ui.js'
@@ -19,6 +19,23 @@ export function wornHud(p:Player,motion:string){
     return `<span class="gear">${icon(key==='helmet'?'HardHat':'Shield',17)} ${part.level}<i style="width:${remaining}%;background:${remaining<30?'#ff8364':'white'}"></i></span>`
   }).join('')
   return `<span class="posture">${pose}<span>${label}</span></span><span class="gear">${icon('Backpack',17)} ${p.pack}</span>${gear}`
+}
+
+// The touch surface has its own targets and counts. The parent delegates
+// pointer events, so changing an empty slot never needs an event rebind.
+export function touchSlots(p:Player){
+  if(!p.alive||p.down||p.launched)return ''
+  let slots:number[]=[]
+  if(p.motion==='ground'||p.motion==='air')slots=[1,2,3,4]
+  else if(p.motion==='drive'&&p.seat)slots=[1,2,3]
+  else if(p.motion==='swim'&&!submerged(p)&&hasSidearm(p))slots=[3]
+  return slots.map(slot=>{
+    const w=p.slots[slot]
+    if(!w)return ''
+    const g=guns[w.id]
+    const counts=g.mag?`<small><span>${w.ammo}</span>/${p.bag[g.ammo]||0}</small>`:''
+    return `<button type="button" data-slot="${slot}" aria-pressed="${p.slot===slot}" aria-label="${esc(t(g.name))}">${itemArt(w.id)}${counts}</button>`
+  }).join('')
 }
 
 // Installed slots, not a duplicate list of weapon artwork. Tint only the HUD

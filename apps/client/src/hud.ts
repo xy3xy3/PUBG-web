@@ -13,7 +13,7 @@ import {itemArt} from './itemArt.js'
 import {showScope} from './scopeOverlay.js'
 import {approach,drawMarkers,drawRoute,mapView,markerReadout} from './tactical.js'
 import {focusHud,idleLungs} from './focusHud.js'
-import {activeHud,slotHud,wornHud} from './fieldHud.js'
+import {activeHud,slotHud,touchSlots,wornHud} from './fieldHud.js'
 
 const atlases=new Map<MapId,HTMLCanvasElement>()
 function atlas(mode:MapId){
@@ -297,10 +297,14 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const pace=Number(((perks.speed-1)*100).toFixed(1))
   const activePace=!p.down&&p.motion==='ground'&&pace>0&&!['heal','boost','revive','land'].includes(p.task?.kind??'')
   const energy=Math.ceil(p.boost)
-  const breath=p===me&&!controls.wheel?focusHud(p,controls.prefs.bind.sprint.keys.find(Boolean)):''
+  const touch=!!document.getElementById('stick')
+  const breath=p===me&&!controls.wheel?focusHud(p,touch?undefined:controls.prefs.bind.sprint.keys.find(Boolean)):''
   const auxiliary=!!car||p.motion==='swim'||p.motion==='plane'||!!descent
   el('hud').classList.toggle('auxiliary',auxiliary)
-  html('loadoutRail',auxiliary?'':slotHud(p,controls.prefs.bind))
+  const rail=touch
+    ? (p===me&&!descent&&!car?.flip?touchSlots(p):'')
+    : (auxiliary?'':slotHud(p,controls.prefs.bind))
+  html('loadoutRail',rail)
   html('wornHud',wornHud(p,motion))
   html('condition',`${activePace?`<span class="boost-pace" title="${t('Boost')} +${pace}%">${icon('Zap',13)} +${pace}%</span>`:''}${breath||(!auxiliary&&p.alive&&!p.down?idleLungs:'')}<b>${Math.ceil(p.hp)}</b>`)
   html('meters',`<div class="bar energy boost-gauge" role="meter" aria-label="${t('Boost')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${energy}"><i style="width:${p.boost}%"></i></div><div class="bar"><i style="width:${p.hp}%;background:${p.hp<35?'#ff522c':'white'}"></i></div>`)
@@ -320,7 +324,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     const depth=Math.max(0,SUBMERGED_Y-p.y),air=p.air??MAX_AIR
     const key=(id:'dive'|'slot3')=>{
       const code=controls.prefs.bind[id].keys.find(Boolean)
-      return code&&!document.getElementById('stick')?`<kbd>${esc(short(code))}</kbd> `:''
+      return code&&!touch?`<kbd>${esc(short(code))}</kbd> `:''
     }
     const ready=surfaceSidearm(p)
     const equipment=ready&&w&&g?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${p.bag[g.ammo]??0}</div>`:
@@ -347,7 +351,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const phase=rescuer?'Being revived by {0}':task?.kind==='revive'?'Reviving {0}':task?.kind==='reload'?(task.rounds?'Loading rounds':task.empty?'Empty reload':'Partial reload'):
     task?.kind==='switch'&&task.stow!==undefined?(task.duration-task.time<task.stow?'Stow':'Drawing weapon'):task?.kind
   const label=task?.kind==='revive'?t(phase!,name(rescuer?.id??task.target)):t(phase??'')
-  const prompt=['cook','meleeThrow'].includes(task?.kind??'')||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`<kbd>${key}</kbd> ${esc(promptLabel(interact))}`:''
+  const prompt=['cook','meleeThrow'].includes(task?.kind??'')||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`${touch?'':'<kbd>'+esc(key)+'</kbd> '}${esc(promptLabel(interact))}`:''
   html('prompt',task?.kind==='reload'?'':prompt)
   html('reloadNotice',task?.kind==='reload'?prompt:'')
   const warning=mode==='br'&&Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>s.zone.radius

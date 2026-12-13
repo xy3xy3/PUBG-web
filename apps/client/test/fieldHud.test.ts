@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,weapon} from '@rift/game'
 import {defaults} from '../src/controls.js'
-import {activeHud,slotHud} from '../src/fieldHud.js'
+import {activeHud,slotHud,touchSlots} from '../src/fieldHud.js'
 
 function player(){
   return createGame({mode:'training',seed:8,bots:false,difficulty:'normal',teamSize:1},[{id:'p',name:'A',team:0}]).players[0]
@@ -30,4 +30,37 @@ test('active readout separates remaining rounds from reserve and clears them whe
   assert.match(activeHud(p),/rounds empty"><strong>0<\/strong> <i>\/<\/i> 77/)
   p.slot=0
   assert.doesNotMatch(activeHud(p),/rounds|77|undefined/)
+})
+
+test('touch creates actual equipped buttons and does not duplicate the throwable control',()=>{
+  const p=player()
+  p.slot=2
+  p.slots[1]=weapon('pulse')
+  p.slots[2]=weapon('surge')
+  p.bag.frag=2
+  const buttons=touchSlots(p)
+  assert.match(buttons,/data-slot="2" aria-pressed="true"/)
+  assert.match(buttons,/data-slot="1" aria-pressed="false"/)
+  assert.doesNotMatch(buttons,/data-slot="5"/)
+  assert.equal(buttons.match(/<button /g)?.length,Object.values(p.slots).filter(Boolean).length)
+  delete p.slots[1]
+  assert.doesNotMatch(touchSlots(p),/data-slot="1"/)
+})
+
+test('the touch rail follows the current surface and seat state',()=>{
+  const p=player()
+  p.motion='swim'
+  p.y=-1.4
+  assert.match(touchSlots(p),/data-slot="3"/)
+  assert.doesNotMatch(touchSlots(p),/data-slot="[124]"/)
+  p.y=-2.4
+  assert.equal(touchSlots(p),'')
+  p.motion='drive'
+  p.seat=0
+  assert.equal(touchSlots(p),'')
+  p.seat=1
+  assert.match(touchSlots(p),/data-slot="1"/)
+  assert.doesNotMatch(touchSlots(p),/data-slot="4"/)
+  p.alive=false
+  assert.equal(touchSlots(p),'')
 })

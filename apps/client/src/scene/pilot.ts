@@ -419,14 +419,16 @@ export class ViewModel {
     // Keep the return arc low, and let the other sleeve swing into the frame.
     const handWidth=min(1,.78*aspect)
     const held=slot===4&&model.visible&&!p.wallPose
+    // Empty hands have no prop mesh: their visibility must follow locomotion.
+    const free=slot===0&&stepping&&!p.wallPose&&!p.down&&!task
     const gesture=meleePose(p)
     const run=T.MathUtils.smoothstep(speed,1.6,3.6)
     const swing=armBeat(this.gait,run,carry)*this.step*(1-swap)
     if(held){
-      model.position.set((.225-.039*swing-.38*this.turn+.23*swap)*handWidth,
-        -.182+.039*swing+.017*carry-.32*swap-.46*use-.067*landing-air-bob*.46,
-        -.495-(.055+.03*carry)*swing+.116*swap)
-      model.rotation.set(-.69+.143*swing-.69*swap,.42+.085*swing,(-.18+.14*swing)*handWidth)
+      model.position.set((.219-.047*swing-.38*this.turn+.23*swap)*handWidth,
+        -.175+.046*swing+.014*carry-.32*swap-.46*use-.067*landing-air-bob*.46,
+        -.5-(.055+.021*carry)*swing+.116*swap)
+      model.rotation.set(-.69+.18*swing-.69*swap,.42+.085*swing,(-.18+.14*swing)*handWidth)
       // Turn the wider silhouettes partially edge-on in portrait without
       // changing the world projection or detaching them from the glove.
       const id=p.slots[slot]?.id
@@ -455,10 +457,22 @@ export class ViewModel {
     const right=transformPoint(model,.018,-.085,.034)
     if(cycling)right.lerp(transformPoint(model,.071,.018,.048+.075*cycling),cycling)
     let showLeft=(slot<3||reloading)&&model.visible,showRight=model.visible
-    if(held){
-      right.copy(model.position)
-      left.set(-(.218+.043*swing)*handWidth,-.375+.152*this.step-.074*swing-.24*swap,-.472+.083*swing)
-      showLeft=this.step>.04
+    if(held)right.copy(model.position)
+    if(held||free){
+      // Raise the resting wrists early, even at walking pace; speed still
+      // controls arc length, not whether the return stroke leaves the frame.
+      const rise=T.MathUtils.smoothstep(this.step,.02,.49)*(1-swap)
+      const stride=(target:T.Vector3,side:number)=>{
+        const arc=swing*side
+        target.set(side*(.224-.043*arc)*handWidth,
+          lerp(-.415,-.193,rise)+.043*arc-.24*swap,-.492-.07*arc)
+      }
+      stride(left,-1)
+      showLeft=rise>.004
+      if(free){
+        stride(right,1)
+        showRight=showLeft
+      }
     }
     if(reloading){
       const offset=cell?this.grip.center.clone().add(cell.position):new T.Vector3(-.035,-.05-.21*shift,-.125)
@@ -469,6 +483,7 @@ export class ViewModel {
       left.lerp(transformPoint(model,offset.x-.031,offset.y,offset.z),reload)
     }
     const rot=model.quaternion.clone()
+    if(free)rot.setFromEuler(new T.Euler(-.45+.21*swing,.44,-.22))
     if(aid.visible){
       left.lerp(transformPoint(aid,-.084,0,0),use)
       right.lerp(transformPoint(aid,.068,0,0),use)
@@ -488,7 +503,7 @@ export class ViewModel {
     // Reach in from the lower left even when empty-handed. Keep the other
     // hand, held object and camera on their original tracks.
     const pickup=pickupPose(p,time)*(1-ads)
-    let leftRotation=held&&!aid.visible
+    let leftRotation=(held||free)&&!aid.visible
       ?new T.Quaternion().setFromEuler(new T.Euler(-.45-.21*swing,-.44,.22)):rot
     this.boot.visible=this.shin.visible=gesture?.id==='kick'
     if(gesture){
@@ -498,9 +513,9 @@ export class ViewModel {
       leftRotation=leftRotation.clone().slerp(new T.Quaternion().setFromEuler(new T.Euler(-.64,-.36,.17)),weight)
       showLeft=true
       if(id==='punch'||id==='kick'){
-        right.set(lerp(.23,gesture.x,weight)*handWidth,lerp(-.45,-.142+.06*press,weight),
-          lerp(-.4,gesture.z-.176,weight))
-        rot.setFromEuler(new T.Euler(gesture.tilt,.17,gesture.roll))
+        if(!showRight)right.set(.23*handWidth,-.45,-.4)
+        right.lerp(new T.Vector3(gesture.x*handWidth,-.142+.06*press,gesture.z-.176),weight)
+        rot.slerp(new T.Quaternion().setFromEuler(new T.Euler(gesture.tilt,.17,gesture.roll)),weight)
         showRight=true
       }
       if(id==='kick'){

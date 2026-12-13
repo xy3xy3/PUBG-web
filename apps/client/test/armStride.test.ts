@@ -76,3 +76,31 @@ test('first person: both sleeves swing into view in portrait and landscape, paus
     assert.equal(prop.parent!.position.z,-.51)
   }
 })
+
+test('walking without a prop and carrying a blade keep both wrists in the lower side lanes',()=>{
+  for(const slot of [0,4])for(const aspect of [320/844,1,16/9])for(const speed of [1.25,1.6,3.15,6.24]){
+    const {p,parts,lib}=fixture()
+    p.slot=slot
+    p.vz=-speed
+    const view=new ViewModel(lib),renderer={clearDepth(){},render(){view.scene.updateMatrixWorld()}}
+    const heights:number[][]=[[],[]]
+    for(let i=0;i<100;i++){
+      view.render(renderer,p,aspect,0,1/60,i/60)
+      if(i<12)continue
+      for(const [j,hand] of parts.glove.entries()){
+        const {x,y}=hand.position.clone().project(view.camera)
+        const side=x*(j===0?-1:1)
+        assert.ok(hand.visible&&side>.12&&side<1&&y> -1&&y<-.2,
+          JSON.stringify({slot,speed,aspect,j,x,y}))
+        heights[j].push(y)
+      }
+    }
+    for(const ys of heights)assert.ok(Math.max(...ys)-Math.min(...ys)>.13)
+    // Opposite phases, not just a bob of the whole foreground layer.
+    const [left,right]=heights
+    assert.ok(right[left.indexOf(Math.max(...left))]<right[left.indexOf(Math.min(...left))])
+    p.vz=0
+    for(let i=100;i<150;i++)view.render(renderer,p,aspect,0,1/60,i/60)
+    assert.deepEqual(parts.glove.map(m=>m.visible),[false,slot!==0])
+  }
+})

@@ -16,6 +16,7 @@ import {meleePose} from './meleePose.js'
 import {handPose,panCover} from '@rift/game'
 import {foregroundPan} from './panView.js'
 import {FreeArms} from './freeArms.js'
+import {PilotGroup} from './pilotVisibility.js'
 
 const lining=0x181e22, edge=0x555b5b, steel=0x818889
 const {sin,cos,min,PI}=Math, {damp,lerp}=T.MathUtils
@@ -147,7 +148,7 @@ class Supply {
 
 export class Pilot {
   private near=false
-  root=new T.Group()
+  root=new PilotGroup()
   private chest:T.Mesh
   readonly helmet:T.Mesh
   private backpack=new T.Group()

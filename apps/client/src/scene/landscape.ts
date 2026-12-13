@@ -340,7 +340,7 @@ export class Landscape {
   private sky=texture('sky')
   private alps=texture('alps')
   private dome=skybox(this.sky,this.alps)
-  private sun=new T.DirectionalLight(0xffedce,3.55)
+  readonly sun=new T.DirectionalLight(0xffedce,3.55)
   private ambient=new T.HemisphereLight(0xe2f4ff,0xb8b7c5,2.28)
   private fog=new T.FogExp2(0xd4e2e2,.0041)
   constructor(private scene:T.Scene, mode:MapId){

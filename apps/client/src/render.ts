@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {PilotVisibility} from './scene/pilotVisibility.js'
 import {mapId,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {focusSway} from '@rift/game'
 import {focusZoom} from './focusZoom.js'
@@ -63,6 +64,7 @@ class MatchScene {
   rides:Rides
   effects:Effects
   people=new Map<string,Pilot>()
+  private pilotVisibility=new PilotVisibility()
   lib=new Models()
   viewModel=new ViewModel(this.lib)
   constructor(readonly mode:MapId) {
@@ -77,17 +79,23 @@ class MatchScene {
     this.rides.update(s,camera,dt,p.id,first)
     this.effects.update(s,camera,p)
     const perspective=Math.tan(camera.fov*Math.PI/360)/.68
+    this.pilotVisibility.begin(camera,this.landscape.sun,v.quality==='high'&&this.mode==='br')
+    // A snapshot can lose a player without replacing the whole scene.
+    for(const pilot of this.people.values())pilot.root.visible=false
     for(const player of s.players){
+      if(!(player.alive||player.launched)||player.motion==='plane'||player.motion==='drive')continue
+      const local=player.id===p.id
+      if(first&&local)continue
+      const range=camera.position.distanceTo(player)
+      if(range>=v.distance||!local&&!this.pilotVisibility.needed(player))continue
       let pilot=this.people.get(player.id)
       if(!pilot){
         pilot=new Pilot(this.lib,this.mode)
         this.people.set(player.id,pilot)
         this.scene.add(pilot.root)
       }
-      const range=camera.position.distanceTo(player)
-      pilot.root.visible=(player.alive||!!player.launched) && (!first||player.id!==p.id) && !['plane','drive'].includes(player.motion)
-        && range<v.distance
-      if(pilot.root.visible) pilot.update(player,dt,s.time,range*perspective,s)
+      pilot.root.visible=true
+      pilot.update(player,dt,s.time,range*perspective,s)
     }
   }
   dispose() {
@@ -310,7 +318,8 @@ export class Renderer {
     const {first,contact}=this.frame(s,p,v,elapsed)
     this.match.landscape.environment(webgl,v.quality!=='low')
     this.match.update(s,camera,p,first,v,elapsed)
-    this.coverDot=contact?coverMarker(s,camera,contact,this.match.people.get(p.id)!.helmet,h):null
+    const helmet=contact&&this.match.people.get(p.id)?.helmet
+    this.coverDot=contact&&helmet?coverMarker(s,camera,contact,helmet,h):null
     this.match.landscape.reflect(webgl,camera,v.quality==='high',s.time)
     webgl.clear()
     const draw=first&&(p.motion!=='drive'||p.aim!=='hip')?()=>this.match!.viewModel.render(webgl,p,camera.aspect,this.ads,elapsed,s.time,s,camera):undefined

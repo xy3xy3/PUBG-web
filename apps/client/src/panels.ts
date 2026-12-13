@@ -4,14 +4,18 @@ import {t} from './i18n.js'
 import {controls} from './settings.js'
 import {itemArt} from './itemArt.js'
 import {inventoryCharacter} from './inventoryCharacter.js'
+import {accessibleTrunk,trunkRoom} from '@rift/game'
+import {trunkPanel} from './trunk.js'
 import {fitsInPack,lootGroups,splitAction} from './lootGroups.js'
 
 export function inventory(s:State,p:Player){
   const sections=['nearby','backpack','equipped']
   const old=sections.map(id=>el(id)?.scrollTop||0)
-  const local=p.car?[]:nearby(s,p)
+  const car=accessibleTrunk(s,p)
+  const loose=p.car?[]:nearby(s,p)
+  const local=[...loose,...(car?.trunk??[])]
   const collapsed=new Set([...document.querySelectorAll<HTMLElement>('#nearby details:not([open])')].map(d=>d.dataset.source))
-  const groups=lootGroups(local,s.players)
+  const groups=lootGroups(loose,s.players)
   const training=s.config.mode==='training'
   const all:Command[]=[]
   function entry(key:string,n:number,cmd:Command,hp?:number,room=n){
@@ -20,7 +24,7 @@ export function inventory(s:State,p:Player){
     const level=def.kind==='gear'?Number(key.at(-1)):0
     const wear=level&&!key.startsWith('pack')?Math.ceil(100*(hp??gearMax(level))/gearMax(level)):null
     const info=wear===null?(def.weight*n).toFixed(1)+' kg':t('Durability')+' '+wear+'%'
-    return `<div class="item" draggable="true" data-entry="${i}" data-item="${key}" ${cmd.op==='take'?'data-loot="'+esc(cmd.id)+'"':''}>
+    return `<div class="item" draggable="true" data-entry="${i}" data-item="${key}" ${cmd.trunk?'data-trunk="'+esc(cmd.trunk)+'"':''} ${cmd.op==='take'?'data-loot="'+esc(cmd.id)+'"':''}>
       <button data-do="item:${i}" aria-label="${t(cmd.op)} ${t(def.name)}" title="${t(cmd.op)} ${t(def.name)} | ${info}">
         <span class="thumb">${itemArt(key)}${level?`<b class="tier tier${level}">${level}</b>`:''}</span>
         <span class="itemName">${t(def.name)}${def.group&&!training?` <small>${def.group}</small>`:''}${wear===null?'':`<i class="wear"><i style="width:${wear}%;background:${wear<30?'#ff7958':'#8ae2c5'}"></i></i>`}</span>
@@ -28,6 +32,9 @@ export function inventory(s:State,p:Player){
       ${cmd.op==='use'?tool('discard:'+i,'Minus','Drop'):''}
       ${n>1?tool('split:'+i,'MoveRight','Split stack'):''}</div>`
   }
+  const cargo=car?trunkPanel(car,(car.trunk??[]).map(l=>
+    entry(l.item,l.count,{op:'take',id:l.id,trunk:car.id},l.hp,fitsInPack(p,l))
+  ).join(''),collapsed.has(car.id)):''
   const labels=['','Primary I','Primary II','Sidearm','Melee','Throwable']
   const slots=p.slots.map((w,i)=>{
     if(!i)return ''
@@ -61,12 +68,14 @@ export function inventory(s:State,p:Player){
   const empty=`<p class="inventory-empty">${t('Empty')}</p>`
   modal('Inventory',`<div class="inventory">
     <section id="nearby" data-target="ground">
-      <h3>${t(p.car?'Ground':'Nearby')}<span>${p.car?'':local.length}</span></h3>
+      <h3>${t(p.car?'Ground':'Nearby')}<span>${p.car?'':loose.length}</span></h3>
+      ${p.car?`<p class="inventory-empty">${t('Drop outside the vehicle')}</p>`:''}
+      ${cargo}
       ${groups.length?`<small class="lootTip">${t('Right-click: take · Shift: half · Ctrl: choose')}</small>`:''}
       ${groups.map(g=>`<details class="lootSource" data-source="${esc(g.id)}" ${collapsed.has(g.id)?'':'open'}>
         <summary><span>${t(g.label)}${g.owner?' · '+esc(g.owner):''}</span><b>${g.rows.length}</b></summary>
         ${g.rows.map(l=>entry(l.item,l.count,{op:'take',id:l.id,pickup:'menu'},l.hp,fitsInPack(p,l))).join('')}
-      </details>`).join('')||(p.car?`<p class="inventory-empty">${t('Drop outside the vehicle')}</p>`:empty)}
+      </details>`).join('')||(!p.car?empty:'')}
     </section>
     <section id="backpack" data-target="pack">
       <h3>${t('Pack')}<span>${Math.ceil(used)} / ${limit}</span>
@@ -85,7 +94,12 @@ export function inventory(s:State,p:Player){
     training?`<button data-do="bench">${icon('SlidersHorizontal',16)} ${t('Range bench')}</button>`:'')
   sections.forEach((id,i)=>el(id).scrollTop=old[i])
   const panel=document.querySelector<HTMLElement>('.inventory')!
+  const store=panel.querySelector<HTMLButtonElement>('#storeMode')
+  const storing=()=>store?.getAttribute('aria-pressed')==='true'
+  const toTrunk=(c:Command)=>({...c,trunk:car!.id})
   function send(cmd:Command){
+    if(cmd.trunk&&p.task){toast('Finish current action first');return}
+    if(car&&cmd.trunk&&cmd.op==='drop'&&!trunkRoom(car,cmd.id,p.slots[cmd.slot||p.slot])){toast('Trunk full');return}
     const loot=cmd.op==='take'?local.find(l=>l.id===cmd.id):undefined
     const key=cmd.op==='detach'?cmd.id:cmd.pack?loot?.item:undefined
     if((loot&&!fitsInPack(p,loot))||(key&&weight(p)+items[key].weight>capacity(p)+.00001)){
@@ -95,6 +109,7 @@ export function inventory(s:State,p:Player){
     controls.commands.push(cmd)
   }
   function activate(c:Command){
+    if(c.trunk&&c.op!=='take'){send({...c,op:'drop'});return}
     if(c.op==='use'&&items[c.id]?.kind==='mod'){
       const match=attachmentTarget(p,c.id,training)
       if(!match){
@@ -114,34 +129,43 @@ export function inventory(s:State,p:Player){
     if(pointer==='touch'||pointer==='pen')return
     const row=(e.target as HTMLElement).closest<HTMLElement>('[data-entry]')
     if(!row)return
-    const c=all[Number(row.dataset.entry)]
-    if(c&&!quickSplit(e,c,row))activate(c)
+    const entry=all[Number(row.dataset.entry)]
+    if(!entry)return
+    const c=storing()&&entry.op!=='take'?toTrunk(entry):entry
+    if(!quickSplit(e,c,row))activate(c)
   }
   panel.onclick=e=>{
     const b=(e.target as HTMLElement).closest<HTMLElement>('button')
+    if(store&&b===store){
+      store.setAttribute('aria-pressed',String(!storing()))
+      return
+    }
     const [act,idx]=b?.dataset.do?.split(':')||[]
     const c=all[+idx]
     if(!c)return
-    if(act==='item'&&(!e.detail||pointer==='touch'||pointer==='pen'))activate(c)
+    if(act==='item'&&storing()&&c.op!=='take')activate(toTrunk(c))
+    else if(act==='item'&&(!e.detail||pointer==='touch'||pointer==='pen'))activate(c)
     if(act==='discard')send({...c,op:'drop'})
-    if(act==='split')choose(c,b!.closest<HTMLElement>('.item')!)
+    if(act==='split')choose(storing()&&c.op!=='take'?toTrunk(c):c,b!.closest<HTMLElement>('.item')!)
   }
   function choose(c:Command,row:HTMLElement){
     const ground=c.op==='take'
     const loot=ground?local.find(l=>l.id===c.id):undefined
     const n=loot?.count??p.bag[c.id]
     if(!n||n<=1)return
-    const max=loot?Math.min(n-1,fitsInPack(p,loot)):n-1
-    if(!max){toast('Not enough pack space');return}
+    const room=loot?fitsInPack(p,loot):car&&c.trunk?trunkRoom(car,c.id):n
+    const max=Math.min(n-1,room)
+    if(!max){toast(loot?'Not enough pack space':'Trunk full');return}
     const count=Math.min(max,Math.floor(n/2))
     el('splitStack')?.remove()
     row.insertAdjacentHTML('afterend',`<form id="splitStack">
       <div class="row"><strong>${t(items[loot?.item??c.id].name)}</strong><output>${count} / ${n}</output></div>
       <input type="range" aria-label="${t('Quantity')}" min="1" max="${max}" value="${count}">
-      <div class="row"><button type="reset">${icon('X',16)} ${t('Cancel')}</button><button type="submit">${icon('Check',16)} ${t(ground?'Take':'Drop')}</button></div>
+      <div class="row"><button type="reset">${icon('X',16)} ${t('Cancel')}</button><button type="submit">${icon('Check',16)} ${t(ground?'Take':c.trunk?'Store in trunk':'Drop')}</button></div>
     </form>`)
     const form=el<HTMLFormElement>('splitStack')
     form.dataset.count=String(n)
+    if(c.trunk)form.dataset.trunk=c.trunk
     if(ground)form.dataset.loot=c.id
     else form.dataset.item=c.id
     const slider=form.querySelector('input')!
@@ -212,6 +236,12 @@ export function inventory(s:State,p:Player){
     const toPack=target==='pack'&&groundKey&&items[groundKey].kind==='mod'
     const c:Command=original.op==='take'?{...original,pickup:'drag',...(toPack?{pack:true}:{})}:original
     const row=panel.querySelector<HTMLElement>('[data-entry="'+Number(idx)+'"]')
+    if(target==='trunk'){
+      if(!car||c.op==='take')return
+      const item=toTrunk(c)
+      if(!row||!quickSplit(e,item,row))send({...item,op:'drop'})
+      return
+    }
     if(row&&((target==='ground'&&c.op==='use')||(target==='pack'&&c.op==='take'))&&quickSplit(e,c,row))return
     if(target==='ground'){
       if(c.op!=='take')send({...c,op:'drop'})

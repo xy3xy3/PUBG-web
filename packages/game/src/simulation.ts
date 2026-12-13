@@ -350,6 +350,7 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
   }
   settleVehicles(s,inputs,dt)
   ordnance(s,dt)
+  for(const c of s.cars)if(c.hp<=0&&c.trunk)delete c.trunk
   if (s.events.length>96) s.events.splice(0,s.events.length-96)
   checkEnd(s)
 }

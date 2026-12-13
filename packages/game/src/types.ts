@@ -13,7 +13,7 @@ export type Box = Vec & {id:string; w:number; h:number; d:number; kind:string} /
 export type World = {radius:number; boxes:Box[]; spawns:Point[]; loot:Point[]; vehicles:Point[]; places:(Point & {name:string})[]}
 export type Action = 'jump'|'vault'|'crouchPress'|'interact'|'reload'|'mode'|'seat'|'handbrake'|'holster'|'slot1'|'slot2'|'slot3'|'slot4'|'slot5'|'cycle'|'toss'|'cancel'|'heal'|'boost'|'zoomIn'|'zoomOut'|'kick'
 export type PickupMethod = 'key'|'drag'|'menu'
-export type Command = {op:'take'|'drop'|'use'|'equip'|'detach'|'loadout'|'swap'|'transfer'|'practice'; id:string; count?:number; slot?:number; from?:number; pack?:boolean; pickup?:PickupMethod}
+export type Command = {op:'take'|'drop'|'use'|'equip'|'detach'|'loadout'|'swap'|'transfer'|'practice'; id:string; count?:number; slot?:number; from?:number; pack?:boolean; pickup?:PickupMethod; trunk?:string}
 export type Input = {
   waypoint?:Point|null
   seatRequest?:number
@@ -66,6 +66,7 @@ export type Player = Vec & {
 }
 export type Loot = Vec & {id:string;item:string;count:number;container?:string;weapon?:Weapon;hp?:number}
 export type Car = Vec & {
+  trunk?:Loot[]; trunkSequence?:number
   kind?:import('./vehicles.js').VehicleType
   id:string; yaw:number; speed:number; hp:number; pitch?:number; roll?:number; steer?:number
   handbrake?:boolean; boosting?:boolean; flip?:number; tiltTime?:number; contacts?:string[]

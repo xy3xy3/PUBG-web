@@ -18,6 +18,7 @@ import {canPractice,createGame,step,nearby,isArena,mapId,mapNames,NETWORK_HZ,typ
 import {LocalFrames} from './frames.js'
 import {initHud,hud} from './hud.js'
 import {openTactical} from './tactical.js'
+import {accessibleTrunk} from '@rift/game'
 import {inventory,loadouts} from './panels.js'
 import {opensContainer} from './lootGroups.js'
 import {Observer,canReport,record,updateRecord,result} from './standings.js'
@@ -232,16 +233,18 @@ function frame(now:number){
 function refreshInventory(s:State,p:Player){
   // A pointer-down precedes dragstart and can span several frames while moving.
   if(document.querySelector('.inventory.dragging, .inventory .item:active'))return
+  const car=accessibleTrunk(s,p)
   const local=p.car?[]:nearby(s,p)
   const split=el('splitStack')
   if(split){
     // A source may be folded, go out of reach or be looted by a teammate.
-    const {loot,item,count}=split.dataset
-    const current=loot?local.find(l=>l.id===loot)?.count:p.bag[item!]
+    const {loot,item,count,trunk}=split.dataset
+    const rows=trunk?car?.trunk:local
+    const current=trunk&&car?.id!==trunk?undefined:loot?rows?.find(l=>l.id===loot)?.count:p.bag[item!]
     if(!split.closest('details:not([open])')&&current===Number(count))return
     split.remove()
   }
-  const version=JSON.stringify([p.bag,p.slots,p.slot,p.throwable,p.loadout,p.car,local,p.pack,p.helmet,p.armor])
+  const version=JSON.stringify([p.bag,p.slots,p.slot,p.throwable,p.loadout,p.car,car?.id,car?.kind,car?.trunk,car&&!!p.task,local,p.pack,p.helmet,p.armor])
   if(version===inventoryVersion&&el('backpack'))return
   inventoryVersion=version
   inventory(s,p)
@@ -413,8 +416,8 @@ function route(e:Event,code:string,down:boolean){
   if(inventoryKey&&controls.prefs.bind.interact.keys.includes(code)){
     e.preventDefault()
     // A closed group should never donate an invisible item. Respect the split dialog.
-    const id=down&&!el('splitStack')&&document.querySelector<HTMLElement>('#nearby details[open] [data-loot]')?.dataset.loot
-    if(id)controls.commands.push({op:'take',id,pickup:'key'})
+    const row=down&&!document.getElementById('splitStack')&&document.querySelector<HTMLElement>('#nearby details[open] [data-loot]')
+    if(row&&row.dataset.loot)controls.commands.push({op:'take',id:row.dataset.loot,pickup:'key',trunk:row.dataset.trunk})
     return
   }
   if(!playing()&&!rangeShortcut&&!(inventoryKey&&controls.inventoryKey(code))&&!allowed.some(k=>controls.prefs.bind[k].keys.includes(code)))return

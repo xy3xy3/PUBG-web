@@ -1,0 +1,11 @@
+.inventory .trunk{border:1px solid #89d4c06b;background:#142c2c96;margin:0 0 9px;min-height:65px}
+.inventory .trunk .lootSource{margin:0}
+.inventory .trunk .lootSource summary{background:#245149a8;color:#dff9eb;font-size:14px}
+.inventory .trunk .lootSource summary b{font-variant-numeric:tabular-nums}
+.inventory .trunk .inventory-empty{margin:0;padding:9px}
+.inventory #storeMode{width:100%;gap:5px;min-height:36px;padding:4px;font:700 15px var(--fit);color:#b0f0dd}
+.inventory #storeMode[aria-pressed=false] svg:last-child{visibility:hidden}
+.inventory #storeMode[aria-pressed=true]{background:#8ae2c5;color:#0a1817}
+.inventory:has(#storeMode[aria-pressed=true]) :is(#backpack,#equipped,.worn) .item button:first-child{
+  cursor:pointer;box-shadow:inset 2px 0 #8ae2c5
+}

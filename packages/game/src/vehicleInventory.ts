@@ -3,6 +3,7 @@ import {carPoint,clear,floor,trace} from './collision.js'
 import {command} from './inventory.js'
 import {distance} from './events.js'
 import {world} from './world.js'
+import {transferTrunk} from './trunk.js'
 
 // Seat origins can be below the road or above a bridge. Place loose items on
 // a reachable surface outside the chassis, not at that animated origin.
@@ -23,7 +24,8 @@ function dropPoint(s:State,p:Player,c:Car){
 export function vehicleInventory(s:State,p:Player,c:Car,commands:Command[]){
   if(!p.alive||p.down||p.launched||p.task||p.motion!=='drive'||c.id!==p.car||c.flip||c.hp<=0)return
   for(const cmd of commands){
-    if(cmd.op!=='drop')continue
+    if(cmd.trunk!==undefined){transferTrunk(s,p,cmd);continue}
+    if(cmd.op!=='drop'||p.task)continue
     const at=dropPoint(s,p,c)
     if(!at)continue
     const before=s.loot.length

@@ -53,6 +53,12 @@ export function parseInput(data: Input): Input | null {
     if (!c || !operations.includes(c.op) || typeof c.id !== 'string' ||
         !/^[a-z0-9:_.-]{1,64}$/i.test(c.id) || Object.hasOwn(Object.prototype, c.id)) continue
     const cmd: Command = { op: c.op, id: c.id }
+    if(c.trunk!==undefined){
+      // A malformed trunk request must never fall back to a ground drop.
+      if((c.op!=='take'&&c.op!=='drop')||typeof c.trunk!=='string'||!/^car[0-9]{1,5}$/.test(c.trunk))continue
+      if(c.slot!==undefined&&(!Number.isInteger(c.slot)||c.slot<1||c.slot>5))continue
+      cmd.trunk=c.trunk
+    }
     if(c.op==='take'){
       if(c.pack===true)cmd.pack=true
       cmd.pickup=c.pickup==='key'||c.pickup==='drag'?c.pickup:'menu'

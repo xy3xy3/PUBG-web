@@ -16,6 +16,7 @@ import {canCutChute} from './flight.js'
 import {hasPendingPickup,queuePickup,updatePickups} from './pickup.js'
 import {sighted,updateFocus} from './focus.js'
 import {vehicleInventory} from './vehicleInventory.js'
+import {transferTrunk} from './trunk.js'
 
 function interaction(s:State,p:Player,perform=false,predicted=false):string {
   if (p.motion==='plane') return 'Jump'
@@ -112,6 +113,7 @@ function finish(s:State,p:Player,predicted:boolean) {
 
 function applyCommands(s:State,p:Player,i:Input) {
   for(const c of i.commands){
+    if(c.trunk!==undefined){transferTrunk(s,p,c);continue}
     // Inventory interactions may arrive while a previous command is still
     // switching slots. Attachments leave the switch/reload timer untouched.
     if(p.task){

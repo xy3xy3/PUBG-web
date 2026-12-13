@@ -1,5 +1,6 @@
 import {mapId,type State,type Input,type Player} from './types.js'
 import { world } from './world.js'
+import { vehicleSpec } from './vehicles.js'
 import { task, effect, distance, clamp } from './events.js'
 import {canRevive,rescueTarget} from './revive.js'
 import {hasSidearm,submerged,surfaceSidearm} from './swim.js'
@@ -30,7 +31,7 @@ function interaction(s:State,p:Player,perform=false,predicted=false):string {
   }
   if (p.motion==='swim') return ''
   const car=s.cars.find(c=>c.hp>0 && Math.abs(c.speed)<=8 && distance(c,p)<3.4 && reachable(s,p,c,1)
-    && s.players.filter(v=>v.car===c.id && v.id!==p.id).length<4)
+    && s.players.filter(v=>v.alive && v.car===c.id && v.id!==p.id).length<vehicleSpec(c).seats)
   if (car) {
     if(car.flip){
       if(Math.abs(car.flip)<Math.PI)return 'Rolling'
@@ -39,8 +40,10 @@ function interaction(s:State,p:Player,perform=false,predicted=false):string {
       if(perform)Object.assign(car,upright)
       return 'Right vehicle'
     }
-    if (perform || predicted) for(let k=0;k<4;k++) if (ride(s,p,car,k)) break
-    return 'Enter vehicle'
+    const {seats,name}=vehicleSpec(car)
+    if (perform || predicted) for(let k=0;k<seats;k++) if (ride(s,p,car,k)) break
+    const occupied=s.players.filter(v=>v.alive&&v.car===car.id).length
+    return 'Enter vehicle: '+name+' ('+occupied+'/'+seats+')'
   }
   const door=world(mapId(s.config)).boxes.find(b=>b.kind==='door' && !s.burntDoors?.[b.id] && distance(p,b)<2.4 &&
     reachable(s,p,{...b,z:b.z+Math.sign(p.z-b.z)*(b.d/2+.04)},1.2))

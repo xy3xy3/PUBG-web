@@ -59,6 +59,7 @@ export type Player = Vec & {
 }
 export type Loot = Vec & {id:string;item:string;count:number;container?:string;weapon?:Weapon;hp?:number}
 export type Car = Vec & {
+  kind?:import('./vehicles.js').VehicleType
   id:string; yaw:number; speed:number; hp:number; pitch?:number; roll?:number; steer?:number
   handbrake?:boolean; boosting?:boolean; flip?:number; tiltTime?:number; contacts?:string[]
 }

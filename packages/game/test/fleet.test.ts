@@ -1,0 +1,100 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createGame, neutral, step, predict, promptFor, vehicleSpec, vehicleTypes,
+  makeDelta, applyDelta, fleet, type VehicleType} from '../src/index.js'
+import {obstructed} from '../src/collision.js'
+import {ride} from '../src/movement.js'
+
+const dt=1/30
+const game=(mode:'training'|'br'='training')=>createGame(
+  {mode,seed:3,bots:false,difficulty:'normal',teamSize:1},[{id:'p',name:'Pilot',team:0}])
+const expected={rover:[4,120],coupe:[2,150],sedan:[4,135],buggy:[2,125]}
+
+test('every class spawns clear of scenery in the range and island; old snapshots are Jeeps',()=>{
+  assert.equal(vehicleSpec({}),fleet.rover)
+  for(const mode of ['training','br'] as const){
+    const s=game(mode)
+    assert.deepEqual(new Set(s.cars.map(c=>c.kind)),new Set(vehicleTypes))
+    for(const c of s.cars){
+      assert.equal(c.hp,vehicleSpec(c).hp)
+      assert.equal(obstructed(s,c),false,c.id)
+    }
+  }
+})
+
+test('boarding, cycling, direct seat selection and full cars honor actual capacity',()=>{
+  for(const kind of vehicleTypes){
+    const s=game(),p=s.players[0],c=s.cars.find(v=>v.kind===kind)!
+    const [seats]=expected[kind]
+    Object.assign(p,{x:c.x+1.85,y:c.y,z:c.z})
+    const visitor={...structuredClone(p),id:'visitor'}
+    assert.equal(promptFor(s,p),'Enter vehicle: '+fleet[kind].name+' (0/'+seats+')')
+    step(s,{p:{...neutral(),actions:['interact']}},dt)
+    assert.equal(p.car,c.id)
+    assert.equal(promptFor(s,p),'Exit vehicle')
+    for(let i=1;i<=seats;i++){
+      step(s,{p:{...neutral(),actions:['seat']}},dt)
+      assert.equal(p.seat,i%seats)
+    }
+    for(const seatRequest of [-1,1.25,seats,3,4]){
+      if(seatRequest===3&&seats===4)continue
+      assert.equal(ride(s,p,c,seatRequest),false)
+      step(s,{p:{...neutral(),seatRequest}},dt)
+      assert.equal(p.seat,0)
+    }
+    for(let i=1;i<seats;i++){
+      const passenger={...structuredClone(visitor),id:'guest'+i}
+      s.players.push(passenger)
+      assert.ok(ride(s,passenger,c,i))
+    }
+    s.players.push(visitor)
+    assert.ok(!promptFor(s,visitor)?.startsWith('Enter vehicle'))
+    step(s,{visitor:{...neutral(),actions:['interact']}},dt)
+    assert.equal(visitor.car,'')
+    step(s,{p:{...neutral(),actions:['interact']}},dt)
+    assert.equal(p.car,'')
+    assert.equal(promptFor(s,visitor),'Enter vehicle: '+fleet[kind].name+' ('+(seats-1)+'/'+seats+')')
+  }
+})
+
+test('from rest, each car reaches both speed limits on the bridge approach and replicates its state',()=>{
+  for(const kind of vehicleTypes)for(const sprint of [false,true]){
+    const s=createGame({mode:'br',teamSize:1,bots:false,seed:3,difficulty:'normal'},[
+      {id:'p',name:'Pilot',team:0},{id:'v',name:'Rival',team:1}
+    ])
+    s.phase='playing'
+    s.time=0
+    const p=s.players[0],c=s.cars.find(v=>v.kind===kind)!
+    Object.assign(c,{x:20,z:168,y:8,yaw:Math.PI/2})
+    assert.ok(ride(s,p,c,0))
+    const input={...neutral(),moveZ:1,sprint,yaw:c.yaw}
+    const snapshot=structuredClone(s),local=structuredClone(p)
+    const cap=sprint?expected[kind][1]/3.6:fleet[kind].cruise
+    for(let i=0;i<180&&c.speed<cap;i++){
+      const predicted=predict(s,local,input,dt)
+      step(s,{p:input},dt)
+      assert.deepEqual(c,predicted)
+    }
+    assert.equal(c.speed,cap)
+    assert.equal(c.hp,fleet[kind].hp)
+    const decoded=applyDelta(snapshot,JSON.parse(JSON.stringify(makeDelta(snapshot,s))))
+    assert.deepEqual(decoded.cars,JSON.parse(JSON.stringify(s.cars)))
+  }
+})
+
+function launch(kind:VehicleType,x:number){
+  const s=game(),p=s.players[0],c=s.cars.find(v=>v.kind===kind)!
+  Object.assign(c,{x,z:24.5})
+  assert.equal(obstructed(s,c),false)
+  assert.ok(ride(s,p,c,0))
+  step(s,{p:{...neutral(),moveZ:1,sprint:true}},dt)
+  return c.speed
+}
+
+test('a soft shoulder reduces coupe and sedan acceleration, not buggy or Jeep drive',()=>{
+  for(const kind of vehicleTypes){
+    const road=launch(kind,-9),verge=launch(kind,-13.5),field=launch(kind,-23)
+    if(kind==='rover'||kind==='buggy')assert.equal(road,field)
+    else assert.ok(road>verge&&verge>field&&field>0)
+  }
+})

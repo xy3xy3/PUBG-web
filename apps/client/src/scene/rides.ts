@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {mapId,roadHeight,chassis,seatPose,type State,type Car} from '@rift/game'
+import {mapId,roadHeight,chassis,seatPose,fleet as specs,type VehicleType,type State,type Car} from '@rift/game'
+import {variantFrame,variantDistant,variantGlass,variantLights} from './vehicleBodies.js'
 import {Batch,hoop,padded,quad,soft,tube,radial} from './geometry.js'
 import {Models} from './pilot.js'
 import * as suit from './flightSuit.js'
@@ -117,7 +118,7 @@ function tire() {
   return b
 }
 
-function cabin(){
+function cabin(count:number){
   const b=new Batch()
   b.part(soft,black,0,.813,-1.09,1.743,.512,.314)
     .part(padded,iron,0,1.017,-1.082,1.62,.127,.356)
@@ -129,7 +130,7 @@ function cabin(){
     .part(soft,black,0,1.618,-.793,.265,.081,.031)
     .part(soft,aluminium,0,1.618,-.781,.246,.065,.023)
     .beam(black,[0,1.618,-.812],[0,1.712,-.714],.023)
-  for(let i=0;i<4;i++){
+  for(let i=0;i<count;i++){
     const x=seatX(i),z=seatZ(i)
     b.part(padded,iron,x,.725,z,.532,.172,.582)
       .part(padded,black,x,1.015,z+.222,.534,.685,.183,.13)
@@ -178,13 +179,13 @@ type Rider={
   root:T.Group; torso:T.Group; head:T.Object3D; arms:T.Mesh; legs:T.Mesh; raised:T.Group; held?:T.Mesh
 }
 
-class Rover {
+class RoadVehicle {
   private group=new T.Group()
   private close=new T.Group()
   private body=new T.Group()
   private lod:T.Mesh
   private chassis:T.Mesh
-  private shell:T.Mesh
+  private shell?:T.Mesh
   private lights:T.Mesh
   private steering:T.Mesh
   private needle:T.Mesh
@@ -193,24 +194,27 @@ class Rover {
   private previousSpeed=0
   private spin=0
   private destroyed=false
-  constructor(scene:T.Scene,private fleet:Fleet,private models:Models){
+  constructor(scene:T.Scene,private fleet:Fleet,private models:Models,kind:VehicleType){
     scene.add(this.group)
     this.group.add(this.close)
     this.close.add(this.body)
-    this.lod=fleet.get('lod',distant)
+    this.lod=fleet.get('lod:'+kind,()=>kind==='rover'?distant():variantDistant(kind))
     this.group.add(this.lod)
-    this.chassis=fleet.get('frame',frame)
-    this.lights=fleet.get('lights',lights,fleet.lamps)
-    this.shell=fleet.get('glass',glass,fleet.glass)
+    this.chassis=fleet.get('frame:'+kind,()=>kind==='rover'?frame():variantFrame(kind))
+    this.lights=fleet.get('lights:'+kind,()=>kind==='rover'?lights():variantLights(kind),fleet.lamps)
+    if(kind!=='buggy'){
+      this.shell=fleet.get('glass:'+kind,()=>kind==='rover'?glass():variantGlass(kind),fleet.glass)
+      this.body.add(this.shell)
+    }
     this.steering=fleet.get('steering',wheel,fleet.rubber)
     this.steering.position.set(-.44,1.089,-.76)
     this.needle=fleet.get('needle',()=>new Batch().box(orange,0,.026,0,.005,.063,.003),fleet.lamps)
     this.needle.position.set(-.55,1.117,-.812)
-    const mark=fleet.get('plate',()=>new Batch()
+    this.body.add(this.chassis,fleet.get('cabin:'+specs[kind].seats,()=>cabin(specs[kind].seats),fleet.rubber),this.steering,this.needle,this.lights)
+    if(kind==='rover')this.body.add(fleet.get('plate',()=>new Batch()
       .part(quad,bone,0,.879,1.972,.337,.089)
       .part(quad,bone,-.956,.906,-.525,.433,.104,1,0,-axle)
-      .part(quad,bone,.956,.906,-.525,.433,.104,1,0,axle),fleet.stencil)
-    this.body.add(this.chassis,this.shell,fleet.get('cabin',cabin,fleet.rubber),this.steering,this.needle,this.lights,mark)
+      .part(quad,bone,.956,.906,-.525,.433,.104,1,0,axle),fleet.stencil))
     for(const z of [-1.31,1.31])for(const s of sides){
       const m=fleet.get('tire',tire,fleet.rubber)
       this.wheels.push(m)
@@ -218,11 +222,13 @@ class Rover {
       m.scale.x=s
       this.close.add(m)
     }
-    const spare=fleet.get('tire',tire,fleet.rubber)
-    spare.position.set(-.375,1.196,1.951)
-    spare.rotation.y=-axle
-    spare.scale.setScalar(.811)
-    this.body.add(spare)
+    if(kind==='rover'){
+      const spare=fleet.get('tire',tire,fleet.rubber)
+      spare.position.set(-.375,1.196,1.951)
+      spare.rotation.y=-axle
+      spare.scale.setScalar(.811)
+      this.body.add(spare)
+    }
     const contact=new T.Mesh(new T.PlaneGeometry(2.95,5.7),
       new T.MeshBasicMaterial({map:radial(),opacity:.61,color:0x18151c,depthWrite:false,transparent:true}))
     contact.position.y=.04
@@ -290,7 +296,7 @@ class Rover {
     this.lod.visible=!this.close.visible
     if(!this.close.visible)return
     const inside=first&&s.players.some(p=>p.id===id&&p.car===c.id)
-    this.shell.visible=!inside&&!!c.hp
+    if(this.shell)this.shell.visible=!inside&&!!c.hp
     if(!c.hp&&!this.destroyed){
       const paint=this.fleet.metal.clone()
       paint.color.setHex(0x493635)
@@ -350,7 +356,7 @@ class Rover {
 export class Rides {
   private plane?:Transport
   private fleet=new Fleet()
-  private cars=new Map<string,Rover>()
+  private cars=new Map<string,RoadVehicle>()
   private time=0
   constructor(private scene:T.Scene,private lib:Models) {}
   update(s:State,camera:T.Camera,dt:number,id:string,first:boolean) {
@@ -364,7 +370,7 @@ export class Rides {
     for(const c of s.cars) {
       let car=this.cars.get(c.id)
       if(!car){
-        car=new Rover(this.scene,this.fleet,this.lib)
+        car=new RoadVehicle(this.scene,this.fleet,this.lib,c.kind??'rover')
         this.cars.set(c.id,car)
       }
       car.update(s,c,camera,elapsed,id,first)

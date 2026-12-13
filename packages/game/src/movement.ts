@@ -1,5 +1,6 @@
 import {mapId,type State,type Player,type Input,type Car} from './types.js'
-import { world, ground, roadHeight } from './world.js'
+import { world, ground, roadHeight, roadDistance } from './world.js'
+import { vehicleSpec } from './vehicles.js'
 import { clear, clearLean, floor, height, solids, obstructed, trace, touchesCar, carPoint, seatPose } from './collision.js'
 import { clamp, task, point, effect, distance } from './events.js'
 import { damage, release } from './combat.js'
@@ -50,7 +51,7 @@ function mantle(p:Player,dt:number) {
 }
 
 export function ride(s:State,p:Player,c:Car,seat:number) {
-  if(!Number.isInteger(seat)||seat<0||seat>3||c.flip||!c.hp)return false
+  if(!Number.isInteger(seat)||seat<0||seat>=vehicleSpec(c).seats||c.flip||!c.hp)return false
   if (s.players.some(v=>v.id!==p.id && v.alive && v.car===c.id && v.seat===seat)) return false
   p.motion='drive'
   delete p.stanceShift
@@ -168,7 +169,8 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   const throttle=i?.moveZ || 0
   const braking=c.handbrake || i?.brake || c.speed*throttle<0
   c.boosting=!!i?.sprint&&throttle>0&&!braking&&c.speed>=0
-  const target=(i?.moveX || 0)*(.64/(1+.006*speed**2))
+  const spec=vehicleSpec(c)
+  const target=(i?.moveX || 0)*(spec.steer/(1+.006*speed**2))
   c.steer=(c.steer||0)+(target-(c.steer||0))*(1-Math.exp(-dt*8))
   if(Math.abs(c.steer)<.001) c.steer=0
   if (braking || !throttle) {
@@ -177,14 +179,17 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     const drag=c.handbrake?28:braking?23:coasting?.55+.0035*speed**2:3+.012*speed**2
     const gravity=coasting?-7*Math.sin(c.pitch||0):0
     const rolling=c.speed+gravity*dt
-    c.speed=Math.abs(rolling)<=drag*dt?0:clamp(rolling-Math.sign(rolling)*drag*dt,-15,38)
+    c.speed=Math.abs(rolling)<=drag*dt?0:clamp(rolling-Math.sign(rolling)*drag*dt,-15,spec.max+1)
   } else {
-    const drive=throttle>0?c.boosting?17:11:7
+    // Blend at the shoulder instead of abruptly clamping speed as a tire leaves the road.
+    const verge=spec.offroad===1?0:clamp((roadDistance(mapId(s.config),c.x,c.z)-3)/3,0,1)
+    const traction=1-verge*(1-spec.offroad)
+    const drive=throttle>0?(c.boosting?spec.boost:spec.drive)*traction:7
     const acceleration=drive*throttle-.011*c.speed*speed-7*Math.sin(c.pitch||0)
-    c.speed=clamp(c.speed+acceleration*dt,-10,c.boosting?37:Math.max(29,c.speed-3*dt))
+    c.speed=clamp(c.speed+acceleration*dt,-10,c.boosting?spec.max:Math.max(spec.cruise,c.speed-3*dt))
   }
   const lateral=c.speed**2*Math.tan(c.steer)/2.62
-  c.tiltTime=Math.abs(lateral)>33&&speed>23?(c.tiltTime??0)+dt:0
+  c.tiltTime=Math.abs(lateral)>spec.tip&&speed>23?(c.tiltTime??0)+dt:0
   if(c.tiltTime>.24){
     rollover(c,lateral)
     if(!predicted)effect(s,'crash',driver?.id??'',c,{item:'vehicle',value:speed})
@@ -238,7 +243,10 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
     }
   }
   if(i.seatRequest!==undefined&&i.seatRequest!==p.seat) ride(s,p,c,i.seatRequest)
-  else if (i.actions.includes('seat')) for (let k=1;k<4;k++) if (ride(s,p,c,(p.seat+k)%4)) break
+  else if (i.actions.includes('seat')) {
+    const capacity=vehicleSpec(c).seats
+    for(let k=1;k<capacity;k++) if(ride(s,p,c,(p.seat+k)%capacity)) break
+  }
   if (predict && !p.seat) integrate(s,c,p,i,dt,true)
   const w=p.slots[p.slot]
   p.aim=p.seat&&!c.flip&&!p.task&&w&&p.slot<=3?i.aim:'hip'

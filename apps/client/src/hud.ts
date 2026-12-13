@@ -6,7 +6,7 @@ import {flightReadout,showFlightHud} from './flightHud.js'
 import {FrameRate} from './diagnostics.js'
 import {reviverFor,MAX_AIR,SUBMERGED_Y,hasSidearm,surfaceSidearm} from '@rift/game'
 import {short} from './controls.js'
-import {arenaRanks,SCORE_LIMIT,throwables} from '@rift/game'
+import {arenaRanks,SCORE_LIMIT,throwables,vehicleSpec} from '@rift/game'
 import {itemArt} from './itemArt.js'
 import {approach,drawMarkers,drawRoute,mapView,markerReadout} from './tactical.js'
 
@@ -269,16 +269,17 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     <div class="bar energy"><i style="width:${p.boost}%"></i></div><div class="bar"><i style="width:${p.hp}%;background:${p.hp<35?'#ff522c':'white'}"></i></div>`)
   const grenade=t(items[p.throwable].name)+' &times; '+(p.bag[p.throwable]||0)
   if(car){
-    const seats=Array.from({length:4},(_,n)=>{
-      const occupied=s.players.some(a=>a.car===car.id&&a.seat===n)
-      return `<i class="${n===p.seat?'current':occupied?'taken':''}"></i>`
-    }).join('')
+    const spec=vehicleSpec(car)
+    const occupied=new Set(s.players.filter(a=>a.alive&&a.car===car.id).map(a=>a.seat))
+    const seats=Array.from({length:spec.seats},(_,n)=>
+      `<i class="${n===p.seat?'current':occupied.has(n)?'taken':''}"></i>`
+    ).join('')
     const status=car.flip?t(Math.abs(car.flip)<Math.PI?'Rolling':'Overturned'):car.handbrake?t('Handbrake on'):
       !p.seat&&p===me&&controls.on('brake')?t('Braking'):car.boosting?t('Accelerating'):''
     el('hud').classList.toggle('parked',!!car.handbrake)
     const equipped=p.seat&&w&&g?.mag?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${p.bag[g.ammo]??0}</div>`:''
-    html('ammo',`<div>${status}</div>${equipped}<div class="cluster"><div class="seatPlan">${seats}</div><div>${car.speed<-.1?'R ':''}<strong>${Math.round(Math.abs(car.speed)*3.6)}</strong> km/h</div></div>
-      <div class="bar"><i style="width:${Math.max(0,car.hp/4.2)}%;background:${car.hp<120?'#ff7350':'#8fead8'}"></i></div>`)
+    html('ammo',`<div>${t(spec.name)} ${occupied.size}/${spec.seats}${status?' · '+status:''}</div>${equipped}<div class="cluster"><div class="seatPlan">${seats}</div><div>${car.speed<-.1?'R ':''}<strong>${Math.round(Math.abs(car.speed)*3.6)}</strong> km/h</div></div>
+      <div class="bar"><i style="width:${Math.max(0,100*car.hp/spec.hp)}%;background:${car.hp<.28*spec.hp?'#ff7350':'#8fead8'}"></i></div>`)
   }else if(p.motion==='swim'){
     const depth=Math.max(0,SUBMERGED_Y-p.y),air=p.air??MAX_AIR
     const key=(id:'dive'|'slot3')=>{

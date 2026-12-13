@@ -335,7 +335,8 @@ export function world(mode:MapId):World {
       box('fence',13+i*4,18,.28,8,.88+.42*i)
       crate(14+i*4,8,1+i*.35)
     }
-    vehicles.push({x:-14,z:19})
+    // A test drive of each class west of the range, clear of the north–south lane.
+    for(const x of [-14,-20,-26,-32])vehicles.push({x,z:19})
   }
   // Keep vegetation away from arena spawns, roads and the level pads.
   const extent=mode==='br' ? 410 : radius

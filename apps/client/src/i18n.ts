@@ -4,6 +4,7 @@ const chinese:Record<string,string>={
   'Partial reload':'战术换弹','Loading rounds':'逐发装填','Drawing weapon':'掏出',
   'No compatible weapon':'当前装备没有可用的配件槽','Already equipped':'已装有相同配件',
   'Not enough pack space':'背包空间不足',
+  Jeep:'吉普','Sports coupe':'双人跑车',Sedan:'轿车',Buggy:'蹦蹦',
   Handbrake:'手刹','Handbrake on':'手刹已拉起',Braking:'制动中',Accelerating:'加速中',Rolling:'翻滚中',Overturned:'已翻车',
   'Right vehicle':'扶正载具','Recovery blocked':'车内有人或空间不足','Brake':'脚刹',
   'Light machine gun':'轻机枪','Compact LMG':'紧凑型轻机枪','Burst pistol':'连发手枪','Heavy pistol':'重型手枪',Knife:'匕首',
@@ -108,6 +109,10 @@ export function t(key:string,...args:(string|number)[]){
 }
 
 export function promptLabel(label:string){
+  if(label.startsWith('Enter vehicle: ')){
+    const suffix=label.indexOf(' (')
+    return t('Enter vehicle')+' · '+t(label.slice('Enter vehicle: '.length,suffix))+label.slice(suffix)
+  }
   if(label.startsWith('Take ')){
     const [name,group]=label.slice(5).split(' (')
     return t('Take')+' '+t(name)+(group?' ('+group:'')

@@ -2,6 +2,7 @@ import { MathUtils } from 'three'
 import { ARENA_CAPACITY, isArena, neutral, mapId, type Config, type Input, type State, type Player, type Mode, type StartingKit, type StartingGear } from './types.js'
 import {clear} from './collision.js'
 import { ground, world } from './world.js'
+import { fleet, vehicleTypes } from './vehicles.js'
 import {aircraftAt,flightPlan} from './flight.js'
 import { guns, items, maxZoom, weapon, throwables, packCapacity } from './items.js'
 import { defaultMods, loadout, spawnLoot, defaultKit, validKit, primarySetup } from './inventory.js'
@@ -126,7 +127,10 @@ export function createGame(config:Config,humans:Human[]):State {
       }
     }
   }
-  for (const [n,pos] of map.vehicles.entries()) s.cars.push({...pos,y:ground(layout,pos.x,pos.z),id:'car'+n,yaw:0,speed:0,hp:420})
+  for (const [n,pos] of map.vehicles.entries()) {
+    const kind=vehicleTypes[n%vehicleTypes.length]
+    s.cars.push({...pos,kind,y:ground(layout,pos.x,pos.z),id:'car'+n,yaw:0,speed:0,hp:fleet[kind].hp})
+  }
   const pool=Object.keys(items).filter(id=>!['ammo','weapon'].includes(items[id].kind))
   for(const [n,pos] of map.loot.entries()) {
     const point={...pos,y:ground(layout,pos.x,pos.z)}

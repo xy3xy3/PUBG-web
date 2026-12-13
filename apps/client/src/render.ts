@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mapId,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
+import {focusSway} from '@rift/game'
 import {Landscape} from './scene/landscape.js'
 import {cameraEye,cameraReach,compressedView,coverContact,coverMarker,followArm,leftShoulderWeight,pivotHeight} from './camera.js'
 import {graphicsInfo} from './diagnostics.js'
@@ -221,10 +222,11 @@ export class Renderer {
     this.runOut=damp(this.runOut,p.sprint?speed:0,9,dt)
     this.stride+=dt*speed*13
     const step=p.motion==='ground'? Math.sin(this.stride*2)*.014*speed*(1-this.ads*.78) : 0
+    const sway=focusSway(p,mods?.sway)
     const aerial=lerp(-.48+v.pitch*.71,-.31+v.pitch*.46,this.spread)
     const pitch=plane?-.46+v.pitch*.7:vehicle?T.MathUtils.clamp(v.pitch-.21,-1.46,.83):
-      lerp(v.pitch+p.recoil,T.MathUtils.clamp(aerial,-1.49,.76),this.gliding)
-    const yaw=plane ? v.yaw+.46 : v.yaw+(p.wing?.turn??0)+p.drift
+      lerp(v.pitch+p.recoil+sway.pitch,T.MathUtils.clamp(aerial,-1.49,.76),this.gliding)
+    const yaw=plane ? v.yaw+.46 : v.yaw+(p.wing?.turn??0)+p.drift+sway.yaw
     cam.rotation.set(pitch,-yaw,-.046*(p.wing?.bank??0),'YXZ')
     if(p.shock){
       cam.rotateZ(p.shock*.041*Math.sin(s.time*67))

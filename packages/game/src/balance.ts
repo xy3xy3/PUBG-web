@@ -40,7 +40,7 @@ const modifiers:Record<string,Mod>={
   half:{vertical:.92,horizontal:.84,recovery:1.1},
   tilted:{vertical:.88,horizontal:.94,shake:.75},
   light:{first:.7,recovery:1.2},
-  choke:{spread:.72},duck:{spread:.86},cheek:{vertical:.9,shake:.82},
+  choke:{spread:.72},duck:{spread:.86},cheek:{vertical:.9,shake:.82,sway:.72},
   compensator:{vertical:.81,horizontal:.86},
   brake:{vertical:.87,horizontal:.95,shake:.65},shroud:{vertical:.93,horizontal:.91},
   stock:{vertical:.8,horizontal:.8,recovery:1.15,shake:.9,sway:.9},

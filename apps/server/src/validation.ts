@@ -39,6 +39,7 @@ export function parseInput(data: Input): Input | null {
   input.moveX = clamp(data.moveX)
   input.moveZ = clamp(data.moveZ)
   if(data.brake===true)input.brake=true
+  if(typeof data.focusKey==='boolean')input.focusKey=data.focusKey
   if(Number.isInteger(data.seatRequest)&&data.seatRequest!>=0&&data.seatRequest!<4)input.seatRequest=data.seatRequest
   input.lean = clamp(data.lean)
   input.pitch = clamp(data.pitch, 1.55)

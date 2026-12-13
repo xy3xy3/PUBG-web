@@ -13,6 +13,7 @@ import {recover} from './balance.js'
 import {remainingBoost} from './boost.js'
 import {canCutChute} from './flight.js'
 import {hasPendingPickup,queuePickup,updatePickups} from './pickup.js'
+import {sighted,updateFocus} from './focus.js'
 
 function interaction(s:State,p:Player,perform=false,predicted=false):string {
   if (p.motion==='plane') return 'Jump'
@@ -304,6 +305,8 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   if (p.motion==='drive') vehicle=drive(s,p,i,dt,predicted)
   else move(s,p,i,dt,predicted)
   if(!predicted)updatePickups(s,p,i.actions.includes('cancel'))
+  const previousFocus=p.focus
+  updateFocus(p,i.focusKey??i.sprint,dt)
   if (p.motion==='swim') {
     if (p.task?.kind==='cook') release(s,p,true,predicted)
     // Keep the selected slot across a dive but never queue inputs for later.
@@ -327,6 +330,11 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   }
   if (!p.launched&&p.alive && !p.down && previous!=='drive' && previous!=='vault' && (p.motion==='ground' || p.motion==='air'))
     actions(s,p,i,dt,predicted)
+  // A wall, switch or new task can close the sight on this very tick.
+  if(p.focus?.time&&!sighted(p)){
+    p.focus=previousFocus
+    updateFocus(p,i.focusKey??i.sprint,dt)
+  }
   p.trigger=i.fire
   return vehicle
 }

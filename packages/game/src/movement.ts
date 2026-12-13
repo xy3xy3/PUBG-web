@@ -8,6 +8,7 @@ import { canCutChute,endFlight,steerFlight } from './flight.js'
 import { guns } from './items.js'
 import { MAX_AIR, hasSidearm, submerged } from './swim.js'
 import {boostPerks,remainingBoost} from './boost.js'
+import {updateFocus} from './focus.js'
 
 function traverse(s:State,p:Player) {
   const dirX=Math.sin(p.yaw),dirZ=-Math.cos(p.yaw)
@@ -341,6 +342,7 @@ export function previewMotion(s:State,p:Player,input:Input,dt:number,car?:Car){
     return {actor:q,car:c}
   }
   if(p.motion!=='drive'&&p.motion!=='plane')move(s,q,i,dt,true)
+  updateFocus(q,i.focusKey??i.sprint,dt)
   return {actor:q,car}
 }
 
@@ -396,7 +398,10 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
       p.stance=stance
   }
   const consuming=p.task?.kind==='heal'||p.task?.kind==='boost'
-  p.sprint=i.sprint && !i.walk && moving>.1 && i.moveZ>moving*.45 && !p.down && !glide && !swim && p.stance==='stand' && !consuming && p.task?.kind!=='land'
+  // In sight view the sprint key is reserved for focus, including while
+  // moving forward. Keep normal movement and vehicle boost otherwise.
+  const focusing=i.aim==='ads'&&p.motion==='ground'&&!p.task&&p.slot>=1&&p.slot<=3&&!!p.slots[p.slot]
+  p.sprint=i.sprint && !focusing && !i.walk && moving>.1 && i.moveZ>moving*.45 && !p.down && !glide && !swim && p.stance==='stand' && !consuming && p.task?.kind!=='land'
   p.aim=p.sprint || glide || swim || p.down || p.task || !p.slots[p.slot]?'hip':i.aim
   const angle=p.yaw, sin=Math.sin(angle),cos=Math.cos(angle)
   if (!p.down && p.motion==='ground' && p.task?.kind!=='land') {

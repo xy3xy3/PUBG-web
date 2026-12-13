@@ -18,6 +18,7 @@ export type Input = {
   waypoint?:Point|null
   seatRequest?:number
   brake?:boolean
+  focusKey?:boolean // Physical sprint binding, independent of run toggles.
   yaw:number; pitch:number; moveX:number; moveZ:number; // positive X right, Z forward
   aim:'hip'|'shoulder'|'ads'; lean:number; fire:boolean; sprint:boolean; walk:boolean;
   crouch:boolean; prone:boolean; dive:boolean; autoPickup:boolean;
@@ -56,6 +57,7 @@ export type Player = Vec & {
   trigger?:boolean; scopeHold?:boolean; burst?:number; air?:number; knockedBy?:string;
   mantle?:{from:Vec;to:Vec;top:number}
   launched?:number
+  focus?:{left:number;locked:boolean;holding:boolean;blend:number;time:number}
   impactCar?:string
   stanceShift?:number
   pickupAt?:number

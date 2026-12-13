@@ -8,6 +8,7 @@ import { architecture, ground } from './world.js'
 import {damageFactor,gearReduction,handling,impulse,protection} from './balance.js'
 import { leanPose } from './lean.js'
 import {wallPose,wallPitch} from './clearance.js'
+import {focusSway} from './focus.js'
 
 type Pose=Vec & { h:number; yaw:number;lean:number; alive:boolean; deaths:number }
 type Frame={time:number; poses:Pose[]}
@@ -25,6 +26,7 @@ export function remember(s:State) {
 function eliminate(s:State,p:Player,killer:string,item:string) {
   if(p.task?.kind==='cook')release(s,p,true)
   p.alive=false
+  delete p.focus
   p.down=false
   p.deaths++
   p.eliminatedAt=Math.max(0,s.time)
@@ -114,11 +116,12 @@ export function fire(s:State,p:Player,i:Input,predicted=false) {
   const {kick,spread,side}=handling(p)
   const start=eye(p)
   const count=g.pellets??1
+  const sway=focusSway(p)
   for (let n=0;!predicted && n<count;n++) {
     const angle=Math.random()*Math.PI*2
     const offset=Math.sqrt(Math.random())*spread
-    const yaw=p.yaw+Math.cos(angle)*offset+p.drift
-    const pitch=pose?pose*wallPitch:p.pitch+Math.sin(angle)*offset+p.recoil
+    const yaw=p.yaw+Math.cos(angle)*offset+p.drift+sway.yaw
+    const pitch=pose?pose*wallPitch:p.pitch+Math.sin(angle)*offset+p.recoil+sway.pitch
     const dir=new Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
     if (!n) {
       const end=new Vector3().copy(start).addScaledVector(dir,g.speed?65:2.4)

@@ -49,6 +49,16 @@ th{color:var(--faded)}
 #zone strong{color:var(--accent)}
 #zone:empty{display:none}
 #vitals{width:min(28%,360px);left:50%;transform:translateX(-50%);bottom:4%}
+#vitals .focusGauge{
+  position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:7px;padding:3px 9px 6px;background:#0c171cbb;
+  color:#dbf8fc;white-space:nowrap;font-size:14px;font-variant-numeric:tabular-nums
+}
+#vitals .focusGauge b{min-width:35px;text-align:right}
+#vitals .focusGauge.held{color:#87f9da}
+#vitals .focusGauge.spent{color:#ff876d}
+#vitals .focusGauge i{position:absolute;bottom:0;left:0;height:3px;background:currentColor}
+#hud:has(#stick) .focusGauge:not(.held,.spent){display:none}
 #vitals .gear{position:relative;padding-bottom:2px}
 #vitals .gear i{height:2px;position:absolute;bottom:0;left:0;box-shadow:0 1px 3px #12181488}
 #vitals .bar:last-child{position:relative}

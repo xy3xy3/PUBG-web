@@ -56,7 +56,7 @@ class Peer {
       const index = this.queue.findIndex(({input}, i) => {
         if (i === this.queue.length-1 || input.actions.length || input.commands.length || input.waypoint!==undefined) return false
         const last = i ? this.queue[i-1].input : this.previous
-        return last.fire === input.fire
+        return last.fire === input.fire && last.focusKey === input.focusKey
       })
       if (index >= 0) this.queue.splice(index, 1)
       else if (this.queue.length > 12) this.queue.shift()

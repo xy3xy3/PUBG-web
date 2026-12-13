@@ -243,6 +243,9 @@ export class Controls{
         this.dualAim(code,down,t)
         continue
       }
+      // Scope focus follows physical key-down, never the run toggle. Do not
+      // leave sprint toggled on after releasing a focus-only press.
+      if(down&&k==='sprint'&&b.behavior!=='hold'&&this.on('ads')&&this.player()?.motion==='ground')continue
       const toggled=b.behavior==='toggle'||b.behavior==='double'
       if(!down){
         if(b.behavior==='hold'){
@@ -356,6 +359,10 @@ export class Controls{
       i.moveX=this.stick.x||Number(this.on('right'))-Number(this.on('left'))
       i.moveZ=this.stick.z||Number(this.on('forward'))-Number(this.on('back'))
       i.sprint=this.on('sprint')
+      // A toggle or touch auto-run is not a held key. Keep the physical
+      // signal even outside ADS, so closing the sight cannot reset fatigue.
+      const pressed=this.prefs.bind.sprint.keys.some(code=>this.held.has(code))
+      if(pressed||i.sprint)i.focusKey=pressed
       i.walk=this.on('walk')
     }
     if(!paused){

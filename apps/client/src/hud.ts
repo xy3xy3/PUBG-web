@@ -10,6 +10,7 @@ import {short,wheelItems,wheelAvailable} from './controls.js'
 import {arenaRanks,SCORE_LIMIT,vehicleSpec} from '@rift/game'
 import {itemArt} from './itemArt.js'
 import {approach,drawMarkers,drawRoute,mapView,markerReadout} from './tactical.js'
+import {focusHud} from './focusHud.js'
 
 const atlases=new Map<MapId,HTMLCanvasElement>()
 function atlas(mode:MapId){
@@ -275,7 +276,8 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const pace=Number(((perks.speed-1)*100).toFixed(1))
   const activePace=!p.down&&p.motion==='ground'&&pace>0&&!['heal','boost','revive','land'].includes(p.task?.kind??'')
   const energy=Math.ceil(p.boost)
-  html('vitals',`<div class="row">${gear}<i class="spacer"></i>${activePace?`<span class="boost-pace" title="${t('Boost')} +${pace}%">${icon('Zap',15)} +${pace}%</span>`:''}${t(p.down?'Downed':motion)} <b>${Math.ceil(p.hp)}</b></div>
+  const breath=p===me&&!controls.wheel?focusHud(p,controls.prefs.bind.sprint.keys.find(Boolean)):''
+  html('vitals',`${breath}<div class="row">${gear}<i class="spacer"></i>${activePace?`<span class="boost-pace" title="${t('Boost')} +${pace}%">${icon('Zap',15)} +${pace}%</span>`:''}${t(p.down?'Downed':motion)} <b>${Math.ceil(p.hp)}</b></div>
     <div class="bar energy boost-gauge" role="meter" aria-label="${t('Boost')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${energy}"><i style="width:${p.boost}%"></i></div><div class="bar"><i style="width:${p.hp}%;background:${p.hp<35?'#ff522c':'white'}"></i></div>`)
   const grenade=t(items[p.throwable].name)+' &times; '+(p.bag[p.throwable]||0)
   if(car){

@@ -1,0 +1,414 @@
+import { Ray,Vector3 } from 'three'
+import {isArena,mapId,type State,type Player,type Vec,type Projectile,type Input,type HitZone} from './types.js'
+import { guns, modType, throwables } from './items.js'
+import { point, clamp, effect, distance, task } from './events.js'
+import { atCar, beam, eye, floor, height, hitBox, hitCar, trace, solids } from './collision.js'
+import { dropAll, consume } from './inventory.js'
+import { architecture, ground } from './world.js'
+import {damageFactor,gearReduction,handling,impulse,protection} from './balance.js'
+import { leanPose } from './lean.js'
+import {wallPose,wallPitch} from './clearance.js'
+
+type Pose=Vec & { h:number; yaw:number;lean:number; alive:boolean; deaths:number }
+type Frame={time:number; poses:Pose[]}
+const histories=new WeakMap<State, Frame[]>()
+function pose(p:Player):Pose {
+  return {...point(p),h:height(p),yaw:p.yaw,lean:p.lean,alive:p.alive,deaths:p.deaths}
+}
+export function remember(s:State) {
+  const frames=histories.get(s) ?? []
+  frames.push({time:s.time,poses:s.players.map(pose)})
+  while (frames[0].time<s.time-.32) frames.shift()
+  histories.set(s,frames)
+}
+
+function eliminate(s:State,p:Player,killer:string,item:string) {
+  if(p.task?.kind==='cook')release(s,p,true)
+  p.alive=false
+  p.down=false
+  p.deaths++
+  p.eliminatedAt=Math.max(0,s.time)
+  if(killer) p.eliminatedBy=killer
+  p.car=''
+  p.lean=0
+  p.task=null
+  p.hp=0
+  p.respawn=s.config.mode==='training'?1.8:isArena(s.config.mode)?3:0
+  const k=s.players.find(v=>v.id===killer)
+  if (k && k.team!==p.team) {
+    k.kills++
+    if (isArena(s.config.mode)) s.scores[k.team]++
+  }
+  effect(s,'kill',killer,p,{item,target:p.id})
+  if (s.config.mode==='br') dropAll(s,p)
+}
+
+// Resolve a knockout, bleed-out or forfeit through the same team elimination path.
+export function eliminatePlayer(s:State,p:Player,killer:string,item:string) {
+  if(!p.alive) return
+  eliminate(s,p,killer,item)
+  if(s.config.mode!=='br') return
+  const team=s.players.filter(v=>v.team===p.team)
+  if(team.some(v=>v.alive && !v.down)) return
+  for(const ally of team) if(ally.alive) eliminate(s,ally,ally.knockedBy || killer,'bleed')
+  const remaining=new Set(s.players.filter(v=>v.alive).map(v=>v.team))
+  for(const member of team) member.placement=remaining.size+1
+}
+
+export function damage(s:State,p:Player,amount:number,owner:string,item:string,zone:HitZone='chest',travel=0) {
+  if (!p.alive || p.protection>0 || amount<=0) return
+  const k=s.players.find(v=>v.id===owner)
+  if (k && k!==p && k.team===p.team) return
+  if (guns[item] || item==='frag') {
+    if(guns[item])amount*=damageFactor(item,zone,travel)
+    const covered=protection(zone)
+    const part=covered&&p[covered]
+    if (part&&part.hp>0) {
+      const saved=Math.min(part.hp,amount*gearReduction[part.level])
+      part.hp-=saved
+      if (part.hp<=0) part.level=0
+      amount-=saved
+    }
+  }
+  const taken=Math.min(amount,p.hp)
+  if (k && k!==p) k.damage+=taken
+  if (k && item!=='fire' || amount>=3) effect(s,'hit',owner,p,{target:p.id,item,value:taken,...(guns[item]?{zone,travel}:{})})
+  if (['heal','boost','revive'].includes(p.task?.kind || '')) p.task=null
+  p.hp-=taken
+  if (p.hp>0) return
+  if (p.task?.kind==='cook') release(s,p,true)
+  p.task=null
+  p.car=''
+  p.motion='ground'
+  p.lean=0
+  const allies=s.players.filter(v=>v!==p && v.alive && v.team===p.team)
+  if (s.config.mode==='br' && !p.down && allies.some(v=>!v.down)) {
+    p.down=true
+    p.stance='prone'
+    p.knockedBy=owner
+    p.hp=80
+    effect(s,'down',owner,p,{item,target:p.id})
+  } else {
+    eliminatePlayer(s,p,owner || p.knockedBy || '',item)
+  }
+}
+
+export function fire(s:State,p:Player,i:Input,predicted=false) {
+  const w=p.slots[p.slot]
+  if(!w||p.sprint||p.task)return
+  const pose=wallPose(s,p,w)
+  if(pose){
+    p.wallPose=pose
+    if(p.aim==='ads')p.aim='shoulder'
+  }
+  if(p.cooldown>0)return
+  const g=guns[w.id]
+  if (!i.fire && !p.burst || w.mode!=='auto' && p.trigger && !p.burst) return
+  if (g.mag && !w.ammo) { p.burst=0; return }
+  if (w.mode==='burst' && !p.burst) p.burst=3
+  if (p.burst) p.burst--
+  if (g.mag) w.ammo--
+  p.protection=0
+  p.cooldown=Math.max(0,g.interval+p.cooldown)
+  if(g.category==='Sniper'&&p.aim==='ads')p.scopeHold=true
+  const {kick,spread,side}=handling(p)
+  const start=eye(p)
+  const count=g.pellets??1
+  for (let n=0;!predicted && n<count;n++) {
+    const angle=Math.random()*Math.PI*2
+    const offset=Math.sqrt(Math.random())*spread
+    const yaw=p.yaw+Math.cos(angle)*offset+p.drift
+    const pitch=pose?pose*wallPitch:p.pitch+Math.sin(angle)*offset+p.recoil
+    const dir=new Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
+    if (!n) {
+      const end=new Vector3().copy(start).addScaledVector(dir,g.speed?65:2.4)
+      const d=trace(s,start,end)
+      end.copy(start).addScaledVector(dir,d)
+      const sample=s.config.mode==='training'?{aimX:yaw,aimY:pitch}:{}
+      effect(s,'shot',p.id,start,{item:w.id,end:point(end),value:w.mods.some(m=>modType(m)==='suppressor')?.22:1,...sample})
+    }
+    const speed=g.speed || 72
+    s.projectiles.push({...start,owner:p.id,kind:w.id,vx:dir.x*speed,vy:dir.y*speed,vz:dir.z*speed,time:g.speed?1.4:1/30,lag:clamp(i.lag || 0,0,.25)})
+  }
+  if(g.mag)impulse(p,kick,side)
+}
+
+// Sweep in the historical avatar's local space. Prone characters extend
+// along local Z, while a leaning character's chest follows the head.
+const localRay=new Ray()
+function contact(ray:Ray,b:Pose,melee:boolean){
+  const c=Math.cos(b.yaw),s=Math.sin(b.yaw)
+  const dx=ray.origin.x-b.x,dz=ray.origin.z-b.z,v=ray.direction
+  localRay.origin.set(dx*c+dz*s,ray.origin.y-b.y,dz*c-dx*s)
+  localRay.direction.set(v.x*c+v.z*s,v.y,v.z*c-v.x*s)
+  let distance=Infinity,zone:HitZone='chest'
+  const pad=melee?.21:0
+  function test(id:HitZone,x:number,y:number,z:number,w:number,h:number,d:number){
+    const t=hitBox(localRay,x,y,z,w+pad,h,d+pad)
+    if(t<distance){distance=t;zone=id}
+  }
+  if(b.h<.8){
+    test('head',0,.22,-.6,.19,.43,.21)
+    test('chest',0,.06,-.24,.24,.42,.22)
+    test('abdomen',0,.04,.13,.22,.35,.18)
+    test('leg',0,.01,.65,.23,.26,.37)
+    for(const sign of [-1,1])test('arm',sign*.31,.03,-.32,.09,.29,.33)
+  }else{
+    const pose=leanPose(b.lean),h=b.h-.3-pose.lower
+    test('head',pose.head,h,0,.2,.31,.2)
+    test('chest',pose.chest,h*.68,0,.225,h*.32,.22)
+    test('abdomen',pose.hip,h*.47,0,.218,h*.21,.195)
+    for(const sign of [-1,1]){
+      test('arm',pose.arm+sign*pose.armWidth,h*.56,-.06,.096,h*.4,.177)
+      test('leg',sign*.127,0,0,.119,h*.47,.17)
+    }
+  }
+  return {distance,zone}
+}
+
+function impact(s:State,q:Projectile,to:Vec) {
+  const g=guns[q.kind]
+  const range=distance(q,to)
+  const contactInfo:{surface?:string}={}
+  let nearest=trace(s,q,to,0,contactInfo)
+  let victim:Player|undefined,zone:HitZone='chest'
+  const ray=beam(q,to)
+  let car
+  for(const c of s.cars) {
+    const t=hitCar(ray,c)
+    if (t<nearest) { nearest=t; car=c }
+  }
+  // Rewind continuously along the simulated path, without moving live bodies.
+  const frames=q.lag ? histories.get(s) : undefined
+  const frame=frames?.find(f=>f.time>=s.time-q.lag!-.016)
+  for (let i=0;i<s.players.length;i++) {
+    const p=s.players[i]
+    if (!p.alive || p.id===q.owner || p.motion==='plane') continue
+    const b=frame?.poses[i] ?? pose(p)
+    if (!b.alive || b.deaths!==p.deaths) continue
+    if(Math.abs(q.x-b.x)>range+1.4||Math.abs(q.z-b.z)>range+1.4)continue
+    const hit=contact(ray,b,!g.speed)
+    if (hit.distance<nearest) {
+      nearest=hit.distance
+      zone=hit.zone
+      victim=p
+    }
+  }
+  if (nearest>=range) {
+    q.travel=(q.travel??0)+range
+    return false
+  }
+  const at=ray.at(nearest,new Vector3())
+  if (victim) damage(s,victim,g.damage,q.owner,q.kind,zone,(q.travel??0)+nearest)
+  else if (car && car.hp>0) {
+    car.hp=Math.max(0,car.hp-g.damage)
+    if (!car.hp) {
+      car.speed=0
+      effect(s,'blast',q.owner,car,{item:'fire'})
+      for (const p of s.players) if (p.car===car.id) {
+        p.car=''
+        p.motion='air'
+        p.y=car.y+1.9
+        damage(s,p,150,q.owner,'fire')
+      }
+    }
+  }
+  const surface=g.speed&&!victim&&!car?contactInfo.surface:undefined
+  effect(s,'impact',q.owner,at,{item:q.kind,target:victim?.id,surface})
+  return true
+}
+
+const fuse=(id:string)=>id==='flash'?2.5:id==='smoke'?3:id==='rift'?4:5
+function toss(p:Player,drop=false):Projectile {
+  const speed=drop?0:p.lowToss?10:23
+  const pitch=clamp(p.pitch+(p.lowToss?.14:.38),-1.52,1.52)
+  const dir=speed*Math.cos(pitch)
+  const start=eye(p)
+  if(p.lowToss&&!drop)start.y=p.y+(start.y-p.y)*.55
+  return {...start,kind:p.throwable,owner:p.id,low:p.lowToss,
+    vx:drop?0:dir*Math.sin(p.yaw)+p.vx,vy:drop?0:speed*Math.sin(pitch)+p.vy,vz:drop?0:-dir*Math.cos(p.yaw)+p.vz,
+    time:p.task?.kind==='cook'?p.task.time:fuse(p.throwable)}
+}
+function next(q:Projectile,dt:number) {
+  return {x:q.x+q.vx*dt,y:q.y+q.vy*dt,z:q.z+q.vz*dt}
+}
+
+function bounce(s:State,q:Projectile,dt:number,preview=false) {
+  // Keep each sweep shorter than the projectile diameter, even at a thin window.
+  const steps=Math.max(1,Math.ceil(Math.hypot(q.vx,q.vy,q.vz)*dt/.14))
+  for(let k=0;k<steps;k++) {
+    const to=next(q,dt/steps)
+    const y=ground(mapId(s.config),to.x,to.z)
+    const b=solids(s,to.x,to.z,.1).find(b=>to.y>b.y-.1 && to.y<b.y+b.h+.1)
+    const c=s.cars.find(c=>to.y>c.y-.1 && to.y<c.y+1.95 && atCar(c,to.x,to.z,.1))
+    if (to.y<y+.1 || b || c) {
+      const strength=Math.hypot(q.vx,q.vy,q.vz)
+      if(!preview&&strength>1.6&&q.kind!=='fire')effect(s,'bounce',q.owner,q,{item:q.kind,value:strength})
+      if(q.kind==='fire')return true
+      const elasticity=q.kind==='rift'?.24:q.low?.52:1
+      if (b && q.y>b.y-.1 && q.y<b.y+b.h+.1) {
+        if (Math.abs(q.x-b.x)>=b.w/2+.1) q.vx*=-.6*elasticity
+        else q.vz*=-.6*elasticity
+      } else if (c && q.y>c.y-.1 && q.y<c.y+1.95) {
+        q.vx*=-.5
+        q.vz*=-.5
+      } else {
+        if(q.vy<0)q.landed=true
+        q.vy*=-.38*elasticity
+        q.vx*=.74*elasticity
+        q.vz*=.74*elasticity
+        if (to.y<y+.1) q.y=y+.1
+        if(b&&q.y>b.y+b.h)q.y=b.y+b.h+.1
+        if(Math.abs(q.vy)<.35)q.vy=0
+      }
+      return true
+    }
+    Object.assign(q,to)
+  }
+  q.vy-=10*dt
+  return false
+}
+export function trajectory(s:State,p:Player) {
+  const q=toss(p)
+  const pts=[point(q)]
+  for (let i=0;i<Math.ceil(q.time*30);i++) {
+    const hit=bounce(s,q,Math.min(1/30,q.time-i/30),true)
+    pts.push(point(q))
+    if (hit) break
+  }
+  return pts
+}
+
+export function prepareThrow(s:State,p:Player,held:boolean,arm:boolean,predicted:boolean) {
+  if(!p.bag[p.throwable])return
+  arm=arm&&p.throwable!=='fire'
+  if(!p.task&&(held||arm))task(p,'cook',fuse(p.throwable),p.throwable)
+  const current=p.task
+  if(current?.kind!=='cook')return
+  if(held&&!current.held){
+    current.held=true
+    if(!current.armed&&!predicted)effect(s,'pin_pull',p.id,p,{item:p.throwable})
+  }
+  if(arm&&!current.armed){
+    current.armed=true
+    if(!predicted)effect(s,'spoon_release',p.id,p,{item:p.throwable})
+  }
+}
+export function release(s:State,p:Player,drop=false,predicted=false) {
+  if(p.task?.kind!=='cook')return
+  if(drop&&!p.task.armed){p.task=null;return}
+  const q=toss(p,drop)
+  if (!consume(p,p.throwable)) { p.task=null; return }
+  if (!predicted) {
+    s.projectiles.push(q)
+    effect(s,'throw',p.id,q,{item:q.kind})
+  }
+  task(p,'throw',.44,q.kind)
+  p.protection=0
+  if (!p.bag[p.throwable]) p.throwable=throwables.find(id=>p.bag[id]) || 'frag'
+}
+
+function explode(s:State,q:Projectile) {
+  const {kind,owner}=q
+  effect(s,'blast',owner,q,{item:kind})
+  if (kind==='flash' || kind==='frag') {
+    for (const p of s.players) {
+      if(!p.alive||distance(q,p)>11)continue
+      const t=eye(p)
+      const visible=(v:Vec)=>trace(s,q,v)>=distance(q,v)-.015
+      if(kind==='frag'){
+        const chest={x:p.x,y:p.y+height(p)*.55,z:p.z}
+        const d=distance(q,chest)
+        if(d>=8.5||!(visible(chest)||visible(t)||visible({...chest,y:p.y+.12})))continue
+        damage(s,p,150*clamp((8.5-d)/5,0,1),owner,kind)
+        if(p.alive){
+          p.ringing=Math.max(p.ringing??0,1.8*(1-d/8.5))
+          p.shock=Math.max(p.shock??0,.35*(1-d/8.5))
+        }
+      }else{
+        const d=distance(q,t)
+        if(d>6.5||!visible(t))continue
+        const facing=d<.05?1:(((q.x-t.x)*Math.sin(p.yaw)-(q.z-t.z)*Math.cos(p.yaw))*Math.cos(p.pitch)+(q.y-t.y)*Math.sin(p.pitch))/d
+        const strength=clamp(6.5-d,0,1)
+        const direct=clamp((facing-.05)/.72,0,1)
+        p.flash=Math.max(p.flash,strength*(.58+4.92*direct))
+        p.ringing=Math.max(p.ringing??0,strength*(1.5+4*direct))
+      }
+    }
+    return
+  }
+  if(kind==='fire'){
+    const y=floor(s,q.x,q.z,q.y,.02)
+    const wood=architecture(mapId(s.config)).some(b=>(b.style==='lodge'||b.style==='store')&&
+      Math.abs(b.x-q.x)<b.w/2+.35&&Math.abs(b.z-q.z)<b.d/2+.35)
+    s.areas.push({...point(q),y,kind,owner,radius:2.5,time:6,wood})
+  }else if(kind==='rift'){
+    s.areas.push({...point(q),kind,owner,radius:0,time:10.5})
+  }else if(kind==='smoke'){
+    s.areas.push({...point(q),kind,owner,radius:7,time:40})
+  }
+}
+
+function updateAreas(s:State,dt:number){
+  const covered=(v:Vec)=>s.areas.some(a=>a.kind==='smoke'&&distance(a,v)<a.radius)
+  // Multiple overlapping patches cannot stack the same lingering effect.
+  const burning=new Set<Player>()
+  for(const a of s.areas){
+    const before=a.time
+    a.time=Math.max(0,a.time-dt)
+    if(a.kind==='rift'){
+      a.radius=Math.min(10,(10.5-a.time)*2,a.time*20)
+      if(Math.ceil(before*2-1e-6)===Math.ceil(a.time*2-1e-6))continue
+      for(const p of s.players)if(p.alive&&distance(p,a)<=a.radius)damage(s,p,5,a.owner,a.kind)
+    }else if(a.kind==='fire'){
+      if(covered(a)){a.time=0;continue}
+      a.radius=2.5+Math.min(1,(6-a.time)/1.5)*(a.wood?2.5:1.5)
+      if(a.wood)for(const b of solids(s,a.x,a.z,a.radius)){
+        if(b.kind!=='door'||distance(a,b)>a.radius+b.w/2)continue
+        s.doors[b.id]=true
+        s.burntDoors??={}
+        s.burntDoors[b.id]=true
+      }
+      for(const p of s.players){
+        if(!p.alive||p.protection||burning.has(p)||distance(p,a)>a.radius||Math.abs(a.y-p.y)>1.5||covered(p))continue
+        const source={...point(a),y:a.y+.3},target={...point(p),y:p.y+.32}
+        if(trace(s,source,target)<distance(source,target)-.02)continue
+        if(a.owner!==p.id&&s.players.some(v=>v.id===a.owner&&v.team===p.team))continue
+        burning.add(p)
+        p.burn=4
+        p.burnOwner=a.owner
+        if(p.aim==='ads')p.aim='hip'
+      }
+    }
+  }
+  for(const p of s.players)if(p.burn){
+    if(!p.alive||covered(p)||p.motion==='swim')p.burn=0
+    if(!burning.has(p))p.burn=Math.max(0,p.burn-dt)
+    if(p.burn)damage(s,p,dt*(burning.has(p)?11:4),p.burnOwner??'','fire')
+    else delete p.burnOwner
+  }
+  s.areas=s.areas.filter(a=>a.time>0)
+}
+
+export function ordnance(s:State,dt:number) {
+  // A hit can release another player's cooked throwable during this iteration.
+  const active=s.projectiles
+  s.projectiles=[]
+  for (const q of active) {
+    q.time-=dt
+    if (guns[q.kind]) {
+      const to=next(q,dt)
+      if (impact(s,q,to)) continue
+      Object.assign(q,to)
+      q.vy-=dt*4
+      if (q.time>0) s.projectiles.push(q)
+    } else {
+      const expired=q.time<=1e-6
+      const waitForGround=q.kind==='rift'&&!q.landed&&q.time>-5
+      const hit=(!expired||waitForGround)&&bounce(s,q,dt)
+      if((q.kind==='fire'&&hit)||(expired&&(!waitForGround||q.landed)))explode(s,q)
+      else s.projectiles.push(q)
+    }
+  }
+  updateAreas(s,dt)
+}

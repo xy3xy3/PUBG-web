@@ -1,0 +1,324 @@
+import * as T from 'three'
+import {mapId,trace,eye,leanPose,tuning,type MapId,type State,type Player,type Vec} from '@rift/game'
+import {Landscape} from './scene/landscape.js'
+import {cameraReach,coverContact,coverMarker} from './camera.js'
+import {graphicsInfo} from './diagnostics.js'
+import {Sites} from './scene/sites.js'
+import {Rides,cabinView} from './scene/rides.js'
+import {Models,Pilot,ViewModel} from './scene/pilot.js'
+import {Effects} from './scene/effects.js'
+import {trackAssets} from './scene/geometry.js'
+import type {ShadowLevel} from './controls.js'
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js'
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js'
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js'
+import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js'
+import {Pass} from 'three/addons/postprocessing/Pass.js'
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js'
+import {FXAAShader} from 'three/addons/shaders/FXAAShader.js'
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js'
+
+export type View={fpp:boolean; yaw:number; pitch:number; fov:number; zoom:number; quality:'low'|'medium'|'high'
+  shadows:boolean; shadowLevel?:ShadowLevel; distance:number; scale:number; aa:boolean; post:boolean}
+
+const {damp,lerp}=T.MathUtils
+const vec=(p:Vec)=>new T.Vector3(p.x,p.y,p.z)
+
+class Foreground extends Pass {
+  draw?:()=>void
+  constructor(){
+    super()
+    this.needsSwap=false
+  }
+  render(renderer:T.WebGLRenderer,_write:T.WebGLRenderTarget,read:T.WebGLRenderTarget){
+    if(!this.draw)return
+    renderer.setRenderTarget(read)
+    this.draw()
+  }
+}
+
+class SmoothEdges extends ShaderPass {
+  constructor(){super(FXAAShader)}
+  setSize(width:number,height:number){
+    this.uniforms.resolution.value.set(1/width,1/height)
+  }
+}
+
+// GTAO's default normal pass loses alpha masks and vertex animation when it
+// replaces scene materials. Reconstruct normals from the actual shaded depth,
+// following the composer's read target as the buffers swap between frames.
+class SceneOcclusion extends GTAOPass {
+  override render(renderer:T.WebGLRenderer,write:T.WebGLRenderTarget,read:T.WebGLRenderTarget,dt:number,mask:boolean) {
+    if(read.depthTexture&&read.depthTexture!==this.depthTexture)this.setGBuffer(read.depthTexture)
+    super.render(renderer,write,read,dt,mask)
+  }
+}
+
+class MatchScene {
+  scene=new T.Scene()
+  landscape:Landscape
+  sites:Sites
+  rides:Rides
+  effects:Effects
+  people=new Map<string,Pilot>()
+  lib=new Models()
+  viewModel=new ViewModel(this.lib)
+  constructor(readonly mode:MapId) {
+    this.landscape=new Landscape(this.scene,mode)
+    this.sites=new Sites(this.scene,mode)
+    this.rides=new Rides(this.scene,this.lib)
+    this.effects=new Effects(this.scene,this.lib)
+  }
+  update(s:State,camera:T.PerspectiveCamera,p:Player,first:boolean,v:View,dt:number) {
+    this.landscape.animate(camera.position,s.time,v.shadows,v.distance,v.quality==='high',s.config.seed,v.shadowLevel)
+    this.sites.animate(s,camera.position,dt,v.distance)
+    this.rides.update(s,camera,dt,p.id,first)
+    this.effects.update(s,camera,p)
+    const perspective=Math.tan(camera.fov*Math.PI/360)/.68
+    for(const player of s.players){
+      let pilot=this.people.get(player.id)
+      if(!pilot){
+        pilot=new Pilot(this.lib,this.mode)
+        this.people.set(player.id,pilot)
+        this.scene.add(pilot.root)
+      }
+      const range=camera.position.distanceTo(player)
+      pilot.root.visible=(player.alive||!!player.launched) && (!first||player.id!==p.id) && !['plane','drive'].includes(player.motion)
+        && range<v.distance
+      if(pilot.root.visible) pilot.update(player,dt,s.time,range*perspective)
+    }
+  }
+  dispose() {
+    this.landscape.dispose()
+    this.lib.dispose()
+    const released=new Set<T.Material>()
+    this.scene.traverse(node=>{
+      const m=node as T.Mesh<T.BufferGeometry,T.Material>
+      if(!m.material) return
+      if(node instanceof T.InstancedMesh)node.dispose()
+      m.geometry?.dispose()
+      if(released.has(m.material))return
+      released.add(m.material)
+      const props=[...Object.values(m.material),...Object.values(m.material.userData)]
+      for(const prop of props) if(prop instanceof T.Texture) prop.dispose()
+      m.material.dispose()
+    })
+    this.scene.clear()
+  }
+}
+
+export class Renderer {
+  private webgl:T.WebGLRenderer
+  private effects?:EffectComposer
+  private foreground=new Foreground()
+  private pipeline=''
+  private match?:MatchScene
+  private camera=new T.PerspectiveCamera(65,1,.043,2800)
+  private offset=1
+  private ads=0
+  private shoulder=0
+  private leftShoulder=0
+  coverDot:{x:number;z:number}|null=null
+  private gliding=0
+  private spread=0
+  private height=1.66
+  private stride=0
+  private angle=0
+  private observer=''
+  private reach=Infinity
+  get bearing(){return -this.camera.rotation.y}
+  get focalLength(){return this.canvas.clientHeight*.5/Math.tan(this.camera.fov*Math.PI/360)}
+  private clearEffects(){
+    for(const pass of this.effects?.passes??[])pass.dispose()
+    this.effects?.dispose()
+    this.effects=undefined
+    this.pipeline=''
+    this.foreground.draw=undefined
+  }
+  private compose(scene:T.Scene,v:View,w:number,h:number){
+    const hdr=this.webgl.extensions.has('EXT_color_buffer_float')
+    const premium=hdr&&v.quality==='high'&&v.post
+    const key=[premium,v.aa,v.post].join(':')
+    if(this.effects&&this.pipeline===key)return this.effects
+    this.clearEffects()
+    const target=new T.WebGLRenderTarget(w,h,{type:hdr?T.HalfFloatType:T.UnsignedByteType})
+    if(premium)target.depthTexture=new T.DepthTexture(w,h)
+    const stack=this.effects=new EffectComposer(this.webgl,target)
+    stack.addPass(new RenderPass(scene,this.camera))
+    if(premium){
+      const ao=new SceneOcclusion(scene,this.camera,w,h)
+      ao.updateGtaoMaterial({radius:1.35,thickness:.45,samples:8})
+      ao.blendIntensity=.62
+      stack.addPass(ao)
+      stack.addPass(new UnrealBloomPass(new T.Vector2(w,h),.19,.42,.91))
+    }
+    // Draw the near model after world-space occlusion, before tone mapping.
+    stack.addPass(this.foreground)
+    const output=new OutputPass()
+    if(v.post){
+      output.material.fragmentShader=output.material.fragmentShader.replace('// color space',`
+        float luma=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
+        gl_FragColor.rgb=mix(vec3(luma),gl_FragColor.rgb,.94);
+        gl_FragColor.rgb*=mix(vec3(.94,1.,1.06),vec3(1.045,1.,.944),smoothstep(.16,.77,luma));
+        vec2 corner=vUv*(1.-vUv);
+        gl_FragColor.rgb*=.89+.115*smoothstep(.0,.045,corner.x*corner.y);
+      `)
+    }
+    stack.addPass(output)
+    if(v.aa)stack.addPass(new SmoothEdges())
+    this.pipeline=key
+    return stack
+  }
+  private software=false
+  prepare(id:MapId,progress:(loaded:number,total:number)=>void){
+    return trackAssets(()=>{this.match=new MatchScene(id)},progress)
+  }
+  constructor(private canvas:HTMLCanvasElement) {
+    this.webgl=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
+    this.software=graphicsInfo(this.webgl.getContext()).kind==='software'
+    this.webgl.autoClear=false
+    this.webgl.shadowMap.type=T.PCFShadowMap
+  }
+  private frame(s:State,p:Player,v:View,dt:number) {
+    const cam=this.camera
+    const ads=p.aim==='ads', vehicle=p.motion==='drive', plane=p.motion==='plane'
+    const car=vehicle?s.cars.find(c=>c.id===p.car):undefined
+    const passengerAim=!!car&&p.seat>0&&p.aim!=='hip'&&!car.flip
+    const interior=car&&v.fpp&&!car.flip
+    const falling=p.motion==='fall'||p.motion==='chute'
+    const inflation=p.motion==='chute'?p.deploy??1:0
+    const orbit=plane||vehicle||falling
+    const lean=leanPose(p.lean)
+    const viewHeight=eye(p).y-p.y+lean.lower
+    if(this.observer!==p.id){
+      this.observer=p.id
+      this.reach=Infinity
+      this.ads=+ads
+      this.shoulder=+(p.aim==='shoulder')
+      this.leftShoulder=Math.max(0,-p.lean)
+      this.offset=+(orbit||(!v.fpp&&!ads))
+      this.height=viewHeight
+      this.gliding=+falling
+      this.spread=inflation
+    }
+    const held=p.slots[p.slot]
+    const mods=held?tuning(held):null
+    const focus=ads?mods?.ads??1:1
+    this.ads=damp(this.ads,+ads,21*focus,dt)
+    this.shoulder=damp(this.shoulder,+(p.aim==='shoulder'),16,dt)
+    this.leftShoulder=damp(this.leftShoulder,Math.max(0,-p.lean),24,dt)
+    this.offset=damp(this.offset,+(orbit||(!v.fpp&&!ads)),18*focus,dt)
+    this.gliding=damp(this.gliding,+falling,10,dt)
+    this.spread=falling?inflation:damp(this.spread,0,8,dt)
+    this.height=damp(this.height,viewHeight,18,dt)
+    const speed=Math.min(1,Math.hypot(p.vx,p.vz)*.21)
+    this.stride+=dt*speed*13
+    const step=p.motion==='ground'? Math.sin(this.stride*2)*.014*speed*(1-this.ads*.78) : 0
+    const aerial=lerp(-.48+v.pitch*.71,-.31+v.pitch*.46,this.spread)
+    const pitch=plane?-.46+v.pitch*.7:vehicle?T.MathUtils.clamp(v.pitch-.21,-1.46,.83):
+      lerp(v.pitch+p.recoil,T.MathUtils.clamp(aerial,-1.49,.76),this.gliding)
+    const yaw=plane ? v.yaw+.46 : v.yaw+(p.wing?.turn??0)+p.drift
+    cam.rotation.set(pitch,-yaw,-.046*(p.wing?.bank??0),'YXZ')
+    if(p.shock){
+      cam.rotateZ(p.shock*.041*Math.sin(s.time*67))
+      cam.rotateX(p.shock*.028*Math.cos(s.time*87))
+    }
+    const center=plane?vec(s.plane):vec(car??p)
+    if(!plane) {
+      center.x+=lean.head*Math.cos(p.yaw)
+      center.z+=lean.head*Math.sin(p.yaw)
+      center.y+=(vehicle?2.2:lerp(this.height-lean.lower,1.08,this.gliding)+1.82*this.spread)+step
+      if(p.chain&&p.sinceShot<.1)center.y+=.012*(mods?.shake??1)*Math.sin(65*p.sinceShot)*(1-10*p.sinceShot)
+    }
+    const aerialBack=lerp(4.1,Math.max(8.4,7.65/cam.aspect)+Math.abs(pitch)*1.35,this.spread)
+    const back=plane?Math.max(28,24/cam.aspect):vehicle?7:lerp(lerp(2.55,1.73,this.shoulder),aerialBack,this.gliding)
+    const side=orbit?0:lerp(.67,.54*(1-2*this.leftShoulder),this.shoulder)*Math.min(cam.aspect*1.41,1)
+    const displacement=new T.Vector3(side,orbit?0:lerp(.315,.094,this.shoulder),back)
+      .multiplyScalar(this.offset).applyQuaternion(cam.quaternion)
+    let distance=displacement.length()
+    if(!orbit&&distance>.01){
+      distance=this.reach=cameraReach(s,center,displacement,this.reach,dt)
+    }else if(distance>.01&&!plane){
+      this.reach=Infinity
+      const limit=trace(s,center,displacement.clone().add(center),.11)
+      distance=Math.max(0,Math.min(distance,limit-.065))
+    }else this.reach=Infinity
+    cam.position.copy(center).add(displacement.setLength(distance))
+    // Converge at a fixed distance. Using the nearest surface here would
+    // turn the camera as the center ray crosses an edge during a strafe.
+    let contact=null
+    if(!orbit&&distance>.01&&this.gliding<.05) {
+      const ray=cam.getWorldDirection(new T.Vector3())
+      cam.lookAt(center.clone().addScaledVector(ray,42))
+      if(!v.fpp&&!ads&&distance>=.68&&p.motion==='ground'&&p.alive&&!p.down&&held&&p.slot<=3){
+        contact=coverContact(s,center,ray,cam)
+      }
+    }
+    // Stay inside the cabin rather than looking through the car when a wall blocks the chase camera.
+    const inside=car&&!car.flip&&(interior||distance<1.85||passengerAim)
+    if(passengerAim){
+      cam.position.copy(eye(p))
+      cam.rotation.set(p.pitch+p.recoil,-p.yaw-p.drift,0,'YXZ')
+    }else if(car&&inside){
+      const rotation=new T.Euler(car.pitch??0,-car.yaw,car.roll??0,'YXZ')
+      cam.position.copy(cabinView(p.seat)).applyEuler(rotation).add(vec(car))
+      cam.rotation.copy(rotation)
+      const relative=Math.atan2(Math.sin(yaw-car.yaw),Math.cos(yaw-car.yaw))
+      cam.rotateY(-T.MathUtils.clamp(relative,-1.94,1.94))
+      cam.rotateX(T.MathUtils.clamp(v.pitch-(p.seat<2?.11:0),-.76,.67))
+    }
+    const zoom=vehicle&&!passengerAim?1:lerp(1,Math.max(1.2,v.zoom),this.ads)+this.shoulder*.22
+    const target=inside?v.fov:(orbit?66:v.fov)+(p.sprint?4:0)+Math.min(5,Math.abs(car?.speed??0)*.3)
+    this.angle=this.angle?damp(this.angle,target,13,dt):target
+    cam.fov=2*T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(this.angle)*.5)/zoom))
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    return {first:!!inside||distance<.68&&!orbit,contact}
+  }
+  render(s:State,p:Player,v:View,dt:number) {
+    const {webgl,canvas,camera}=this
+    const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight
+    const cap=this.software&&v.quality!=='high'?Math.min(1,980/w):v.quality==='high'?1.75:1.2
+    const ratio=Math.min(devicePixelRatio,cap)*v.scale
+    const W=Math.max(1,Math.floor(w*ratio)),H=Math.max(1,Math.floor(h*ratio))
+    if(canvas.width!==W||canvas.height!==H){
+      webgl.setSize(W,H,false)
+      this.effects?.setSize(W,H)
+    }
+    if(!this.match||this.match.mode!==mapId(s.config)){
+      this.clearEffects()
+      this.match?.dispose()
+      this.match=new MatchScene(mapId(s.config))
+    }
+    webgl.shadowMap.enabled=v.shadows
+    webgl.toneMapping=v.post?T.ACESFilmicToneMapping:T.NoToneMapping
+    webgl.toneMappingExposure=1.08
+    camera.aspect=w/h
+    const elapsed=Math.min(dt,.16)
+    const {first,contact}=this.frame(s,p,v,elapsed)
+    this.match.landscape.environment(webgl,v.quality!=='low')
+    this.match.update(s,camera,p,first,v,elapsed)
+    this.coverDot=contact?coverMarker(s,camera,contact,this.match.people.get(p.id)!.helmet,h):null
+    this.match.landscape.reflect(webgl,camera,v.quality==='high',s.time)
+    webgl.clear()
+    const draw=first&&(p.motion!=='drive'||p.aim!=='hip')?()=>this.match!.viewModel.render(webgl,p,camera.aspect,this.ads,elapsed,s.time):undefined
+    if(v.post||v.aa){
+      const composer=this.compose(this.match.scene,v,W,H)
+      this.foreground.draw=draw
+      composer.render(elapsed)
+    }else{
+      if(this.effects)this.clearEffects()
+      webgl.render(this.match.scene,camera)
+      draw?.()
+    }
+  }
+  project(point:Vec) {
+    const p=vec(point).project(this.camera)
+    return p.z>1||p.z< -1?null:{x:p.x*.5+.5,z:.5-p.y*.5}
+  }
+  dispose() {
+    this.clearEffects()
+    this.match?.dispose()
+    this.webgl.dispose()
+  }
+}

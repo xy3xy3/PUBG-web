@@ -1,0 +1,307 @@
+import * as T from 'three'
+import {diveAngle,ground,guns,leanPose,type MapId,type Player} from '@rift/game'
+import * as suit from './flightSuit.js'
+import type { Models } from './pilot.js'
+
+type Limbs=Pick<Models,'get'>
+
+const {cos,sin,hypot,min,max,abs,PI}=Math
+const {damp,lerp,clamp,smoothstep}=T.MathUtils
+const V=T.Vector3
+const down=new V(0,-1,0)
+const up=new V(0,1,0)
+
+// One cycle is two steps. Shorten the stride when side-stepping so the
+// trailing ankle can clear the lead leg without crossing the centerline.
+export function strideLength(speed:number,side:number,crouch:number){
+  return clamp(1.08+.34*speed,1.2,3.38)*(1-.2*abs(side))*(1-.16*crouch)
+}
+
+class Chain {
+  private axis=new V()
+  private joint=new V()
+  private v=new V()
+  constructor(public upper:T.Mesh, public lower:T.Mesh,public tip:T.Mesh,private a:number,private b:number) {}
+
+  // Two-bone solve with an explicit pole. Clamp extension so a large network
+  // correction cannot detach a joint or send a knee through the opposite leg.
+  solve(origin:T.Vector3,target:T.Vector3,pole:T.Vector3){
+    const axis=this.axis.subVectors(target,origin)
+    const length=clamp(axis.length(),abs(this.a-this.b)+.005,this.a+this.b-.0001)
+    if(axis.lengthSq()<1e-6)axis.copy(down)
+    axis.normalize()
+    pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+    const along=(length*length+this.a*this.a-this.b*this.b)/(2*length)
+    const joint=this.joint.copy(origin).addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(max(0,this.a*this.a-along*along)))
+    const end=this.tip.position.copy(origin).addScaledVector(axis,length)
+    this.upper.position.copy(origin)
+    this.lower.position.copy(joint)
+    this.upper.quaternion.setFromUnitVectors(down,this.v.subVectors(joint,origin).normalize())
+    this.lower.quaternion.setFromUnitVectors(down,this.v.subVectors(end,joint).normalize())
+  }
+}
+
+class Leg extends Chain {
+  private lock=new V()
+  private planted=false
+  constructor(lib:Limbs,private side:number){
+    super(lib.get('thigh',suit.thigh),lib.get('lowerLeg',suit.shin),lib.get('boot',suit.boot),.437,.421)
+  }
+  pose(p:Player,mode:MapId,hip:T.Vector3,body:BodyMotion) {
+    const {walk,phase,pace,crouch,prone,swimming,falling,jump,mantle,sprint,chute,
+      side,front,contact,run,launched}=body
+    const s=this.side
+    const c=cos(p.yaw),sn=sin(p.yaw)
+    const t=(phase+(s===1?.5:0))%1
+    const swing=clamp((t-contact)/(1-contact),0,1)
+    const lift=sin(swing*PI)*walk
+    // Match ground velocity on both sides of the contact, with a Hermite
+    // return arc during the swing. The travel limit keeps the boot in reach.
+    const swingStride=contact*(smoothstep(swing,0,1)-.5)-(1-contact)*swing*(1-swing)*(1-2*swing)
+    const stride=(t<contact ? contact/2-t : swingStride)*pace*walk
+    const offset=s*(.143+.043*crouch+.099*abs(side)*walk)
+    const roll=front*walk*(.17*(1-smoothstep(t,0,contact*.2))
+      -.28*smoothstep(t,contact*.73,contact)+swing*.45)
+    const toe=roll-lift*(.36+.42*run)*sin(PI*swing+.61)
+    const rise=lift*(.093+.095*run+.104*sprint)*(1+.34*cos(PI*swing))
+    const foot=new V(offset+side*stride,.106+rise+max(-.175*toe,.076*toe),.111*s*(1-.9*walk)-front*stride)
+    foot.x=s*max(.09,s*foot.x)
+
+    // Pin contacts in world-space, including during turns. Re-acquire an
+    // anchor on discontinuities or when the actor stops/transitions.
+    const touching=p.motion==='ground'&&t<contact&&walk>.52&&!p.down&&prone<.12
+    let x=p.x+c*foot.x-sn*foot.z,z=p.z+sn*foot.x+c*foot.z
+    if(touching){
+      if(!this.planted||hypot(this.lock.x-x,this.lock.z-z)>.19)this.lock.set(x,0,z)
+      x=this.lock.x
+      z=this.lock.z
+      foot.x=s*max(.09,s*((x-p.x)*c+(z-p.z)*sn))
+      foot.z=(z-p.z)*c-(x-p.x)*sn
+    }
+    this.planted=touching
+    let slope=0
+    if(p.motion==='ground'&&(mode==='br'||mode==='foundry')&&abs(ground(mode,p.x,p.z)-p.y)<.2) {
+      const h=ground(mode,x,z)
+      foot.y+=clamp(h-p.y,-.11,.29)
+      slope=clamp(Math.atan2(ground(mode,x+.15*sn,z-.15*c)-h,.15),-.47,.47)
+    }
+
+    const cycle=sin(t*PI*2)
+    foot.lerp(new V(.19*s,.195+.146*s,.14+.25*s),jump)
+    foot.lerp(new V(.28*s-side*.29,.48+.17*s,.08+front*.41-.21*s),launched)
+    foot.lerp(new V(.23*s,.09+.15*(1+s),-.25*s),mantle)
+    const pendulum=p.wing?.swing??0
+    foot.lerp(new V(.15*s-.22*pendulum,.282+.054*s+.06*s*pendulum,-.143-.081*s+.245*(p.wing?.trim??0)),chute)
+    foot.lerp(new V(.21*s,.156+.049*walk*cycle,.97+.097*walk*cycle),prone)
+    foot.lerp(new V(.18*s,1.16+cycle*.192,1.05),swimming)
+    const tuck=Math.max(0,body.dive)
+    foot.lerp(new V((.42-.29*tuck)*s,.98+.08*cycle+.74*body.dive,.77-.58*tuck*tuck),falling)
+    const hipJoint=hip.clone().add(new V(.094*s,0,0))
+    const pole=new V(.222*s+.42*side*walk+.47*s*crouch,.03*run,-1)
+    pole.lerp(new V(1.89*s,-.79,-.11),prone)
+    pole.lerp(new V(.08*s,-1,.01),swimming+falling)
+    this.solve(hipJoint,foot,pole)
+    this.tip.rotation.set(slope+toe-.38*jump-.31*chute-1.33*prone-1.14*(swimming+falling)-body.dive*1.45,
+      -.13*s-.36*side*walk,.11*s*prone)
+  }
+}
+
+type ArmGoal={point:T.Vector3;rotation:T.Quaternion}
+
+class Arm extends Chain {
+  constructor(lib:Limbs,private side:number) {
+    super(lib.get('sleeve',suit.sleeve),lib.get('arm',suit.forearm),lib.get('glove',suit.glove),.304,.351)
+    this.tip.scale.x=-side
+  }
+  pose(p:Player,body:BodyMotion,chest:T.Object3D,grip:ArmGoal,loaded:boolean) {
+    const {walk,phase,sprint,swimming,falling,prone,mantle,chute,armed,healing}=body
+    const s=this.side,cycle=phase*PI*2+(s===1?0:PI)
+    const tuckedArm=s<0?max(0,-body.lean):0
+    const shoulder=new V((.219-.075*tuckedArm)*s,.485,0).applyQuaternion(chest.quaternion).add(chest.position)
+    const swing=s*body.swing
+    const reach=shoulder.clone().add(new V(s*(.07+.032*walk)+.082*body.side*swing,
+      -.582+.11*body.run+.134*sprint+.104*abs(swing),-.089-(.205+.16*body.run)*swing*body.front))
+    reach.lerp(grip.point,loaded?max(armed,healing):healing)
+    if(p.down||!loaded)reach.lerp(new V(.29*s,.084,-.54+.21*sin(cycle)*walk),prone)
+    if(p.mantle) {
+      const m=p.mantle
+      const travel=(m.to.x-p.x)*sin(p.yaw)-(m.to.z-p.z)*cos(p.yaw)
+      reach.lerp(new V(.267*s,m.top-p.y+.063,-travel+.78),mantle)
+    }
+    const pull=max(0,s*(p.wing?.bank??0))
+    reach.lerp(new V(.332*s,1.857-.37*pull,-.179),chute)
+    const tuck=max(0,body.dive)
+    reach.lerp(new V((.812-.48*tuck)*s,1.152-.17*tuck,-.15+.39*tuck),falling)
+    reach.lerp(new V(.303*s,1.283+.39*sin(cycle),-.45+.556*cos(cycle)),swimming)
+    reach.lerp(new V(.66*s-.14*body.side,1.38+.19*s,.31*body.front),body.launched)
+    if(s<0&&p.flash>0&&!p.down)reach.lerp(transformPoint(chest,-.023,.745,-.23),min(1,p.flash*2))
+    const pole=new V(s*(.41+.31*sprint-.38*tuckedArm),-1,.24)
+    pole.lerp(new V(s*.6,-1,.16),prone)
+    pole.lerp(new V(s,-.02,.43),falling+swimming+chute)
+    this.solve(shoulder,reach,pole)
+    this.tip.rotation.set(-1.13,s*.25,.11*s)
+    this.tip.quaternion.slerp(grip.rotation,clamp(armed+healing,0,1))
+  }
+}
+
+export function transformPoint(root:T.Object3D,x:number,y:number,z:number) {
+  return new V(x,y,z).applyQuaternion(root.quaternion).add(root.position)
+}
+export function actionTime(p:Player) {
+  const task=p.task
+  return task?clamp(1-task.time/task.duration,0,1):0
+}
+export function envelope(t:number,fade=.2) {
+  return smoothstep(t,0,fade)*(1-smoothstep(t,1-fade,1))
+}
+
+export function cyclePose(p:Player){
+  const w=p.slots[p.slot]
+  if(!w||p.scopeHold||p.cooldown<=0||p.task||guns[w.id].category!=='Sniper')return 0
+  const t=1-p.cooldown/guns[w.id].interval
+  return envelope(clamp((t-.08)/.8,0,1),.32)
+}
+
+export class BodyMotion {
+  walk=0
+  side=0
+  front=1
+  contact=.52
+  swing=0
+  run=0
+  launched=0
+  phase=0
+  pace=1.65
+  crouch=0
+  prone=0
+  jump=0
+  swimming=0
+  falling=0
+  dive=0
+  mantle=0
+  sprint=0
+  chute=0
+  armed=0
+  healing=0
+  lean=0
+  shoulder=0
+  landing=0
+  private previousTime=-99
+  private wasInAir=false
+  private previousSpeed=0
+  private legs:Leg[]
+  private arms:Arm[]
+  private hip=new V()
+  private neck:T.Mesh
+  private neckAxis=new V()
+
+  constructor(lib:Limbs,root:T.Group,private mode:MapId) {
+    this.neck=lib.get('neck',suit.neck)
+    this.neck.position.set(0,.535,0)
+    this.legs=[new Leg(lib,-1),new Leg(lib,1)]
+    this.arms=[new Arm(lib,-1),new Arm(lib,1)]
+    for(const limb of [...this.legs,...this.arms])root.add(limb.upper,limb.lower,limb.tip)
+  }
+  update(p:Player,elapsed:number,time:number,chest:T.Mesh,head:T.Mesh,loaded:boolean) {
+    const {motion,task}=p
+    const speed=hypot(p.vx,p.vz)
+    const skip=abs(time-this.previousTime)>.42
+    const dt=time===this.previousTime?0:elapsed
+    this.previousTime=time
+    const blend=(value:number,target:boolean|number,rate=13)=>skip?Number(target):damp(value,Number(target),rate,dt)
+    const prone=p.stance==='prone'||p.down
+    const onFoot=motion==='ground'||motion==='air'
+    const use=task?.kind==='revive'||task?.kind==='heal'||task?.kind==='boost'
+    if(this.wasInAir&&motion==='ground')this.landing=clamp(-this.previousSpeed*.085,.24,1)
+    this.wasInAir=motion==='air'||motion==='chute'
+    this.previousSpeed=p.vy
+    this.landing=damp(this.landing,task?.kind==='land'?.7:0,7,dt)
+    this.launched=blend(this.launched,motion==='air'&&!!p.launched,19)
+    const stepping=motion==='ground'
+    this.walk=blend(this.walk,stepping?min(1,speed*.87):0,17)
+    this.run=blend(this.run,stepping?smoothstep(speed,1.6,3.6):0)
+    this.sprint=blend(this.sprint,stepping?smoothstep(speed,3.8,6.3):0)
+    // Keep the last heading as the actor settles, smoothing sharp reversals.
+    if(speed>.18){
+      const c=cos(p.yaw),sn=sin(p.yaw)
+      this.side=blend(this.side,(p.vx*c+p.vz*sn)/speed,21)
+      this.front=blend(this.front,(p.vx*sn-p.vz*c)/speed,21)
+    }
+    this.lean=p.lean
+    const lean=leanPose(p.lean)
+    this.crouch=blend(this.crouch,(p.stance==='crouch'||task?.kind==='revive')&&onFoot)
+    this.prone=blend(this.prone,prone&&onFoot,10)
+    this.jump=blend(this.jump,motion==='air',9)
+    this.swimming=blend(this.swimming,motion==='swim')
+    const open=motion==='chute'?smoothstep(p.deploy??1,0,.72):0
+    this.falling=blend(this.falling,motion==='fall'?1:motion==='chute'?1-open:0)
+    this.dive=blend(this.dive,diveAngle(p.pitch,p.sprint)*this.falling,12)
+    this.mantle=blend(this.mantle,motion==='vault'?envelope(actionTime(p),.14):0,22)
+    this.chute=blend(this.chute,open)
+    this.armed=blend(this.armed,onFoot&&loaded&&!p.down&&!use,19)
+    this.healing=blend(this.healing,use?envelope(actionTime(p)):0,21)
+    this.shoulder=blend(this.shoulder,p.aim!=='hip',16)
+    this.pace=strideLength(speed,this.side,this.crouch)
+    this.contact=min(.56,(.68-.37*abs(this.side))/this.pace)
+    const cadence=motion==='swim'?.92:motion==='fall'?.29:stepping?speed/this.pace:0
+    this.phase=(this.phase+dt*cadence)%1
+    const gait=2*PI*this.phase
+    this.swing=cos(gait+.24)*this.walk
+    const sway=sin(gait-.4)*this.walk
+    const strafe=this.walk*this.side
+    const proneBody=this.falling+this.swimming+this.prone
+    const bounce=cos(gait*2-.49)*this.walk*(.02+.023*this.run+.016*this.sprint)*(1-.39*this.crouch)
+    let height=.928-.429*this.crouch-.174*this.landing+.009*sin(time*2.1)-bounce-.038*this.sprint-.069*this.walk*(1-this.crouch)
+    height=lerp(height,.173,this.prone)
+    height=lerp(height,1.096+.036*sin(gait*2),this.swimming)
+    height=lerp(height,.92,this.falling)
+    height=lerp(height,.566,this.mantle)
+    const tuck=max(0,-this.lean)
+    this.hip.set(-.032*sway*(1-.75*tuck)+lean.hip,height,.083*this.crouch+.18*proneBody)
+    chest.position.copy(this.hip)
+    const twist=.13*this.armed-.05*this.shoulder-.18*strafe
+      +this.swing*this.front*(.09+.079*this.run+.12*this.sprint)*(1-.73*this.shoulder)
+    const travelTilt=this.front*(.104*this.run+.187*this.sprint)
+    const tilt=-.082-travelTilt-.34*this.crouch-.23*this.landing-.42*this.mantle-.13*this.healing
+      +.14*clamp(p.pitch,-1,1)+.55*this.launched*this.front
+    const pitch=lerp(tilt,-1.207+.022*cos(gait),proneBody)-1.59*this.dive-.35*(p.wing?.trim??0)*this.chute
+    const bank=(p.wing?.swing??0)*this.chute
+    const roll=lean.roll+.045*sway*(1-.75*tuck)-.22*bank-.065*strafe*(1-abs(this.lean))+.58*this.launched*this.side
+    chest.rotation.set(pitch,twist,roll,'ZXY')
+    head.position.set(0,.731,-.034)
+    if(this.lean){
+      // Carry the collar with the head through the low part of a stride.
+      // Keep the legs on their normal gait and the eyes on the shared pose.
+      const local=transformPoint(chest,0,.731,-.034)
+      local.x=lerp(local.x,lean.head,smoothstep(abs(this.lean),0,.45))
+      local.y=lerp(local.y,1.66-.56*this.crouch-lean.lower,abs(this.lean))
+      if(tuck){
+        const collar=transformPoint(chest,0,.535,0)
+        const span=collar.distanceTo(local)
+        if(span>.217)chest.position.addScaledVector(local.clone().sub(collar),tuck*(1-.217/span))
+      }
+      head.position.copy(local.sub(chest.position).applyQuaternion(chest.quaternion.clone().invert()))
+    }
+    head.rotation.set(.066+p.pitch*.81+.16*this.crouch+.69*travelTilt+.94*proneBody-.21*this.healing+.51*this.dive,-twist,-roll*.48)
+    if(!this.neck.parent)chest.add(this.neck)
+    const axis=this.neckAxis.set(0,-.052,.014).applyQuaternion(head.quaternion).add(head.position).sub(this.neck.position)
+    this.neck.scale.y=axis.length()
+    this.neck.quaternion.setFromUnitVectors(up,axis.normalize())
+    for(const leg of this.legs)leg.pose(p,this.mode,this.hip,this)
+  }
+  reach(p:Player,chest:T.Mesh,tool:T.Group,aid:T.Group,loaded:boolean,reload:number) {
+    const right=transformPoint(tool,.017,-.084,.014)
+    const cycle=cyclePose(p)
+    if(cycle)right.lerp(transformPoint(tool,.084,.018,.074+.07*cycle),cycle)
+    const left=transformPoint(tool,-.036-.033*reload,-.059-.146*reload,-.199+.143*reload)
+    if(p.slot>2)left.copy(transformPoint(chest,-.24,.054+this.sprint*.14,-.116+.165*this.swing*this.front))
+    const rot=tool.quaternion.clone()
+    if(this.healing>.01){
+      right.lerp(transformPoint(aid,.069,0,0),this.healing)
+      left.lerp(transformPoint(aid,-.081,0,0),this.healing)
+      rot.slerp(aid.quaternion,this.healing)
+    }
+    this.arms[0].pose(p,this,chest,{point:left,rotation:rot},loaded)
+    this.arms[1].pose(p,this,chest,{point:right,rotation:rot},loaded)
+  }
+}

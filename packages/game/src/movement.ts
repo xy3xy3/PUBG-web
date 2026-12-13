@@ -1,0 +1,462 @@
+import {mapId,type State,type Player,type Input,type Car} from './types.js'
+import { world, ground, roadHeight } from './world.js'
+import { clear, clearLean, floor, height, solids, obstructed, trace, touchesCar, carPoint, seatPose } from './collision.js'
+import { clamp, task, point, effect, distance } from './events.js'
+import { damage, release } from './combat.js'
+import { endFlight,steerFlight } from './flight.js'
+import { guns } from './items.js'
+
+function traverse(s:State,p:Player) {
+  const dirX=Math.sin(p.yaw),dirZ=-Math.cos(p.yaw)
+  for (let d=.25;d<=1.55;d+=.15) {
+    const x=p.x+dirX*d,z=p.z+dirZ*d
+    const b=solids(s,x,z,.16).find(b=>b.y+b.h>p.y+.34 && b.y<p.y+1.5)
+    if (!b) continue
+    const top=b.y+b.h
+    if (top-p.y>2.65 || b.kind==='door') break
+    // Choose a clear ledge or, for thin obstacles, a landing on the far side.
+    const thin=b.kind==='sill' || b.kind==='fence'
+    const target=d+(thin?1.05:.74)
+    const to={x:p.x+dirX*target,y:top,z:p.z+dirZ*target}
+    if (thin) to.y=floor(s,to.x,to.z,top)
+    if (!clear(s,to.x,to.y,to.z,1.82)) return false
+    for(let r=0;r<target;r+=.16)
+      if (!clear(s,p.x+dirX*r,top,p.z+dirZ*r,1.28,.24)) return false
+    p.mantle={from:point(p),top,to}
+    p.motion='vault'
+    p.sprint=false
+    p.vx=p.vz=p.vy=0
+    const climb=top-p.y>1.45
+    task(p,climb?'climb':'vault',climb?.87:.55)
+    return true
+  }
+  return false
+}
+
+function mantle(p:Player,dt:number) {
+  const m=p.mantle!, t=p.task!
+  t.time-=dt
+  const progress=clamp(1-t.time/t.duration,0,1)
+  const along=clamp((progress-.3)/.45,0,1)
+  p.x=m.from.x+(m.to.x-m.from.x)*along
+  p.z=m.from.z+(m.to.z-m.from.z)*along
+  p.y=m.from.y+(m.top-m.from.y)*clamp(progress/.3,0,1)-(m.top-m.to.y)*clamp((progress-.75)/.25,0,1)
+  if(progress>=1) {
+    p.motion='ground'
+    p.task=null
+    p.mantle=undefined
+  }
+}
+
+export function ride(s:State,p:Player,c:Car,seat:number) {
+  if(!Number.isInteger(seat)||seat<0||seat>3||c.flip||!c.hp)return false
+  if (s.players.some(v=>v.id!==p.id && v.alive && v.car===c.id && v.seat===seat)) return false
+  p.motion='drive'
+  delete p.stanceShift
+  p.task=null
+  p.car=c.id
+  p.seat=seat
+  p.sprint=false
+  p.lean=0
+  p.burst=0
+  p.recoil=p.drift=p.chain=0
+  p.stance='stand'
+  p.aim='hip'
+  seated(p,c)
+  return true
+}
+
+function offset(c:Car,right:number,forward:number) {
+  const sn=Math.sin(c.yaw),cs=Math.cos(c.yaw)
+  return {x:c.x+right*cs+forward*sn,z:c.z+right*sn-forward*cs}
+}
+
+function seated(p:Player,c:Car) {
+  const {eyeX,eyeY,forward}=seatPose(p.seat,p.aim!=='hip',p.yaw-c.yaw)
+  const {x,y,z}=carPoint(c,eyeX,eyeY,forward)
+  p.x=x
+  p.z=z
+  p.y=y-1.66
+  p.vx=Math.sin(c.yaw)*c.speed
+  p.vz=-Math.cos(c.yaw)*c.speed
+  p.vy=Math.sin(c.pitch||0)*c.speed
+}
+
+export function exitPoint(s:State,p:Player,c:Car) {
+  if (Math.abs(c.speed)>8||c.flip&&Math.abs(c.flip)<Math.PI) return
+  const side=p.seat%2?1:-1, row=p.seat<2?.47:-.62
+  // Try both doors and the tailgate. A clear destination behind a thin wall is not a valid exit.
+  const from={x:c.x,y:c.y+1.05,z:c.z}
+  for (const [right,forward] of [[1.85*side,row],[-1.85*side,row],[1.85*side,-row],[-1.85*side,-row],[0,-2.9]]) {
+    const {x,z}=offset(c,right,forward)
+    const y=roadHeight(mapId(s.config),x,z)
+    if (y<-.9 || Math.abs(y-c.y)>1.6 || Math.max(Math.abs(x),Math.abs(z))>world(mapId(s.config)).radius-.35) continue
+    if (!clear(s,x,y,z,1.82) || s.players.some(v=>v.id!==p.id && v.alive && !v.car && Math.hypot(v.x-x,v.z-z)<.68)) continue
+    const to={x,y:y+1,z}
+    if(trace(s,from,to,.23)<distance(from,to)-.001) continue
+    return {x,y,z}
+  }
+}
+
+// Fit a plane to the four wheel contacts. Drop-offs and deep water block the leading
+// wheels before the body can cross them, but backing away always remains possible.
+function terrain(s:State,c:Car) {
+  const sample=(side:number,front:number)=>{
+    const {x,z}=offset(c,.85*side,1.31*front)
+    const y=roadHeight(mapId(s.config),x,z)
+    // A deck overhead is not the wheel's support surface.
+    return y-c.y>.85 ? ground(mapId(s.config),x,z) : y
+  }
+  const fl=sample(-1,1),fr=sample(1,1),bl=sample(-1,-1),br=sample(1,-1)
+  c.y=(fl+fr+bl+br)*.25
+  c.pitch=Math.atan2(fl+fr-bl-br,5.24)
+  c.roll=Math.atan2(fr+br-fl-bl,3.4)
+  return Math.min(fl,fr,bl,br)>-.48 && Math.abs(c.pitch)<.78 && Math.abs(c.roll)<.7
+}
+
+function rollover(c:Car,direction:number){
+  c.flip=Math.sign(direction||1)*.01
+  c.boosting=false
+  c.steer=c.speed=0
+}
+
+// A pedestrian contact is resolved once per overlap, even when a high-speed
+// frame has to be split into many short collision sweeps.
+function contact(s:State,c:Car,driver:Player|undefined,predicted:boolean){
+  const speed=Math.abs(c.speed)
+  const players=s.players.filter(p=>p.alive&&p.id!==driver?.id&&touchesCar(c,p))
+  if(!players.length){if(c.contacts?.length)c.contacts=[];return true}
+  if(speed<2.5)return false
+  const sn=Math.sin(c.yaw),cs=Math.cos(c.yaw)
+  for(const p of players){
+    if(c.contacts?.includes(p.id)||p.launched||p.protection>0)continue
+    if(driver&&driver.team===p.team)return false
+    if(!predicted){
+      const side=Math.sign((p.x-c.x)*cs+(p.z-c.z)*sn)||1
+      const push=Math.min(10,2.5+.28*speed)*side
+      const velocity=c.speed*1.1
+      damage(s,p,(speed-2.5)*3.8+(speed-2.5)**2*.074,driver?.id??'','vehicle')
+      if(p.task?.kind==='cook')release(s,p,true)
+      effect(s,'bodyContact',driver?.id??'',p,{target:p.id,item:'vehicle',value:speed})
+      p.impactCar=c.id
+      delete p.stanceShift
+      p.motion='air'
+      p.task=null
+      p.mantle=undefined
+      p.aim='hip'
+      p.sprint=false
+      p.lean=0
+      p.launched=1.25
+      p.vx=sn*velocity+cs*push
+      p.vz=-cs*velocity+sn*push
+      p.vy=Math.min(8,2+speed*.36)
+    }
+    c.speed*=.86
+  }
+  c.contacts=players.map(p=>p.id)
+  return true
+}
+
+function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:number,predicted=false) {
+  if (!c.hp) { c.speed=0; return }
+  if(c.flip){
+    c.flip=Math.sign(c.flip)*Math.min(Math.PI,Math.abs(c.flip)+dt*3.65)
+    return
+  }
+  const speed=Math.abs(c.speed)
+  const throttle=i?.moveZ || 0
+  const braking=c.handbrake || i?.brake || c.speed*throttle<0
+  c.boosting=!!i?.sprint&&throttle>0&&!braking&&c.speed>=0
+  const target=(i?.moveX || 0)*(.64/(1+.006*speed**2))
+  c.steer=(c.steer||0)+(target-(c.steer||0))*(1-Math.exp(-dt*8))
+  if(Math.abs(c.steer)<.001) c.steer=0
+  if (braking || !throttle) {
+    // An empty driver's seat leaves the vehicle coasting, including on slopes.
+    const coasting=!driver&&!braking
+    const drag=c.handbrake?28:braking?23:coasting?.55+.0035*speed**2:3+.012*speed**2
+    const gravity=coasting?-7*Math.sin(c.pitch||0):0
+    const rolling=c.speed+gravity*dt
+    c.speed=Math.abs(rolling)<=drag*dt?0:clamp(rolling-Math.sign(rolling)*drag*dt,-15,38)
+  } else {
+    const drive=throttle>0?c.boosting?17:11:7
+    const acceleration=drive*throttle-.011*c.speed*speed-7*Math.sin(c.pitch||0)
+    c.speed=clamp(c.speed+acceleration*dt,-10,c.boosting?37:Math.max(29,c.speed-3*dt))
+  }
+  const lateral=c.speed**2*Math.tan(c.steer)/2.62
+  c.tiltTime=Math.abs(lateral)>33&&speed>23?(c.tiltTime??0)+dt:0
+  if(c.tiltTime>.24){
+    rollover(c,lateral)
+    if(!predicted)effect(s,'crash',driver?.id??'',c,{item:'vehicle',value:speed})
+    return
+  }
+  if (!c.speed) return
+  const travel=c.speed*dt
+  const steps=Math.ceil(Math.abs(travel)/.24)
+  for (let n=0;n<steps;n++) {
+    const turn=travel/steps/2.62*Math.tan(c.steer)
+    const dist=travel/steps*Math.cos(c.pitch||0)
+    const test={...c,yaw:c.yaw+turn,
+      x:c.x+Math.sin(c.yaw+turn*.5)*dist,
+      z:c.z-Math.cos(c.yaw+turn*.5)*dist}
+    if (Math.max(Math.abs(test.x),Math.abs(test.z))>world(mapId(s.config)).radius-2.4 ||
+        !terrain(s,test) || obstructed(s,test)) {
+      const impact=Math.abs(c.speed)
+      c.speed=impact>4?-c.speed*.14:0
+      if(impact>6) {
+        c.hp=Math.max(0,c.hp-(impact-6)**2*.48)
+        if(c.hp&&impact>=28)rollover(c,turn||c.roll||1)
+        if(!c.hp) c.speed=0
+        if(!predicted) effect(s,'crash',driver?.id || '',c,{item:'vehicle',value:impact})
+      }
+      break
+    }
+    if(!contact(s,test,driver,predicted)){c.speed=0;break}
+    Object.assign(c,test)
+  }
+}
+
+export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
+  const current=s.cars.find(c=>c.id===p.car)
+  if (!current) { p.car=''; p.motion='ground';p.seat=0;p.aim='hip'; return }
+  const c=predict?{...current}:current
+  // Latch controls before changing seats so a simultaneous park + exit sticks.
+  if(!p.seat&&c.hp&&!c.flip){
+    if(i.actions.includes('handbrake'))c.handbrake=!c.handbrake
+  }
+  if (i.actions.includes('interact')) {
+    const exit=exitPoint(s,p,c)
+    if(exit) {
+      Object.assign(p,exit)
+      p.car=''
+      p.seat=0
+      p.aim='hip'
+      p.task=null
+      p.motion='ground'
+      p.vx=p.vy=p.vz=0
+      return
+    }
+  }
+  if(i.seatRequest!==undefined&&i.seatRequest!==p.seat) ride(s,p,c,i.seatRequest)
+  else if (i.actions.includes('seat')) for (let k=1;k<4;k++) if (ride(s,p,c,(p.seat+k)%4)) break
+  if (predict && !p.seat) integrate(s,c,p,i,dt,true)
+  const w=p.slots[p.slot]
+  p.aim=p.seat&&!c.flip&&!p.task&&w&&p.slot<=3?i.aim:'hip'
+  if(p.aim!=='hip'){
+    p.pitch=clamp(p.pitch,-.94,1.05)
+    const {eyeX,eyeY,forward}=seatPose(p.seat,true,p.yaw-c.yaw)
+    const from=carPoint(c,Math.sign(eyeX)*.44,1.49,forward)
+    const edge=carPoint(c,eyeX,1.49,forward)
+    const to=carPoint(c,eyeX,eyeY,forward)
+    if(trace(s,from,edge,.16)<distance(from,edge)-.001||
+       trace(s,edge,to,.16)<distance(edge,to)-.001)p.aim='hip'
+  }
+  seated(p,c)
+  return c
+}
+
+// Advance each vehicle once after all players choose their seats. Passengers see
+// the new transform even if their network input was processed before the driver.
+export function settleVehicles(s:State,inputs:Record<string,Input>,dt:number) {
+  for(const c of s.cars) {
+    const driver=s.players.find(v=>v.car===c.id && !v.seat)
+    if(!driver && !c.speed && !c.steer&&!c.flip&&!c.boosting) continue
+    integrate(s,c,driver,driver && inputs[driver.id],dt)
+    for(const p of s.players) if(p.car===c.id) {
+      if(c.flip)p.aim='hip'
+      seated(p,c)
+      if(!c.hp) {
+        const exit=exitPoint(s,p,c)
+        if (exit) Object.assign(p,exit)
+        else p.y=c.y+2
+        p.car=''
+        p.motion='air'
+        damage(s,p,45,'','crash')
+      }
+    }
+  }
+}
+
+export function advanceLaunch(s:State,p:Player,dt:number){
+  p.launched=(p.launched??0)-dt
+  p.vy-=17*dt
+  slide(s,p,dt,false)
+  p.vx*=Math.exp(-dt*1.55)
+  p.vz*=Math.exp(-dt*1.55)
+  const floorY=floor(s,p.x,p.z,p.y)
+  const y=p.y+p.vy*dt
+  if(y>p.y&&!clear(s,p.x,y,p.z,height(p),.32,p.impactCar))p.vy=0
+  else p.y=Math.max(floorY,y)
+  if(y<=floorY||p.launched<=0){
+    delete p.launched
+    delete p.impactCar
+    if(y<=floorY){
+      p.motion='ground'
+      p.vy=0
+      if(p.alive&&!p.down)task(p,'land',.23)
+    }
+  }
+}
+
+function slide(s:State,p:Player,dt:number,glide:boolean) {
+  const bound=world(mapId(s.config)).radius-.3
+  const h=height(p), step=p.motion==='ground'?.34:0
+  for (const axis of ['x','z'] as const) {
+    const v=axis==='x'?'vx':'vz'
+    const travel=p[v]*dt, n=Math.ceil(Math.abs(travel)/.28)
+    for(let i=0;i<n;i++) {
+      const old=p[axis]
+      p[axis]=clamp(old+travel/n,-bound,bound)
+      const y=Math.max(p.y,ground(mapId(s.config),p.x,p.z))
+      if (!glide && y-p.y>.48 || !clear(s,p.x,y+step,p.z,h-step,.32,p.impactCar)) {
+        p[axis]=old
+        p[v]=0
+        break
+      }
+    }
+  }
+}
+
+// Project only movement for a fraction of a tick. Never run action, inventory
+// or combat handlers on render frames, or mutate the prediction baseline.
+export function previewMotion(s:State,p:Player,input:Input,dt:number,car?:Car){
+  const q={...p,task:p.task&&{...p.task},wing:p.wing&&{...p.wing}}
+  const i={...input,actions:[],seatRequest:undefined,aim:p.aim}
+  q.yaw=i.yaw
+  q.pitch=i.pitch
+  if(p.motion==='drive'&&car&&!p.seat){
+    const c={...car}
+    integrate(s,c,q,i,dt,true)
+    seated(q,c)
+    return {actor:q,car:c}
+  }
+  if(p.motion!=='drive'&&p.motion!=='plane')move(s,q,i,dt,true)
+  return {actor:q,car}
+}
+
+export function move(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
+  stepMotion(s,p,i,dt,predicted)
+  if(p.sprint||p.down||p.stance==='prone'||p.motion!=='ground'){
+    p.lean=0
+    return
+  }
+  const target=clamp(i.lean,-1,1)
+  const change=dt*(target*p.lean<0?12:9)
+  const desired=p.lean+clamp(target-p.lean,-change,change)
+  p.lean=clearLean(s,p,desired)
+}
+
+function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
+  const actions=i.actions
+  if(p.launched){
+    advanceLaunch(s,p,dt)
+    return
+  }
+  const jumping=actions.includes('jump'), interact=actions.includes('interact')
+  if (p.motion==='vault') {
+    mantle(p,dt)
+    return
+  }
+  const aboard=p.motion==='plane'
+  if (aboard) {
+    Object.assign(p,s.plane)
+    if (!interact && !jumping && s.time<s.flight.duration) return
+    p.motion='fall'
+    p.vx=10*Math.sin(s.flight.yaw)
+    p.vz=-10*Math.cos(s.flight.yaw)
+    if (!predicted) effect(s,'jump',p.id,p)
+  }
+
+  const glide=p.motion==='chute' || p.motion==='fall'
+  const swim=p.motion==='swim'
+  const moving=Math.hypot(i.moveX,i.moveZ)
+  const previousStance=p.stance
+  if (!glide && !swim && !p.down) {
+    const stance=i.prone?'prone':i.crouch?'crouch':'stand'
+    if (p.stance!==stance && clear(s,p.x,p.y,p.z,stance==='stand'?1.82:stance==='crouch'?1.26:.65))
+      p.stance=stance
+  }
+  const consuming=p.task?.kind==='heal'||p.task?.kind==='boost'
+  p.sprint=i.sprint && !i.walk && moving>.1 && i.moveZ>moving*.45 && !p.down && !glide && !swim && p.stance==='stand' && !consuming && p.task?.kind!=='land'
+  p.aim=p.sprint || glide || swim || p.down || p.task || !p.slots[p.slot]?'hip':i.aim
+  const angle=p.yaw, sin=Math.sin(angle),cos=Math.cos(angle)
+  if (!p.down && p.motion==='ground' && p.task?.kind!=='land') {
+    if (p.task?.kind!=='cook'&&actions.includes('vault') && traverse(s,p)) return
+    if (jumping && p.stance!=='prone') {
+      if(p.task?.kind!=='cook')p.task=null
+      p.vy=5.7
+      p.motion='air'
+      if (!predicted) effect(s,'jump',p.id,p)
+    }
+  }
+  const busy=p.task?.kind==='revive'||p.task?.kind==='land'
+  const held=p.slots[p.slot]
+  const loaded=held&&guns[held.id].slot===1&&guns[held.id].category!=='SMG'
+  const crouching=p.stance==='crouch'
+  const speed=swim?3.5:p.down?.9:consuming?(p.stance==='prone'?.6:crouching?1:1.35):p.stance==='prone'?1.05:
+    p.sprint?(loaded?5.98:6.24):busy?1.35:i.walk?(crouching?1.25:1.6):
+    crouching?1.95:p.aim==='ads'?1.85:p.aim==='shoulder'?2.45:loaded?3:3.15
+  const scale=speed/Math.max(1,moving)*(p.boost>60?1.09:1)
+  if(glide) steerFlight(s,p,i,dt,!aboard && (interact || jumping))
+  else {
+    // Normalize before the directional penalties so diagonals stay inside the speed limits.
+    const forward=i.moveZ*(swim||i.moveZ>=0?1:.72)
+    const side=i.moveX*(swim?1:p.sprint?.67:.8)
+    const targetX=(sin*forward+cos*side)*scale
+    const targetZ=(sin*side-cos*forward)*scale
+    // A change of stance softens braking while the feet settle. It carries
+    // existing forward velocity without adding an impulse or locking steering.
+    const momentum=p.vx*sin-p.vz*cos
+    const shifting=p.motion==='ground'&&!p.down&&!p.task&&!i.walk&&momentum>.25&&
+      p.stance!=='prone'&&previousStance!=='prone'&&i.moveZ>=0
+    if(shifting&&(p.stance!==previousStance||actions.includes('crouchPress')))p.stanceShift=1
+    else if(p.stanceShift){
+      p.stanceShift*=Math.exp(-dt*6)
+      if(!shifting||p.stanceShift<.01)delete p.stanceShift
+    }
+    const reversing=p.vx*targetX+p.vz*targetZ<0
+    const settling=p.stanceShift&&momentum>forward*scale&&!i.moveX?p.stanceShift:0
+    const response=p.motion==='air'?4:swim?24:!moving?9.5-7.5*settling:reversing?4.6:p.sprint?5.6:6.1-4.5*settling
+    const blend=1-Math.exp(-dt*response)
+    p.vx+=(targetX-p.vx)*blend
+    p.vz+=(targetZ-p.vz)*blend
+    if(!moving&&p.motion==='ground'&&Math.hypot(p.vx,p.vz)<.025)p.vx=p.vz=0
+  }
+  slide(s,p,dt,glide)
+  const base=floor(s,p.x,p.z,p.y+(p.motion==='ground'?.34:0))
+  if (base<-1.25 && (swim || p.y+Math.min(0,p.vy)*dt<=(glide?0:-1))) {
+    if(glide) {
+      endFlight(p)
+      if(!predicted) effect(s,'land',p.id,p,{item:'water'})
+    }
+    p.motion='swim'
+    p.vy=i.dive?-2.2:jumping?4:2.2
+    p.stance='stand'
+    p.y=clamp(p.y+p.vy*dt,base,-1.22)
+    p.air=p.air??15
+    p.aim='hip'
+    p.lean=0
+    p.sprint=false
+    return
+  }
+  if (swim) {p.motion='ground';p.y=base}
+  if (p.motion==='ground' && p.y-base<.4) { p.y=base; p.vy=0; return }
+  if (p.motion==='ground') p.motion='air'
+  if (!glide) p.vy=Math.max(-32,p.vy-dt*17)
+  let y=p.y+p.vy*dt
+  if (p.vy>0 && !clear(s,p.x,y,p.z,height(p))) { y=p.y; p.vy=0 }
+  if (y<=base) {
+    const fall=p.vy
+    p.y=base
+    p.vy=0
+    p.motion='ground'
+    if(glide)endFlight(p)
+    if (glide || fall<-9) {
+      if(p.task?.kind==='cook')release(s,p,true,predicted)
+      task(p,'land',glide?.6:.33)
+      if (!predicted) {
+        effect(s,'land',p.id,p)
+        if (!glide && fall<-11) damage(s,p,(-11-fall)*7,'','fall')
+      }
+    }
+  } else p.y=y
+}

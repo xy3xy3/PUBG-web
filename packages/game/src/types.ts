@@ -1,0 +1,76 @@
+export type Mode = 'br' | 'tdm' | 'ffa' | 'training'
+export type Arena = 'switchyard'|'foundry'
+export type MapId = Exclude<Mode,'ffa'>|'foundry'
+export type Config = {mode:Mode; arena?:Arena; teamSize:number; bots:boolean; difficulty:'easy'|'normal'|'hard'; seed:number}
+// Sessions created before arena selection use the original 'tdm' world key.
+export const isArena=(mode:Mode):mode is 'tdm'|'ffa'=>mode==='tdm'||mode==='ffa'
+export const ARENA_CAPACITY=10
+export const mapId=(config:Config):MapId=>isArena(config.mode)?config.arena==='foundry'?'foundry':'tdm':config.mode
+export const mapNames:Record<MapId,string>={br:'Skeld Island',training:'Breakwater',tdm:'Switchyard',foundry:'Foundry'}
+export type Point = { x:number; z:number }
+export type Vec = Point & { y:number }
+export type Box = Vec & {id:string; w:number; h:number; d:number; kind:string} // center X,Z, bottom Y; full dimensions
+export type World = {radius:number; boxes:Box[]; spawns:Point[]; loot:Point[]; vehicles:Point[]; places:(Point & {name:string})[]}
+export type Action = 'jump'|'vault'|'crouchPress'|'interact'|'reload'|'mode'|'seat'|'handbrake'|'holster'|'slot1'|'slot2'|'slot3'|'slot4'|'slot5'|'cycle'|'toss'|'cancel'|'heal'|'boost'|'zoomIn'|'zoomOut'
+export type Command = {op:'take'|'drop'|'use'|'equip'|'detach'|'loadout'|'swap'|'transfer'|'practice'; id:string; count?:number; slot?:number; from?:number; pack?:boolean}
+export type Input = {
+  waypoint?:Point|null
+  seatRequest?:number
+  brake?:boolean
+  yaw:number; pitch:number; moveX:number; moveZ:number; // positive X right, Z forward
+  aim:'hip'|'shoulder'|'ads'; lean:number; fire:boolean; sprint:boolean; walk:boolean;
+  crouch:boolean; prone:boolean; dive:boolean; autoPickup:boolean;
+  actions:Action[]; commands:Command[]; lag?:number
+}
+export const neutral = ():Input=>({yaw:0,pitch:0,moveX:0,moveZ:0,aim:'hip',lean:0,fire:false,sprint:false,walk:false,crouch:false,prone:false,dive:false,autoPickup:false,actions:[],commands:[]})
+export type Weapon = {id:string; ammo:number; mode:string; mods:string[]; stowedCooldown?:number}
+export type Gear = {level:number;hp:number}
+export type StartingGear = {
+  secondary:string; helmet:number; armor:number; pack:number; throwables:Record<string,number>
+}
+export type StartingKit = StartingGear & {primary:string}
+export type Task = {
+  kind:string; time:number; duration:number; target?:string // remaining and total seconds
+  fromSlot?:number; stow?:number // switch animation
+  empty?:boolean; rounds?:number // initial reload state, progressive count
+  armed?:boolean; held?:boolean // independent countdown and primary-button states
+}
+export type Player = Vec & {
+  id:string; name:string; bot:boolean; team:number; hp:number; boost:number; helmet:Gear; armor:Gear; pack:number;
+  alive:boolean; down:boolean; kills:number; deaths:number; damage:number; respawn:number; protection:number;
+  revives:number; eliminatedAt?:number; eliminatedBy?:string; placement?:number;
+  yaw:number; pitch:number; vx:number; vy:number; vz:number; stance:'stand'|'crouch'|'prone'; sprint:boolean;
+  motion:'plane'|'fall'|'chute'|'ground'|'air'|'vault'|'swim'|'drive'; lean:number; aim:Input['aim']; zoom:number;
+  deploy?:number // 0..1 canopy inflation, present only while parachuting
+  wing?:{turn:number;bank:number;swing:number;rate:number;trim:number}
+  task:Task|null; car:string; seat:number; bag:Record<string,number>; slots:(Weapon|null)[]; slot:number; // 1-based, slots[1] = primary, slot 0 holster
+  holsteredSlot?:number
+  wallPose?:1|-1
+  throwable:string; lowToss:boolean; loadout:string; loadoutMods?:string[]; flash:number; recoil:number; cooldown:number;
+  startingGear?:StartingGear
+  burn?:number; burnOwner?:string; ringing?:number; shock?:number
+  drift:number; chain:number; sinceShot:number
+  trigger?:boolean; scopeHold?:boolean; burst?:number; air?:number; knockedBy?:string;
+  mantle?:{from:Vec;to:Vec;top:number}
+  launched?:number
+  impactCar?:string
+  stanceShift?:number
+}
+export type Loot = Vec & {id:string;item:string;count:number;container?:string;weapon?:Weapon;hp?:number}
+export type Car = Vec & {
+  id:string; yaw:number; speed:number; hp:number; pitch?:number; roll?:number; steer?:number
+  handbrake?:boolean; boosting?:boolean; flip?:number; tiltTime?:number; contacts?:string[]
+}
+export type Projectile = Vec & {kind:string; owner:string; vx:number; vy:number; vz:number; time:number;lag?:number;travel?:number;low?:boolean;landed?:boolean}
+export type Area = Vec & {kind:string; owner:string; radius:number;time:number;wood?:boolean}
+export type HitZone='head'|'chest'|'abdomen'|'arm'|'leg'
+export type Effect = Vec & {id:number; kind:string; owner:string; time:number; target?:string; item?:string; end?:Vec; value?:number;zone?:HitZone;travel?:number;aimX?:number;aimY?:number;surface?:string} // time = s.time at event
+export type State = {
+  flight:import('./flight.js').Flight
+  markers:Record<string,Point>
+  endReason?:'score'|'time'|'survival'|'forfeit'
+  matchId:string;
+  config:Config; time:number; remaining:number; phase:'countdown'|'playing'|'over'; winner:number|null;
+  players:Player[]; scores:number[]; zone:Point & {radius:number}; loot:Loot[]; cars:Car[]; doors:Record<string,boolean>;
+  projectiles:Projectile[]; areas:Area[]; events:Effect[]; plane:Vec; burntDoors?:Record<string,boolean>
+}

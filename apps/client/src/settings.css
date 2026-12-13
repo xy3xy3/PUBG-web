@@ -1,0 +1,72 @@
+.modal:has(.settingsTabs){
+  display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;
+  height:min(790px,92dvh);overflow:hidden;padding:20px 28px;
+  background:#151a1dee;border:1px solid #ffffff2b;border-top:3px solid var(--accent)
+}
+.settingsTabs .choices{gap:24px;flex-wrap:wrap}
+.settingsTabs .choices button{
+  border:0;border-bottom:3px solid transparent;color:var(--faded);flex:none;background:none;
+  padding:9px 6px;font-size:19px
+}
+.settingsTabs .choices button:hover{color:var(--paper)}
+.settingsTabs .choices button[aria-pressed=true]{color:var(--accent);border-bottom-color:var(--accent)}
+.modal:has(.settingsTabs) .heading{margin:0;padding-bottom:10px;border:0}
+.modal:has(.settingsTabs) .heading h2{margin-right:auto}
+.settingsBody{border-block:1px solid var(--line);min-height:0;display:flex;gap:20px;padding-block:15px}
+.keyGroups{display:flex;flex-direction:column;gap:3px;overflow:auto;flex:0 0 175px}
+.keyGroups button{justify-content:start;background:none;border:0;border-left:3px solid transparent;color:var(--faded);gap:12px;min-height:46px;font-size:17px}
+.keyGroups button:hover{background:#ffffff0d;color:white}
+.keyGroups button[aria-pressed=true]{background:#ffb93719;color:var(--accent);border-left-color:currentColor}
+.settingsBody #scroll{flex:1;min-width:0;height:auto;margin:0;scrollbar-width:thin}
+.settingsBody #scroll h3{font-size:19px;border-left:3px solid var(--accent);padding-left:10px;margin:20px 0 12px}
+.settingsBody #scroll h3:first-child{margin-top:4px}
+.settingsBody label.row,.settingsBody .slide{margin:0;padding:5px 10px;min-height:48px;border-bottom:1px solid #ffffff17;color:var(--paper)}
+.settingsBody .slide output{color:var(--accent);text-align:right}
+#gpuStatus{padding:5px 10px;border-bottom:1px solid #ffffff17}
+#gpuStatus strong{color:var(--faded);text-align:right}
+#gpuStatus[data-kind=hardware] strong{color:#a7eee4}
+#gpuStatus:is([data-kind=software],[data-kind=unavailable]) strong{color:var(--accent)}
+#gpuStatus small{display:block;color:var(--faded);margin-top:5px;overflow-wrap:anywhere;user-select:text}
+.settingsBody input[type=range]{padding-inline:0;margin:0}
+.settingsBody .bind{grid-template-columns:minmax(140px,1.5fr) repeat(2,minmax(92px,1fr)) minmax(90px,1fr) 38px;gap:8px;padding:6px 4px 6px 12px}
+.settingsBody .bind:hover,.settingsBody .slide:hover,.settingsBody label.row:hover{background:#ffffff09}
+.settingsBody .bind button,.settingsBody .bind select{padding:4px;min-height:36px}
+.settingsBody .bind button:not(.tool){font:600 15px Barlow,sans-serif;text-transform:none;color:#f6f6f6;background:#ffffff09;border-color:#ffffff26}
+.settingsBody .bind button:not(.tool):is(:hover,[aria-pressed=true]){color:var(--accent);border-color:var(--accent)}
+.settingsBody .bind .tool{color:var(--faded)}
+.settingsBody .keyHeader,.settingsBody .keyHeader:hover{background:#282f32;position:sticky;top:0;z-index:1;min-height:39px}
+.settingsFooter{padding-top:14px}
+.settingsFooter [data-do=close]{color:#181d1e;background:var(--accent);min-width:118px}
+.mode-list .mode strong{overflow-wrap:anywhere;line-height:1.08}
+.modal .choices:has([data-do="game:ffa"]){display:grid;grid-template-columns:1fr 1fr}
+@media(max-width:860px){
+  .modal:has(.settingsTabs){padding:10px 14px}
+  .settingsBody{gap:8px;flex-direction:column;padding-block:8px}
+  .keyGroups{flex:0 0 auto;flex-direction:row;scrollbar-width:thin}
+  .keyGroups button{flex:1 0 max-content;min-height:38px;padding:5px 10px;gap:6px}
+  .settingsTabs .choices{gap:4px;flex-wrap:nowrap}
+  .settingsTabs .choices button{flex:1;font-size:16px;padding:5px}
+  .settingsFooter{padding-top:8px}
+}
+@media(max-width:610px){
+  .modal:has(.settingsTabs){max-height:96dvh;height:96dvh;padding:8px}
+  .settingsBody .bind{grid-template-columns:1.32fr 1fr 1fr 1fr 24px;gap:3px;padding:4px 0;font-size:12px}
+  .settingsBody .bind .tool{width:24px}
+  .settingsBody .bind .tool svg{width:16px}
+  .modal .settingsBody .bind button:not(.tool),.modal .settingsBody .bind select,.settingsBody .bind span{font-size:12px;padding-inline:2px}
+  .modal:has(#scroll) .settingsTabs .choices button{font-size:13px;padding:4px 0;overflow-wrap:anywhere}
+  .settingsTabs .choices button[data-do="tab:Controls"]{flex:1.4}
+  :lang(zh) .settingsTabs .choices button{white-space:nowrap}
+  .modal .settingsBody .choices button{overflow-wrap:anywhere}
+  .settingsFooter [data-do=close]{min-width:75px}
+  .settingsBody .slide{grid-template-columns:minmax(85px,1fr) 1.4fr 28px;gap:5px}
+  .settingsBody .slide input{width:100%}
+}
+@media(max-height:510px){
+  .modal:has(.settingsTabs){padding-block:4px;max-height:94dvh}
+  .modal:has(.settingsTabs) .heading{padding:0}
+  .modal:has(.settingsTabs) .heading h2{font-size:20px}
+  .settingsFooter{padding-top:3px}
+  .settingsBody{padding-block:4px}
+  .settingsTabs .choices button{min-height:30px;padding-block:3px}
+}

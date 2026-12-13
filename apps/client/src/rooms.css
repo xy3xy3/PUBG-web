@@ -1,0 +1,92 @@
+.modal:has(#party),.modal:has(.directory){width:min(900px,100%)}
+.modal:has(#party) .heading{margin:0}
+.joinRow,.roomFilter,.squadLabel,.roomFacts,.partyActions,.manageMember,.memberStatus,.botCount{display:flex;align-items:center;gap:10px}
+.joinRow #code{flex:1;min-width:120px;text-transform:none}
+.joinRow button,.roomFilter select{min-height:43px}
+.joinRow .createRoom{margin-left:12px;background:var(--accent);color:#121414}
+.roomFilter{padding:25px 0 10px;border-bottom:1px solid var(--line)}
+.roomFilter h3,.squadLabel h3{margin-right:auto;font-size:21px}
+.roomFilter select{font-size:14px;padding:5px 10px}
+#rooms{min-height:19dvh;max-height:46dvh;overflow:auto}
+#rooms p{color:var(--faded);text-align:center;border:0;padding-top:7dvh}
+.roomListing{display:grid;grid-template-columns:112px 1.5fr 1fr .85fr 75px 20px;text-align:left;gap:14px;border:none;border-bottom:1px solid var(--line);padding:12px;width:100%;background:transparent}
+.roomListing:hover{background:#ffffff12}
+.roomListing img{width:100%;height:62px;object-fit:cover}
+.roomListing span{overflow-wrap:anywhere}
+.roomListing small{display:block;font-size:14px;color:var(--faded);margin-top:4px}
+.listingRules,.listingHost{font-size:16px}
+.listingCount{color:#a0e1ce;font-size:16px}
+.lobbyBar{min-height:55px}
+.lobbyBar b{font:700 22px var(--fit)}
+#party #inviteFallback{width:100%;margin-bottom:12px;user-select:text}
+#party .lobbyBar{gap:6px}
+.rosterState{color:var(--accent);font:700 18px var(--fit);text-transform:uppercase}
+.roomLayout{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);gap:22px}
+.roomLeft,.roomRight{min-width:0}
+.matchArt{height:clamp(145px,24dvh,206px);background-size:cover;background-position:center;display:flex;align-items:stretch}
+.matchArt div{width:100%;padding:17px;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(transparent 14%,#060d12db)}
+.matchArt h3{color:white;font:32px var(--poster)}
+.matchArt span{font:700 16px var(--fit);color:var(--accent);text-transform:uppercase}
+.roomFacts,.squadLabel,.botCount,.memberStatus{font:700 16px var(--fit);text-transform:uppercase;color:var(--faded)}
+.roomFacts{justify-content:space-between;flex-wrap:wrap;gap:5px;padding:10px 0;border-bottom:1px solid var(--line)}
+.roomFacts svg{margin-right:5px}
+.teamPick{display:grid;grid-template-columns:repeat(auto-fit,minmax(47px,1fr));gap:5px}
+.teamPick button{display:flex;flex-direction:column;font-size:17px;padding:5px 2px;gap:4px}
+.teamPick button[aria-pressed=true]{opacity:1}
+.teamPick span{display:flex;gap:2px}
+.teamPick i{background:#ffffff38;width:7px;height:3px}
+.teamPick .filled{background:currentColor}
+.roomRight{display:flex;flex-direction:column}
+.squadLabel{border-bottom:1px solid var(--line);padding:3px 0 12px}
+#memberList{min-height:10dvh;max-height:37dvh;overflow:auto;scrollbar-width:thin}
+.member{display:flex;align-items:center;gap:10px;padding:6px 0 6px 8px;min-height:50px;border-bottom:1px solid #ffffff19}
+.member.self{background:#ffba380e}
+.teamNo{width:25px;height:25px;display:grid;place-items:center;border:1px solid #ffffff35;font:700 16px var(--fit);flex-shrink:0}
+.callsign{flex:1;overflow-wrap:anywhere}
+.callsign small,.callsign svg,.member.self .teamNo{color:var(--accent)}
+.memberStatus{font-size:14px;gap:5px;flex-shrink:0}
+.memberStatus.good{color:#8ae9c4}
+.manageMember{gap:0}
+.manageMember button{width:32px}
+.manageMember svg{width:17px}
+.manageMember [data-do^=remove]:hover{color:#ff9074}
+.botCount{padding:12px 8px}
+.confirmMember{border-top:1px solid var(--line);padding:8px;background:#0e1417}
+.confirmMember p{border:0;padding:4px 0 10px;overflow-wrap:anywhere}
+.confirmMember button{font-size:16px;min-height:35px;padding:6px 10px}
+.confirmMember button:last-child{margin-left:8px;color:var(--accent)}
+.partyActions{margin-top:auto;padding-top:15px}
+.partyActions button,.partyActions .primary{margin:0;min-height:48px;height:48px}
+.partyActions .primary{width:auto;flex:1}
+@media(max-width:810px){
+  .roomListing{grid-template-columns:82px 1fr 1fr 72px 20px;gap:9px}
+  .listingRules{display:none}
+  .roomLayout{gap:15px}
+  .member{gap:7px;font-size:14px}
+  .roomLeft .choices button,.roomLeft .kitList button{font-size:14px;padding:4px}
+}
+@media(max-width:700px){
+  .roomLayout{grid-template-columns:minmax(0,1fr)}
+  .matchArt{height:122px}
+  .matchArt div{padding:11px}
+  .matchArt h3{font-size:26px}
+  #memberList{max-height:24dvh;min-height:0}
+  .teamPick{grid-template-columns:repeat(auto-fit,minmax(41px,1fr))}
+  .memberStatus{font-size:13px}
+  .memberStatus svg{display:none}
+  .roomLeft label{margin:9px 0 4px}
+  .roomLeft .kitList{gap:4px}
+  .roomFacts{padding:7px 0}
+  .rosterState{font-size:15px}
+  #party .lobbyBar{gap:4px;flex-wrap:wrap}
+  .lobbyBar .tool{width:30px}
+  .lobbyBar b{font-size:18px}
+  .joinRow,.roomFilter{flex-wrap:wrap;gap:7px}
+  .joinRow .createRoom,.roomFilter h3{margin:0;width:100%}
+  .roomFilter select{padding:4px;flex:1}
+  .roomListing{grid-template-columns:62px minmax(0,1fr) 60px 16px;gap:6px;font-size:16px;padding:9px 0}
+  .roomListing small,.listingCount{font-size:13px}
+  .listingHost{display:none}
+  .listingCount svg{width:13px}
+  .partyActions{position:sticky;bottom:-12px;background:var(--sheet);padding:9px 0}
+}

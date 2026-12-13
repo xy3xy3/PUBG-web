@@ -1,0 +1,307 @@
+import { MathUtils } from 'three'
+import { ARENA_CAPACITY, isArena, neutral, mapId, type Config, type Input, type State, type Player, type Mode, type StartingKit, type StartingGear } from './types.js'
+import {clear} from './collision.js'
+import { ground, world } from './world.js'
+import {aircraftAt,flightPlan} from './flight.js'
+import { guns, items, maxZoom, weapon, throwables, packCapacity } from './items.js'
+import { defaultMods, loadout, spawnLoot, defaultKit, validKit, primarySetup } from './inventory.js'
+import {gearMax} from './balance.js'
+import { remember, damage, ordnance, eliminatePlayer } from './combat.js'
+import { botInput } from './ai.js'
+import { control } from './controller.js'
+import { settleVehicles,advanceLaunch } from './movement.js'
+import { clamp, effect } from './events.js'
+
+export const SCORE_LIMIT=30
+export const timeLimit=(mode:Mode)=>mode==='br'?300:isArena(mode)?240:0
+const aliases=['Vesper','Omen','Delta','Wisp','Atlas','Crux','Rook','Comet','Polaris','Fable','Sol','Mercury','Halo','Reef','Juno','Apex','Echo','Janus','Quartz','Mira','Aster','Zephyr','Nova','Arrow']
+const primary=Object.keys(guns).filter(id=>guns[id].slot===1)
+const catalog=Object.keys(guns).filter(id=>guns[id].mag)
+
+function freeSpawn(s:State,team:number,id:string){
+  const layout=mapId(s.config)
+  const old=s.players.find(p=>p.id===id)
+  if(old&&s.phase==='countdown')return {x:old.x,z:old.z}
+  // Seed each life independently. Prefer open ground clear of players,
+  // persistent effects and the previous elimination site.
+  let seed=s.config.seed^Math.imul(team+1,0x9e3779b1)^Math.imul(old?.deaths??0,0x85ebca6b)
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
+  let best=world(layout).spawns[team],score=-Infinity
+  for(let i=0;i<80;i++){
+    const x=(rand()-.5)*86,z=(rand()-.5)*74,y=ground(layout,x,z)
+    if(!clear(s,x,y,z,2,1.4))continue
+    const distance=(p:{x:number;z:number})=>Math.hypot(p.x-x,p.z-z)
+    const gap=Math.min(22,...s.players.filter(p=>p.alive||p===old).map(distance))
+    const danger=s.areas.some(a=>a.kind!=='smoke'&&distance(a)<(a.kind==='rift'?11:a.radius+2))
+    const rating=gap+(danger?-50:0)
+    if(rating>score){best={x,z};score=rating}
+    if(score>=16)break
+  }
+  return best
+}
+
+export function arenaRanks(s:State){
+  return s.players.slice().sort((a,b)=>Number(a.respawn===-1)-Number(b.respawn===-1)||
+    b.kills-a.kills||a.deaths-b.deaths||b.damage-a.damage||a.team-b.team)
+}
+
+function spawn(s:State,team:number,order:number,id:string,name:string,bot:boolean,kit:string,loadoutMods?:string[],gear?:StartingGear):Player {
+  const {mode}=s.config
+  const layout=mapId(s.config)
+  const {spawns}=world(layout)
+  const br=mode==='br', train=mode==='training'
+  const base=mode==='ffa'?freeSpawn(s,team,id):spawns[train?(bot?order+1:0):team*5+order%5] || spawns[0]
+  const pos=br?s.plane:{...base,y:ground(layout,base.x,base.z)}
+  const mods=loadoutMods?.slice()??defaultMods(kit)
+  const primaryWeapon=br?null:weapon(kit,mods)
+  const second=gear&&primarySetup(gear.secondary)
+  const secondary=second?weapon(second.id,second.mods??defaultMods(second.id)):train?weapon('surge',['scope']):null
+  const slots=[null,primaryWeapon,secondary,weapon('bolt'),weapon('blade'),null]
+  const slot=br?3:1
+  const pack=br?0:gear?.pack??(train?3:1)
+  const bag:Record<string,number>=br?{spark:24,bandage:2}:{}
+  if(primaryWeapon){
+    let room=packCapacity(pack)
+    const add=(key:string,count:number)=>{
+      const n=Math.min(count,Math.floor((room+.00001)/items[key].weight))
+      if(n<=0)return
+      bag[key]=(bag[key]??0)+n
+      room-=n*items[key].weight
+    }
+    for(const key of throwables)add(key,gear?.throwables[key]??(train?3:1))
+    // Reserve one refill for both slots before distributing spare supplies.
+    for(let i=0;i<3;i++){
+      for(const w of [primaryWeapon,secondary])if(w)add(guns[w.id].ammo,w.ammo)
+      if(!i){add('bandage',2);add('aid',1);add('drink',1)}
+    }
+    add('spark',36)
+    if(train)for(const key of ['med','pain','stim','grip','stock','heavy','suppressor','extended','compensator','holo','scope'])add(key,1)
+  }
+  const protection=(level=br?0:1)=>({level,hp:gearMax(level)})
+  return {
+    ...pos,id,name,team,bot,hp:train && !bot?62:100,boost:0,helmet:protection(gear?.helmet),armor:protection(gear?.armor),pack,
+    alive:true,down:false,kills:0,deaths:0,damage:0,revives:0,respawn:0,protection:isArena(mode)?3:0,
+    yaw:train?(bot?Math.PI:0):br?s.flight.yaw:mode==='ffa'?Math.atan2(-base.x,base.z):team===0?Math.PI/2:-Math.PI/2,pitch:0,vx:0,vy:0,vz:0,stance:'stand',sprint:false,
+    motion:br?'plane':'ground',lean:0,aim:'hip',zoom:maxZoom(slots[slot]),task:null,car:'',seat:0,
+    bag,slots,slot,throwable:throwables.find(key=>bag[key])??'frag',lowToss:false,loadout:kit,
+    ...(gear?{startingGear:gear}:{}),...(loadoutMods?{loadoutMods}:{}),flash:0,recoil:0,cooldown:0,drift:0,chain:0,sinceShot:0
+  }
+}
+
+type Human={id:string;name:string;team:number;kit?:StartingKit}
+export function createGame(config:Config,humans:Human[]):State {
+  const {mode,bots,teamSize}=config
+  const layout=mapId(config)
+  const map=world(layout)
+  const training=mode==='training', br=mode==='br'
+  const flight=flightPlan(config.seed)
+  const s:State={
+    matchId:globalThis.crypto?.randomUUID?.() ?? MathUtils.generateUUID(),
+    config,time:training?0:-3,remaining:timeLimit(mode),phase:training?'playing':'countdown',winner:null,
+    players:[],scores:mode==='ffa'?Array(ARENA_CAPACITY).fill(0):[0,0],zone:{x:0,z:0,radius:map.radius},loot:[],cars:[],doors:{},
+    projectiles:[],areas:[],events:[],flight,plane:aircraftAt(flight,0),markers:{}
+  }
+  let seed=config.seed
+  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
+  const pick=(list:string[])=>list[Math.floor(rng()*list.length)]
+  const teamCount=(n:number)=>s.players.filter(p=>p.team===n).length
+  for (const h of humans){
+    let team=h.team
+    if(mode==='ffa'&&teamCount(team))team=s.scores.findIndex((_,n)=>!teamCount(n))
+    const setup=validKit(h.kit)?h.kit:defaultKit()
+    const first=primarySetup(setup.primary)!
+    const {secondary,helmet,armor,pack}=setup
+    const gear=br?undefined:{secondary,helmet,armor,pack,throwables:{...setup.throwables}}
+    s.players.push(spawn(s,team,teamCount(team),h.id,h.name,false,br?'pulse':first.id,br?undefined:first.mods,gear))
+  }
+  if (training || bots) {
+    const size=training?map.spawns.length-1:br?teamSize:mode==='ffa'?1:5
+    let count=0
+    for (let team=training?1:0;team<(br?24/size:mode==='ffa'?ARENA_CAPACITY:2);team++) {
+      for(let n=teamCount(team);n<size;n++) {
+        s.players.push(spawn(s,team,n,'bot'+count,aliases[count],true,pick(primary)))
+        count++
+      }
+    }
+  }
+  for (const [n,pos] of map.vehicles.entries()) s.cars.push({...pos,y:ground(layout,pos.x,pos.z),id:'car'+n,yaw:0,speed:0,hp:420})
+  const pool=Object.keys(items).filter(id=>!['ammo','weapon'].includes(items[id].kind))
+  for(const [n,pos] of map.loot.entries()) {
+    const point={...pos,y:ground(layout,pos.x,pos.z)}
+    if (training) {
+      for(let j=n;j<catalog.length;j+=map.loot.length){
+        const id=catalog[j]
+        spawnLoot(s,point,id)
+        spawnLoot(s,point,guns[id].ammo,guns[id].mag*3)
+      }
+      for(let i=n;i<pool.length;i+=map.loot.length) spawnLoot(s,point,pool[i])
+    } else {
+      if (br && n%3!==1) {
+        const id=n%12===2?pick(['bolt','nova']):pick(primary)
+        spawnLoot(s,point,id)
+        spawnLoot(s,point,guns[id].ammo,guns[id].mag*2)
+      }
+      spawnLoot(s,point,pick(pool))
+      spawnLoot(s,point,pick(pool))
+    }
+  }
+  return s
+}
+
+const radii=[450,300,173,83,35,0]
+export function zonePlan(seed:number,time:number){
+  const elapsed=Math.max(0,time)
+  const phase=Math.min(radii.length-1,Math.floor(elapsed/60))
+  const age=elapsed-phase*60
+  const done=phase===radii.length-1
+  const closing=!done&&age>=18
+  const circle=(radius:number)=>{
+    const drift=(1-radius/450)*36
+    return {x:drift*Math.sin(seed),z:drift*Math.cos(seed),radius}
+  }
+  const next=circle(radii[phase+1]??0)
+  const current=circle(radii[phase]+(next.radius-radii[phase])*clamp((age-18)/42,0,1))
+  return {phase,closing,done,current,next,seconds:done?0:Math.ceil((closing?60:18)-age)}
+}
+
+function island(s:State,dt:number) {
+  const elapsed=s.time
+  if(elapsed<s.flight.duration+1)s.plane=aircraftAt(s.flight,elapsed)
+  s.zone=zonePlan(s.config.seed,elapsed).current
+  const radius=s.zone.radius
+  for(const mark of [60,135,200]) if (elapsed>=mark && elapsed-dt<mark) {
+    const angle=s.config.seed+mark
+    const x=s.zone.x+Math.sin(angle)*radius*.42,z=s.zone.z+Math.cos(angle)*radius*.42
+    const point={x,z,y:100}
+    const id='drop'+mark
+    for (const item of ['surge','scope','helmet3','armor3','med','core']) spawnLoot(s,point,item,item==='core'?40:1,id)
+    effect(s,'drop','',point,{target:id})
+  }
+  for (const l of s.loot) if (l.container?.startsWith('drop')) l.y=Math.max(ground('br',l.x,l.z),l.y-6*dt)
+}
+
+function checkEnd(s:State) {
+  const {mode}=s.config
+  if(mode==='ffa'){
+    const ranked=arenaRanks(s)
+    const [first,second]=ranked
+    if(s.remaining>0&&first.kills<SCORE_LIMIT)return
+    s.winner=second&&first.kills===second.kills&&first.deaths===second.deaths&&first.damage===second.damage?null:first.team
+    s.endReason=first.kills>=SCORE_LIMIT?'score':'time'
+    ranked.forEach((p,i)=>p.placement=i+1)
+  }else if (mode==='tdm') {
+    const [a,b]=s.scores
+    if (s.remaining>0 && Math.max(a,b)<SCORE_LIMIT) return
+    s.winner=a===b?null:a>b?0:1
+    s.endReason=Math.max(a,b)>=SCORE_LIMIT?'score':'time'
+  } else if (mode==='br') {
+    const teams=new Set(s.players.filter(p=>p.alive && !p.down).map(p=>p.team))
+    if (teams.size>1) return
+    s.winner=teams.values().next().value ?? null
+    s.endReason='survival'
+    for(const p of s.players) if(p.team===s.winner) p.placement=1
+  } else return
+  s.phase='over'
+}
+
+// Called on explicit leave or expired reconnect grace, never on a transient disconnect.
+export function forfeit(s:State,p:Player) {
+  if(s.phase==='over'||p.respawn===-1) return
+  eliminatePlayer(s,p,p.knockedBy || '','forfeit')
+  p.respawn=-1
+  if(isArena(s.config.mode)) {
+    const teams=new Set(s.players.filter(v=>v.respawn!==-1).map(v=>v.team))
+    if(teams.size<=1) {
+      s.winner=teams.values().next().value ?? null
+      s.endReason='forfeit'
+      if(s.config.mode==='ffa')arenaRanks(s).forEach((v,i)=>v.placement=i+1)
+      s.phase='over'
+    }
+  } else if(s.config.mode==='br') checkEnd(s)
+}
+
+function vitals(s:State,p:Player,dt:number) {
+  p.protection=Math.max(0,p.protection-dt)
+  p.flash=Math.max(0,p.flash-dt)
+  if(p.ringing)p.ringing=Math.max(0,p.ringing-dt)
+  if(p.shock)p.shock=Math.max(0,p.shock-dt)
+  if (p.down) damage(s,p,dt*2.7,'','bleed')
+  else if (p.boost>0) {
+    p.boost=Math.max(0,p.boost-dt*.65)
+    p.hp=Math.min(100,p.hp+dt*(p.boost>60?1.15:.58))
+  }
+  if (s.config.mode==='br' && Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>=s.zone.radius)
+    damage(s,p,dt*(3+Math.floor(s.time/60)*3),'','zone')
+  if (p.motion==='swim' && p.y<-1.78) {
+    p.air=Math.max(0,(p.air??15)-dt)
+    if (!p.air) damage(s,p,dt*16,'','water')
+  } else p.air=15
+}
+
+function respawn(s:State,p:Player) {
+  const peers=s.players.filter(v=>v.team===p.team)
+  const index=peers.indexOf(p)
+  const fresh=spawn(s,p.team,index,p.id,p.name,p.bot,p.loadout,p.loadoutMods,p.startingGear)
+  const {kills,damage,deaths,revives}=p
+  delete p.eliminatedAt
+  delete p.eliminatedBy
+  delete p.holsteredSlot
+  delete p.scopeHold
+  delete p.impactCar
+  delete p.launched
+  delete p.stanceShift
+  delete p.burn
+  delete p.burnOwner
+  delete p.ringing
+  delete p.shock
+  Object.assign(p,fresh,{kills,damage,deaths,revives,trigger:false,burst:0})
+}
+
+export function step(s:State,inputs:Record<string,Input>,dt:number) {
+  if (s.phase==='over') return
+  for(const p of s.players){
+    const point=inputs[p.id]?.waypoint
+    if(!p.alive||p.bot||point===null)delete s.markers[p.id]
+    else if(point&&Number.isFinite(point.x)&&Number.isFinite(point.z)){
+      const r=world(mapId(s.config)).radius
+      if(Math.max(Math.abs(point.x),Math.abs(point.z))<=r)s.markers[p.id]={x:point.x,z:point.z}
+    }
+  }
+  s.time+=dt
+  if (s.phase==='countdown') {
+    if (isArena(s.config.mode)) for(const p of s.players) {
+      for(const c of inputs[p.id]?.commands || []) if (c.op==='loadout'&&loadout(p,c.id))respawn(s,p)
+    }
+    if (s.time<-.00001) return
+    s.time=0
+    s.phase='playing'
+  }
+  const { mode }=s.config
+  s.remaining=Math.max(0,timeLimit(mode)-s.time)
+  if (mode==='br') island(s,dt)
+  remember(s)
+  for(const p of s.players) {
+    const input=inputs[p.id]
+    if (input && isArena(mode)) for(const c of input.commands) if (c.op==='loadout') loadout(p,c.id)
+    if (!p.alive) {
+      if(p.launched)advanceLaunch(s,p,dt)
+      if (p.respawn>0 && (p.respawn-=dt)<=0) respawn(s,p)
+      continue
+    }
+    vitals(s,p,dt)
+    if (!p.alive) continue
+    if (mode==='training' && p.bot) {
+      if(p.launched){advanceLaunch(s,p,dt);continue}
+      const n=s.players.indexOf(p)-1
+      p.vx=n===0?0:Math.cos(s.time+n)*1.3
+      p.x+=p.vx*dt
+      continue
+    }
+    const i=p.bot?botInput(s,p,dt):input || {...neutral(),yaw:p.yaw,pitch:p.pitch}
+    control(s,p,i,dt)
+  }
+  settleVehicles(s,inputs,dt)
+  ordnance(s,dt)
+  if (s.events.length>96) s.events.splice(0,s.events.length-96)
+  checkEnd(s)
+}

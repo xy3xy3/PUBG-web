@@ -1,0 +1,286 @@
+import {mapId,type State,type Input,type Player} from './types.js'
+import { world } from './world.js'
+import { task, effect, distance, clamp } from './events.js'
+import { command, consume, setSlot, startUse, take, refillTraining, practice } from './inventory.js'
+import { magSize, guns, maxZoom, throwables, nearby, items, reloadPlan } from './items.js'
+import { fire, prepareThrow, release } from './combat.js'
+import { move, drive, ride, exitPoint } from './movement.js'
+import { reachable, overlapsCar, obstructed, touchesCar } from './collision.js'
+import {recover} from './balance.js'
+
+function interaction(s:State,p:Player,perform=false,predicted=false):string {
+  if (p.motion==='plane') return 'Jump'
+  if (p.motion==='fall') return 'Deploy chute'
+  if (p.motion==='drive') {
+    const c=s.cars.find(v=>v.id===p.car)
+    if(!c) return ''
+    if(c.flip&&Math.abs(c.flip)<Math.PI)return 'Rolling'
+    if(Math.abs(c.speed)>8) return 'Slow down to exit'
+    return exitPoint(s,p,c)?'Exit vehicle':'Exit blocked'
+  }
+  if (p.motion!=='ground' || p.down || !p.alive) return ''
+  const ally=s.players.find(v=>v!==p && v.down && v.team===p.team && distance(p,v)<2.5 && reachable(s,p,v))
+  if (ally) {
+    if (perform) task(p,'revive',4,ally.id)
+    return 'Revive '+ally.name
+  }
+  const car=s.cars.find(c=>c.hp>0 && Math.abs(c.speed)<=8 && distance(c,p)<3.4 && reachable(s,p,c,1)
+    && s.players.filter(v=>v.car===c.id && v.id!==p.id).length<4)
+  if (car) {
+    if(car.flip){
+      if(Math.abs(car.flip)<Math.PI)return 'Rolling'
+      const upright={...car,flip:0,tiltTime:0}
+      if(s.players.some(v=>v.car===car.id||v.alive&&touchesCar(upright,v))||obstructed(s,upright))return 'Recovery blocked'
+      if(perform)Object.assign(car,upright)
+      return 'Right vehicle'
+    }
+    if (perform || predicted) for(let k=0;k<4;k++) if (ride(s,p,car,k)) break
+    return 'Enter vehicle'
+  }
+  const door=world(mapId(s.config)).boxes.find(b=>b.kind==='door' && !s.burntDoors?.[b.id] && distance(p,b)<2.4 &&
+    reachable(s,p,{...b,z:b.z+Math.sign(p.z-b.z)*(b.d/2+.04)},1.2))
+  if (door) {
+    if (perform && (!s.doors[door.id] || (!s.cars.some(c=>overlapsCar(c,door)) &&
+        !s.players.some(v=>v.alive && Math.abs(v.x-door.x)<door.w/2+.32 && Math.abs(v.z-door.z)<door.d/2+.32)))) {
+      s.doors[door.id]=!s.doors[door.id]
+      effect(s,'door',p.id,door)
+    }
+    return s.doors[door.id]?'Close door':'Open door'
+  }
+  if (s.config.mode==='training' && Math.abs(Math.abs(p.x)-3.4)<1.5 && Math.abs(p.z-20)<1.25 &&
+      refillTraining(p,perform)) return 'Resupply'
+  const loot=nearby(s,p)
+  if (loot.length) {
+    if (perform) for (const l of loot) if (take(s,p,l)) break
+    const {name,group}=items[loot[0].item]
+    return 'Take '+name+(group?' ('+group+')':'')
+  }
+  return ''
+}
+export const promptFor=(s:State,p:Player)=>interaction(s,p)
+
+function replenish(p:Player,target:string|undefined,count=Infinity){
+  const w=p.slots[p.slot]
+  if(!w||w.id!==target)return
+  const ammo=guns[w.id].ammo
+  const n=Math.min(count,magSize(w)-w.ammo,p.bag[ammo]||0)
+  if(n>0&&consume(p,ammo,n))w.ammo+=n
+}
+
+function finish(s:State,p:Player,predicted:boolean) {
+  const {kind,target,rounds}=p.task!
+  p.task=null
+  if (kind==='reload') {
+    if(!rounds)replenish(p,target)
+  } else if (target && (kind==='heal' || kind==='boost')) {
+    const def=items[target]
+    const stat=kind==='heal'?'hp':'boost'
+    if (p[stat]<def.cap! && consume(p,target)) p[stat]=Math.min(def.cap!,p[stat]+def.amount!)
+  } else if (kind==='revive' && !predicted) {
+    const ally=s.players.find(v=>v.id===target && v.down && distance(v,p)<2.5 && reachable(s,p,v))
+    if (ally) {
+      ally.down=false
+      ally.hp=33
+      ally.knockedBy=''
+      p.revives++
+      effect(s,'revive',p.id,ally,{target:ally.id})
+    }
+  }
+}
+
+function applyCommands(s:State,p:Player,i:Input) {
+  for(const c of i.commands){
+    // Inventory interactions may arrive while a previous command is still
+    // switching slots. Attachments leave the switch/reload timer untouched.
+    if(p.task){
+      const key=c.op==='take'?s.loot.find(v=>v.id===c.id)?.item:c.id
+      if(!key||items[key]?.kind!=='mod')continue
+      if(p.task.kind!=='switch'&&p.task.kind!=='reload'&&c.op!=='detach'&&c.op!=='drop')continue
+    }
+    command(s,p,c)
+  }
+}
+
+// A quick click between choosing an item and finishing the draw must survive
+// the animation. The timer and sound start only once the item is in hand.
+function bufferThrow(p:Player,i:Input){
+  if(p.task?.kind!=='switch'||p.slot!==5)return
+  if(i.actions.includes('cancel')){
+    delete p.task.held
+    delete p.task.armed
+    return
+  }
+  if(i.fire&&!p.trigger)p.task.held=true
+  if(i.actions.includes('reload'))p.task.armed=true
+}
+
+function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
+  const a=i.actions
+  if(!predicted&&p.task&&s.config.mode==='training'){
+    const request=i.commands.find(c=>c.op==='practice')
+    if(request&&practice(s,p,request.id))return
+  }
+  let slot=-1
+  for(let k=1;k<=5;k++) if (a.includes(('slot'+k) as Input['actions'][number])) slot=k
+  if (a.includes('holster')){
+    const last=p.holsteredSlot
+    if(p.slot)slot=0
+    else if(last&&(p.slots[last]||last===5&&p.bag[p.throwable]))slot=last
+  }
+  let choice=i.commands.find(c=>(c.op==='equip'||c.op==='use')&&throwables.includes(c.id)&&p.bag[c.id])?.id
+  if(a.includes('cycle')){
+    const index=throwables.indexOf(p.throwable)
+    for(let k=p.slot===5?1:0;k<=throwables.length;k++){
+      const id=throwables[(index+k)%throwables.length]
+      if(p.bag[id]){choice=id;break}
+    }
+  }
+  if(p.slot===5&&a.includes('toss'))p.lowToss=!p.lowToss
+  if(p.task?.kind==='cook'){
+    const current=p.task
+    if(current.armed)current.time=Math.max(0,current.time-dt)
+    if(current.time<=.00001){
+      current.time=0
+      release(s,p,true,predicted)
+      return
+    }
+    const equip=i.commands.find(c=>(c.op==='equip'||c.op==='use')&&Object.hasOwn(guns,c.id))
+    if(equip){
+      const index=equip.slot||p.slots.findIndex(w=>w?.id===equip.id)
+      if(p.slots[index]?.id===equip.id)slot=index
+    }
+    const changeSlot=slot===0||slot>0&&!!p.slots[slot]
+    if(a.includes('cancel')||changeSlot||choice&&choice!==p.throwable){
+      release(s,p,true,predicted)
+      p.task=null
+      if(changeSlot)setSlot(p,slot)
+      else if(choice&&p.bag[choice])p.throwable=choice
+      return
+    }
+    // Starting the clock before the first press is valid. Only a real
+    // primary-button release sends the item out of the player's hand.
+    prepareThrow(s,p,i.fire,a.includes('reload'),predicted)
+    if(current.held&&!i.fire)release(s,p,false,predicted)
+    return
+  }
+  if (p.task) {
+    if(p.task.kind==='switch'&&!p.slot&&slot>0)setSlot(p,slot)
+    const locked=p.task.kind==='land' || p.task.kind==='switch' || p.task.kind==='throw'
+    const cancel=p.sprint || a.includes('cancel') || slot!==-1 || choice || i.fire ||
+      (p.task.kind==='revive' && (i.moveX || i.moveZ || !s.players.some(v=>v.id===p.task?.target &&
+        v.down && distance(v,p)<2.5 && reachable(s,p,v))))
+    if (!locked && cancel) p.task=null
+    else {
+      if(!predicted)applyCommands(s,p,i)
+      bufferThrow(p,i)
+      const action=p.task
+      const previous=action.time
+      action.time=Math.max(0,previous-dt)
+      if(action.kind==='reload'&&action.rounds){
+        // Count completed steps on a single clock so frame rounding cannot
+        // add a delay per round or refund already inserted ammo on cancel.
+        const interval=action.duration/action.rounds
+        const completed=(t:number)=>Math.floor((action.duration-t+.00001)/interval)
+        replenish(p,action.target,completed(action.time)-completed(previous))
+      }
+      if (action.time<=.00001){
+        finish(s,p,predicted)
+        if(action.kind==='switch'&&p.slot===5){
+          prepareThrow(s,p,!!action.held,!!action.armed,predicted)
+          if(action.held&&!i.fire)release(s,p,false,predicted)
+        }
+      }
+      return
+    }
+  }
+  if (slot>=0) setSlot(p,slot)
+  if(choice){p.throwable=choice;setSlot(p,5)}
+  if (p.task) {
+    bufferThrow(p,i)
+    if(!predicted)applyCommands(s,p,i)
+    return
+  }
+  if (predicted && a.includes('interact')) { interaction(s,p,false,true); return }
+  if (!predicted) {
+    applyCommands(s,p,i)
+    if (p.task) return
+    if (a.includes('interact')) { interaction(s,p,true); return }
+    if (i.autoPickup && p.motion==='ground')
+      for (const l of nearby(s,p)) if (take(s,p,l,l.count,0,true)) break
+  }
+  if (p.task) { p.burst=0; return }
+  if (a.includes('heal') || a.includes('boost')) {
+    const choice=a.includes('heal') ? p.hp<49?['aid','med','bandage']:['bandage','aid','med'] : ['drink','pain','stim']
+    for(const id of choice) startUse(p,id)
+    return
+  }
+  if (p.slot===5) {
+    if(!a.includes('cancel'))prepareThrow(s,p,i.fire&&!p.trigger,a.includes('reload'),predicted)
+    return
+  }
+  if (p.sprint) { p.burst=0; return }
+  const w=p.slots[p.slot]
+  if (!w) return
+  const g=guns[w.id]
+  if (a.includes('mode')) {
+    w.mode=g.modes[(g.modes.indexOf(w.mode)+1)%g.modes.length]
+    p.burst=0
+  }
+  if (w.mods.includes('scope')) p.zoom=clamp(p.zoom+Number(a.includes('zoomIn'))-Number(a.includes('zoomOut')),2,maxZoom(w))
+  if (a.includes('reload') && w.ammo<magSize(w) && p.bag[g.ammo]) {
+    p.burst=0
+    const plan=reloadPlan(w,p.bag[g.ammo])
+    p.task={kind:'reload',time:plan.duration,target:w.id,empty:w.ammo===0,...plan}
+    if (!predicted) effect(s,'reload',p.id,p,{item:w.id})
+  } else fire(s,p,i,predicted)
+}
+
+export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
+  if(p.wallPose)delete p.wallPose
+  const held=p.slots[p.slot]
+  const sniper=held&&guns[held.id].category==='Sniper'
+  const waiting=p.scopeHold
+  if(p.scopeHold){
+    if(sniper&&i.fire&&p.aim==='ads'&&!p.task&&!p.down&&!p.burn)i={...i,aim:'ads'}
+    else {
+      delete p.scopeHold
+      if(sniper&&!predicted)effect(s,'cycle',p.id,p,{item:held.id})
+    }
+  }
+  // The post-shot view waits for release. The remaining animation then uses
+  // the same clock as firing and slot switches, including in prediction.
+  if(!p.scopeHold){
+    if(sniper&&p.cooldown>0&&i.aim==='ads')i={...i,aim:'hip'}
+    if(!waiting)p.cooldown=p.cooldown>0?p.cooldown-dt:0
+  }
+  if(p.burn&&i.aim==='ads')i={...i,aim:'hip'}
+  p.yaw=i.yaw
+  p.pitch=clamp(i.pitch,-1.5,1.5)
+  if(Math.abs(p.cooldown)<1e-9)p.cooldown=0
+  for(const w of p.slots)if(w?.stowedCooldown){
+    w.stowedCooldown-=dt
+    if(w.stowedCooldown<=0)delete w.stowedCooldown
+  }
+  recover(p,p.slots[p.slot],dt)
+  const previous=p.motion
+  let vehicle
+  if (p.motion==='drive') vehicle=drive(s,p,i,dt,predicted)
+  else move(s,p,i,dt,predicted)
+  if (p.motion==='swim') {
+    if (p.task?.kind==='cook') release(s,p,true,predicted)
+    p.task=null
+  }
+  if(previous==='drive'&&vehicle&&p.seat&&!vehicle.flip&&!p.down&&p.alive){
+    const passenger={...i,fire:p.aim!=='hip'&&i.fire,actions:i.actions.filter(a=>!['interact','slot4','slot5','cycle','heal','boost','toss'].includes(a)),commands:[]}
+    if(p.aim==='hip')p.burst=0
+    actions(s,p,passenger,dt,predicted)
+  }
+  if (!p.launched&&p.alive && !p.down && previous!=='drive' && previous!=='vault' && (p.motion==='ground' || p.motion==='air'))
+    actions(s,p,i,dt,predicted)
+  p.trigger=i.fire
+  return vehicle
+}
+
+export function predict(s:State,p:Player,i:Input,dt:number) {
+  if (s.phase==='playing' && p.alive) return control(s,p,i,dt,true)
+}

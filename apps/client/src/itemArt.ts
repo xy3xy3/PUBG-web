@@ -1,0 +1,66 @@
+import {items,modType} from '@rift/game'
+
+// Miniatures are drawn at 64 units. Each SVG is an isolated image, so paint
+// references can be reused even when multiple inventories are visible.
+const metal='url(#alloy)',dark='#22292c',linen='#f4e5ca',gold='#ffbb42'
+const path=(d:string,c=metal)=>`<path d="${d}" fill="${c}"/>`
+const box=(x:number,y:number,w:number,h:number,c=metal,r=2)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
+const oval=(x:number,y:number,rx:number,ry:number,c=metal)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}"/>`
+const turn=(deg:number,shape:string)=>`<g transform="rotate(${deg} 32 32)">${shape}</g>`
+const cross=(c:string)=>path('M28 22h8v9h9v8h-9v9h-8v-9h-9v-8h9z',c)
+const ribs=(n:number,x:number,y:number,w:number,dy:number,c=dark)=>Array.from({length:n},(_,i)=>box(x,y+i*dy,w,2,c,1)).join('')
+const label=(s:string,x:number,y:number)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="bold" fill="#fff">${s}</text>`
+const art:Record<string,string>={
+  aid:turn(-9,box(7,14,50,42,'#939174',8)+box(8,12,48,39,'#e5d3a6',7)+box(13,15,38,34,'#f9edd2',5)+cross('#b94439')+box(8,20,5,25,'#776747')),
+  med:turn(6,box(22,5,20,14)+box(26,8,12,6,dark)+box(4,13,56,43,'#832c26',5)+box(5,14,54,37,'#da4436',5)+box(5,19,54,4,'#ff8b61')+box(12,13,5,42,dark)+box(47,13,5,42,dark)+cross('#fff')),
+  bandage:turn(-24,box(6,38,50,10,'#b49a73')+box(9,24,42,19,linen)+oval(30,25,21,11,'#fff7db')+oval(30,25,13,7,'#c3ac89')+oval(30,25,10,5,linen)+oval(30,25,6,3,'#67472c')+box(18,35,12,10,'#a16848')),
+  drink:turn(14,box(18,7,28,50,'#17508a',6)+box(21,8,12,47,'#2d92d6',4)+box(19,6,26,5,metal)+box(19,53,26,5)+path('M34 13L20 35h10l-5 16 19-24H33z',gold)+box(21,13,2,34,'#cbeeff88')),
+  pain:turn(-13,box(16,14,32,43,'#b14a16',7)+box(19,15,22,40,'#e9862b',5)+box(15,26,34,21,'#fff1cd')+box(17,6,30,11,'#e7ebdc')+ribs(2,18,8,28,5,'#aba999')+box(29,29,6,15,'#bd4120')+box(24,34,16,5,'#bd4120')),
+  stim:turn(39,box(29,6,6,15)+box(24,5,16,4,linen)+box(23,17,18,30,'#d6e9eb')+box(26,24,12,22,'#7cd8ca')+ribs(4,32,25,7,5)+box(19,16,26,4,metal)+box(28,47,8,9,gold)+box(31,55,2,7,linen)),
+  fire:turn(25,path('M26 16l-1 8Q16 28 16 37v19q16 6 32 0V37q0-9-10-13l-1-8Z','#396b44')+box(25,8,13,13,'#639155')+box(16,34,32,14,'#efd49a')+path('M24 11L37 5 55 16 40 14 49 28 29 17Z','#dd5d2d')+box(21,30,3,21,'#ffffe37c')),
+  dot:turn(-15,box(8,43,49,10)+box(14,16,36,30,dark,10)+box(19,20,26,20,'#90bed1',6)+box(21,22,22,16,'#29444b',5)+oval(32,30,3,3,'#ff3624')),
+  holo:turn(-10,box(8,40,48,14)+box(11,11,41,33,'#ba9c6d',5)+box(16,14,32,26,dark,5)+box(19,18,26,19,'#4b7884')+oval(32,28,7,7,'#ff734f')+oval(32,28,5,5,dark)+oval(32,28,2,2,'#ff6345')),
+  scope:turn(-28,box(19,28,26,16,dark)+box(5,22,55,17)+box(23,18,10,8)+path('M36 24L49 17h10v27H49L36 37Z')+box(5,19,9,23)+oval(57,31,4,13,dark)+oval(57,30,2,9,'#7ce4ec')+box(20,42,25,5)),
+  stock:turn(-12,path('M7 11h10l3 6h33l5 9-5 6H38L17 53h-9z')+path('M18 29h15L18 44z',dark)+box(7,12,6,40,dark)+box(20,19,30,4,'#bbc7c5')),
+  heavy:turn(-9,path('M6 9h12l7 6h31l3 14-12 4-8 14-22 7H7Z','#7e6549')+box(5,9,9,46,metal)+box(16,16,38,12,'#cfac7a',4)+path('M17 31h24l-6 12-18 5Z',dark)+ribs(3,20,33,14,4,'#958b75')+box(47,20,10,5,metal)),
+  cheek:turn(-15,box(6,15,52,30,'#75634d',6)+box(8,14,48,15,'#b19b7b',5)+box(13,18,5,35,dark)+box(45,18,5,35,dark)+box(21,31,20,8,'#453d31')),
+  loops:turn(12,box(6,15,52,36,'#755542',4)+[11,22,33,44].map(x=>box(x,12,8,37,'#e4ad50')+box(x,13,8,9,'#944131')+box(x,25,8,18,dark)).join(''))
+}
+
+for(const [id,c,n] of [['cell','#38805b','5.56'],['core','#ac692f','7.62'],['spark','#ce932b','9'],['shard','#b64038','12']]){
+  art[id]=turn(-9,path('M4 20l13-10h42L46 20z',linen)+path('M46 20l13-10v32L46 53z','#998261')+box(4,20,43,33,c)+box(5,23,41,4,linen)+box(5,45,41,5,dark)+label(n,25,41)+box(49,20,4,23,gold))
+}
+for(const [id,c] of [['frag','#788455'],['flash','#4469ae'],['smoke','#e4ede9'],['rift','#53dec7']]){
+  const body=id==='frag'?oval(32,39,19,21,c)+ribs(3,16,29,32,8,'#414a2d')+box(27,20,5,36,'#414a2d'):
+    box(16,17,30,41,metal,5)+box(16,26,30,23,c)+ribs(2,18,28,26,16,dark)+box(21,32,9,11,linen)
+  art[id]=turn(15,body+box(22,11,16,9)+box(26,7,22,6)+path('M45 8l6 4 4 28h-5L44 14Z')+oval(22,12,8,8,'#c7c8bc')+oval(22,12,5,5,dark))
+}
+for(const [id,h,c] of [['quick',33,'#4fc5dc'],['extended',44,'#db9f42'],['combo',44,'#72d99b']] as const){
+  art[id]=turn(-15,box(19,57-h,27,h,metal,3)+box(18,53,29,6,dark)+box(24,62-h,3,h-13,dark)+box(38,62-h,3,h-13,dark)+box(18,44,29,6,c)+(id==='extended'?'':path('M35 19L24 34h7l-3 9 13-15h-8z',linen)))
+}
+for(const [id,angle,h,c] of [['grip',0,41,'#919fa1'],['thumb',33,26,'#c69e64'],['half',-12,23,'#db6548'],['tilted',-39,38,'#8fbc8d'],['light',15,39,'#d2dcd7']] as const){
+  art[id]=turn(-12,box(11,9,42,11)+box(16,16,32,6,dark)+`<g transform="rotate(${angle} 32 18)">`+box(22,17,20,h,c,5)+box(25,19,14,h-5,metal,4)+
+    (id==='light'?box(29,24,7,24,dark):ribs(Math.floor(h/7),25,22,14,6))+box(21,13+h,22,5,c)+'</g>')
+}
+for(const [id,h,w,n] of [['suppressor',51,17,0],['compensator',35,22,3],['shroud',38,17,1],['brake',32,28,2],['duck',30,32,1],['choke',39,13,0]] as const){
+  const x=32-w/2,y=32-h/2
+  art[id]=turn(39,box(x,y,w,h)+oval(32,y,w/2,4,'#b3bfc4')+oval(32,y,w/3,2.7,dark)+box(x-2,y+h-7,w+4,5,dark)+
+    (id==='shroud'?box(x+4,y,4,19,dark)+box(x+10,y,4,19,dark):ribs(n,x+3,y+8,w-6,6))+
+    box(x,28+h/2,w,3,id==='suppressor'?'#a1afb3':gold))
+}
+
+
+const cache=new Map<string,string>()
+export function itemArt(id:string){
+  id=modType(id)
+  const saved=cache.get(id)
+  if(saved)return saved
+  const kit=items[id].kind==='weapon'
+  const image=kit||items[id].kind==='gear'?'/kits/'+id+'.webp':'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>
+    <linearGradient id="alloy"><stop stop-color="#4e595e"/><stop offset=".32" stop-color="#acbec2"/><stop offset=".64" stop-color="#728089"/><stop offset="1" stop-color="#404b54"/></linearGradient>
+    <linearGradient id="light" x2=".28" y2="1"><stop stop-color="#fff" stop-opacity=".21"/><stop offset=".55" stop-opacity="0"/><stop offset="1" stop-opacity=".31"/></linearGradient>
+    <mask id="shape" mask-type="alpha">${art[id]}</mask></defs>${art[id]}<rect width="64" height="64" fill="url(#light)" mask="url(#shape)"/></svg>`)
+  const tag=`<img class="itemArt${kit?' kitArt':''}" draggable="false" alt="" src="${image}">`
+  cache.set(id,tag)
+  return tag
+}

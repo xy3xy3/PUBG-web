@@ -1,0 +1,89 @@
+#overlay:has(.report){background:linear-gradient(90deg,#05090cf2,#060b0ec2 59%,#080f1466),linear-gradient(0deg,#0b0d10bd,transparent 54%);backdrop-filter:blur(2px);padding:0;overflow:auto;display:block}
+.report{width:100%;min-height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:22px;padding:4dvh 6%;font:700 19px var(--fit);text-transform:uppercase}
+.reportTop,.reportActions,.resultTitle,.reportStats,.teamScore,.boardStatus,.reportTabs{display:flex;align-items:center;gap:15px}
+.reportTop{border-bottom:1px solid #fff3;padding-bottom:18px;color:var(--faded);justify-content:space-between}
+.reportBody{max-width:940px}
+.reportTabs{margin-bottom:24px;border-bottom:1px solid #fff4}
+.reportTabs button,.reportTabs button[aria-pressed=true]{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;font-size:21px;padding:10px 4px}
+.reportTabs button[aria-pressed=true]{border-color:var(--accent)}
+.resultTitle{gap:26px;flex-wrap:wrap}
+.resultTitle h2{font-size:82px;font-style:normal;transform:skew(-4deg);line-height:1.25;margin:0 0 12px}
+.won h2,.rank,.standings small{color:var(--accent)}
+.rank{font:56px var(--poster)}
+.rank span{font-size:28px;color:var(--faded)}
+.reportStats{max-width:730px;margin-top:30px;display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-block:1px solid #fff3;padding:18px 0}
+.reportStats div{display:grid;gap:4px;border-right:1px solid var(--line);padding:0 14px}
+.reportStats div:first-child{padding-left:0}
+.reportStats div:last-child{border:0}
+.reportStats strong{font:39px var(--poster);overflow-wrap:anywhere}
+.reportStats span,.reportMeta,.boardMeta{color:var(--faded);font:700 17px var(--fit);text-transform:uppercase}
+.reportMeta b,.teamScore small{color:white}
+.reportActions{flex-wrap:wrap}
+.reportActions button{min-height:51px;padding:0 24px;font-size:20px}
+.reportActions .primary{height:51px;flex:0 1 210px}
+.report .tableWrap{background:#0a1016b0}
+.profileStats{grid-template-columns:repeat(6,minmax(0,1fr));max-width:100%}
+.profileStats strong{font-size:26px}
+.tableWrap{overflow:auto;max-height:53dvh;scrollbar-width:thin}
+table.standings{margin:0;table-layout:fixed;font:700 18px var(--fit);font-variant-numeric:tabular-nums;text-transform:none}
+.standings thead{position:sticky;top:0;background:#14191c}
+.standings tr.self{background:#ffba381f}
+.standings tr.self td:first-child{border-left:3px solid var(--accent)}
+.standings th,.standings td{padding:8px;text-align:center;overflow-wrap:anywhere}
+.standings th{font-size:15px;text-transform:uppercase}
+.standings td:nth-child(2),.standings th:nth-child(2){width:27%;text-align:left}
+.standings th:nth-child(3){width:16%}
+.standings th:first-child{width:16%}
+.standings small{text-transform:uppercase;margin-left:4px;font-size:12px}
+.teamScore,.boardStatus{justify-content:space-between;text-transform:uppercase;font:700 19px var(--fit);padding:10px 0}
+.teamScore{max-width:730px}
+.teamScore span{color:#88e3f9}
+.teamScore span:last-child{color:#ff8664}
+.teamScore strong{font:28px var(--poster);vertical-align:middle;padding:0 4px}
+.boardStatus b{color:var(--accent)}
+#observer{left:50%;bottom:13%;transform:translateX(-50%);pointer-events:auto;align-items:center;display:flex;background:#0c1016d9;max-width:94%;padding:5px 9px;border-bottom:2px solid var(--accent)}
+#observer div{display:grid;text-align:center;min-width:115px;overflow-wrap:anywhere}
+#observer small{font-size:13px;color:var(--accent)}
+#observer button[data-do=previous]{transform:rotate(180deg)}
+#observer button{flex-shrink:0}
+#hud:has(#observer:not([hidden])) :is(#touchQuick,#touchMenu,#touchAction,#stick){display:none}
+@media(max-width:730px){
+  .profileStats{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}
+  .profileStats div:nth-child(4){padding-left:0}
+  .profileStats div:nth-child(3){border:none}
+  .reportStats span{font-size:14px}
+  .reportStats div{padding:0 6px}
+  .reportStats strong{font-size:24px}
+  .reportTop,.reportTop .eyebrow{font-size:15px;flex-wrap:wrap;gap:8px}
+  .resultTitle h2{font-size:46px;margin:0}
+  .resultTitle{gap:6px 14px}
+  .rank{font-size:31px}
+  .rank span{font-size:19px}
+  .reportActions{gap:8px}
+  .reportActions button,.reportActions .primary{font-size:16px;flex:1 1 auto;justify-content:center;padding:0 10px}
+  table.standings{font-size:15px}
+  .standings th,.standings td{padding:7px 2px}
+  .standings th{font-size:13px}
+  .standings th:nth-child(3){width:17%}
+  .standings th:first-child{width:14%}
+  .teamScore,.boardStatus{gap:4px;font-size:15px}
+  .teamScore strong{font-size:22px}
+  #observer{bottom:27%;padding:5px}
+  #observer .tool{width:34px}
+}
+@media(max-width:480px){
+  .reportStats:not(.profileStats){grid-template-columns:repeat(2,1fr);row-gap:15px}
+  .reportStats:not(.profileStats) div:nth-child(3){padding-left:0}
+  .reportStats:not(.profileStats) div:nth-child(2){border:0}
+  .standings th:nth-child(4),.standings th:nth-child(5){width:7%}
+  .standings th:last-child{width:14%}
+}
+@media(max-height:530px){
+  .report{gap:12px}
+  .reportTop{padding-bottom:5px}
+  .reportTabs{margin-bottom:8px}
+  .resultTitle h2{font-size:37px}
+  .reportStats{margin-top:10px;padding:7px 0}
+  .reportStats strong{font-size:22px}
+  #observer{bottom:24%}
+}

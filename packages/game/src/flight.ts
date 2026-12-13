@@ -1,0 +1,109 @@
+import type {Point,Vec,State,Player,Input} from './types.js'
+import {ground} from './world.js'
+import {floor} from './collision.js'
+import {clamp} from './events.js'
+
+export type Flight={start:Point;end:Point;yaw:number;duration:number}
+
+export function landingHeight(s:State,x:number,z:number) {
+  return Math.max(0,floor(s,x,z,Infinity))
+}
+
+// The nose follows pitch, not the independent free-look camera. Positive
+// values tuck the limbs for a steep dive; pulling up spreads them for glide.
+export function diveAngle(pitch:number,pressed=false){
+  const angle=-Math.sin(clamp(pitch,-1.5,1.5)*Math.PI/3)*(pitch>0?.68:1)
+  return pressed?.28+.72*angle:angle
+}
+
+function flyCanopy(p:Player,i:Input,altitude:number,dt:number){
+  const u=p.deploy=Math.min(1,(p.deploy??1)+dt/.8)
+  const open=u*u*(3-2*u)
+  const flare=clamp(1-altitude/(p.sprint?6:3.5),0,1)
+  const wing=p.wing??={turn:0,bank:0,swing:0,rate:0,trim:0}
+  const steer=clamp(i.moveX,-1,1)*open*(1-.67*flare)
+  const pitch=diveAngle(p.pitch,p.sprint)
+  const trim=clamp(.43*i.moveZ+.32*pitch+(p.sprint?.25:i.walk?-.78:0),-1,1)
+  // Reserve part of the travel for pitch even with the forward key held.
+  // The flare pulls the wing back and levels it just before touchdown.
+  wing.trim+=((1-flare)*trim-.64*flare-wing.trim)*(1-Math.exp(-dt*4.6))
+  wing.bank+=(steer-wing.bank)*(1-Math.exp(-dt*5.7))
+  // Damped pendulum: the harness trails the wing and passes through
+  // centre once on release. Carry that momentum into the actual trajectory.
+  wing.rate+=(31*(wing.bank-wing.swing)-4.25*wing.rate)*dt
+  wing.swing+=wing.rate*dt
+  wing.turn+=wing.bank*(i.walk?.85:1.31)*dt
+  const yaw=p.yaw+wing.turn
+  const sn=Math.sin(yaw),cs=Math.cos(yaw)
+  const side=(wing.bank*3.4+wing.rate*.62)*(i.walk?.45:1)
+  const forward=i.moveZ>=0?i.moveZ*(i.walk?4:p.sprint?11:10):i.moveZ*2.7
+  const speed=forward*(1-(p.sprint?.68:.32)*pitch)+Math.abs(wing.bank)*(i.walk?1.5:5.4)
+  const scale=(1-.52*flare)/Math.max(1,Math.hypot(speed,side)/13)
+  const ease=1-Math.exp(-dt*(i.walk||i.moveZ<0?5.4:i.moveZ===0?1.55:3.4))
+  p.vx+=((sn*speed+cs*side)*scale-p.vx)*ease
+  p.vz+=((-cs*speed+sn*side)*scale-p.vz)*ease
+  const sink=(i.walk?1.65+.68*pitch:p.sprint?6.8+5.4*pitch:4.9+1.8*pitch)+1.22*wing.bank**2
+  const target=sink*(1-flare)+Math.min(2.3,sink)*flare
+  p.vy+=(-target-p.vy)*(1-Math.exp(-dt*(.55+10*open)))
+  // A newly encountered roof edge may leave less room than a full deployment.
+  p.vy=Math.max(p.vy,-5-3*Math.max(0,altitude))
+}
+
+export function endFlight(p:Player){
+  p.sprint=false
+  p.yaw+=p.wing?.turn??0
+  delete p.wing
+  delete p.deploy
+}
+
+// Steer through airspeed, so turning does not rotate the existing momentum.
+// Look ahead while descending to start inflation before crossing a rising ridge.
+export function steerFlight(s:State,p:Player,i:Input,dt:number,manual:boolean) {
+  p.sprint=i.sprint&&!i.walk
+  const altitude=p.y-landingHeight(s,p.x,p.z)
+  const opening=43+Math.max(0,-p.vy-20)*.42
+  if(p.motion==='fall' && (manual || altitude<=opening ||
+    p.y-landingHeight(s,p.x+p.vx*.55,p.z+p.vz*.55)<=opening)) {
+    p.motion='chute'
+    p.deploy=0
+  }
+  if(p.motion==='chute')return flyCanopy(p,i,altitude,dt)
+  const pitch=diveAngle(p.pitch,p.sprint)
+  const dive=Math.max(0,pitch),lift=Math.max(0,-pitch)
+  const norm=Math.max(1,Math.hypot(i.moveX,i.moveZ))
+  const horizontal=p.sprint?26*(1-.95*dive**1.7+.35*lift):(i.walk?8:19)*(1-.82*dive+.73*lift)
+  const scale=horizontal/norm
+  const ease=1-Math.exp(-dt*(i.walk?5:3.3))
+  const sn=Math.sin(i.yaw),cs=Math.cos(i.yaw)
+  p.vx+=((sn*i.moveZ+cs*i.moveX)*scale-p.vx)*ease
+  p.vz+=((sn*i.moveX-cs*i.moveZ)*scale-p.vz)*ease
+  const terminal=i.walk?22:p.sprint?39+25*dive-19*lift:32+18*dive-19*lift
+  const accel=i.walk?16:p.sprint?24+11*dive:20+12*dive
+  p.vy+=clamp(-terminal-p.vy,-accel*dt,38*dt)
+}
+
+export function flightPlan(seed:number):Flight{
+  const initial=(seed*.61803398875%1)*2*Math.PI
+  const offset=Math.sin(seed*2.713)*50
+  const duration=18
+  // Avoid depositing late jumpers in the fjord. The route is fixed at match creation.
+  for(let attempt=0;attempt<12;attempt++){
+    const yaw=initial+attempt*Math.PI/6
+    const x=Math.sin(yaw),z=-Math.cos(yaw)
+    const point=(d:number)=>({x:d*x-z*offset,z:d*z+x*offset})
+    const start=point(-326),end=point(326)
+    if([start,end].every(q=>ground('br',q.x,q.z)>1))return {start,end,yaw,duration}
+  }
+  return {start:{x:-320,z:0},end:{x:320,z:0},yaw:Math.PI/2,duration}
+}
+
+export function aircraftAt(route:Flight,time:number):Vec{
+  const t=Math.min(1,Math.max(0,time/route.duration))
+  return {x:route.start.x+(route.end.x-route.start.x)*t,y:180,z:route.start.z+(route.end.z-route.start.z)*t}
+}
+
+export function closestPass(route:Flight,point:Point){
+  const dx=route.end.x-route.start.x,dz=route.end.z-route.start.z
+  const t=((point.x-route.start.x)*dx+(point.z-route.start.z)*dz)/(dx*dx+dz*dz)
+  return route.duration*Math.min(1,Math.max(0,t))
+}

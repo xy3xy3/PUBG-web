@@ -1,0 +1,324 @@
+import {mapId,gearMax,ground,roadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,type MapId,type State,type Player,type Vec} from '@rift/game'
+import {icon,el,esc,modes} from './ui.js'
+import {t,promptLabel} from './i18n.js'
+import {controls} from './settings.js'
+import {FrameRate} from './diagnostics.js'
+import {short} from './controls.js'
+import {arenaRanks,SCORE_LIMIT,throwables} from '@rift/game'
+import {itemArt} from './itemArt.js'
+import {approach,drawMarkers,drawRoute,mapView,markerReadout} from './tactical.js'
+
+const atlases=new Map<MapId,HTMLCanvasElement>()
+function atlas(mode:MapId){
+  if(atlases.has(mode))return atlases.get(mode)!
+  const c=document.createElement('canvas'),ctx=c.getContext('2d')!
+  const {radius:r,boxes}=world(mode)
+  const f=mode==='br'?1:4
+  c.width=c.height=2*r*f
+  // Rasterize the elevation field once, without changing the canvas paint
+  // state for each of the 810,000 island samples.
+  const pixels=ctx.createImageData(c.width,c.height)
+  const row=new Float32Array(c.width)
+  for(let j=0;j<c.height;j++){
+    let left=0
+    for(let k=0;k<c.width;k++){
+      const x=k/f-r,z=j/f-r,y=ground(mode,x,z)
+      const road=roadDistance(mode,x,z)<2
+      const shade=(j?(y-row[k]):0)+(k?(y-left):0)
+      row[k]=left=y
+      const contour=Math.round(y)%6===0?-8:0
+      const hill=y*1.55+contour+Math.max(-32,Math.min(32,shade*23*f))
+      const i=(j*c.width+k)*4
+      pixels.data[i]=y<0?30+y:road?196:65+hill
+      pixels.data[i+1]=y<0?101+y*3:road?184:83+hill
+      pixels.data[i+2]=y<0?121+y*2:road?159:67+hill
+      pixels.data[i+3]=255
+    }
+  }
+  ctx.putImageData(pixels,0,0)
+  ctx.setTransform(f,0,0,f,r*f,r*f)
+  for(const b of boxes){
+    if(b.kind==='pine'){
+      ctx.fillStyle='#182c2566'
+      ctx.beginPath()
+      ctx.arc(b.x,b.z,b.h*.31,0,Math.PI*2)
+      ctx.fill()
+      continue
+    }
+    if(b.kind==='pier')continue
+    ctx.fillStyle=b.kind==='bridge'?'#e8d6a8':b.kind==='parapet'||b.kind==='pylon'?'#a96947':b.kind==='rock'?'#5b584e':'#b4aa94'
+    ctx.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d)
+  }
+  atlases.set(mode,c)
+  return c
+}
+export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean){
+  const ctx=canvas.getContext('2d')!,m=mapId(s.config),r=world(m).radius
+  const half=canvas.width/2
+  const zoom=full?half/mapView().halfSpan:p.motion==='plane'?half/r:half/(m==='br'?90:31)
+  const center=full?mapView().center:p.motion==='plane'?{x:0,z:0}:p
+  ctx.fillStyle='#132e3b'
+  ctx.fillRect(0,0,half*2,half*2)
+  ctx.save()
+  ctx.translate(half-center.x*zoom,half-center.z*zoom)
+  ctx.scale(zoom,zoom)
+  ctx.drawImage(atlas(m),-r,-r,2*r,2*r)
+  if(m==='br'){
+    ctx.beginPath()
+    ctx.arc(s.zone.x,s.zone.z,s.zone.radius,0,2*Math.PI)
+    ctx.strokeStyle='#69c4ff'
+    ctx.lineWidth=2/zoom
+    ctx.stroke()
+    ctx.rect(-r,-r,2*r,2*r)
+    ctx.fillStyle='#2a80f396'
+    ctx.fill('evenodd')
+    const {next}=zonePlan(s.config.seed,s.time)
+    if(next.radius>0){
+      ctx.beginPath()
+      ctx.arc(next.x,next.z,next.radius,0,Math.PI*2)
+      ctx.strokeStyle='#fff'
+      ctx.stroke()
+      const dx=p.x-next.x,dz=p.z-next.z,d=Math.hypot(dx,dz)
+      if(p.alive&&d>next.radius&&p.motion!=='plane'){
+        ctx.beginPath()
+        ctx.moveTo(p.x,p.z)
+        ctx.lineTo(next.x+dx*next.radius/d,next.z+dz*next.radius/d)
+        ctx.setLineDash([6/zoom,6/zoom])
+        ctx.stroke()
+        ctx.setLineDash([])
+      }
+    }
+    if(s.time<s.flight.duration&&(full||p.motion==='plane'))drawRoute(ctx,s,p,zoom,full)
+    ctx.fillStyle='#ff9226'
+    for(const l of s.loot)if(l.container?.startsWith('drop'))ctx.fillRect(l.x-2,l.z-2,5,5)
+  }
+  if(full){
+    ctx.strokeStyle='#ffffff26'
+    ctx.lineWidth=1/zoom
+    for(let k=-3;k<=3;k++){
+      const coordinate=k*r/4
+      ctx.beginPath()
+      ctx.moveTo(coordinate,-r)
+      ctx.lineTo(coordinate,r)
+      ctx.moveTo(-r,coordinate)
+      ctx.lineTo(r,coordinate)
+      ctx.stroke()
+    }
+    const px=canvas.width/Math.max(1,canvas.clientWidth)/zoom
+    const font=12*px
+    ctx.font='600 '+font+'px Barlow'
+    ctx.textAlign='center'
+    ctx.fillStyle='white'
+    ctx.strokeStyle='#132328de'
+    ctx.lineWidth=3*px
+    ctx.lineJoin='round'
+    const extent=half/zoom
+    for(const place of world(m).places){
+      if(Math.abs(place.x-center.x)>extent||Math.abs(place.z-center.z)>extent)continue
+      const width=ctx.measureText(t(place.name)).width*.5+4*px
+      const x=center.x+Math.max(width-extent,Math.min(extent-width,place.x-center.x))
+      const z=center.z+Math.max(font-extent,Math.min(extent-5*px,place.z-center.z+font*1.23))
+      ctx.strokeText(t(place.name),x,z)
+      ctx.fillText(t(place.name),x,z)
+    }
+  }
+  drawMarkers(ctx,s,p,zoom,full)
+  for(const a of s.players)if(a.team===p.team&&a.alive&&a.motion!=='plane'){
+    ctx.save()
+    ctx.translate(a.x,a.z)
+    ctx.rotate(a.yaw+(a.wing?.turn??0))
+    ctx.scale(13/zoom,13/zoom)
+    ctx.fillStyle=a===p?'#ffd047':'#67edff'
+    ctx.beginPath()
+    ctx.moveTo(0,-1.2)
+    ctx.lineTo(.84,1)
+    ctx.lineTo(0,.45)
+    ctx.lineTo(-.84,1)
+    ctx.fill()
+    ctx.restore()
+  }
+  ctx.restore()
+}
+const clock=(n:number)=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')
+const frameRate=new FrameRate()
+let fpsLabel:HTMLElement
+function resetFps(){
+  frameRate.reset()
+  fpsLabel.textContent='-- FPS'
+}
+function updateFps(now:number){
+  const hidden=!controls.prefs.showFps
+  if(fpsLabel.hidden!==hidden){
+    fpsLabel.hidden=hidden
+    resetFps()
+    // The initial synchronous draw still includes loading and shader compilation.
+    return
+  }
+  if(hidden)return
+  const fps=frameRate.sample(now)
+  if(fps!==undefined)fpsLabel.textContent=(fps<1?'<1':Math.round(fps))+' FPS'
+}
+export function initHud(){
+  el('hud').innerHTML=`<div id="compass"></div><div id="status"></div><div id="feed"></div><canvas id="mini" width="300" height="300"></canvas><div id="zone"></div><div id="roster"></div><div id="vitals"></div><div id="ammo"></div><div id="prompt"></div><div id="marks"></div><div id="reticle"></div><div id="coverDot" hidden></div><div id="notice"></div><div id="hitLabel"></div><div id="damage"></div><div id="flash"></div>`
+  el('hud').insertAdjacentHTML('beforeend','<div id="throwWheel" hidden></div><div id="throwTimer" hidden></div>')
+  el('flash').insertAdjacentHTML('beforebegin','<div id="exposure"></div><canvas id="afterimage" width="480" height="270"></canvas>')
+  el('hud').insertAdjacentHTML('beforeend','<div id="metrics"><span id="fps" hidden></span><span id="ping"></span></div>')
+  fpsLabel=el('fps')
+  document.addEventListener('visibilitychange',resetFps)
+}
+function exposure(s:State,p:Player){
+  const inside=s.areas.some(a=>a.kind==='rift'&&Math.hypot(a.x-p.x,a.y-p.y,a.z-p.z)<=a.radius)
+  const border=el('exposure')
+  border.classList.toggle('charged',inside)
+  border.classList.toggle('burning',!!p.burn)
+  const ghost=el('afterimage') as HTMLCanvasElement
+  if(p.flash>1&&!ghost.dataset.active){
+    const ctx=ghost.getContext('2d')!
+    ctx.drawImage(el('arena') as HTMLCanvasElement,0,0,ghost.width,ghost.height)
+    ghost.dataset.active='1'
+  }
+  if(!p.flash)delete ghost.dataset.active
+  ghost.style.opacity=String(ghost.dataset.active?Math.min(.52,p.flash*.68):0)
+  el('flash').style.opacity=String(Math.min(p.flash,1))
+}
+function throwHud(p:Player){
+  const wheel=controls.wheel,ring=el('throwWheel')
+  ring.hidden=!wheel
+  if(wheel){
+    const selected=throwables[wheel.index]
+    const sectors=throwables.map((id,index)=>{
+      const angle=360*index/throwables.length
+      return `<div class="sector${selected===id?' selected':''}${p.bag[id]?'':' depleted'}" style="--angle:${angle}deg">
+        <div>${itemArt(id)}<b>${p.bag[id]||0}</b></div></div>`
+    })
+    html('throwWheel',sectors.join('')+`<strong>${selected?t(items[selected].name):t('Throwable')}</strong>`)
+  }
+  const timer=el('throwTimer'),task=p.task
+  timer.hidden=task?.kind!=='cook'||!task.armed
+  if(!timer.hidden&&task){
+    timer.classList.toggle('urgent',task.time<=1)
+    html('throwTimer',`<div>${t('Time left')}</div><strong>${(Math.ceil(task.time*10)/10).toFixed(1)}</strong> s
+      <div class="bar"><i style="width:${task.time/task.duration*100}%"></i></div>`)
+  }
+}
+function html(id:string,v:string){
+  const e=el(id)
+  if(e.dataset.value===v)return
+  e.dataset.value=v
+  e.innerHTML=v
+}
+export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>{x:number;z:number}|null,viewYaw:number,focalLength:number,now:number,contact:{x:number;z:number}|null){
+  const mode=s.config.mode
+  updateFps(now)
+  el('compass').hidden=!controls.prefs.showCompass
+  el('feed').hidden=!controls.prefs.showFeed
+  el('mini').hidden=!controls.prefs.showMap
+  const w=p.slots[p.slot]
+  const g=w?guns[w.id]:null
+  const bearing=(Math.round(viewYaw*180/Math.PI)%360+360)%360
+  let ticks=''
+  for(let i=-5;i<=5;i++){
+    const d=(Math.round(bearing/15)*15+i*15+360)%360
+    ticks+=`<span class="${d%45===0?'direction':''}">${['N','NE','E','SE','S','SW','W','NW'][d/45]||d}</span>`
+  }
+  html('compass',`<div style="transform:translateX(${(Math.round(bearing/15)*15-bearing)*3}px)">${ticks}</div><b>${bearing}</b>`)
+  const alive=s.players.filter(v=>v.alive)
+  if(mode==='br'){
+    const {closing,done,seconds,phase}=zonePlan(s.config.seed,s.time)
+    html('zone',`${icon('CircleDot',15)} ${done?t('Final zone'):t('Phase {0}',phase+1)} ${closing?icon('ChevronsRight',15):''} <strong>${clock(seconds)}</strong>`)
+  }
+  const status=mode==='ffa'?`<b>#${arenaRanks(s).findIndex(v=>v.id===me.id)+1}</b> &nbsp; ${clock(s.remaining)}`:
+    mode==='tdm'?`<b>${s.scores[0]}</b> / ${s.scores[1]} &nbsp; ${clock(s.remaining)}`:mode==='br'?`${alive.length} ${t('alive')} &nbsp; &middot; &nbsp; ${icon('CircleDot',16)} ${Math.ceil(s.zone.radius)}m`:modes[mode].title
+  html('ping',t(ping))
+  html('status',`${status} &nbsp; ${icon('Skull',16)} ${me.kills}${mode==='ffa'?' / '+SCORE_LIMIT:''}`)
+  const name=(id?:string)=>esc(s.players.find(v=>v.id===id)?.name||'Rift')
+  const recent=s.events.filter(e=>e.time>s.time-5)
+  html('feed',recent.filter(e=>e.kind==='kill'||e.kind==='down'||e.kind==='drop').slice(-5).map(e=>e.kind==='drop'?`<div>${t('Supply drop')}</div>`:`<div>${name(e.owner)} ${icon(e.kind==='kill'?'Skull':'Minus',14)} ${name(e.target)}</div>`).join(''))
+  if(controls.prefs.showMap)mapDraw(el('mini'),s,p,false)
+  if(el('fullmap')){
+    mapDraw(el('fullmap'),s,p,true)
+    markerReadout(s,p)
+  }
+  const team=s.players.filter(q=>q.team===p.team&&q.id!==p.id)
+  html('roster',team.map(q=>`<div>${q.down?' + ':''}${esc(q.name)}<div class="bar"><i style="width:${q.hp}%"></i></div></div>`).join(''))
+  const pins=s.players.filter(q=>q.team===p.team&&s.markers[q.id]).map(q=>{
+    const point=s.markers[q.id]
+    const pos=project({...point,y:Math.max(0,roadHeight(mapId(s.config),point.x,point.z))+2})
+    if(!pos||pos.x<.04||pos.x>.96||pos.z<.15||pos.z>.9)return ''
+    const d=Math.round(Math.hypot(point.x-p.x,point.z-p.z))
+    return `<span class="worldPin ${q===p?'own':''}" style="left:${pos.x*100}%;top:${pos.z*100}%">${icon('MapPin',19)}${d} m</span>`
+  }).join('')
+  html('marks',pins+team.filter(q=>q.alive&&q.motion!=='plane').map(q=>{
+    const pos=project({...q,y:q.y+2.4})
+    return pos?`<span style="left:${pos.x*100}%;top:${pos.z*100}%">${q.down?'+ ':''}${esc(q.name)}</span>`:''
+  }).join(''))
+  const gear=(['helmet','armor'] as const).map(key=>{
+    const part=p[key],remaining=part.level?100*part.hp/gearMax(part.level):0
+    return `<span class="gear">${icon(key==='helmet'?'HardHat':'Shield',16)} ${part.level}<i style="width:${remaining}%;background:${remaining<30?'#ff8364':'white'}"></i></span>`
+  }).join('')+`<span>${icon('Backpack',16)} ${p.pack}</span>`
+  const car=s.cars.find(c=>c.id===p.car)
+  el('hud').classList.toggle('inCar',!!car)
+  el('hud').classList.toggle('atWheel',!!car&&!p.seat)
+  const motion=car?p.seat?'Passenger':'Driver':p.motion==='ground'?p.stance:p.motion
+  html('vitals',`<div class="row">${gear}<i class="spacer"></i>${t(p.down?'Downed':motion)} <b>${Math.ceil(p.hp)}</b></div>
+    <div class="bar energy"><i style="width:${p.boost}%"></i></div><div class="bar"><i style="width:${p.hp}%;background:${p.hp<35?'#ff522c':'white'}"></i></div>`)
+  const grenade=t(items[p.throwable].name)+' &times; '+(p.bag[p.throwable]||0)
+  if(car){
+    const seats=Array.from({length:4},(_,n)=>{
+      const occupied=s.players.some(a=>a.car===car.id&&a.seat===n)
+      return `<i class="${n===p.seat?'current':occupied?'taken':''}"></i>`
+    }).join('')
+    const status=car.flip?t(Math.abs(car.flip)<Math.PI?'Rolling':'Overturned'):car.handbrake?t('Handbrake on'):
+      !p.seat&&p===me&&controls.on('brake')?t('Braking'):car.boosting?t('Accelerating'):''
+    el('hud').classList.toggle('parked',!!car.handbrake)
+    const equipped=p.seat&&w&&g?.mag?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${p.bag[g.ammo]??0}</div>`:''
+    html('ammo',`<div>${status}</div>${equipped}<div class="cluster"><div class="seatPlan">${seats}</div><div>${car.speed<-.1?'R ':''}<strong>${Math.round(Math.abs(car.speed)*3.6)}</strong> km/h</div></div>
+      <div class="bar"><i style="width:${Math.max(0,car.hp/4.2)}%;background:${car.hp<120?'#ff7350':'#8fead8'}"></i></div>`)
+  }else if(p.motion==='swim'){
+    const depth=Math.max(0,-p.y-1.66),air=p.air??15
+    html('ammo',`<div>${depth>.1?icon('ChevronDown',16)+' '+depth.toFixed(1)+' m':t('Surface')}</div>
+      <div class="breath" style="color:${air<5?'#ff896d':'#ccfaff'}">${t('Air')} <strong>${Math.ceil(air)}</strong> s</div>
+      <div class="bar"><i style="width:${100*air/15}%;background:${air<5?'#ff704a':'#81e5ed'}"></i></div>`)
+  }else if(p.motion==='plane'||p.motion==='fall'||p.motion==='chute'){
+    const height=Math.max(0,Math.round(p.y-landingHeight(s,p.x,p.z)))
+    const pin=s.markers[p.id]
+    const flight=p.motion==='plane'
+    const info=flight?pin?approach(s,pin):t('Exit in {0}s',Math.max(0,Math.ceil(s.flight.duration-Math.max(s.time,0)))):Math.round(Math.abs(p.vy))+' m/s &nbsp; '+icon('MoveRight',17)+' '+Math.round(Math.hypot(p.vx,p.vz))+' m/s'
+    html('ammo',`<div>${icon(flight?'Plane':'ChevronDown',18)} ${info}</div>${flight?'':`<div>${Math.round(Math.hypot(p.vx,p.vy,p.vz)*3.6)} km/h</div>`}<strong>${height}</strong> m`)
+  }else{
+    html('ammo',`<div>${icon('Bomb',16)} ${grenade}</div>${p.slot===5?t(p.lowToss?'Low toss':'High toss'):w&&g?`<div>${t(g.name)} &nbsp; ${t(w.mode)} ${p.aim==='ads'?p.zoom+'x':''}</div>${g.mag?`<strong>${w.ammo}</strong> / ${p.bag[g.ammo]||0}`:''}`:t('Holstered')}`)
+  }
+  const task=p.task
+  throwHud(p)
+  const interact=p===me&&me.alive&&(!car||p.aim==='hip')?promptFor(s,p):''
+  const key=short(controls.prefs.bind.interact.keys.find(Boolean)||'')
+  const phase=task?.kind==='reload'?(task.rounds?'Loading rounds':task.empty?'Empty reload':'Partial reload'):
+    task?.kind==='switch'&&task.stow!==undefined?(task.duration-task.time<task.stow?'Stow':'Drawing weapon'):task?.kind
+  html('prompt',task?.kind==='cook'||controls.wheel?'':task?`${t(phase!)} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`<kbd>${key}</kbd> ${esc(promptLabel(interact))}`:'')
+  const warning=mode==='br'&&Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>s.zone.radius
+  html('notice',s.phase==='countdown'?String(Math.ceil(-s.time)):!me.alive&&mode!=='br'?t('Respawn')+' '+Math.max(0,Math.ceil(me.respawn)):p.down?t('Downed'):warning?t('Outside zone'):p.protection>0?t('Protected')+' '+Math.ceil(p.protection):'')
+  const hit=recent.some(e=>e.kind==='hit'&&e.owner===p.id&&s.time-e.time<.22)
+  if(mode==='training'){
+    const hits=recent.filter(e=>e.kind==='hit'&&e.owner===p.id&&e.zone&&s.time-e.time<1.3)
+    const last=hits.at(-1)
+    const group=hits.filter(e=>e.time===last?.time&&e.target===last.target)
+    const value=group.reduce((sum,e)=>sum+(e.value??0),0)
+    html('hitLabel',last?`${[...new Set(group.map(e=>t(e.zone!)))].join(' / ')} &middot; ${Math.round(last.travel??0)} m &middot; ${value.toFixed(1)}`:'')
+  }
+  const hurt=recent.some(e=>(e.kind==='hit'&&e.target===p.id||e.kind==='crash'&&car&&Math.hypot(car.x-e.x,car.z-e.z)<4)&&s.time-e.time<.38)
+  el('damage').style.opacity=hurt?'1':warning?'.5':'0'
+  exposure(s,p)
+  const reticle=el('reticle')
+  reticle.className=p.wallPose?'dot obstructed'+(p.wallPose>0?' raised':''):(hit?'hit ':'')+(p.aim==='ads'?(p.zoom>=2?'scope':'dot'):'')
+  if((g?.category==='Sniper'||g?.category==='DMR')&&reticle.classList.contains('scope'))reticle.classList.add('openView')
+  html('reticle',p.wallPose?icon('ChevronDown',21):'')
+  reticle.hidden=['plane','fall','chute','swim'].includes(p.motion)||!!car&&p.aim==='hip'||!p.alive
+  const dot=el('coverDot')
+  dot.hidden=reticle.hidden||!contact
+  if(contact){
+    dot.style.left=contact.x*100+'%'
+    dot.style.top=contact.z*100+'%'
+  }
+  const gap=p.aim==='ads'||!g?.mag?6:Math.min(64,Math.max(4,Math.round(focalLength*Math.tan(handling(p).spread))))
+  reticle.style.setProperty('--gap',gap+'px')
+}

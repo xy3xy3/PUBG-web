@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {createGame,makeDelta,neutral,step,NETWORK_HZ,type ServerPacket} from '@rift/game'
+import {Network} from '../src/network.js'
+import {Controls,preferences} from '../src/controls.js'
+
+const tick=1/NETWORK_HZ
+function fixture(){
+  const net=new Network()
+  net.id='local'
+  net.connected=true
+  const state=createGame({mode:'training',bots:false,difficulty:'normal',teamSize:1,seed:14},
+    [{id:net.id,name:'Player',team:0}])
+  const wire=net as unknown as {receive:(m:ServerPacket)=>void;send:()=>void}
+  wire.send=()=>{}
+  let snapshot=structuredClone(state)
+  wire.receive({type:'state',state:snapshot,ack:0,ping:40})
+  const deliver=(ack:number)=>{
+    const next=structuredClone(state)
+    wire.receive({type:'delta',delta:makeDelta(snapshot,next),ack,ping:40})
+    snapshot=next
+  }
+  return {net,state,deliver}
+}
+
+for(const hz of [60,120])test(hz+' Hz online steps never repeat movement or animation time between jittered packets',t=>{
+  let now=1000
+  t.mock.method(performance,'now',()=>now)
+  const {net,state,deliver}=fixture()
+  const forward={...neutral(),moveZ:1}
+  let prev=0,time=0,seq=0
+  const frames=hz/NETWORK_HZ
+  for(let i=0;i<hz*4;i++){
+    now=1000+i*1000/hz
+    if(i%frames===0){
+      seq++
+      net.tick(forward)
+      step(state,{local:forward},tick)
+      if(seq%2===0){
+        now+=seq%4?6:-6
+        deliver(seq)
+        now=1000+i*1000/hz
+      }
+    }
+    const frame=net.sample((i%frames)/hz,now,forward)!
+    if(i>hz){
+      const speed=(prev-frame.players[0].z)*hz
+      assert.ok(speed>2.98&&speed<3.01,'unexpected visual speed '+speed)
+      assert.ok((frame.time-time)*hz>.9&&(frame.time-time)*hz<1.1)
+    }
+    prev=frame.players[0].z
+    time=frame.time
+  }
+})
+
+test('sub-tick input reacts immediately without consuming actions or moving the baseline',()=>{
+  const {net}=fixture()
+  const controls=new Controls(preferences())
+  controls.route('KeyD',true)
+  controls.route('KeyE',true)
+  controls.route('KeyX',true)
+  const original=structuredClone(net.state)
+  const before=net.sample(0,500,neutral())!.players[0]
+  const between=net.sample(tick/2,516,controls.movement())!.players[0]
+  assert.ok(between.x>before.x&&between.lean>0)
+  const input=controls.sample()
+  assert.deepEqual(input.actions,['holster'])
+  assert.deepEqual(net.state,original)
+  const turn=net.sample(tick/2,517,{...neutral(),moveX:-1})!.players[0]
+  assert.ok(turn.x<before.x)
+  assert.deepEqual(net.state,original)
+})
+
+test('the first render after loading uses the latest match time and a stall cannot extrapolate indefinitely',t=>{
+  let now=1000
+  t.mock.method(performance,'now',()=>now)
+  const {net,state,deliver}=fixture()
+  for(let i=0;i<60;i++){
+    now+=tick*2000
+    state.time+=tick*2
+    deliver(0)
+  }
+  assert.equal(net.sample(0,now,neutral())!.time,state.time)
+  for(let n=0;n<40;n++)now+=16,net.sample(0,now,neutral())
+  assert.ok(net.sample(0,now,neutral())!.time<=state.time+.15)
+})
+
+test('a moving driver gets a continuous camera between ticks and switching seats cancels the driver preview',()=>{
+  const {net,state,deliver}=fixture()
+  const p=state.players[0],car=state.cars[0]
+  Object.assign(p,{car:car.id,motion:'drive',x:car.x,z:car.z})
+  car.speed=6
+  state.time+=tick*2
+  deliver(0)
+  const input={...neutral(),moveZ:1}
+  const first=net.sample(0,500,input)!
+  const mid=net.sample(tick*.5,516,input)!
+  net.tick(input)
+  const end=net.sample(0,533,input)!
+  assert.ok(mid.cars[0].z<first.cars[0].z)
+  assert.ok(Math.abs(mid.cars[0].z-(first.cars[0].z+end.cars[0].z)/2)<1e-6)
+  net.tick({...neutral(),seatRequest:1})
+  const passenger=net.sample(tick*.5,550,input)!
+  assert.equal(passenger.players[0].seat,1)
+  assert.equal(passenger.cars[0].z,car.z)
+})

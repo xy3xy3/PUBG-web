@@ -1,0 +1,100 @@
+import * as T from 'three'
+import {architecture,world,ground,type MapId,type State} from '@rift/game'
+import {radial,quad,texture,wear} from './geometry.js'
+import {DistrictBatch,signMaterial} from './architecture.js'
+import {Foundry} from './foundry.js'
+import {InletBridge} from './bridge.js'
+import {SiteMaterials} from './surfaces.js'
+import {siteBox,shutter,Freight,slideShutter} from './industry.js'
+import {Outcrops} from './outcrops.js'
+import {bulletinMaterial} from './interiors.js'
+
+
+export class Sites {
+  private doors=new Map<string,T.Mesh>()
+  private detail:T.Mesh[]=[]
+  private close:T.Mesh[]=[]
+  private foundry?:Foundry
+  private bridge?:InletBridge
+  private rocks:Outcrops
+  constructor(scene:T.Scene,mode:MapId) {
+    const structure=new T.MeshStandardMaterial({map:texture('concrete_wall_004_diff_1k'),vertexColors:true})
+    const metal=new T.MeshStandardMaterial({map:wear(),vertexColors:true,metalness:.13,roughness:.61})
+    const shadow=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:radial(),opacity:.48,color:0x1c1b22})
+    const all=world(mode).boxes
+    const freight=new Freight()
+    if(mode==='foundry')this.foundry=new Foundry(scene,structure)
+    if(mode==='br')this.bridge=new InletBridge(scene,all,structure,metal)
+    const patches=new Map<string,DistrictBatch>()
+    const patchAt=(x:number,z:number)=>{
+      const key=mode==='br'?Math.round(x/116)+','+Math.round(z/116):'arena'
+      if (!patches.has(key)) patches.set(key,new DistrictBatch())
+      return patches.get(key)!
+    }
+    for(const b of architecture(mode)) patchAt(b.x,b.z).building(b)
+    const shadows=new T.InstancedMesh(quad,shadow,all.length)
+    const obj=new T.Object3D()
+    obj.rotation.x=-Math.PI/2
+    let n=0
+    for (const b of all) {
+      if(['crate','cargo','fence','rock','wall','pine','stack','vat','post','stair'].includes(b.kind) && b.y<=ground(mode,b.x,b.z)+.1) {
+        const w=b.kind==='pine'?6:1.9
+        obj.position.set(b.x,ground(mode,b.x,b.z)+.028,b.z)
+        obj.scale.set(b.w*w+1,b.d*w+1,1)
+        obj.updateMatrix()
+        shadows.setMatrixAt(n++,obj.matrix)
+      }
+      if (b.kind==='pine'||b.kind==='rock') continue
+      if(b.kind==='door'){
+        const m=shutter(b,metal)
+        this.doors.set(b.id,m)
+        scene.add(m)
+      } else if (b.kind==='crate' || b.kind==='cargo' || b.kind==='fence') {
+        const patch=patchAt(b.x,b.z)
+        siteBox(b,patch.walls,patch.trim,freight,patch.fittings)
+      }
+    }
+    shadows.count=n
+    freight.mount(scene)
+    scene.add(shadows)
+    const lettering=signMaterial()
+    const posters=bulletinMaterial()
+    const lamps=new T.MeshBasicMaterial({vertexColors:true})
+    lamps.color.setScalar(1.9)
+    const surfaces=new SiteMaterials()
+    this.rocks=new Outcrops(scene,all,surfaces)
+    const glass=new T.MeshStandardMaterial({vertexColors:true,roughness:.17,metalness:.69,envMapIntensity:1.33})
+    for(const patch of patches.values()) {
+      for(const m of [patch.trim.mesh(metal),patch.walls.mesh(structure),patch.panes.mesh(glass),...patch.surfaces.meshes(surfaces)]) {
+        if(!m.geometry.attributes.position.count)continue
+        m.geometry.computeBoundingSphere()
+        this.detail.push(m)
+        scene.add(m)
+      }
+      for(const m of [patch.fittings.mesh(metal),patch.signs.mesh(lettering),patch.posters.mesh(posters),patch.lamps.mesh(lamps)]){
+        if(!m.geometry.attributes.position.count)continue
+        m.geometry.computeBoundingSphere()
+        m.castShadow=false
+        this.close.push(m)
+        scene.add(m)
+      }
+    }
+  }
+  animate(s:State,eye:T.Vector3,dt:number,distance:number){
+    this.foundry?.animate(eye,s.time)
+    this.bridge?.update(eye,s.time)
+    this.rocks.update(eye,distance)
+    for(const [id,m] of this.doors){
+      slideShutter(m,!!s.doors[id],dt,eye,distance)
+      if(s.burntDoors?.[id])m.visible=false
+    }
+    for(const patch of this.detail){
+      const bound=patch.geometry.boundingSphere!
+      patch.visible=eye.distanceTo(bound.center)-bound.radius<distance
+    }
+    for(const patch of this.close){
+      const bound=patch.geometry.boundingSphere!
+      patch.visible=eye.distanceTo(bound.center)-bound.radius<Math.min(distance,110)
+    }
+  }
+}

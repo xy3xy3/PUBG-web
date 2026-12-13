@@ -1,0 +1,184 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createGame, step, neutral, predict, landingHeight, world, inletBridge, makeDelta, applyDelta, type Input, type Player} from '../src/index.js'
+
+const dt=1/30
+function flight() {
+  const s=createGame({mode:'br',bots:false,difficulty:'normal',seed:31,teamSize:1},
+    [{id:'a',team:0,name:'Pilot'}, {id:'b',team:1,name:'Rival'}])
+  s.time=0
+  s.phase='playing'
+  const p=s.players[0]
+  Object.assign(p,{motion:'fall',x:0,z:0,y:120})
+  const tick=(i:Partial<Input>={})=>step(s,{a:{...neutral(),...i}},dt)
+  return {s,p,tick}
+}
+
+test('flight: manual opening preserves momentum and authoritative and predicted motion agree',()=>{
+  const {s,p,tick}=flight()
+  const q=structuredClone(p)
+  const sample=(v:Player)=>[v.motion,v.deploy,v.x,v.y,v.z,v.vx,v.vy,v.vz]
+  for(let frame=0;frame<720;frame++){
+    const i=neutral()
+    i.moveZ=frame<150?1:0
+    i.yaw=frame<80?Math.PI/2:0
+    i.sprint=frame<48
+    i.walk=frame>=110&&frame<145
+    if(frame===48)i.actions.push('interact')
+    predict(s,q,i,dt)
+    tick(i)
+    assert.deepEqual(sample(q),sample(p))
+    if(frame===48){
+      assert.equal(p.motion,'chute')
+      assert.ok(p.deploy!>0&&p.deploy!<.05)
+      assert.ok(p.vy<-30)
+    }
+    if(frame===75){
+      assert.equal(p.deploy,1)
+      assert.ok(Math.abs(p.vy+4.9)<.4)
+      assert.ok(p.vx>9)
+    }
+    if(frame===141){
+      assert.ok(p.vz<-3 && p.vz>-4.7)
+      assert.ok(p.vx<.2)
+    }
+    if(p.motion==='ground') break
+  }
+  assert.equal(p.motion,'ground')
+  assert.equal(p.deploy,undefined)
+  assert.equal(p.hp,100)
+})
+
+test('flight: sprint, diving pitch and brake alter the velocity envelope',()=>{
+  function speed(input:Partial<Input>){
+    const {p,tick}=flight()
+    for(let j=0;j<52;j++)tick({moveZ:1,...input})
+    return {horizontal:-p.vz,sink:-p.vy}
+  }
+  const base=speed({}),fast=speed({sprint:true}),dive=speed({sprint:true,pitch:-1.3}),brake=speed({walk:true})
+  assert.ok(dive.sink>fast.sink && fast.sink>base.sink && base.sink>brake.sink)
+  assert.ok(fast.horizontal>base.horizontal && base.horizontal>brake.horizontal)
+  assert.ok(dive.horizontal<fast.horizontal)
+})
+
+test('pitch trades descent speed for horizontal range before opening',()=>{
+  function glide(pitch:number){
+    const {p,tick}=flight()
+    p.y=180
+    for(let frame=0;frame<60;frame++)tick({moveZ:1,pitch})
+    assert.equal(p.motion,'fall')
+    return {distance:-p.z,speed:-p.vy}
+  }
+  const flat=glide(.85),normal=glide(0),steep=glide(-1.4)
+  assert.ok(flat.distance>normal.distance*1.35 && steep.distance<normal.distance*.25)
+  assert.ok(flat.speed<normal.speed*.7 && steep.speed>normal.speed*1.4)
+})
+
+test('holding Shift trades horizontal range for sink across the pitch sweep, with and without a wing',()=>{
+  for(const motion of ['fall','chute'] as const){
+    let previous={sink:0,forward:Infinity,trim:-1}
+    for(const pitch of [1.45,.8,0,-.45,-.85,-1.35,-1.49]){
+      const {p,tick}=flight()
+      Object.assign(p,{motion,y:180})
+      for(let frame=0;frame<60;frame++)tick({pitch,moveZ:1,sprint:true})
+      assert.equal(p.motion,motion)
+      assert.ok(p.sprint)
+      const current={sink:-p.vy,forward:-p.vz,trim:p.wing?.trim??0}
+      assert.ok(current.sink>previous.sink&&current.forward<previous.forward,motion+' '+pitch)
+      if(motion==='chute')assert.ok(current.trim>previous.trim)
+      previous=current
+    }
+  }
+})
+
+test('canopy responds to Shift without forward input and recovers smoothly into a long glide',()=>{
+  const {p,tick}=flight()
+  Object.assign(p,{motion:'chute',deploy:1,vy:-4.9})
+  for(let frame=0;frame<45;frame++)tick({sprint:true,pitch:-1.35})
+  assert.ok(p.vy<-11&&p.wing!.trim>.55)
+  const trim=p.wing!.trim
+  tick({moveZ:1,walk:true})
+  assert.equal(p.sprint,false)
+  assert.ok(p.vy<-5&&p.wing!.trim>0&&p.wing!.trim<trim)
+  for(let frame=0;frame<40;frame++)tick({moveZ:1,walk:true})
+  assert.ok(p.wing!.trim<0&&-p.vz/-p.vy>10/4.9)
+})
+
+test('a full steep dive transitions into a flare and releases the aerial sprint state on landing',()=>{
+  const {s,p,tick}=flight()
+  p.y=180
+  const q=structuredClone(p)
+  const i={...neutral(),sprint:true,pitch:-1.4,moveZ:1}
+  let beforeLanding=0,fullDive=false
+  for(let frame=0;frame<300;frame++){
+    predict(s,q,i,dt)
+    tick(i)
+    assert.deepEqual(q.wing,p.wing)
+    assert.equal(p.sprint,q.sprint)
+    assert.equal(p.y,q.y)
+    if(p.motion==='ground')break
+    if(p.deploy===1&&p.vy<-11)fullDive=true
+    beforeLanding=-p.vy
+  }
+  assert.ok(fullDive)
+  assert.equal(p.motion,'ground')
+  assert.ok(beforeLanding<4)
+  assert.equal(p.sprint,false)
+  assert.equal(p.wing,undefined)
+})
+
+test('alternating canopy pulls turn the flight path, rebound and damp out deterministically',()=>{
+  for(const side of [-1,1]){
+    const {s,p,tick}=flight()
+    Object.assign(p,{motion:'chute',deploy:1,vy:-4.9})
+    const q=structuredClone(p)
+    const pull=(moveX:number,n:number)=>{
+      const input={...neutral(),moveZ:1,moveX}
+      for(let k=0;k<n;k++){
+        predict(s,q,input,dt)
+        tick(input)
+        assert.deepEqual(q.wing,p.wing)
+        assert.equal(q.x,p.x)
+        assert.equal(q.z,p.z)
+      }
+    }
+    pull(side,30)
+    assert.ok(p.x*side>3 && p.wing!.turn*side>1 && p.wing!.swing*side>.9)
+    const previous=structuredClone(s)
+    pull(0,24)
+    assert.ok(p.wing!.swing*side<-.1,'harness goes past centre on release')
+    assert.deepEqual(applyDelta(previous,JSON.parse(JSON.stringify(makeDelta(previous,s)))).players[0].wing,p.wing)
+    pull(-side,52)
+    assert.ok(p.wing!.turn*side<-.5 && p.wing!.bank*side<-.98 && p.vx*side<0)
+    pull(0,90)
+    assert.ok(Math.abs(p.wing!.swing)<.01 && Math.abs(p.wing!.rate)<.04)
+  }
+})
+
+for(const where of ['roof','pine','bridge','water'] as const) test('flight: automatic deployment and flare above '+where,()=>{
+  const {s,p,tick}=flight()
+  const site=where==='water'?{x:410,z:0}:where==='bridge'?inletBridge:world('br').boxes.find(v=>v.kind===where)!
+  const y=landingHeight(s,site.x,site.z)
+  if(where==='water')assert.equal(y,0)
+  else if(where==='bridge')assert.equal(y,inletBridge.y)
+  else assert.ok('h' in site && y>=site.y+site.h)
+  Object.assign(p,{x:site.x,z:site.z,y:y+45,vy:-42})
+  let landingSpeed=0
+  let opened=false
+  for(let frame=0;frame<300;frame++){
+    tick()
+    if(p.motion==='chute'){
+      opened=true
+      landingSpeed=-p.vy
+      if(p.y-y<.25)break
+    }
+  }
+  assert.ok(opened && landingSpeed<3.7)
+  const before=structuredClone(s)
+  for(let i=0;i<6;i++)tick()
+  assert.equal(p.motion,where==='water'?'swim':'ground')
+  assert.equal(p.deploy,undefined)
+  assert.equal(p.hp,100)
+  assert.equal(applyDelta(before,JSON.parse(JSON.stringify(makeDelta(before,s)))).players[0].deploy,undefined)
+  assert.equal(s.events.filter(e=>e.owner===p.id&&e.kind==='land').length,1)
+})

@@ -1,0 +1,565 @@
+import PF from 'pathfinding'
+import {aircraftAt, closestPass} from './flight.js'
+import { isArena, mapId, neutral, type Input, type Player, type Point, type State, type Vec, type Loot } from './types.js'
+import { clamp, distance, point } from './events.js'
+import { guns, items, magSize } from './items.js'
+import { canSee, eye, height, reachable, solids, trace } from './collision.js'
+import { architecture, ground, inletBridge, roadHeight, world, type Building } from './world.js'
+
+const tuning = {
+  easy: { reaction:.68, vision:75, error:.032, turn:3.3, lapse:.24 },
+  normal: { reaction:.4, vision:110, error:.018, turn:4.7, lapse:.16 },
+  hard: { reaction:.25, vision:145, error:.009, turn:6.1, lapse:.08 }
+}
+const horizontal = (a: Point, b: Point) => Math.hypot(a.x-b.x, a.z-b.z)
+const direction = (a: Point, b: Point) => Math.atan2(b.x-a.x, a.z-b.z)
+const delta = (a: number, b: number) => Math.atan2(Math.sin(b-a), Math.cos(b-a))
+const jitter = (v: number) => (Math.random()*2-1)*v
+const finder = new PF.AStarFinder({ diagonalMovement: PF.DiagonalMovement.OnlyWhenNoObstacles })
+type Goal = Point & { y?:number }
+type Waypoint = Point & { stair?:boolean }
+
+class Memory {
+  scan = 0
+  route: Waypoint[] = []
+  planned?: Goal
+  replan = 0
+  checkStuck = 0
+  lastPosition?: Point
+  stuck = 0
+  enemy = ''
+  readyAt = 0
+  focus?: Vec
+  pauseUntil = 0
+  burstLimit = 4
+  alertUntil = 0
+  clue?: Goal
+  lastSound = 0
+  lastSeen = -Infinity
+  report?: Vec
+  regroup = false
+  cover?: Point
+  coverUntil = 0
+  throwAt?: Point
+  throwUntil = 0
+  nextThrow = 0
+  interactAt = 0
+  investigate?: Goal
+  wanderUntil = 0
+  offset = Math.random() * 8
+  driftX = 0
+  driftY = 0
+  hp = 100
+  deaths = 0
+}
+const memories = new WeakMap<Player, Memory>()
+
+// Decks, eaves and upstairs furniture cannot obstruct a route on the ground.
+function flatRoute(s: State, p: Point, goal: Point, floor?:number): Point[] {
+  const r = 22
+  const grid = new PF.Grid(2*r+1,2*r+1)
+  const left = Math.round(p.x)-r, top = Math.round(p.z)-r
+  function block(x: number, z: number, w: number, d: number) {
+    const x0 = Math.max(0, Math.ceil(x-left-w/2-.42))
+    const z0 = Math.max(0, Math.ceil(z-top-d/2-.42))
+    for (let a=x0; a<=Math.min(2*r, x-left+w/2+.42); a++) {
+      for (let b=z0; b<=Math.min(2*r, z-top+d/2+.42); b++) grid.setWalkableAt(a,b,false)
+    }
+  }
+  for (const b of solids(s,p.x,p.z,r+1)) {
+    if (b.kind === 'door' || b.kind === 'roof' || b.kind === 'fence' || b.kind === 'deck') continue
+    const y=floor ?? roadHeight(mapId(s.config),b.x,b.z)
+    if (b.y>=y+1.82 || b.y+b.h<=y+.3) continue
+    block(b.x,b.z,b.w,b.d)
+  }
+  for (const c of s.cars) block(c.x,c.z,4,4)
+  const f = Math.min(1, (r-2)/Math.max(1,horizontal(goal,p)))
+  const gx = Math.round(p.x+(goal.x-p.x)*f)-left
+  const gz = Math.round(p.z+(goal.z-p.z)*f)-top
+  grid.setWalkableAt(r,r,true)
+  for (let radius=0; radius<=4; radius++) {
+    for (let x=gx-radius; x<=gx+radius; x++) for (let z=gz-radius; z<=gz+radius; z++) {
+      if (!grid.isWalkableAt(x,z) || (Math.abs(x-gx)!==radius && Math.abs(z-gz)!==radius)) continue
+      const path = finder.findPath(r,r,x,z,grid)
+      if (!path.length) return []
+      return PF.Util.compressPath(path).slice(1).map(([i,j]) => ({x:left+i,z:top+j}))
+    }
+  }
+  return []
+}
+
+function buildingAt(s:State,p:Point) {
+  return architecture(mapId(s.config)).find(b=>b.levels>1 &&
+    Math.abs(p.x-b.x)<b.w/2 && Math.abs(p.z-b.z)<b.d/2)
+}
+
+function level(b:Building|undefined,p:Goal) {
+  if (!b || p.y===undefined || p.y>=b.y+b.h*b.levels) return 0
+  return clamp(Math.round((p.y-b.y)/b.h),0,b.levels-1)
+}
+
+// Stair flights are narrow graph edges between floors. Follow the treads
+// straight across before turning onto the landing, in either direction.
+function stairs(b:Building,from:number,to:number): Waypoint[] {
+  const first=b.parts.find(v=>v.kind==='step')!
+  const lane=(side:number,offset:number)=>({
+    x:b.x+side*(b.x-first.x+first.w/2+.88),z:first.z+offset*b.front,stair:true
+  })
+  const side=from<to ? -1 : 1
+  const path:Waypoint[]=[]
+  for(let n=0;n<Math.abs(to-from);n++) {
+    path.push(lane(side,1.8),lane(side,0),lane(-side,0),lane(-side,1.8))
+  }
+  return path
+}
+
+function route(s:State,p:Player,goal:Goal): Waypoint[] {
+  const a=buildingAt(s,p), b=buildingAt(s,goal)
+  const src=level(a,p), dest=level(b,goal)
+  if (a && a===b && src!==dest) return [...stairs(a,src,dest),a]
+  if (a && a===b && src) return flatRoute(s,p,goal,a.y+src*a.h)
+  if (a && src) return [...stairs(a,src,0),a]
+  if (b && dest && horizontal(p,b)<17) return [...flatRoute(s,p,b),b,...stairs(b,0,dest),b]
+  if (mapId(s.config)==='foundry') {
+    const boxes=world('foundry').boxes
+    const deck=boxes.find(v=>v.kind==='gantry')!
+    const ramp=boxes.find(v=>v.kind==='stair' && v.h<.35 && v.x*p.x>=0)!
+    const foot={x:ramp.x+Math.sign(ramp.x),z:ramp.z}
+    const atop=p.y>ramp.y+.1 && Math.abs(p.x)<Math.abs(foot.x) && Math.abs(p.z)<deck.d/2
+    if (goal.y!==undefined && Math.abs(goal.y-deck.y-deck.h)<.25 &&
+        Math.abs(goal.x-deck.x)<deck.w/2 && Math.abs(goal.z-deck.z)<deck.d/2) {
+      // The deck and the lane beneath it share grid cells. Get onto the
+      // stairs from the flat approach before routing across the top.
+      if (atop) return [goal]
+      const path=flatRoute(s,p,foot)
+      if (horizontal(p,foot)<18) return [...path,foot,{...goal,stair:true}]
+      return path
+    }
+    if (atop) return [{...foot,stair:true}]
+  }
+  return flatRoute(s,p,goal)
+}
+
+// The inlet is longer than the local pathfinder's horizon. Route via its
+// banks, but leave lane choice and obstacles to the normal occupancy grid.
+function inletWaypoint(p: Player,goal: Goal): Goal {
+  const b=inletBridge
+  const dx=p.x-b.x, dz=Math.abs(p.z-b.z)
+  const half=b.length/2, clearance=b.width/2-1
+  const onDeck=Math.abs(dx)<=half && dz<b.width/2 && p.y>=b.y-.4
+  const goalOnDeck=Math.abs(goal.x-b.x)<=half && Math.abs(goal.z-b.z)<clearance &&
+    (goal.y===undefined || goal.y>=b.y-.4)
+  if (onDeck && goalOnDeck) return goal
+  const dir=goalOnDeck ? -Math.sign(dx) : Math.sign(goal.x-b.x)
+  const lane=b.z+dir*1.4
+  const exit={x:b.x+dir*(half+4),z:lane,y:b.y}
+  if (onDeck) return exit
+  if (!dir || p.motion==='swim' || dx*dir>=0 || Math.abs(dx)<half-7) return goal
+  if (!goalOnDeck && Math.abs(goal.x-b.x)<half-7) return goal
+  const entry={x:b.x-dir*(half+4),z:lane,y:b.y}
+  if (!goalOnDeck) {
+    const detour=horizontal(p,entry)+horizontal(entry,exit)+horizontal(exit,goal)-horizontal(p,goal)
+    if (detour>54) return goal
+  }
+  if (dz<=clearance && Math.abs(dx)<=half+9) return goalOnDeck ? goal : exit
+  return entry
+}
+
+function move(s: State, p: Player, m: Memory, goal: Goal, i: Input, dt: number, watch=false) {
+  if (s.config.mode==='br') goal=inletWaypoint(p,goal)
+  if (horizontal(p,goal)<.6 && !m.route[0]?.stair &&
+      (goal.y===undefined || Math.abs(p.y-goal.y)<1.6)) return
+  if (s.time>=m.checkStuck) {
+    m.stuck = m.lastPosition && horizontal(p,m.lastPosition)<.35 ? m.stuck+1 : 0
+    m.lastPosition = point(p)
+    m.checkStuck = s.time+.65
+    if(m.stuck) m.replan=0
+    else if(m.route[0]?.stair)m.replan=s.time+2
+  }
+  if (!m.planned || s.time>=m.replan || (!m.route[0]?.stair && (horizontal(m.planned,goal)>3 ||
+      Math.abs((goal.y??p.y)-(m.planned.y??p.y))>2))) {
+    m.route = route(s,p,goal)
+    m.planned = { x:goal.x, z:goal.z, y:goal.y }
+    m.replan = s.time + (m.route.some(p=>p.stair) ? 12 : m.stuck ? .9 : 2.4+jitter(.3))
+  }
+  const hadRoute=m.route.length>0
+  while (m.route[0] && horizontal(p,m.route[0])<(m.route[0].stair ? .17 : .42)) m.route.shift()
+  if (hadRoute && !m.route.length && horizontal(p,goal)>2) m.replan=0
+  const next = m.route[0] ?? goal
+  let walk = direction(p,next)
+  if (m.stuck>=2) {
+    walk += Math.sin(4*s.time+m.offset)*1.9
+    m.wanderUntil = Math.min(m.wanderUntil,s.time+.15)
+  }
+  if (!watch) {
+    const turn = dt * tuning[s.config.difficulty].turn
+    i.yaw += clamp(delta(i.yaw,walk),-turn,turn)
+  }
+  i.moveX = Math.sin(walk-i.yaw)
+  i.moveZ = Math.cos(walk-i.yaw)
+  i.sprint = !watch && !m.route[0]?.stair && i.moveZ>.7 && !p.task && !i.actions.includes('reload')
+  const x = p.x+Math.sin(walk)*.95, z = p.z-Math.cos(walk)*.95
+  const gate = solids(s,x,z,.64).find(b => b.y<p.y+1 && b.y+b.h>p.y+.34 &&
+    (b.kind==='door' || b.kind==='sill' || b.kind==='fence'))
+  if (gate?.kind==='door' && m.interactAt<=s.time) {
+    i.actions.push('interact')
+    m.interactAt=s.time+.4
+  } else if (gate || m.stuck>0) i.actions.push('vault')
+}
+
+function findCover(s: State,p: Player,source: Point) {
+  const boxes = solids(s,p.x,p.z,8).filter(b=>b.h>1.1 && b.h<4 && b.w<7 && b.d<7)
+  boxes.sort((a,b)=>horizontal(p,a)-horizontal(p,b))
+  for (const b of boxes) {
+    const yaw = direction(source,b)
+    const x = b.x+Math.sin(yaw)*(b.w/2+1.1), z=b.z-Math.cos(yaw)*(b.d/2+1.1)
+    if (!solids(s,x,z,.4).some(other=>other.y<p.y+1.8)) return {x,z}
+  }
+}
+
+function visible(s:State,p:Player,v:Player) {
+  const range=tuning[s.config.difficulty].vision*(isArena(s.config.mode) ? .42 : 1)
+  return v.alive && v.motion!=='plane' && distance(p,v)<=range &&
+    Math.abs(delta(p.yaw,direction(p,v)))<=1.26 && canSee(s,p,v)
+}
+
+function listen(s:State,p:Player,m:Memory) {
+  const cursor=m.lastSound
+  m.lastSound=s.events.at(-1)?.id ?? cursor
+  for (let j=s.events.length-1;j>=0;j--) {
+    const e=s.events[j]
+    if (e.id<=cursor || s.time-e.time>.23) break
+    const reach=e.kind==='shot' ? (isArena(s.config.mode)?41:85)*(e.value??1) :
+      e.kind==='door' || e.kind==='land' ? 14 : 0
+    const d=distance(e,p)
+    if (!reach || d>reach || s.players.some(v=>v.id===e.owner && v.team===p.team)) continue
+    if (d>reach*.52 && !reachable(s,p,e)) continue
+    const error=Math.min(6,1.5+d*.08)
+    return {x:e.x+jitter(error),z:e.z+jitter(error)}
+  }
+  for (const v of s.players) {
+    if (!v.alive || v.team===p.team || v.motion!=='ground') continue
+    const speed=Math.hypot(v.vx,v.vz)
+    if (speed<2.2 || distance(v,p)>speed*1.6) continue
+    return {x:v.x+jitter(1.6),z:v.z+jitter(1.6)}
+  }
+}
+
+function observe(s: State, p: Player, m: Memory) {
+  const level = tuning[s.config.difficulty]
+  const hit = p.hp<m.hp
+  m.hp = p.hp
+  m.scan = s.time+.14+jitter(.04)
+  let target: Player | undefined, best = Infinity
+  for (const v of s.players) {
+    if (v.team===p.team) continue
+    const d = distance(p,v)
+    const cost = d + (v.down ? 50 : 0) - (m.enemy===v.id ? 8 : 0)
+    if (cost>=best || !visible(s,p,v)) continue
+    // An unfamiliar contact near the edge of vision may go unnoticed for a scan.
+    const edge=Math.abs(delta(p.yaw,direction(p,v)))/1.26
+    if (m.enemy!==v.id && Math.random()<level.lapse*(.5+edge)) continue
+    target=v
+    best=cost
+  }
+  if (target) {
+    if (m.enemy!==target.id) m.readyAt=s.time+level.reaction*(1+jitter(.25))
+    m.enemy=target.id
+    m.clue=m.report=point(target)
+    m.lastSeen=s.time
+    m.alertUntil=s.time+4
+    // Hold one observed pose and one tracking error between scans. The live
+    // visibility check below still stops the bot as soon as sight is lost.
+    const from=eye(p),focus=eye(target)
+    const center={...focus,y:focus.y-height(target)*.2}
+    m.focus=trace(s,from,center)<distance(from,center)-.001?focus:center
+    const close=clamp((16-distance(from,focus))/10,0,1)
+    const error=level.error*(1+1.6*close)*(Math.random()<level.lapse?2.8:1)
+    m.driftX=jitter(error)
+    m.driftY=jitter(error*.72)
+    if ((hit || p.hp<45 || p.task?.kind==='reload') && s.time>m.coverUntil+1.3) {
+      m.cover=findCover(s,p,target)
+      m.coverUntil=s.time+1.7
+    }
+    return
+  }
+  m.enemy=''
+  if (m.alertUntil<s.time) m.clue=undefined
+  if(s.time-m.lastSeen<.6) return
+  const sound=listen(s,p,m)
+  if (sound) {
+    m.clue=sound
+    m.alertUntil=s.time+3.2
+    return
+  }
+  // A teammate can share a short-lived location hint, never a live target.
+  if (!m.clue) for (const ally of s.players) {
+    if (ally===p || ally.team!==p.team || !ally.alive || ally.down || distance(p,ally)>28) continue
+    const report=memories.get(ally)
+    if (!report?.report || s.time-report.lastSeen>1.25 || s.time<report.readyAt) continue
+    m.clue={...report.report,x:report.report.x+jitter(2),z:report.report.z+jitter(2)}
+    m.alertUntil=s.time+2
+    return
+  }
+  if (hit && !m.clue) {
+    m.clue={x:p.x-6*Math.sin(p.yaw),z:p.z+6*Math.cos(p.yaw)}
+    m.alertUntil=s.time+1.5
+  }
+}
+
+function useful(p: Player,l: Loot) {
+  const id=l.item
+  switch (items[id].kind) {
+    case 'weapon': return guns[id].slot===1 && (!p.slots[1] || !p.slots[2]) && !p.slots.some(w=>w?.id===id)
+    case 'gear': return Number(id.at(-1))>(id.startsWith('helmet')?p.helmet.level:id.startsWith('armor')?p.armor.level:p.pack)
+    case 'ammo': return (p.bag[id]||0)<50 && p.slots.some(w=>w && guns[w.id].ammo===id)
+    case 'heal': case 'boost': case 'throwable': return !p.bag[id]
+    default: return false
+  }
+}
+
+function patrol(s: State,p: Player,m: Memory): Goal {
+  const br=s.config.mode==='br'
+  const leader=br && s.players.find(v=>v.team===p.team && v.alive && !v.down)
+  if (leader && leader!==p && leader.motion!=='chute' && leader.motion!=='fall') {
+    const d=distance(leader,p)
+    if (d>13) m.regroup=true
+    if (d<7) m.regroup=false
+    if (m.regroup && horizontal(leader,s.zone)<s.zone.radius) {
+      m.investigate=undefined
+      return leader
+    }
+  }
+  if (m.investigate && s.time<m.wanderUntil &&
+      (horizontal(p,m.investigate)>1.25 || Math.abs(p.y-(m.investigate.y??p.y))>1.7)) return m.investigate
+  let goal:Goal|undefined
+  if (br) {
+    let best = Infinity
+    for (const l of s.loot) {
+      if (Math.abs(l.x-p.x)>17 || Math.abs(l.z-p.z)>17 || !useful(p,l)) continue
+      const d = distance(l,p)
+      if (d<2 || d>=best || d>17 || !reachable(s,p,l)) continue
+      best=d
+      goal=point(l)
+    }
+    if (!goal && !p.slots[1]) {
+      const sites=world(mapId(s.config)).loot
+      let nearest=Infinity
+      for (const l of sites) {
+        const d=horizontal(l,p)
+        if (d>5 && d<nearest) { nearest=d; goal=l }
+      }
+    }
+    if (!goal && leader && leader!==p) {
+      const shared=memories.get(leader)?.investigate
+      const focus=shared && horizontal(leader,shared)<75 ? shared : leader
+      goal={x:focus.x+jitter(9),z:focus.z+jitter(9)}
+    }
+  }
+  if (br && !goal && s.time<50) {
+    const site=world('br').places.find(v=>horizontal(p,v)<65 && horizontal(v,s.zone)+32<s.zone.radius)
+    if (site) goal={x:site.x+jitter(24),z:site.z+jitter(24)}
+  }
+  if (!br) {
+    // Rotate the five patrol lanes each life so respawns do not all converge
+    // on the same barrier. Interior patrols use the actual landing geometry.
+    const solo=s.config.mode==='ffa'
+    const index=solo?p.team:s.players.filter(v=>v.team===p.team).indexOf(p)
+    const lane=(index+p.deaths)%5
+    const side=(solo?p.x<0:p.team===0) ? 1 : -1
+    const station=architecture(mapId(s.config)).find(b=>b.levels>1 && b.x*side<0)
+    if (station && lane===0 && p.x*side<-26) {
+      goal={x:station.x,y:station.y+station.h,z:station.z}
+    } else if (mapId(s.config)==='foundry') {
+      if (lane===2 && p.x*side<-17) {
+        const deck=world('foundry').boxes.find(v=>v.kind==='gantry')!
+        goal={x:side*deck.w*.33,y:deck.y+deck.h,z:deck.z}
+      } else goal={x:side*16+jitter(10),z:[-34,-17,0,17,34][lane]+jitter(3)}
+    } else goal={x:side*16+jitter(12),z:(lane-2)*11*side+jitter(4)}
+  }
+  m.wanderUntil=s.time+(br && !goal ? 14 : 5)+jitter(1.4)
+  if (goal?.y && goal.y>ground(mapId(s.config),goal.x,goal.z)+2) m.wanderUntil=s.time+10
+  const r=s.zone.radius*.64
+  m.investigate = goal ?? {x:s.zone.x+jitter(r),z:s.zone.z+jitter(r)}
+  return m.investigate
+}
+
+function chooseSlot(p: Player,d: number) {
+  let slot=0, best=-Infinity
+  for (let n=1;n<=4;n++) {
+    const w=p.slots[n]
+    if (!w) continue
+    const g=guns[w.id]
+    if (!w.ammo && g.mag && !p.bag[g.ammo]) continue
+    let score=n<=2 ? 10 : n===3 ? 4 : 0
+    if (d<10 && ['SMG','Shotgun'].includes(g.category) || d>38 && ['DMR','Sniper'].includes(g.category)) score+=4
+    if (n===p.slot) score++
+    if (!w.ammo && g.mag && d<14) score-=7
+    if (score>best) { best=score; slot=n }
+  }
+  return slot
+}
+
+type DropPlan={district:Point;offset:Point;landing:Point;marker?:Point;review:number}
+const drops=new WeakMap<Player,DropPlan>()
+
+// Limit the initial choices to towns within gliding range. Teams sharing
+// a town use different streets, without querying opposing players.
+function dropPlan(s:State,p:Player):DropPlan {
+  const towns=world('br').places.filter(site=>
+    horizontal(site,aircraftAt(s.flight,closestPass(s.flight,site)))<170)
+  const site=towns[(Math.abs(Math.floor(s.config.seed))+p.team)%towns.length]
+  const street=Math.floor(p.team/towns.length)
+  const radius=street===0 ? 0 : street<5 ? 18 : 31
+  const district={x:site.x+Math.round(Math.cos(street*Math.PI/2))*radius,
+    z:site.z+Math.round(Math.sin(street*Math.PI/2))*radius}
+  const team=s.players.filter(v=>v.team===p.team)
+  const angle=team.indexOf(p)*Math.PI*2/team.length
+  const spread=team.length===1 ? 0 : 5.5
+  const offset={x:Math.cos(angle)*spread,z:Math.sin(angle)*spread}
+  return {district,offset,landing:district,review:-Infinity}
+}
+
+function landingSite(s:State,p:Player,plan:DropPlan,goal:Point):Point {
+  let x=goal.x+plan.offset.x,z=goal.z+plan.offset.z
+  const d=Math.hypot(x-p.x,z-p.z)
+  if (p.motion!=='plane' && d>15) {
+    const range=Math.max(6,(p.y-ground('br',x,z))*1.96)
+    if (d>range) {
+      x=p.x+(x-p.x)*range/d
+      z=p.z+(z-p.z)*range/d
+    }
+  }
+  for(let n=0;n<70;n++) {
+    const radius=Math.sqrt(n)*2.2,theta=n*2.4
+    const u=x+Math.cos(theta)*radius,v=z+Math.sin(theta)*radius
+    const y=ground('br',u,v)
+    if(y<1.5 || solids(s,u,v,1.8).length || s.cars.some(c=>Math.hypot(c.x-u,c.z-v)<4)) continue
+    if(Math.abs(ground('br',u+1,v)-ground('br',u-1,v))>1.8 ||
+       Math.abs(ground('br',u,v+1)-ground('br',u,v-1))>1.8) continue
+    if(s.players.some(a=>a!==p && a.team===p.team && horizontal(drops.get(a)?.landing??a,{x:u,z:v})<3.6)) continue
+    return {x:u,z:v}
+  }
+  return plan.district
+}
+
+function descend(s: State,p: Player,i: Input) {
+  let plan=drops.get(p)
+  if (!plan) { plan=dropPlan(s,p); drops.set(p,plan) }
+  const leader=s.players.find(v=>!v.bot && v.team===p.team && v.alive)
+  const rally=s.players.find(a=>a.team===p.team && s.markers[a.id])
+  const marker=rally&&s.markers[rally.id]
+  const inPlane=p.motion==='plane'
+  const follow=leader && leader.motion!=='plane' && !marker
+  if (plan.review===-Infinity || marker!==plan.marker ||
+      (!inPlane && s.time>=plan.review && p.y-ground('br',p.x,p.z)>8)) {
+    const aim=marker ?? (follow ? leader : plan.district)
+    plan.landing=landingSite(s,p,plan,aim)
+    plan.marker=marker
+    plan.review=s.time+.55
+  }
+  if (inPlane) {
+    if (follow || ((!leader || marker) && s.time>=closestPass(s.flight,plan.landing)-.45)) i.actions.push('jump')
+    if (i.actions.length) plan.review=0
+    return
+  }
+  const d=horizontal(p,plan.landing)
+  if (d>.35) {
+    i.yaw=direction(p,plan.landing)
+    i.moveZ=Math.min(1,d*.36)
+    i.sprint=p.motion==='chute' && d>19
+    i.walk=p.motion==='chute' && d<6
+  }
+  if (p.motion==='fall' && (d>72 || follow && leader.motion==='chute')) i.actions.push('interact')
+}
+
+export function botInput(s: State,p: Player,dt: number): Input {
+  const i=neutral()
+  i.yaw=p.yaw
+  if (!p.alive) return i
+  if (p.motion==='plane' || p.motion==='fall' || p.motion==='chute') {
+    descend(s,p,i)
+    return i
+  }
+  let m=memories.get(p)
+  if (!m || m.deaths!==p.deaths) {
+    m=new Memory()
+    m.deaths=p.deaths
+    memories.set(p,m)
+  }
+  if (p.down || p.motion==='vault' || ['revive','heal','boost','land','throw'].includes(p.task?.kind??'')) return i
+  if (p.motion==='drive') {
+    i.actions.push('interact')
+    return i
+  }
+  if (p.flash>1) { i.crouch=true; return i }
+  i.autoPickup=true
+  if (s.time>=m.scan) observe(s,p,m)
+  const enemy=m.enemy ? s.players.find(v=>v.id===m!.enemy && visible(s,p,v)) : undefined
+  if (!enemy) m.enemy=''
+  const d=enemy ? distance(enemy,p) : Infinity
+  const zone=s.config.mode==='br' && horizontal(p,s.zone)>s.zone.radius*.89
+  const ally=s.players.find(v=>v.team===p.team && v.alive && v.down && distance(p,v)<45 &&
+    !s.players.some(a=>a.task?.kind==='revive' && a.task.target===v.id))
+  if (ally && d>20 && !p.task && !zone) {
+    if (distance(ally,p)<2 && reachable(s,p,ally)) i.actions.push('interact')
+    else move(s,p,m,ally,i,dt)
+    return i
+  }
+  if (enemy && !p.task && d>11 && d<25 && s.time>m.nextThrow && p.bag[p.throwable] && s.time>=m.readyAt && Math.random()<.015) {
+    m.throwAt=point(enemy)
+    m.throwUntil=s.time+.8
+    m.nextThrow=s.time+16
+  }
+  if (m.throwAt && s.time<m.throwUntil) {
+    i.yaw=direction(p,m.throwAt)
+    i.pitch=clamp((horizontal(p,m.throwAt)-19)*.016,-.13,.09)
+    if (p.slot!==5) i.actions.push('slot5')
+    else if (!p.task || p.task.kind==='cook') i.fire=true
+    return i
+  }
+  if (p.task?.kind==='cook') return i
+  const slot=chooseSlot(p,d)
+  if (slot && slot!==p.slot && !p.task) i.actions.push((['holster','slot1','slot2','slot3','slot4'] as const)[slot])
+  const w=p.slots[p.slot]
+  if (w && !p.task && p.bag[guns[w.id].ammo] && (!w.ammo || !enemy && w.ammo<magSize(w)*.36)) i.actions.push('reload')
+
+  if (!enemy && !p.task && !zone) {
+    const rush=isArena(s.config.mode)
+    if (p.hp<(rush?45:73) && (p.bag.aid || p.bag.bandage || p.bag.med)) { i.actions.push('heal'); return i }
+    if (!rush && p.hp<90 && p.boost<25 && (p.bag.drink || p.bag.pain || p.bag.stim)) { i.actions.push('boost'); return i }
+  }
+  if (enemy && m.focus && w && (!zone || d<15)) {
+    const level=tuning[s.config.difficulty]
+    const from=eye(p),focus=m.focus
+    const yaw=direction(from,focus)+m.driftX
+    const pitch=Math.atan2(focus.y-from.y,horizontal(from,focus))+m.driftY
+    const limit=dt*level.turn
+    i.yaw+=clamp(delta(i.yaw,yaw),-limit,limit)
+    i.pitch=p.pitch+clamp(pitch-p.pitch,-limit,limit)
+    const phase=s.time+m.offset
+    const melee=p.slot===4
+    i.aim=melee ? 'hip' : d<9 ? 'shoulder' : 'ads'
+    if (m.cover && s.time<m.coverUntil) move(s,p,m,m.cover,i,dt,true)
+    else if (melee && d>1.7) move(s,p,m,enemy,i,dt,true)
+    else {
+      i.moveX=Math.sin(phase*2.3)*.8
+      i.moveZ=d<6 ? -.55 : d>34 ? .35 : 0
+      i.crouch=!melee && Math.sin(phase*1.4)>.52
+      i.lean=!melee && Math.abs(i.moveX)>.44 ? Math.sign(i.moveX) : 0
+    }
+    if(w.mode==='auto' && p.chain>=m.burstLimit && s.time>=m.pauseUntil){
+      m.pauseUntil=s.time+.35+level.reaction*(.35+jitter(.25))
+      m.burstLimit=3+Math.floor(Math.random()*4)
+    }
+    i.fire=!p.task && (!melee || d<2.3) && s.time>=Math.max(m.readyAt,m.pauseUntil) &&
+      Math.abs(delta(i.yaw,yaw))<.09 && Math.abs(i.pitch-pitch)<.075 &&
+      (w.mode==='auto' || !p.trigger)
+    return i
+  }
+  const destination=zone ? s.zone : m.cover && s.time<m.coverUntil ? m.cover : m.clue ?? patrol(s,p,m)
+  move(s,p,m,destination,i,dt)
+  if (m.clue===destination && horizontal(p,destination)<1.3 &&
+      (m.clue.y===undefined || Math.abs(p.y-m.clue.y)<1.8)) m.clue=undefined
+  return i
+}

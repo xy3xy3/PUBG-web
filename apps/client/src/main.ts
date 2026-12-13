@@ -1,0 +1,473 @@
+import '@fontsource/anton/latin-400.css'
+import '@fontsource/barlow-condensed/latin-700.css'
+import '@fontsource/barlow/latin-600.css'
+import './style.css'
+import {startPilot} from './pilot.js'
+import './game.css'
+import {lobby,profile,config,matchConfig,options,connection} from './lobby.js'
+import {armory} from './armory.js'
+import {matchKit,saveStartingKit,tdmKit} from './presets.js'
+import {rooms,listings,party,copyInvite,inviteCode,management,clearRoomUI} from './rooms.js'
+import {el,modal,hide,icon,toast,esc,modes} from './ui.js'
+import {preferredLanguage,setLanguage,t} from './i18n.js'
+import {Network} from './network.js'
+import {capture,controls,settingsAction,settings} from './settings.js'
+import {chord} from './controls.js'
+import {canPractice,createGame,step,nearby,isArena,mapId,mapNames,NETWORK_HZ,type Config,type State,type Player} from '@rift/game'
+import {LocalFrames} from './frames.js'
+import {initHud,hud} from './hud.js'
+import {openTactical} from './tactical.js'
+import {inventory,loadouts} from './panels.js'
+import {Observer,canReport,record,updateRecord,result} from './standings.js'
+import {career,showResult,scores,liveScores,spectatorBar} from './scoreboard.js'
+import type {Renderer} from './render.js'
+import {Sound} from './audio.js'
+import {touch} from './touch.js'
+import {fullscreenTool,syncFullscreen,toggleFullscreen} from './fullscreen.js'
+
+const net=new Network(), sound=new Sound()
+const arena=el<HTMLCanvasElement>('arena')
+let renderer:Renderer|undefined,state:State|undefined
+let view='home', playerId='', online=false, previous=0, carry=0, inventoryVersion=''
+let observer=new Observer()
+let animation=0, lastBoard=0, reported=false, observing=false
+let creating=false
+let frames=new LocalFrames()
+const me=()=>state!.players.find(p=>p.id===playerId)!
+const localPlayer=()=>({name:profile.name,id:'local',team:0,kit:matchKit(profile.kit)})
+controls.player=()=>state&&me()
+const playing=()=>view==='match'
+const inGame=()=>playing()||view==='spectating'
+let resetTouch:(()=>void)|undefined
+function setView(name:string){
+  if(playing()&&name!==view)resetTouch?.()
+  view=name
+  document.documentElement.classList.toggle('gameInput',inGame())
+}
+function lock(){
+  if(!document.pointerLockElement&&arena.requestPointerLock&&!matchMedia('(pointer: coarse)').matches)
+    arena.requestPointerLock()?.catch(()=>{})
+}
+function panel(name:string){
+  setView(name)
+  controls.clear(!!state&&name!=='home'&&name!=='result',name==='inventory')
+  document.exitPointerLock?.()
+}
+function resume(){
+  if(state?.phase==='over'){leave();return}
+  if(view==='rooms')net.unlist()
+  if(view==='party')clearRoomUI()
+  hide()
+  if(!state){
+    sound.stop()
+    setView('home')
+    if(net.room){net.leave()}
+    return
+  }
+  el('hud').hidden=false
+  setView(observing?'spectating':'match')
+  if(!observing)lock()
+}
+function pause(){
+  panel('pause')
+  modal(online?'Match menu':'Paused',`<div class="pause">
+    ${state?.config.mode==='training'?`<button data-do="bench">${icon('SlidersHorizontal')}${t('Range bench')}</button>`:''}
+    <button data-do="close">${icon('Play')}${t('Resume')}</button><button data-do="settings">${icon('Settings')}${t('Settings')}</button>
+    <button data-do="scores">${icon('Trophy')}${t('Scoreboard')}</button><button data-do="leave">${icon('LogOut')}${t('Leave match')}</button>
+    </div>${state&&isArena(state.config.mode)?loadouts(me()):''}`,false,fullscreenTool())
+}
+function rangeBench(){
+  if(state?.config.mode!=='training'||observing)return
+  if(view==='bench'){resume();return}
+  if(!canPractice(me())){toast('Range unavailable');return}
+  panel('bench')
+  armory({state,player:me(),apply:id=>{
+    if(!state||!canPractice(me())){toast('Range unavailable');return}
+    controls.commands.push({op:'practice',id})
+    resume()
+  }})
+}
+function leave(){
+  cancelAnimationFrame(animation)
+  panel('home')
+  clearRoomUI()
+  hide()
+  state=undefined
+  renderer?.dispose()
+  renderer=undefined
+  arena.hidden=el('hud').hidden=true
+  el('home').hidden=false
+  controls.commands=[]
+  controls.waypoint=undefined
+  sound.stop()
+  if(online||net.room)net.leave()
+  online=false
+  lobby()
+}
+async function start(s:State,id:string){
+  online=id!=='local'
+  state=s
+  playerId=id
+  controls.clear()
+  controls.followWing(me())
+  controls.yaw=me().yaw
+  controls.pitch=me().pitch
+  controls.fpp=false
+  carry=0
+  observer=new Observer()
+  observing=reported=false
+  frames=new LocalFrames()
+  initHud()
+  el('hud').insertAdjacentHTML('beforeend','<div id="observer" hidden></div>')
+  resetTouch=touch(arena,()=>playing()&&state?me():undefined)
+  arena.hidden=el('hud').hidden=false
+  el('home').hidden=true
+  setView('loading')
+  const layout=mapId(s.config)
+  el('overlay').hidden=false
+  el('overlay').style.setProperty('--preview',`url('/lobby/${layout}.jpg')`)
+  el('overlay').innerHTML=`<section class="loading" role="status">
+    <div class="eyebrow"><i></i> ${modes[s.config.mode].title}</div>
+    <h2>${t(mapNames[layout])}</h2><progress id="assetProgress" aria-label="${t('Loading terrain')}"></progress>
+    <div class="row"><span>${t(online?'Connected':'Local match')} &nbsp; / &nbsp; ${s.players.length} ${t('deployed')}</span><strong id="assetCount">${t('Loading')}</strong></div></section>`
+  if(!online)lock()
+  try{
+    const {Renderer}=await import('./render.js')
+    if(state!==s)return
+    const current=renderer=new Renderer(arena)
+    await current.prepare(layout,(count,total)=>{
+      if(state!==s)return
+      const bar=el<HTMLProgressElement>('assetProgress')
+      bar.max=total
+      bar.value=count
+      el('assetCount').textContent=Math.round(count/total*100)+'%'
+    })
+    if(state!==s)return
+    setView('match')
+    previous=performance.now()
+    frame(previous)
+    if(inGame())hide()
+  }catch(e){
+    if(!state)return
+    leave()
+    toast(e instanceof Error?e.message:'Match assets unavailable')
+  }
+}
+function report(s:State,p:Player,board=false){
+  panel('result')
+  el('hud').hidden=true
+  showResult(s,p,online,board)
+}
+function finish(s:State,p:Player){
+  reported=true
+  const next=updateRecord(record(localStorage.getItem('career')),result(s,p))
+  localStorage.setItem('career',JSON.stringify(next))
+  report(s,p,view==='result'&&!!el('standings'))
+  if(s.phase==='over')sound.stop()
+}
+function frame(now:number){
+  if(!state||!renderer)return
+  const dt=Math.max(0,Math.min(.25,(now-previous)*.001))
+  previous=now
+  const tick=1/NETWORK_HZ
+  const paused=!online&&(view==='pause'||view==='settings'||view==='bench')
+  const inputMode=view==='inventory'?'inventory':!playing()
+  if(!paused)carry+=dt
+  while(carry>=tick){
+    carry-=tick
+    const input=controls.sample(inputMode)
+    if(online)net.tick(input)
+    else {
+      if(carry<tick)frames.capture(state)
+      step(state,{[playerId]:input},tick)
+      if(state.config.mode==='br')controls.followWing(me())
+    }
+  }
+  if(online&&net.state)state=net.sample(carry,now,controls.movement(inputMode))!
+  const self=me()
+  if(!self){leave();return}
+  if(online)controls.followWing(self)
+  const displayed=online?state:frames.sample(state,carry,playerId)
+  const viewer=displayed.players.find(a=>a.id===self.id)!
+  if(!observing&&!self.alive&&state.config.mode==='br'){
+    observing=true
+    panel('spectating')
+    hide()
+  }
+  const target=observer.follow(displayed,viewer)
+  const p=controls.prefs
+  if(target===viewer)controls.follow(self.motion==='drive'?displayed.cars.find(c=>c.id===self.car):undefined,dt,self.seat)
+  if(!controls.on('free')){
+    controls.offsetX*=Math.exp(-dt*16)
+    controls.offsetY*=Math.exp(-dt*16)
+  }
+  renderer.render(displayed,target,{
+    fpp:controls.fpp,yaw:target===viewer?controls.yaw+controls.offsetX:target.yaw,
+    pitch:target===viewer?controls.pitch+controls.offsetY:target.pitch,
+    zoom:target.zoom,fov:controls.fpp?p.values.fpp:p.values.tpp,quality:p.quality,shadows:p.shadows!=='off',shadowLevel:p.shadows,
+    distance:p.values.distance,scale:p.values.scale/100,post:p.post,aa:p.aa
+  },paused?0:dt)
+  const latency=!online?'Local match':!net.connected?'Reconnecting':(net.ping||'--')+' ms'
+  hud(displayed,target,viewer,latency,v=>renderer!.project(v),renderer.bearing,renderer.focalLength,now,renderer.coverDot)
+  spectatorBar(displayed,viewer,target)
+  sound.update(state,target,profile.muted||paused||view==='result'?0:p.values.volume/100,renderer.bearing,p.values.effectsVolume/100,p.values.ambientVolume/100)
+  if(view==='inventory')refreshInventory(state,self)
+  if(el('standings')&&now-lastBoard>250){
+    liveScores(state,self)
+    lastBoard=now
+  }
+  if(state.phase==='over'){finish(state,self);return}
+  if(!reported&&canReport(state,self))finish(state,self)
+  animation=requestAnimationFrame(frame)
+}
+function refreshInventory(s:State,p:Player){
+  // A pointer-down precedes dragstart and can span several frames while moving.
+  if(document.querySelector('.inventory.dragging, .inventory .item:active, #splitStack'))return
+  const version=JSON.stringify([p.bag,p.slots,p.slot,p.throwable,p.loadout,nearby(s,p),p.pack,p.helmet,p.armor])
+  if(version===inventoryVersion&&el('backpack'))return
+  inventoryVersion=version
+  inventory(s,p)
+}
+net.onError=message=>{
+  if(!state&&!net.room)sound.stop()
+  toast(message)
+}
+function browse(code=''){
+  setView('rooms')
+  rooms(net.rooms,code)
+  net.list()
+}
+function invitation(){
+  const code=inviteCode(location.hash)
+  if(!code||state||net.room)return
+  history.replaceState(null,'',location.pathname+location.search)
+  browse(code)
+}
+net.onLatency=()=>{
+  profile.connected=net.connected
+  profile.ping=net.ping
+  connection()
+}
+net.onChange=()=>{
+  net.onLatency()
+  if(state){
+    if(online&&!net.room&&!net.state)leave()
+    return
+  }
+  if(net.state){start(net.state,net.id);return}
+  if(net.room){
+    setView('party')
+    party(net.room,net.id)
+  }else if(view==='rooms')listings(net.rooms)
+  else if(view==='party')resume()
+}
+document.addEventListener('click',e=>{
+  const b=(e.target as HTMLElement).closest<HTMLElement>('[data-do]')
+  if(!b)return
+  const [act,arg,n]=b.dataset.do!.split(':')
+  switch(act){
+    case 'audio':profile.muted=!profile.muted;lobby();break
+    case 'fullscreen':void toggleFullscreen();break
+    case 'play':case 'close':resume();break
+    case 'leave':leave();break
+    case 'settings':panel('settings');settingsAction(act,arg,n,b);break
+    case 'name':
+      modal('Callsign',`<input id="name" maxlength="16" value="${esc(profile.name)}"><button data-do="save" class="primary">${t('Save')}</button>`)
+      el<HTMLInputElement>('name').select()
+      break
+    case 'save':
+      profile.name=el<HTMLInputElement>('name').value.trim()||'Vanguard'
+      localStorage.setItem('callsign',profile.name)
+      lobby();hide();break
+    case 'mode':config.mode=arg as Config['mode'];lobby();break
+    case 'deploy':
+      sound.start()
+      if(profile.online)net.quick(profile.name,matchConfig(),matchKit(profile.kit))
+      else start(createGame(matchConfig(),[localPlayer()]),'local')
+      break
+    case 'options':case 'create':creating=act==='create';options(creating);break
+    case 'game':case 'privacy':case 'bots':case 'level':case 'size':case 'online':case 'arena':
+      if(act==='game')config.mode=arg as Config['mode']
+      if(act==='arena')config.arena=arg as Config['arena']
+      if(act==='privacy')profile.private=arg==='true'
+      if(act==='bots')profile.bots=arg==='true'
+      if(act==='level')config.difficulty=arg as Config['difficulty']
+      if(act==='size')config.teamSize=+arg
+      if(act==='online')profile.online=arg==='true'
+      lobby();options(creating);break
+    case 'armory':armory();break
+    case 'testSetup':
+      if(state)break
+      sound.start()
+      start(createGame({...matchConfig(),mode:'training',teamSize:1,bots:true},[localPlayer()]),'local')
+      if(arg)controls.commands.push({op:'practice',id:arg})
+      break
+    case 'bench':rangeBench();break
+    case 'kit':
+      profile.kit.primary=arg
+      if(!saveStartingKit(profile.kit))toast('Save failed')
+      if(net.room){
+        if(net.room.members.find(m=>m.id===net.id)?.ready)net.ready(true,matchKit(profile.kit))
+        party(net.room,net.id)
+      }
+      else options(creating)
+      break
+    case 'career':career(profile.name);break
+    case 'result':if(state&&canReport(state,me()))report(state,me(),arg==='board');break
+    case 'next':case 'previous':controls.ui(act);break
+    case 'spectate':resume();break
+    case 'again':{
+      if(!state||online)break
+      const replay={...state.config,seed:Math.floor(Math.random()*1e8)}
+      leave()
+      sound.start()
+      start(createGame(replay,[localPlayer()]),'local')
+      break
+    }
+    case 'rooms':browse();break
+    case 'refresh':net.list();break
+    case 'createNow':net.create(profile.name,{...matchConfig(),bots:profile.bots},profile.private);break
+    case 'join':{
+      const code=inviteCode(arg||el<HTMLInputElement>('code').value)
+      if(!code){toast('Invalid room code');el<HTMLInputElement>('code').focus();break}
+      net.join(profile.name,code)
+      break
+    }
+    case 'copy':case 'invite':if(net.room)void copyInvite(net.room,act==='invite');break
+    case 'manage':case 'remove':case 'promote':case 'cancelMember':
+      if(net.room){
+        management(act,arg)
+        party(net.room,net.id)
+      }
+      break
+    case 'confirmMember':
+      if(net.room&&(arg==='promote'||arg==='remove')){
+        management('cancelMember','')
+        net.member(arg,n)
+        party(net.room,net.id)
+      }
+      break
+    case 'visibility':net.visibility(arg==='true');break
+    case 'roster':if(net.room)net.roster(arg==='true',net.room.config.difficulty);break
+    case 'difficulty':if(net.room)net.roster(net.room.config.bots,arg as Config['difficulty']);break
+    case 'team':net.team(+arg);break
+    case 'ready':sound.start();net.ready(!net.room?.members.find(m=>m.id===net.id)?.ready,matchKit(profile.kit));break
+    case 'scores':controls.ui('scores');break
+    case 'loadout':
+      controls.commands.push({op:'loadout',id:tdmKit(arg)})
+      toast('Next loadout selected')
+      if(view==='pause')resume()
+      break
+    default:settingsAction(act,arg,n,b)
+  }
+})
+controls.ui=k=>{
+  if(!state)return
+  if(view==='result'){
+    if(k==='scores')report(state,me(),!el('standings'))
+    if(k==='pause')leave()
+    return
+  }
+  if(view==='loading'){if(k==='pause')leave();return}
+  if(k==='bench'){rangeBench();return}
+  if(k==='next'||k==='previous'){
+    if(view==='spectating')observer.follow(state,me(),k==='next'?1:-1)
+    return
+  }
+  if(observing&&k==='inventory')return
+  if(view===k||k==='pause'&&!playing()&&view!=='spectating'){resume();return}
+  if(k==='pause'){pause();return}
+  panel(k)
+  if(k==='scores')scores(state,me())
+  if(k==='map')openTactical(state,me())
+  if(k==='inventory')refreshInventory(state,me())
+}
+function route(e:Event,code:string,down:boolean){
+  const modified=e instanceof KeyboardEvent||e instanceof MouseEvent?chord(code,e.ctrlKey,e.altKey,e.shiftKey):code
+  if(view==='settings'&&capture(code,modified,down)){e.preventDefault();return}
+  if(!state){
+    if(down&&code==='Escape'&&!el('overlay').hidden)resume()
+    return
+  }
+  const allowed=view==='settings'?['pause'] as const:view==='spectating'?['pause','map','scores','next','previous','pov'] as const:['pause','map','inventory','scores'] as const
+  const rangeShortcut=state.config.mode==='training'&&['inventory','bench','pause'].includes(view)&&controls.prefs.bind.bench.keys.includes(code)
+  const inventoryKey=view==='inventory'&&e instanceof KeyboardEvent
+  if(inventoryKey&&controls.prefs.bind.interact.keys.includes(code)){
+    e.preventDefault()
+    const loot=down&&nearby(state,me())[0]
+    if(loot)controls.commands.push({op:'take',id:loot.id})
+    return
+  }
+  if(!playing()&&!rangeShortcut&&!(inventoryKey&&controls.inventoryKey(code))&&!allowed.some(k=>controls.prefs.bind[k].keys.includes(code)))return
+  if(e.cancelable)e.preventDefault()
+  controls.route(code,down,performance.now(),modified)
+}
+window.addEventListener('keydown',e=>{if(!e.repeat)route(e,e.code,true);else if(state)e.preventDefault()})
+window.addEventListener('keyup',e=>route(e,e.code,false))
+function sideButton(e:MouseEvent){
+  if(inGame()&&(e.button===3||e.button===4)&&e.cancelable)e.preventDefault()
+}
+function mouseButton(e:MouseEvent){
+  sideButton(e)
+  const down=e.type==='mousedown'
+  if(down&&inGame()&&e.target instanceof Element&&e.target.closest('#hud button'))return
+  if(down&&playing()){lock();sound.start()}
+  route(e,'Mouse'+e.button,down)
+}
+window.addEventListener('mousedown',mouseButton)
+window.addEventListener('mouseup',mouseButton)
+window.addEventListener('auxclick',sideButton)
+window.addEventListener('contextmenu',e=>{if(inGame()||view==='settings')e.preventDefault()})
+window.addEventListener('touchmove',e=>{
+  if(inGame()&&e.cancelable)e.preventDefault()
+},{passive:false})
+window.addEventListener('wheel',e=>{
+  if(inGame()&&e.cancelable)e.preventDefault()
+  if(!e.deltaY||Math.abs(e.deltaX)>=Math.abs(e.deltaY)||e.ctrlKey)return
+  const code=e.deltaY<0?'WheelUp':'WheelDown'
+  route(e,code,true)
+  route(e,code,false)
+},{passive:false})
+window.addEventListener('mousemove',e=>{
+  if(state&&playing()&&(document.pointerLockElement===arena||e.buttons||controls.wheel))
+    controls.look(e.movementX,e.movementY,me().zoom)
+})
+function clearInput(){
+  resetTouch?.()
+  controls.clear()
+}
+window.addEventListener('blur',clearInput)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput()})
+document.addEventListener('pointerlockchange',()=>{
+  if(!document.pointerLockElement&&playing())pause()
+})
+if(import.meta.env.DEV)Object.defineProperty(window,'rift',{get:()=>({state,me:state&&me(),net,controls,view})})
+setLanguage(preferredLanguage(localStorage.getItem('riftfall.language'),navigator.language))
+document.addEventListener('change',e=>{
+  const field=e.target
+  if(!(field instanceof HTMLSelectElement)||!field.hasAttribute('data-language'))return
+  setLanguage(field.value==='zh-CN'?'zh-CN':'en')
+  el('toast').textContent=''
+  lobby()
+  syncFullscreen()
+  if(view==='settings')settings()
+  if(state){
+    for(const button of document.querySelectorAll<HTMLElement>('[data-touch]')){
+      const key=button.dataset.touch as keyof typeof controls.prefs.bind
+      button.setAttribute('aria-label',t(controls.prefs.bind[key].label))
+    }
+    el('observer').dataset.watch=''
+  }
+})
+lobby()
+startPilot(el('pilot'))
+if(navigator.onLine)net.connect()
+window.addEventListener('online',()=>net.connect())
+window.addEventListener('hashchange',invitation)
+invitation()
+if(import.meta.env.PROD&&'serviceWorker' in navigator){
+  navigator.serviceWorker.register('/offline.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{
+    profile.offlineReady=true
+    connection()
+  }).catch(error=>console.warn('Offline install unavailable',error))
+}

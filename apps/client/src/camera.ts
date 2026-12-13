@@ -1,0 +1,81 @@
+import {solids,trace,type State} from '@rift/game'
+import {Box3,MathUtils,Matrix4,Mesh,Vector3,type PerspectiveCamera} from 'three'
+
+const pad=.11
+
+// Only mark near cover when the offset camera can see beyond the actor's view.
+export function coverContact(s:State,origin:Vector3,forward:Vector3,cam:PerspectiveCamera){
+  const point=origin.clone().addScaledVector(forward,6)
+  const hit:{surface?:string}={}
+  const distance=trace(s,origin,point,0,hit)
+  if(distance>=5.999)return null
+  point.copy(origin).addScaledVector(forward,distance)
+  const ray=cam.getWorldDirection(new Vector3())
+  const depth=point.clone().sub(cam.position).dot(ray)
+  const end=cam.position.clone().addScaledVector(ray,depth+.2)
+  if(trace(s,cam.position,end)<=depth+.1)return null
+  return {point,surface:hit.surface}
+}
+
+// Project the posed hood and equipped helmet after animation, including the
+// current lean and camera compression. Margins are in CSS pixels.
+export function coverMarker(s:State,cam:PerspectiveCamera,contact:NonNullable<ReturnType<typeof coverContact>>,
+  head:Mesh,height:number){
+  head.updateWorldMatrix(true,true)
+  const view=new Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+  const bounds=new Box3(),part=new Box3(),matrix=new Matrix4()
+  head.traverseVisible(mesh=>{
+    if(!(mesh instanceof Mesh))return
+    const g=mesh.geometry
+    if(!g.boundingBox)g.computeBoundingBox()
+    bounds.union(part.copy(g.boundingBox).applyMatrix4(matrix.multiplyMatrices(view,mesh.matrixWorld)))
+  })
+  const dx=2/(height*cam.aspect),dy=2/height
+  const {min,max}=bounds.expandByVector(new Vector3(9*dx,9*dy,0))
+  const pt=contact.point.clone().project(cam)
+  if(Math.abs(pt.z)>1)return null
+  const position=(x:number,y:number)=>({x:.5+.5*x,z:.5-.5*y})
+  if(pt.x<min.x||pt.x>max.x||pt.y<min.y||pt.y>max.y)return position(pt.x,pt.y)
+  if(!contact.surface)return null
+
+  // Use the visible side of the same obstacle, then try above the helmet.
+  // Hide the marker when the only alternative would float in open space.
+  const onCover=(x:number,y:number)=>{
+    if(Math.abs(x)>=1||Math.abs(y)>=1||Math.hypot(x/dx,y/dy)<15)return null
+    const end=new Vector3(x,y,pt.z).unproject(cam)
+    const hit:{surface?:string}={}
+    end.lerp(cam.position,-6/end.distanceTo(cam.position))
+    trace(s,cam.position,end,0,hit)
+    return hit.surface===contact.surface?position(x,y):null
+  }
+  return onCover(pt.x<0?max.x:min.x,pt.y)??onCover(pt.x,max.y)
+}
+
+// A single ray can lose an entire wall on a grazing frame. Give the boom
+// a tapered margin, so a corner eases the view in before it blocks the ray.
+export function cameraReach(s:State,center:Vector3,offset:Vector3,previous:number,dt:number){
+  const end=offset.clone().add(center)
+  const length=offset.length()
+  const limit=Math.max(0,trace(s,center,end,pad)-.065)
+  if(length<.1||limit===0)return limit
+  let reach=length
+  const margin=pad+length/4
+  const nearby=solids(s,(center.x+end.x)/2,(center.z+end.z)/2,
+    Math.abs(offset.x)/2+margin,Math.abs(offset.z)/2+margin)
+  const steps=Math.ceil(length/.022)
+  for(const b of nearby){
+    for(let i=1;i<=steps;i++){
+      const t=i/steps,d=length*t
+      if(d>=reach)break
+      const clearance=Math.max(
+        Math.abs(center.x+offset.x*t-b.x)-b.w/2,
+        Math.abs(center.z+offset.z*t-b.z)-b.d/2,
+        Math.abs(center.y+offset.y*t-b.y-b.h/2)-b.h/2
+      )-pad
+      reach=Math.min(reach,d+Math.max(0,clearance)/t)
+    }
+  }
+  const target=Math.min(limit,reach-.065)
+  if(!Number.isFinite(previous))return Math.max(0,target)
+  return Math.max(0,Math.min(limit,MathUtils.damp(previous,target,previous>target?19:12,dt)))
+}

@@ -1,0 +1,4 @@
+{
+  "name":"@rift/server","private":true,"type":"module",
+  "dependencies":{"@rift/game":"workspace:*","ws":"^8.18.3","sirv":"^3.0.2"}
+}

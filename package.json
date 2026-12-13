@@ -1,0 +1,30 @@
+{
+  "name": "riftfall",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.4.1",
+  "scripts": {
+    "dev": "concurrently -k -n server,client \"tsx watch apps/server/src/index.ts\" \"vite apps/client\"",
+    "build": "tsc --noEmit && vite build apps/client && tsx scripts/offline.ts && esbuild apps/server/src/index.ts --bundle --platform=node --format=esm --external:ws --external:sirv --outfile=dist/server.mjs",
+    "start": "node dist/server.mjs",
+    "test": "tsx --test packages/game/test/*.test.ts apps/server/test/*.test.ts apps/client/test/*.test.ts",
+    "playtest": "tsx scripts/playtest.ts",
+    "test:traversal": "tsx scripts/traversal.ts",
+    "test:offline": "tsx scripts/offline-test.ts"
+  },
+  "dependencies": {
+    "@rift/game": "workspace:*",
+    "ws": "^8.18.3",
+    "sirv": "^3.0.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.1",
+    "concurrently": "^9.2.1",
+    "esbuild": "^0.25.10",
+    "playwright": "^1.55.0",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.7"
+  }
+}

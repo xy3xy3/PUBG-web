@@ -1,0 +1,425 @@
+import * as T from 'three'
+import * as suit from './flightSuit.js'
+import {gearModel,hood,Outfit} from './gear.js'
+import {textile} from './tailoring.js'
+import {detail} from './expedition.js'
+import {BodyMotion,actionTime,cyclePose,envelope,strideLength,transformPoint} from './bodyMotion.js'
+import {Parafoil,fabric} from './parafoil.js'
+import {type Player,type Weapon,type MapId,throwables,modType,tuning,leanPose,wallPitch} from '@rift/game'
+import {Batch,hoop,padded,soft,tube,wear} from './geometry.js'
+import {kitModel,kitCell} from './kitModels.js'
+
+const lining=0x181e22, cloth=0x393f43, edge=0x555b5b, steel=0x818889
+const {sin,cos,min,PI}=Math, {damp,lerp}=T.MathUtils
+export const podColors:Record<string,number>={frag:0xfb8231,flash:0xffeaa8,smoke:0xe2dcc6,fire:0xff3309,rift:0x34bfff}
+
+function item(id:string,mods:string[],separate=false) {
+  const a=new Batch()
+  if(throwables.includes(id)) {
+    a.part(padded,edge,0,0,0,.094,.144,.094)
+    a.part(tube,podColors[id],0,.03,0,.105,.046,.105)
+    a.part(tube,lining,0,.079,0,.07,.03,.07)
+    a.part(hoop,steel,.028,.086,0,.047,.047,.047)
+    for(let i=-1;i<2;i++) a.box(lining,i*.02,-.022,0,.011,.048,.098)
+    return a
+  }
+  if(id==='blade') {
+    a.part(tube,cloth,0,0,0,.047,.18,.047)
+      .part(soft,steel,0,.09,0,.06,.04,.104)
+      .box(0x8fdae1,0,.215,-.021,.019,.24,.059)
+      .box(steel,0,.209,.007,.026,.215,.035)
+    return a
+  }
+  return kitModel(id,mods,separate)
+}
+
+export class Models {
+  private near=textile()
+  private weave=wear(true)
+  private material=new T.MeshStandardMaterial({map:this.weave,vertexColors:true,roughness:.64,metalness:.14})
+  private textile=new T.MeshStandardMaterial({map:this.weave,vertexColors:true,bumpMap:this.weave,bumpScale:.00079,roughness:.89})
+  private meshes=new Map<string,T.Mesh>()
+  get(key:string,make:()=>Batch) {
+    const cloth=['jacket','neck','pack','thigh','lowerLeg','boot','arm','sleeve','glove'].includes(key)
+    if(!this.meshes.has(key)) this.meshes.set(key,make().mesh(cloth?this.textile:this.material))
+    const mesh=this.meshes.get(key)!.clone()
+    if(Object.hasOwn(detail,key))mesh.userData.garment=key
+    return mesh
+  }
+  wing(){
+    if(!this.meshes.has('chute')){
+      const material=this.textile.clone()
+      material.side=T.DoubleSide
+      const sail=new T.Mesh(fabric(),material)
+      sail.castShadow=sail.receiveShadow=true
+      this.meshes.set('chute',sail)
+    }
+    return this.meshes.get('chute')!.clone()
+  }
+  tailor(root:T.Object3D,near:boolean){
+    root.traverse(obj=>{
+      const key:string=obj.userData.garment
+      if(!key || !(obj instanceof T.Mesh))return
+      const name=near?'near:'+key:key
+      if(!this.meshes.has(name))this.meshes.set(name,detail[key]().mesh(this.near))
+      const model=this.meshes.get(name)!
+      obj.geometry=model.geometry
+      obj.material=model.material
+    })
+  }
+  gear(id:string){
+    const key='gear:'+id
+    if(!this.meshes.has(key)){
+      const mesh=gearModel(id).mesh(id.startsWith('helmet')?this.material:this.textile)
+      const g=mesh.geometry
+      g.computeBoundingBox()
+      g.userData.anchor=g.boundingBox!.getCenter(new T.Vector3())
+      g.center()
+      this.meshes.set(key,mesh)
+    }
+    return this.meshes.get(key)!.clone()
+  }
+  tool(w:Weapon|string,separate=false) {
+    const id=typeof w==='string'?w:w.id, mods=typeof w==='string'?[]:w.mods.map(modType)
+    return this.get(id+mods.join(',')+(separate?'FPP':''),()=>item(id,mods,separate))
+  }
+  cell(w:Weapon):T.Mesh|null {
+    const mods=w.mods.map(modType)
+    const key='cell:'+w.id+(mods.some(m=>m==='extended'||m==='combo')?':extended':'')
+    if(!this.meshes.has(key)){
+      const batch=kitCell(w.id,mods)
+      if(!batch)return null
+      return this.get(key,()=>batch)
+    }
+    return this.meshes.get(key)!.clone()
+  }
+  dispose(){
+    for(const mesh of this.meshes.values()) mesh.geometry.dispose()
+    this.weave.dispose()
+    this.near.map?.dispose()
+    this.near.dispose()
+    this.textile.dispose()
+    this.material.dispose()
+  }
+}
+// Stow the old model before revealing the new one. The task clock also
+// drives remote avatars, including snapshots received partway through a swap.
+function handPose(p:Player){
+  const task=p.task
+  if(task?.kind!=='switch')return {slot:p.slot,travel:0}
+  const stow=task.stow??0,elapsed=task.duration-task.time
+  if(elapsed<stow)return {slot:task.fromSlot??p.slot,travel:T.MathUtils.smoothstep(elapsed,0,stow)}
+  return {slot:p.slot,travel:T.MathUtils.smoothstep(task.time,0,task.duration-stow)}
+}
+class Hand {
+  group=new T.Group()
+  sway=1
+  cell:T.Mesh|null=null
+  center=new T.Vector3()
+  private id=''
+  constructor(private library:Models,private separate=false) {}
+  update(p:Player,slot:number) {
+    const w=slot===5?p.throwable:p.slots[slot],id=typeof w==='string'?w:w?w.id+w.mods.join('-'):''
+    this.group.visible=!!w
+    if(this.id!==id){
+      this.id=id
+      this.sway=w&&typeof w!=='string'?tuning(w).sway:1
+      this.group.clear()
+      if(w)this.group.add(this.library.tool(w,this.separate))
+      this.cell=this.separate&&w&&typeof w!=='string'?this.library.cell(w):null
+      if(this.cell){
+        this.cell.geometry.computeBoundingBox()
+        this.cell.geometry.boundingBox!.getCenter(this.center)
+        this.group.add(this.cell)
+      }
+    }
+  }
+}
+class Supply {
+  root=new T.Group()
+  med:T.Mesh
+  drink:T.Mesh
+  constructor(lib:Models) {
+    this.med=lib.get('firstAid',()=>suit.consumable('heal'))
+    this.drink=lib.get('can',()=>suit.consumable('boost'))
+    this.root.add(this.med,this.drink)
+  }
+  update(p:Player) {
+    const {task}=p
+    this.root.visible=task?.kind==='heal'||task?.kind==='boost'||task?.kind==='revive'
+    this.med.visible=task?.kind!=='boost'
+    this.drink.visible=!this.med.visible
+    return this.root.visible?envelope(actionTime(p)):0
+  }
+}
+
+export class Pilot {
+  private near=false
+  root=new T.Group()
+  private chest:T.Mesh
+  readonly helmet:T.Mesh
+  private backpack=new T.Group()
+  private parachutePack:T.Mesh
+  private outfit:Outfit
+  private canopy?:Parafoil
+  private body:BodyMotion
+  private tool:Hand
+  private carried:Hand[]
+  private aid:Supply
+  private reload=0
+  private toss=0
+  private hold=0
+  private lifted=0
+  constructor(private lib:Models,mode:MapId='training') {
+    this.chest=lib.get('jacket',suit.jacket)
+    this.helmet=lib.get('hood',hood)
+    this.outfit=new Outfit(lib)
+    this.parachutePack=lib.get('pack',suit.pack)
+    this.backpack.add(this.parachutePack)
+    this.chest.add(this.helmet,this.backpack)
+    this.helmet.position.set(0,.731,-.034)
+    this.tool=new Hand(lib)
+    this.carried=[new Hand(lib),new Hand(lib)]
+    this.chest.add(...this.carried.map(h=>h.group))
+    this.aid=new Supply(lib)
+    this.body=new BodyMotion(lib,this.root,mode)
+    this.root.add(this.chest,this.tool.group,this.aid.root)
+  }
+  update(p:Player,dt:number,time:number,distance=0) {
+    const near=distance<(this.near?16:13)
+    if(near!==this.near) {
+      this.near=near
+      this.lib.tailor(this.root,near)
+    }
+    const {task,motion}=p
+    this.root.position.copy(p)
+    this.root.rotation.y=-p.yaw-(p.wing?.turn??0)
+    const fly=motion==='chute',dive=motion==='fall'
+    const {slot,travel:swap}=handPose(p)
+    const loaded=slot===5||!!p.slots[slot]
+    for(const [n,hand] of this.carried.entries()){
+      const side=n?-1:1
+      hand.group.visible=!fly&&!dive&&slot!==n+1&&distance<45&&!!p.slots[n+1]
+      if(!hand.group.visible)continue
+      hand.update(p,n+1)
+      hand.group.position.set(side*(p.pack?.275:.21),n?.305:.32,p.pack?.35:.2)
+      hand.group.rotation.set(n?-1.49:1.48,0,-.155,'ZXY')
+    }
+    this.parachutePack.visible=fly||dive
+    this.outfit.update(p,this.helmet,this.chest,this.backpack)
+    const body=this.body
+    body.update(p,dt,time,this.chest,this.helmet,loaded)
+    const spring=body.walk*sin(4*PI*body.phase-.52)
+    this.backpack.position.y=.01*spring
+    this.backpack.rotation.x=.023*spring-.025*body.landing
+    this.backpack.rotation.z=body.walk*cos(2*PI*body.phase)*.027
+    const use=this.aid.update(p)
+    const boost=task?.kind==='boost'?use:0
+    const aid=this.aid.root
+    aid.position.copy(transformPoint(this.chest,.016,.21+boost*.43,-.38+.14*boost))
+    aid.rotation.set(-boost*1.16,.21,.13*sin(time*6))
+    aid.scale.setScalar(use)
+    this.tool.update(p,slot)
+    const tool=this.tool.group
+    const {armed,lean,walk,sprint,prone,shoulder,phase,launched}=body
+    tool.visible=tool.visible&&armed>.27&&!p.down
+    const progress=actionTime(p)
+    const reloading=task?.kind==='reload'
+    const cycle=reloading&&task.rounds?(progress*task.rounds)%1:progress
+    this.reload=damp(this.reload,reloading?envelope(progress)*(.55+.45*envelope(cycle,.4)):0,20,dt)
+    this.lifted=damp(this.lifted,p.recoil>.0006||p.aim!=='hip'||p.slot===5?1:0,12,dt)
+    this.toss=damp(this.toss,task?.kind==='throw'?sin(progress*Math.PI):0,36,dt)
+    this.hold=damp(this.hold,task?.kind==='cook'?1:0,17,dt)
+    const {toss,reload}=this
+    const hold=this.hold*(p.lowToss?-.38:1)
+    const roll=(.052+.081*sprint)*walk*sin(phase*Math.PI*2)*(1-.8*shoulder)*this.tool.sway
+    const reach=.269+.029*shoulder-.056*reload+.186*toss-.188*hold
+    const height=.369+.073*this.lifted+.107*shoulder-.136*reload-.11*sprint-.18*swap+.32*hold+.16*toss
+    const pitch=p.pitch*(1-body.healing)-.096+.113*this.lifted-.32*sprint+.23*reload+.78*hold+.22*toss+min(.14,p.recoil)
+    // Hold the active item in actor space; the shoulder solver takes up the difference.
+    const shoulderJoint=transformPoint(this.chest,.127,.489,0)
+    tool.position.set(.016-.059*shoulder+.093*hold+roll*.36,height-.489-.18*(1-armed),-reach)
+      .applyAxisAngle(X,pitch*.72).add(shoulderJoint)
+    tool.position.z-=.046*prone
+    tool.position.y+=.143*prone
+    tool.rotation.set(pitch,.18*reload+.68*sprint+.12*swap,roll+leanPose(lean).roll-.91*reload)
+    const cycling=cyclePose(p)
+    tool.rotation.z-=.29*cycling
+    tool.position.y-=.04*cycling
+    if(swap){
+      const high=slot===1
+      tool.position.lerp(transformPoint(this.chest,high?.3:-.28,high?.62:.09,.17),swap)
+      tool.rotation.x=lerp(tool.rotation.x,high?1.32:-1.25,swap)
+    }
+    if(p.wallPose){
+      tool.position.set(shoulderJoint.x+.04,shoulderJoint.y-.05,-.068)
+      tool.rotation.set(p.wallPose*wallPitch,0,-.14*p.wallPose)
+    }
+    tool.visible=tool.visible&&launched<.22
+    this.body.reach(p,this.chest,tool,aid,loaded,reload)
+    if(fly&&!this.canopy){
+      this.canopy=new Parafoil(this.lib)
+      this.root.add(this.canopy.root)
+    }
+    this.canopy?.update(p)
+  }
+}
+
+const X=new T.Vector3(1,0,0)
+const down=new T.Vector3(0,-1,0)
+
+class Sleeve {
+  wrist:T.Mesh
+  arm:T.Mesh
+  constructor(lib:Models,scene:T.Scene,private side:number) {
+    this.wrist=lib.get('glove',suit.glove)
+    this.arm=lib.get('arm',suit.forearm)
+    this.wrist.scale.x=-side
+    lib.tailor(this.arm,true)
+    lib.tailor(this.wrist,true)
+    scene.add(this.wrist,this.arm)
+  }
+  pose(goal:T.Vector3,rotation:T.Quaternion,visible:boolean,aspect:number) {
+    this.arm.visible=this.wrist.visible=visible
+    if(!visible)return
+    const origin=this.arm.position.set(this.side*Math.min(.33,aspect*.42),-.339,.034)
+    const arm=goal.clone().sub(origin)
+    this.wrist.position.copy(goal)
+    this.wrist.quaternion.copy(rotation)
+    this.arm.scale.set(1.12,arm.length()/.38,1.12)
+    this.arm.quaternion.setFromUnitVectors(down,arm.normalize())
+  }
+}
+
+export class ViewModel {
+  scene=new T.Scene()
+  camera=new T.PerspectiveCamera(62,1,.012,8)
+  private grip:Hand
+  private left:Sleeve
+  private right:Sleeve
+  private supply:Supply
+  private gait=0
+  private carry=0
+  private step=0
+  private reload=0
+  private throwWind=0
+  private previousTime=-1
+  private turn=0
+  private heading=0
+
+  constructor(lib:Models) {
+    this.grip=new Hand(lib,true)
+    this.left=new Sleeve(lib,this.scene,-1)
+    this.right=new Sleeve(lib,this.scene,1)
+    this.supply=new Supply(lib)
+    this.scene.add(this.grip.group,this.supply.root,new T.HemisphereLight(0xd4efff,0xb09087,2.17))
+    const key=new T.DirectionalLight(0xffe6c0,3.85)
+    key.position.set(-2,3,-1)
+    const rim=new T.DirectionalLight(0xe6eeee,.78)
+    rim.position.set(1,.4,1)
+    this.scene.add(key,rim)
+  }
+
+  render(renderer:Pick<T.WebGLRenderer,'clearDepth'|'render'>,p:Player,aspect:number,ads:number,elapsed:number,time:number) {
+    if(p.down||p.zoom>1.7&&ads>.8)return
+    const dt=time===this.previousTime?0:elapsed
+    this.previousTime=time
+    const {slot,travel:swap}=handPose(p)
+    this.grip.update(p,slot)
+    const model=this.grip.group
+    const {task,motion}=p
+    const progress=actionTime(p)
+    const vault=motion==='vault'
+    const swim=motion==='swim'
+    this.reload=damp(this.reload,task?.kind==='reload'?envelope(progress):0,20,dt)
+    const speed=Math.hypot(p.vx,p.vz)
+    const stepping=motion==='ground'
+    this.carry=damp(this.carry,stepping?T.MathUtils.smoothstep(speed,3.8,6.3):0,12,dt)
+    this.step=damp(this.step,stepping?min(1,speed*.48):0,17,dt)
+    this.throwWind=damp(this.throwWind,task?.kind==='cook'?1:0,17,dt)
+    const turn=Math.atan2(sin(p.yaw-this.heading),cos(p.yaw-this.heading))
+    this.turn=damp(this.turn,T.MathUtils.clamp(turn,-.07,.07),14,dt)
+    this.heading=p.yaw
+    const side=(p.vx*cos(p.yaw)+p.vz*sin(p.yaw))/Math.max(.01,speed)
+    const pace=strideLength(speed,side,Number(p.stance==='crouch'))
+    this.gait+=dt*(swim?5.3:stepping?2*PI*speed/pace:0)
+    const sway=this.grip.sway
+    const walk=this.step*(1-ads*.89)*sin(this.gait)
+    const toss=task?.kind==='throw'?sin(progress*Math.PI):0
+    const optic=p.slots[slot]?.mods.some(id=>['dot','holo','scope'].includes(id))
+    const use=this.supply.update(p)
+    const boost=this.supply.drink.visible?use:0
+    const z=slot===5?-.41:-.49
+    const {reload,carry,throwWind}=this
+    const narrow=Math.min(1,aspect*1.23)
+    const bob=(.007*sin(time*2.4)+(.015+.014*carry)*walk**2)*sway
+    const landing=task?.kind==='land'?sin(progress*Math.PI):0
+    const air=motion==='air'?T.MathUtils.clamp(p.vy*.006,-.055,.041):0
+    model.visible=model.visible&&!swim&&!vault&&use<.57
+    // The world camera already carries the full climb. Keep the sight window
+    // around the center dot and give the foreground only a brief pulse in ADS.
+    const pulse=p.chain?ads*(1-T.MathUtils.smoothstep(p.sinceShot,0,.095)):0
+    const kickBack=min(.084,p.recoil*.7)*(1-ads)+.016*pulse
+    const kickPitch=min(.16,p.recoil*.8)*(1-ads)
+    model.position.set(((.213+(.016*walk-this.turn*.64)*sway+.049*throwWind-.073*toss)*narrow)*(1-ads),
+      lerp(-.189,optic?-.136:-.107,ads)-.49*use-(bob+.09*landing+air)*(1-ads)+.061*reload+.128*toss+.11*throwWind-.172*swap+.003*pulse,
+      z+.046*ads+.066*use-.23*toss+.13*throwWind+.018*walk*sway+kickBack)
+    model.rotation.set(.036*(1-ads)+.43*reload-.13*carry+kickPitch+.18*throwWind-.33*swap,
+      .205*(1-ads)+.061*reload+.64*carry,-.038*(1-ads)-.72*reload-.084*carry)
+    const cycling=cyclePose(p)
+    model.rotation.z-=.34*cycling
+    model.position.z+=.055*cycling
+    if(swap){
+      model.position.x+=swap*(slot===1?.49:-.42)*narrow
+      model.position.y+=swap*(slot===1?.14:-.26)
+      model.rotation.x+=swap*(slot===1?1.19:-.22)
+    }
+    if(p.wallPose){
+      model.position.set(.21*narrow,-.084-p.wallPose*.088,-.51)
+      model.rotation.set(p.wallPose*wallPitch,0,-.12*p.wallPose)
+    }
+    const aid=this.supply.root
+    aid.position.set(.014,-.41+.269*use+.048*boost,-.39+.132*boost)
+    aid.rotation.set(-.96*boost,.26+.17*sin(time*5),.11*sin(time*8))
+    const cell=this.grip.cell
+    const reloading=task?.kind==='reload'
+    const cycle=reloading&&task.rounds?(progress*task.rounds)%1:progress
+    const shift=reloading?envelope(T.MathUtils.clamp((cycle-.08)*(task.empty&&!task.rounds?1.52:1.22),0,1),.45):0
+    if(cell)cell.position.set(-.055*shift,-.32*shift,.067*shift)
+    const left=transformPoint(model,-.039,-.051,-.243)
+    const right=transformPoint(model,.018,-.085,.034)
+    if(cycling)right.lerp(transformPoint(model,.071,.018,.048+.075*cycling),cycling)
+    let showLeft=(slot<3||reloading)&&model.visible,showRight=model.visible
+    if(reloading){
+      const offset=cell?this.grip.center.clone().add(cell.position):new T.Vector3(-.035,-.05-.21*shift,-.125)
+      if(task.empty&&!task.rounds&&progress>.74){
+        const finish=envelope((progress-.74)/.26,.45)
+        offset.lerp(new T.Vector3(-.05,.045,.014),finish)
+      }
+      left.lerp(transformPoint(model,offset.x-.031,offset.y,offset.z),reload)
+    }
+    const rot=model.quaternion.clone()
+    if(aid.visible){
+      left.lerp(transformPoint(aid,-.084,0,0),use)
+      right.lerp(transformPoint(aid,.068,0,0),use)
+      rot.slerp(aid.quaternion,use)
+      showLeft=showRight=true
+    }
+    if(vault||swim){
+      const pose=(target:T.Vector3,side:number)=>{
+        if(vault)target.set(side*.198*narrow,-.417+.282*sin(PI*progress),-.55+.21*progress)
+        else target.set(side*.246*narrow,-.206+.123*sin(this.gait)*side,-.375-.25*cos(this.gait)*side)
+      }
+      pose(left,-1)
+      pose(right,1)
+      rot.setFromAxisAngle(X,1.15)
+      showLeft=showRight=true
+    }
+    this.left.pose(left,rot,showLeft,aspect)
+    this.right.pose(right,rot,showRight,aspect)
+    this.camera.aspect=aspect
+    this.camera.updateProjectionMatrix()
+    renderer.clearDepth()
+    renderer.render(this.scene,this.camera)
+  }
+}

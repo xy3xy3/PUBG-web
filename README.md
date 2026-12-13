@@ -1,0 +1,154 @@
+# Riftfall
+
+Original multiplayer browser game set on the fictional Skeld archipelago. The client uses Three.js, the shared fixed-step simulation uses TypeScript, Three.js collision primitives and grid pathfinding, and the Node server hosts matches over WebSockets. No account or external asset service is required at runtime.
+
+## Run
+
+Use Node 24, pnpm 12.4.1, and a WebGL 2 browser. From the root:
+
+```sh
+pnpm install
+pnpm dev
+```
+
+Open the Vite URL (usually http://localhost:5173). Local matches run in the browser independently of the room server. The Vite development server must stay running to serve the files.
+
+The graphics presets set initial values for resolution, render distance, shadows, anti-aliasing and post-processing. You can adjust them independently afterwards. Shadow maps range from 512 to 2048 pixels per side. Medium and High sample the sky for environment lighting on supported GPUs. High with post-processing enables ambient occlusion and bloom when float render targets are available. A discrete GPU is recommended for High. For slower hardware, start on Low or reduce resolution scaling.
+
+For production:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm test
+pnpm build
+pnpm start
+```
+
+The production URL defaults to http://localhost:3000. See [deployment and room management](docs/network.md) for WebSocket proxy, hosting, LAN, and reconnection details. There is no database. Matches are in memory; settings and career counters live in browser storage.
+
+### Offline matches
+
+Visit the production build once on localhost or HTTPS in a service-worker-capable browser. Wait for **Offline ready** in the lobby footer. The same URL can now reopen without a connection. Choose Local match for Skeld Island, Breakwater, Switchyard or Foundry. Matchmaking and rooms require the server. Online navigation checks the server for the latest game, with a fallback to a complete offline release. Updates do not reload ongoing matches. If an older installation keeps showing a stale lobby, visit `/index` once while connected to bypass the old cached homepage. No settings reset is needed. Only host the app at the root of its origin.
+
+## Play
+
+- **Skeld Island**: solo, duo or four-person squads. Fly in, drop, gather supplies, and outlast the other teams as the rift closes. Downed teammates can be revived before they bleed out.
+- The coastal bypass connects the island's settlements. South of Relay City, take the eastbound road across the inlet to Drift. The bridge supports cars, pedestrians and parachute landings. You can also swim between the piers below it. Diving shows depth and remaining air. High graphics adds local water reflections on compatible GPUs.
+- **Switchyard and Foundry**: two teams of five. First to 30 eliminations, or the higher score after four minutes. Pick the arena and opening loadout in Match settings. Switchyard has compact cargo lanes; Foundry has hillside terraces, a raised gantry and an underpass. Change the next loadout through the inventory or pause menu.
+- **Free for All** supports up to ten individual players on either arena. Each life starts at a new random open location, with three seconds of protection. The first to 30 eliminations wins. After four minutes, ties are resolved by fewer deaths and then higher damage.
+- **Breakwater**: a practice range with resupply racks, respawning targets and an initial kit for trying different interactions.
+- Choose **Match settings** for local play or online matchmaking. **Rooms** creates public or private matches. Disable bot fill for players-only matches, then ready players on opposing teams.
+- Edit the callsign at the top right. Preview equipment in the Armory. The gear icon opens controls, sensitivity, display and sound settings. Selecting an occupied key moves it to the new binding, except for the shared Jump/Vault default. Delete clears a selected binding. Export a settings JSON file to transfer a profile.
+
+### Equipment and practice
+
+Open **Armory > Starting loadout** to select two slots, helmet, armor, backpack and the quantity of each throwable. New profiles start with ACE32, M24, level 2 gear and two of each throwable. The browser remembers per-model attachments and both slots across team, free-for-all and training matches. Profiles with an existing primary selection keep it. The reset button restores the starting loadout while preserving per-model attachments. A portion of pack capacity is reserved for supplies. Changes to inventory during an arena match last for that life. Survival matches use world loot.
+
+**Settings > Graphics > Performance** shows the active WebGL renderer and a switch for the live FPS display. Some browsers hide their renderer details. In that case the acceleration status is unknown.
+
+Select **Test in range** or open the **Range bench** directly in Breakwater with I, the inventory or the pause menu. **Apply loadout** replaces the corresponding practice slot. Right-clicking a backpack attachment prefers the active slot, then checks the other compatible slots. Dragging targets a particular slot and highlights compatible mounts. In practice, shared supplies automatically match the appropriate class variant.
+
+The preview compares five simulated groups using the same random samples and a common scale. **Live group** shows recent in-game shot directions relative to the first one, up to 30 shots since applying a kit. Shotguns show one sample per shot and preview damage per pellet. Changing distance or armor level updates damage estimates for five hit regions at full gear durability. During practice, hits show the actual region, distance and health lost.
+
+The 16 model labels stay the same in English and Chinese. Where the two supplied PC tables differ, the first table takes priority. Riftfall uses its own game balance for dispersion, recoil, armor and distance curves. The inventory shows fitted items, stack counts, gear tiers and remaining durability. Gear art is original and the model thumbnails come from the in-game meshes.
+
+The Armory shows empty reload time, refill time with one round left, stow time and draw time by slot. Only the draw phase in slot 2 is 15% shorter. Swapping from another slot includes the old item's stow time. S1897 and partial Kar98k refills keep completed rounds when interrupted. The game uses the supplied PC timing estimates, a 24% reduction for the combined magazine, and estimated stow times of 40% of the class's base draw time. Applying a practice preset takes 0.27 seconds.
+
+### Play with friends
+
+Under **Rooms**, filter by mode and AI fill, join by code or invite link, or create a room. Share the link from the lobby using an address everyone can reach, not localhost. The recipient confirms **Join** before taking a seat. The marks under each team number show occupied seats. Changing team clears your ready state.
+
+In a custom lobby, the crown marks the host. Room settings let the host change visibility, AI fill and difficulty. Changing AI rules resets readiness for everyone. Use the crown or remove icon beside a teammate to transfer hosting or release their seat. A lost connection reserves a seat for 45 seconds. Removing a player is not a ban.
+
+### Drop route and squad markers
+
+Each island match has its own flight plan. The dashed route and aircraft on the tactical map follow the same path used by the transport and bots. A marked landing point shows the estimated time to the aircraft's closest pass, not a guaranteed landing time.
+
+Jump with F or Space. In freefall, hold W and look up to carry farther or look down to dive. Hold Alt to look around independently. Press F or Space again to open the wing early; automatic deployment accounts for speed and terrain ahead. Under canopy, hold A or D to bank through a turn, then release to swing back. W drives forward, Shift boosts speed, and S or Ctrl brakes. The flight display shows vertical and horizontal speed followed by height above the surface.
+
+Open the map with M and click or tap to place your waypoint. Use the wheel or plus/minus buttons to zoom and drag to pan. Right-click the map or use the remove button to clear your waypoint. Only your team receives your marker. The server retains it during the reconnect window and clears it on elimination. AI squadmates can steer toward a marked landing.
+
+### Default inputs
+
+Under **Settings > Key Bindings > Vehicles**, choose primary and alternate direct-seat controls. A seat accepts a single key, mouse button, or combination with Ctrl, Alt or Shift. Escape or Delete clears a selected binding. The circular arrow restores that row.
+
+| Actions | Inputs |
+| --- | --- |
+| Move / sprint / walk / look around | WASD / Shift / Ctrl / Alt |
+| Jump or vault / crouch / prone / dive | Space / C / Z / J |
+| Lean / change camera | Q and E / V |
+| Interact, including jump from plane and deploy chute / seat | F / Y |
+| Primary slots / sidearm / melee / throwable | 1 and 2 / 3 / 4 / 5 |
+| Fire / shoulder view / sight view / variable zoom | Left mouse / hold right mouse or Mouse 4 / tap right mouse / wheel |
+| Reload / firing mode / holster or draw the last item | R / B / X |
+| Select throwable | Hold G and move the mouse or scroll, release to select. Tap G to equip or cycle. |
+| Throw style / prepare and release / start item timer | Right mouse or T / hold and release left mouse / R |
+| Heal / boost / cancel action | H / U / Backspace |
+| Inventory / map / scores / spectate next or previous / pause | Tab / M / P / N or K / Escape |
+
+Eliminated players spectate surviving teammates. Once the squad is out, the match report shows its placement and the option to watch the remaining players. Local matches can be replayed from the report. The Career panel retains totals and the last 30 match results in browser storage. Reconnecting to a result does not count it twice.
+
+Click the game canvas for pointer lock. Opening the inventory with Tab keeps your movement keys active. Use WASD while browsing and press F to pick up the nearest reachable item. Drag items with the left mouse button. Right-click, tap, or activate a focused item with Enter to use it, pick it up or change equipment. Use the arrow and quantity slider for partial stacks and the minus icon to drop an item. Drag a fitted attachment directly onto another compatible slot or into Nearby. Healing and boosting slow movement until the action ends, even with Shift held. Local pause stops the simulation. Online play continues behind menus. Touch controls expose common actions, not the full keyboard set.
+
+X stows the current item. Press X again to draw that same item, even if the stow animation is still playing. The normal stow and draw times still apply.
+
+In a vehicle, WASD controls acceleration, reversing and steering. Shift with W boosts acceleration. Hold Space to brake and release it to resume throttle with W. Z toggles the handbrake, which stays engaged after leaving. Without it a moving car coasts after the driver leaves. F allows exit at speeds up to 8 m/s. V switches between the cabin and chase view, and Alt allows free look. Use Y to cycle through unoccupied seats or Ctrl with 1 through 4 to choose a seat. Passengers sit on the window sill in shoulder view or ADS and can turn toward either side. Only the driver controls the vehicle.
+
+Speed affects collision damage and knockback. Hitting a pedestrian slows the vehicle without reducing its durability. Hard impacts with obstacles can damage the vehicle. A hard impact or sustained turn at high speed can overturn the vehicle. Once it settles, press F to leave. Press F beside an empty overturned vehicle to right it when there is enough space.
+
+By default a quick right click toggles ADS. Holding for 190 ms engages shoulder view until release. The Controls panel also offers separate buttons and the reverse tap/hold mapping. The right-handed avatar has a tighter left lean and a wider right lean, with a level horizon. Shoulder view keeps its normal framing and pose at walls. In hip and sight views, blocked equipment can tilt up or down depending on its size and available space.
+
+The training ground displays the latest 768 surface marks for the match. Other modes retain up to 256 for 90 seconds. After reconnecting, only recent events are available to rebuild marks.
+
+With the same loadout, stance and speed, ADS has the lowest kick and dispersion, shoulder view is intermediate and hip fire has the most. Movement widens the spread until the character comes to a stop. The shoulder and hip crosshairs reflect that change.
+
+On level ground with the starting kit, forward movement tops out at 3 m/s, strafing at 2.4 m/s and backing up at 2.16 m/s before boosts. Hold Ctrl to walk at 1.6 m/s or Shift while moving forward to sprint. From a standing start, a 100 m sprint takes about 16.9 seconds with the starting kit and 16.2 seconds holstered. Tapping C twice during forward movement preserves momentum through a brief release and re-press of W. You retain steering and the usual speed limits.
+
+## Verification
+
+`pnpm test` runs deterministic gameplay, controls, bot, protocol and live socket tests. `pnpm build` type-checks the workspace before building the client, offline manifest and server.
+
+`pnpm playtest handling` checks the default tap and hold controls, crosshair changes, lean, recoil recovery and sprinting on the training ground.
+
+`pnpm playtest equipment` checks tiered world pickups, carried equipment, drawing from both slots and animated reloads on the range.
+
+`pnpm playtest walking-loot` checks moving through inventory transitions, collecting nearby items while walking and two quick X presses.
+
+`pnpm playtest armory` checks the equipment preview, inventory artwork and a complete practice session at desktop and phone sizes. `pnpm playtest presets` checks per-model persistence across reloads, team loadout selection and practice inventory interactions. Run `node scripts/capture-kits.mjs` to regenerate the WebP inventory thumbnails after changing the Three.js models.
+
+For browser checks, leave `pnpm dev` running in one terminal and run `pnpm playtest` from another. The browser suite needs Chrome at `/usr/bin/google-chrome`, a `CHROME` executable path, or a Playwright Chromium installation (`pnpm exec playwright install chromium`). It uses development-only state inspection. Set `GAME_URL` for a different development URL. Run individual cases with `pnpm playtest training`, `pnpm playtest driving`, `pnpm playtest graphics`, `pnpm playtest island`, `pnpm playtest foundry` or `pnpm playtest team`. Screenshots and WebM captures go under `playtest/`. Avoid editing game sources during tests since Vite will reload the page.
+
+After building, run `pnpm test:offline` to install the production release in a fresh browser profile. The test closes its temporary server, disables network access and checks loading art and deployment on all four maps from fresh tabs.
+
+`pnpm playtest rooms` checks live filters, invitations, host controls, readiness and lobby reconnects with two browsers and fills a 24-seat Duo lobby with 22 additional WebSocket clients. Use `node scripts/capture-maps.mjs` to regenerate the four map previews or append one or more IDs (`br`, `tdm`, `foundry`, `training`) to render a subset.
+
+`pnpm playtest tactical` exercises desktop and mobile map views, pin placement, anchored zoom, panning and marker removal. The live socket tests cover squad-only marker distribution and reconnects.
+
+`pnpm playtest bridge` places a vehicle at the west approach, records a crossing with keyboard input, and tests diving and resurfacing below the bridge. It captures the view above and below the waterline. The simulation tests also drive both lanes around the coastal bypass and verify bot crossings.
+
+`pnpm playtest glide` records a glide, dive, opening and alternating turns, checks the canvas on desktop and mobile, and follows the pilot until touchdown.
+
+`pnpm playtest materials` starts the player at the Breakwater store entrance, opens the shutter using the interact action, walks inside, and captures the room on desktop and mobile. The architectural textures and normals are included in the offline build; their sources are listed in the environment credits below.
+
+`pnpm playtest results` exercises a squad elimination, spectator controls, replay, live scoreboard, two-client forfeit and reconnect. It sets low health on downed squad members in a local match to reach elimination quickly. `pnpm test:traversal` launches an isolated client and uses keyboard and mouse input for movement and interruption checks. It places the player at the start of the obstacle course and the shoreline before verifying the actual movement and comparing canvas frames.
+
+## Tree assets
+
+The production build includes two WebP sheets for six trees, each with two profiles and an overhead view. The original high-density model files are not needed for install, build or play. The renderer layers the views over separate wind-animated branches and switches trunk geometry near the camera.
+
+To regenerate the sheets, download the 1k glTF versions of [Pine Tree 01](https://polyhaven.com/a/pine_tree_01) and [Fir Tree 01](https://polyhaven.com/a/fir_tree_01) from Poly Haven. Put the original `*.gltf`, `*.bin` and `*_diff_1k.jpg` files together in a temporary folder outside the workspace. With Chrome or Playwright Chromium installed, run the following from the project root:
+
+```sh
+node scripts/bake-trees.mjs /path/to/source-folder fir
+node scripts/bake-trees.mjs /path/to/source-folder pine
+```
+
+The bake uses a loopback-only server and Three.js. Run `pnpm build` followed by `pnpm test:offline` to verify all 18 views are present and have transparency.
+
+## Contents and limits
+
+- `packages/game`: shared world geometry, items, collision, combat, movement, bots, wire types and match lifecycle.
+- `apps/client`: lobby, controls, WebGL renderer, sound, predicted networking and UI.
+- `apps/server`: authoritative session owner, room matchmaking, player validation and HTTP host.
+- Art credits: [environment](apps/client/public/art/LICENSE.md) and [lobby](apps/client/public/lobby/CREDITS.md). The lobby helmet includes a **noncommercial** attribution license. Replace it before commercial distribution. Fonts ship locally through Fontsource.
+- This is a stylized original game. Motion is procedural rather than motion-captured. The maps are compact and the multiplayer host is a single process, not a persistent global matchmaking service. The project has not been load-tested at internet scale.

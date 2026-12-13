@@ -1,0 +1,334 @@
+import {mapId, eye, roadDistance, trace, type Effect, type Player, type State, type Vec } from '@rift/game'
+import {forecast} from './scene/weather.js'
+import {cycleCues,shotCues,spriteSeconds} from './shotCues.js'
+
+const distance = (a: Vec, b: Vec) => Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z)
+const pitch: Record<string, number> = {
+  bolt:220, pulse:164, flux:280, arc:138, storm:99, scatter:85, surge:110, blade:385,
+  helix:194,forge:126,vectora:305,drift:241,prism:169,zenith:88,frost:106,atlas:116,nova:152,relay:210,echo:178
+}
+const vary = () => Math.random()*.16+.92
+
+// Reuse one decoded sprite across matches. Each item has two adjacent takes.
+let shotBuffer:AudioBuffer|undefined
+let loadingShots=false
+let retryAt=0
+async function loadShots(c:AudioContext) {
+  if (shotBuffer || loadingShots || performance.now()<retryAt) return
+  loadingShots=true
+  try {
+    const response=await fetch(new URL('./shots.mp3',import.meta.url),{cache:retryAt?'reload':'default'})
+    if (!response.ok)throw Error('Audio unavailable')
+    const buffer=await c.decodeAudioData(await response.arrayBuffer())
+    if(Math.abs(buffer.duration-spriteSeconds)>.1)throw Error('Incomplete audio')
+    shotBuffer=buffer
+  } catch {
+    retryAt=performance.now()+5000
+  } finally {
+    loadingShots=false
+  }
+}
+
+function target(param: AudioParam, value: number, t: number, tau=.045) {
+  param.setTargetAtTime(value,t,tau)
+}
+
+function noise(c: AudioContext, seconds: number, decay=0) {
+  const buffer=c.createBuffer(2, Math.floor(c.sampleRate*seconds),c.sampleRate)
+  for(let channel=0;channel<2;channel++) {
+    const data=buffer.getChannelData(channel)
+    for(let n=0;n<data.length;n++) data[n]=(Math.random()*2-1)*(decay ? (1-n/data.length)**decay : 1)
+  }
+  return buffer
+}
+
+class Mixer {
+  readonly c=new AudioContext({latencyHint:'interactive'})
+  readonly master=new GainNode(this.c,{gain:0})
+  private damp=new BiquadFilterNode(this.c,{type:'lowpass',frequency:19000})
+  private world=new GainNode(this.c,{gain:1})
+  private hiss=noise(this.c,2)
+  private ambient=new GainNode(this.c)
+  private wind=this.loop(600,undefined,70,this.ambient)
+  private rain=this.loop(5600,undefined,70,this.ambient)
+  private surf=this.loop(1200,undefined,70,this.ambient)
+  private drivetrain=new StereoPannerNode(this.c)
+  private motor=this.loop(190,'sawtooth',70,this.drivetrain)
+  private rumble=this.loop(175,undefined,70,this.drivetrain)
+  private ring=this.loop(4800,'sine',3100)
+  private storm=this.loop(950,'triangle',74)
+  private timer=this.loop(6100)
+  private current=this.loop(1500,'sawtooth',96)
+  private lastEvent=0
+  private alternate=new Set<string>()
+  private steps=new Map<string,number>()
+  private lastState:State['phase']|null=null
+  private lastMotion:Player['motion']|null=null
+  private lastTime=-Infinity
+
+  constructor() {
+    void loadShots(this.c)
+    this.drivetrain.connect(this.world)
+    this.ambient.connect(this.damp)
+    const limiter=new DynamicsCompressorNode(this.c,{threshold:-13,knee:8,ratio:10,attack:.002,release:.15})
+    this.world.connect(this.damp).connect(this.master).connect(limiter).connect(this.c.destination)
+    const space=new ConvolverNode(this.c,{buffer:noise(this.c,.72,4)})
+    this.world.connect(space).connect(new GainNode(this.c,{gain:.25})).connect(this.damp)
+  }
+
+  private loop(filter: number, type?: OscillatorType, hz=70, bus:AudioNode=this.world) {
+    const gain=new GainNode(this.c,{ gain:0 })
+    const low=new BiquadFilterNode(this.c,{type:'lowpass', frequency:filter})
+    const src=type ? new OscillatorNode(this.c,{type,frequency:hz}) :
+      new AudioBufferSourceNode(this.c,{buffer:this.hiss, loop:true})
+    src.connect(low).connect(gain).connect(type==='sine' ? this.master : bus)
+    src.start()
+    return {gain:gain.gain, frequency:src instanceof OscillatorNode ? src.frequency : low.frequency}
+  }
+
+  // Local feedback stays centred; world effects attenuate and lose treble behind geometry.
+  private at(s:State,p:Player,v:Vec,reach=5):AudioNode {
+    const origin=eye(p)
+    const d=distance(origin,v)
+    const spatial=new PannerNode(this.c,{
+      panningModel:'equalpower',distanceModel:'inverse',refDistance:reach,
+      positionX:v.x,positionY:v.y,positionZ:v.z
+    })
+    spatial.connect(this.world)
+    const blocked=d>2 && trace(s,origin,v)<d-.3
+    if (blocked || d>20) {
+      const low=new BiquadFilterNode(this.c,{ type:'lowpass',frequency:blocked?680:Math.max(1400,125000/d) })
+      low.connect(spatial)
+      return low
+    }
+    return spatial
+  }
+
+  private burst(out:AudioNode, time:number, duration:number, hz:number, gain:number, endHz?:number) {
+    const envelope=new GainNode(this.c,{gain:0})
+    envelope.connect(out)
+    envelope.gain.setValueAtTime(0,time)
+    envelope.gain.linearRampToValueAtTime(gain,time+.003)
+    envelope.gain.exponentialRampToValueAtTime(.0001,time+duration)
+    if (endHz) {
+      const osc=new OscillatorNode(this.c,{type:'triangle',frequency:hz})
+      osc.frequency.setValueAtTime(hz,time)
+      osc.frequency.exponentialRampToValueAtTime(endHz,time+duration)
+      osc.connect(envelope)
+      osc.start(time)
+      osc.stop(time+duration)
+    } else {
+      const src=new AudioBufferSourceNode(this.c,{buffer:this.hiss,loop:true})
+      const filter=new BiquadFilterNode(this.c,{type:'lowpass',frequency:hz})
+      src.connect(filter).connect(envelope)
+      src.start(time,Math.random())
+      src.stop(time+duration)
+    }
+  }
+
+  private play(s:State,p:Player,e:Effect) {
+    const me=e.owner===p.id
+    const d=distance(p,e)
+    const t=this.c.currentTime
+    if (e.kind==='hit') {
+      if (e.target===p.id) {
+        this.burst(this.world,t,.22,134,.52,39)
+        this.burst(this.world,t,.26,590,.7)
+      } else if (me) this.burst(this.world,t,.09,1300,.085,790)
+      return
+    }
+    if (e.kind==='kill' && me) {
+      this.burst(this.world,t,.2,720,.12,1020)
+      this.burst(this.world,t+.075,.26,1440,.07,1290)
+      return
+    }
+    if (d>175 || e.kind==='impact' && d>18 || e.kind==='pickup' && !me) return
+    const out=me && e.kind!=='impact' && e.kind!=='blast' && e.kind!=='bounce' ? this.world : this.at(s,p,e,e.kind==='blast'?12:5)
+    const start=t+(me ? 0 : d/430)
+    switch(e.kind) {
+      case 'pin_pull':
+        this.burst(out,start,.065,5500,.21)
+        this.burst(out,start+.036,.16,2450,.074,1880)
+        this.burst(out,start+.087,.12,3460,.048,2680)
+        break
+      case 'spoon_release':
+        this.burst(out,start,.105,4000,.36)
+        this.burst(out,start+.013,.14,960,.18,260)
+        break
+      case 'bounce': {
+        const weight=Math.min(1,(e.value??0)/12)
+        this.burst(out,start,.18,1250,.33*weight)
+        this.burst(out,start,.106,590*vary(),.18*weight,210)
+        break
+      }
+      case 'bodyContact':
+        this.burst(out,start,.14,120,.36*Math.min(1,(e.value??0)/17),62)
+        break
+      case 'crash': {
+        const force=Math.min(1,(e.value??9)/17)
+        this.burst(out,start,.41,96,.87*force,38)
+        this.burst(out,start,.42,1670,.68*force)
+        this.burst(out,start+.033,.21,487,.27*force,175)
+        break
+      }
+      case 'shot': {
+        const id=e.item??''
+        const takes=shotCues.get(id)
+        const v=e.value??1
+        if (shotBuffer && takes) {
+          const second=this.alternate.has(id)
+          if (second) this.alternate.delete(id)
+          else this.alternate.add(id)
+          const cue=takes[Number(second)]
+          const src=new AudioBufferSourceNode(this.c,{buffer:shotBuffer,playbackRate:cycleCues.has(id)?1:.975+Math.random()*.05})
+          if (v<1) {
+            const low=new BiquadFilterNode(this.c,{type:'lowpass',frequency:5100*v})
+            src.connect(low).connect(new GainNode(this.c,{gain:v})).connect(out)
+          } else src.connect(out)
+          src.start(start,cue.offset,cue.duration)
+          break
+        }
+        const root=(pitch[id]??150)*vary()
+        this.burst(out,start,.085,5100*v,.76*v)
+        this.burst(out,start,.24,root,.55*v,root*.27)
+        this.burst(out,start+.021,.38,930,.54*v)
+        if (me) this.burst(out,start+.095,.065,4700,.09)
+        break
+      }
+      case 'blast':
+        if (e.item==='smoke') this.burst(out,start,1.4,2500,.44)
+        else {
+          this.burst(out,start,.34,2900,1.1)
+          this.burst(out,start,.77,125,.94,26)
+          this.burst(out,start+.04,1.2,430,1.7)
+        }
+        break
+      case 'impact':
+        this.burst(out,start,.14,3200,.24)
+        this.burst(out,start,.12,640*vary(),.075,280)
+        break
+      case 'cycle': {
+        const cue=cycleCues.get(e.item??'')
+        if(shotBuffer&&cue){
+          const src=new AudioBufferSourceNode(this.c,{buffer:shotBuffer})
+          src.connect(out)
+          src.start(start+.16,cue.offset,cue.duration)
+          break
+        }
+        this.burst(out,start+.18,.23,3400,.15)
+        this.burst(out,start+.28,.11,600,.11,170)
+        this.burst(out,start+.77,.16,1800,.18)
+        this.burst(out,start+.91,.12,350,.14,130)
+        break
+      }
+      case 'reload':
+        this.burst(out,start,.22,2900,.15)
+        this.burst(out,start+.12,.25,1020,.32)
+        this.burst(out,start+.75,.15,2000,.28)
+        this.burst(out,start+.83,.12,170,.1,125)
+        break
+      case 'land': case 'jump': case 'door': case 'throw':
+        this.burst(out,start,.29,800,.41)
+        this.burst(out,start,.19,e.kind==='door'?84:127,.19,45)
+        break
+      case 'pickup': case 'revive':
+        this.burst(out,start,.14,480,.06,930)
+        this.burst(out,start+.04,.12,2900,.1)
+    }
+  }
+
+  private footfalls(s:State,p:Player) {
+    for (const v of s.players) {
+      if (!v.alive || distance(p,v)>24 || (v.motion!=='ground' && v.motion!=='swim')) continue
+      const speed=Math.hypot(v.vx,v.vz)
+      if (speed<.95 || (this.steps.get(v.id)??-1)>s.time) continue
+      this.steps.set(v.id,s.time+Math.max(.24,1.56/speed))
+      const out=v===p || v.id===p.id ? this.world : this.at(s,p,v,2)
+      const road=roadDistance(mapId(s.config),v.x,v.z)<2.4
+      const vol=Math.min(1,speed/5)
+      const t=this.c.currentTime
+      this.burst(out,t,.17,(road?132:92)*vary(),.14*vol,45)
+      this.burst(out,t,.19,(road?1850:1120)*vary(),.23*vol)
+      this.burst(out,t+.047,v.motion==='swim'?.48:.18,2800,.09*vol)
+    }
+  }
+
+  update(s:State,p:Player,volume:number,bearing:number,effects:number,ambient:number) {
+    if(!shotBuffer&&!loadingShots&&volume>0&&effects>0&&performance.now()>=retryAt)void loadShots(this.c)
+    const t=this.c.currentTime
+    const listener=this.c.listener, origin=eye(p)
+    listener.positionX.value=origin.x
+    listener.positionY.value=origin.y
+    listener.positionZ.value=origin.z
+    listener.forwardX.value=Math.sin(bearing)
+    listener.forwardZ.value=-Math.cos(bearing)
+    target(this.master.gain,Math.max(0,Math.min(1,volume)),t)
+    target(this.ambient.gain,ambient,t)
+    target(this.world.gain,effects,t)
+    const stun=Math.max(p.flash,p.ringing??0)
+    const muffled=stun>.1 || p.motion==='swim' && p.y<-1.65
+    target(this.damp.frequency,muffled ? 450 : 19000,t,muffled?.015:.16)
+    target(this.ring.gain,Math.min(.04,stun*.015)*effects,t)
+    target(this.timer.gain,p.task?.kind==='cook'&&p.task.armed?.042+.013*Math.sin(t*43):0,t)
+    target(this.current.gain,s.areas.some(a=>a.kind==='rift'&&distance(p,a)<=a.radius)?.055+.025*Math.sin(t*44):0,t)
+    const flight=p.motion==='plane', chute=p.motion==='chute'
+    target(this.rain.gain,forecast(mapId(s.config),s.config.seed,s.time).rain*(p.car?.018:.048),t,.25)
+    const airspeed=Math.hypot(p.vx,p.vy,p.vz)
+    target(this.wind.frequency,p.motion==='fall'?440+airspeed*23:chute?480+airspeed*20:600,t,.16)
+    target(this.wind.gain,p.motion==='fall'?.16+airspeed*.006:chute?.12+airspeed*.009:.07+.02*Math.sin(.5*t),t,.13)
+    target(this.surf.gain,p.motion==='swim'?.21:origin.y<5?.037:.01,t)
+    const outside=s.config.mode==='br' && Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>s.zone.radius
+    target(this.storm.gain,outside?.09+.045*Math.sin(t*7):0,t)
+    let speed=0,intensity=0,pan=0,rolling=0
+    for (const car of s.cars) {
+      const aboard=car.id===p.car,d=Math.max(1,distance(p,car))
+      if(car.flip||!car.hp){
+        rolling=Math.max(rolling,Math.min(1,6/d)*Math.min(1,Math.abs(car.speed)/24))
+        continue
+      }
+      const weight=Math.min(1,6/d)*Math.min(1,(aboard?.38:0)+Math.abs(car.speed)/3)
+      if (weight>intensity) {
+        intensity=weight
+        speed=Math.abs(car.speed)+(car.boosting?5:0)
+        pan=aboard?0:((car.x-p.x)*Math.cos(bearing)+(car.z-p.z)*Math.sin(bearing))/d
+      }
+    }
+    target(this.drivetrain.pan,flight?0:pan,t)
+    target(this.motor.frequency,flight?48:51+speed*3.7,t)
+    target(this.motor.gain,flight?.11:.13*intensity,t)
+    target(this.rumble.gain,flight?.52:.39*intensity+.085*rolling,t)
+    if (s.time<this.lastTime-.5) { this.lastEvent=0; this.steps.clear() }
+    this.lastTime=s.time
+    for (const e of s.events) if (e.id>this.lastEvent) {
+      this.lastEvent=e.id
+      if (s.time-e.time<.45 && volume>0 && effects>0) this.play(s,p,e)
+    }
+    if (s.phase==='playing' && volume>0) this.footfalls(s,p)
+    if (this.lastMotion==='fall' && chute) this.burst(this.world,t,.64,1650,.66)
+    if (s.phase==='over' && this.lastState!=='over') {
+      const tones=s.winner===p.team ? [220,330,440,550] : [220,165,110]
+      tones.forEach((f,n)=>this.burst(this.world,t+n*.14,.94,f,.14,f))
+    }
+    this.lastMotion=p.motion
+    this.lastState=s.phase
+  }
+}
+
+export class Sound {
+  private mixer?:Mixer
+  start() {
+    if (!window.AudioContext) return
+    this.mixer ??= new Mixer()
+    if (this.mixer.c.state==='suspended') void this.mixer.c.resume()
+  }
+  update(s:State,p:Player,volume:number,bearing=p.yaw,effects=1,ambient=1) {
+    this.mixer?.update(s,p,volume,bearing,effects,ambient)
+  }
+  stop() {
+    if (!this.mixer) return
+    const {master,c}=this.mixer
+    target(master.gain,0,c.currentTime,.01)
+    window.setTimeout(()=>void c.close(),70)
+    this.mixer=undefined
+  }
+}

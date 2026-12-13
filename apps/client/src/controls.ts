@@ -1,0 +1,394 @@
+import {guns,neutral,throwables,type Action,type Command,type Input,type Car,type Player} from '@rift/game'
+export type Behavior='hold'|'toggle'|'tap'|'double'
+type Setting={label:string;keys:string[];behavior:Behavior;continuous:boolean}
+function key(label:string,code:string,behavior:Behavior='tap'):Setting{
+  return {label,keys:[code,''],behavior,continuous:behavior==='hold'||behavior==='toggle'}
+}
+export function defaults(){
+  return {
+    forward:key('Forward','KeyW','hold'),back:key('Back','KeyS','hold'),left:key('Left','KeyA','hold'),right:key('Right','KeyD','hold'),
+    sprint:key('Sprint','ShiftLeft','hold'),walk:key('Walk','ControlLeft','hold'),jump:key('Jump','Space'),vault:key('Vault / Climb','Space'),
+    crouch:key('Crouch','KeyC','toggle'),prone:key('Prone','KeyZ','toggle'),dive:key('Dive','KeyJ','hold'),
+    leanL:key('Lean left','KeyQ','hold'),leanR:key('Lean right','KeyE','hold'),free:key('Free look','AltLeft','hold'),pov:key('Perspective','KeyV'),
+    fire:key('Fire / Throw','Mouse0','hold'),shoulder:key('Shoulder aim','Mouse3','hold'),ads:key('Aim down sights','Mouse2','hold'),
+    reload:key('Reload / Start timer','KeyR'),mode:key('Firing mode','KeyB'),zoomIn:key('Scope in','WheelUp'),zoomOut:key('Scope out','WheelDown'),
+    slot1:key('Primary I','Digit1'),slot2:key('Primary II','Digit2'),slot3:key('Sidearm','Digit3'),slot4:key('Melee','Digit4'),slot5:key('Throwable','Digit5'),
+    cycle:key('Throwable wheel','KeyG'),toss:key('Toss style','KeyT'),holster:key('Holster','KeyX'),interact:key('Interact','KeyF'),seat:key('Change seat','KeyY'),
+    brake:key('Brake','Space','hold'),handbrake:key('Handbrake','KeyZ'),
+    seat1:key('Driver seat','Ctrl+Digit1'),seat2:key('Front passenger','Ctrl+Digit2'),
+    seat3:key('Rear left seat','Ctrl+Digit3'),seat4:key('Rear right seat','Ctrl+Digit4'),
+    heal:key('Heal','KeyH'),boost:key('Boost','KeyU'),cancel:key('Interrupt','Backspace'),inventory:key('Inventory','Tab'),map:key('Tactical map','KeyM'),
+    bench:key('Range bench','KeyI'),scores:key('Scoreboard','KeyP'),next:key('Next player','KeyN'),previous:key('Previous player','KeyK'),pause:key('Pause / Settings','Escape')
+  }
+}
+export type Key=keyof ReturnType<typeof defaults>
+const inventoryMovement:Key[]=['forward','back','left','right','walk','sprint','crouch','prone']
+export const keys=Object.keys(defaults()) as Key[]
+const flags=['invertX','invertY','autoPickup','aa','post','showCompass','showFeed','showMap','showFps'] as const
+export type Flag=typeof flags[number]
+export const shadowLevels=['off','low','medium','high'] as const
+export type ShadowLevel=typeof shadowLevels[number]
+export const ranges={
+  general:['General',5,240,100], vertical:['Vertical',10,200,100],shoulder:['Shoulder',5,200,76],ads:['ADS',5,200,60],
+  zoom2:['2x optic',5,200,90],zoom3:['3x optic',5,200,85],zoom4:['4x optic',5,200,80],zoom5:['5x optic',5,200,75],zoom6:['6x optic',5,200,70],
+  fpp:['FPP field of view',50,100,76],tpp:['TPP field of view',50,100,69],
+  scale:['Resolution (%)',40,150,100],distance:['View distance',80,850,450],volume:['Master volume',0,100,68],
+  effectsVolume:['Sound effects',0,100,100],ambientVolume:['Environment',0,100,100]
+} as const
+export type Range=keyof typeof ranges
+export const aimStyles=['separate','tapADS','tapShoulder'] as const
+export type AimStyle=typeof aimStyles[number]
+export const defaultAim: AimStyle='tapADS'
+const holdMs=190
+export function preferences(){
+  return {bind:defaults(),values:Object.fromEntries(Object.entries(ranges).map(([k,v])=>[k,v[3]])) as Record<Range,number>,
+    invertX:false,invertY:false,autoPickup:false,showCompass:true,showFeed:true,showMap:true,showFps:true,aa:true,shadows:'medium' as ShadowLevel,post:true,aimStyle:defaultAim as AimStyle,aimVersion:2,quality:'medium' as 'low'|'medium'|'high'}
+}
+export type Prefs=ReturnType<typeof preferences>
+const drivingKeys:Key[]=['brake','handbrake']
+export const seatKeys:Key[]=['seat1','seat2','seat3','seat4']
+const footKeys:Key[]=['jump','vault','prone','crouch','leanL','leanR','walk','dive']
+const seatShared:Key[]=[...footKeys,'forward','back','left','right','slot1','slot2','slot3','slot4','slot5','sprint']
+export const share=(a:Key,b:Key)=>a==='jump'&&b==='vault'||a==='vault'&&b==='jump'||
+  seatKeys.includes(a)&&seatShared.includes(b)||seatKeys.includes(b)&&seatShared.includes(a)||
+  drivingKeys.includes(a)&&footKeys.includes(b)||drivingKeys.includes(b)&&footKeys.includes(a)
+export function assign(p:Prefs,k:Key,n:number,code:string){
+  const conflicts:Key[]=[]
+  if(code)for(const other of keys){
+    if(share(k,other))continue
+    const i=p.bind[other].keys.indexOf(code)
+    if(i>=0&&(other!==k||i!==n)){
+      conflicts.push(other)
+      p.bind[other].keys[i]=''
+    }
+  }
+  p.bind[k].keys[n]=code
+  return conflicts
+}
+export function parsePrefs(raw:string,local=false){
+  const p=preferences(),data=JSON.parse(raw)
+  if(!data?.bind)throw Error('Invalid bindings')
+  for(const k of flags)if(typeof data[k]==='boolean')p[k]=data[k]
+  if(['low','medium','high'].includes(data.quality))p.quality=data.quality
+  if(typeof data.shadows==='boolean')p.shadows=data.shadows?p.quality:'off'
+  else if(shadowLevels.includes(data.shadows))p.shadows=data.shadows
+  if(aimStyles.includes(data.aimStyle))p.aimStyle=data.aimStyle
+  for(const k of Object.keys(ranges) as Range[]){
+    const n=data.values?.[k]
+    if(Number.isFinite(n)) p.values[k]=Math.max(ranges[k][1],Math.min(ranges[k][2],n))
+  }
+  for(const k of keys){
+    const rule=data.bind[k]
+    if(!rule)continue
+    const valid=seatKeys.includes(k)?/^(?:(?:Ctrl\+)?(?:Alt\+)?(?:Shift\+)?[a-zA-Z0-9]{1,26})?$/:/^[a-zA-Z0-9]{0,26}$/
+    if(!Array.isArray(rule.keys)||rule.keys.length!==2||rule.keys.some((s:unknown)=>typeof s!=='string'||!valid.test(s)))throw Error('Invalid key')
+    const allowed=p.bind[k].continuous?['toggle','hold','tap','double']:['tap','double']
+    if(allowed.includes(rule.behavior))p.bind[k].behavior=rule.behavior
+    rule.keys.forEach((s:string,i:number)=>assign(p,k,i,s))
+  }
+  // Upgrade only the previous stock mouse layout. Explicit imports and
+  // profiles saved after choosing independent aiming keep that choice.
+  const {ads,shoulder}=p.bind
+  if(local&&!data.aimVersion&&p.aimStyle==='separate'&&
+    ads.keys[0]==='Mouse2'&&!ads.keys[1]&&ads.behavior==='hold'&&
+    shoulder.keys[0]==='Mouse3'&&!shoulder.keys[1]&&shoulder.behavior==='hold')p.aimStyle=defaultAim
+  return p
+}
+export const short=(s:string)=>s.replace(/\b(Key|Digit)(?=\w)/,'').replace('Left',' L').replace('Right',' R').replace('Mouse0','LMB').replace('Mouse1','MMB').replace('Mouse2','RMB').replace('Control','Ctrl')||'-'
+export const chord=(code:string,ctrl:boolean,alt:boolean,shift:boolean)=>
+  (ctrl?'Ctrl+':'')+(alt?'Alt+':'')+(shift?'Shift+':'')+code
+export class Controls{
+  yaw=0;pitch=0;offsetX=0;offsetY=0;fpp=false
+  stick={x:0,z:0}
+  active=new Set<Key>()
+  private held=new Set<string>()
+  private impulses=new Set<Key>()
+  private last=new Map<Key,number>()
+  private downAt=new Map<Key,number>()
+  private queue:Action[]=[]
+  seatRequest?:number
+  private sharedAim?:{code:string;start:number;tap:'ads'|'shoulder';hold:'ads'|'shoulder'}
+  private following=''
+  private driving=false
+  private wingTurn=0
+  private lookGrace=0
+  private heading=0
+  commands:Command[]=[]
+  player:()=>Player|undefined=()=>undefined
+  wheel?:{start:number;x:number;y:number;index:number}
+  waypoint:Input['waypoint']
+  ui:(k:Key)=>void=()=>{}
+  constructor(public prefs:Prefs){}
+  inventoryKey(code:string){
+    return inventoryMovement.some(k=>this.prefs.bind[k].keys.includes(code))
+  }
+  cancelTouch(k:Key){
+    if(!this.held.delete('touch:'+k))return
+    const binding=this.prefs.bind[k]
+    if(binding.keys.some(code=>this.held.has(code)))return
+    if(k==='cycle')this.wheel=undefined
+    if(binding.behavior==='hold')this.active.delete(k)
+    this.impulses.delete(k)
+    this.last.delete(k)
+    this.downAt.delete(k)
+  }
+  clear(preserveStance=false,keepMovement=false){
+    const stance=this.active.has('prone')?'prone':this.active.has('crouch')?'crouch':null
+    for(const code of this.held)if(!keepMovement||!this.inventoryKey(code))this.held.delete(code)
+    for(const k of this.active)if(!keepMovement||!inventoryMovement.includes(k))this.active.delete(k)
+    if(preserveStance&&stance&&this.prefs.bind[stance].behavior!=='hold')this.active.add(stance)
+    this.sharedAim=undefined
+    this.wheel=undefined
+    this.impulses.clear()
+    for(const k of this.last.keys())if(!keepMovement||!inventoryMovement.includes(k))this.last.delete(k)
+    for(const k of this.downAt.keys())if(!keepMovement||!inventoryMovement.includes(k))this.downAt.delete(k)
+    this.queue=[]
+    this.seatRequest=undefined
+    this.stick.x=this.stick.z=0
+    this.offsetX=this.offsetY=0
+  }
+  private toggle(k:Key){
+    if(this.active.delete(k))return
+    if(k==='crouch'||k==='prone')this.active.delete(k==='crouch'?'prone':'crouch')
+    if(k==='shoulder'||k==='ads')this.active.delete(k==='shoulder'?'ads':'shoulder')
+    this.active.add(k)
+  }
+  private dualAim(code:string,down:boolean,t:number){
+    if(down&&!this.sharedAim){
+      const ads=this.prefs.aimStyle==='tapADS'
+      this.sharedAim={code,start:t,tap:ads?'ads':'shoulder',hold:ads?'shoulder':'ads'}
+    }else if(!down&&this.sharedAim?.code===code){
+      const {start,tap,hold}=this.sharedAim
+      this.sharedAim=undefined
+      this.active.delete(hold)
+      if(t-start<holdMs)this.toggle(tap)
+      else this.active.delete(tap)
+    }
+  }
+  private selectThrow(t:number,click=false){
+    const wheel=this.wheel,p=this.player()
+    this.wheel=undefined
+    if(!wheel||!p?.alive||p.down||p.car)return
+    const id=throwables[wheel.index]
+    if(id&&p.bag[id])this.commands.push({op:'equip',id})
+    else if(!id&&!click&&t-wheel.start<holdMs)this.queue.push('cycle')
+  }
+  private scrollThrow(step:number){
+    const wheel=this.wheel,p=this.player()
+    if(!wheel||!p)return
+    const start=wheel.index>=0?wheel.index:throwables.indexOf(p.throwable)
+    const n=throwables.length
+    for(let i=1;i<=n;i++){
+      const index=(start+i*step+n)%n
+      if(p.bag[throwables[index]]){
+        wheel.index=index
+        wheel.x=40*Math.sin(index*2*Math.PI/n)
+        wheel.y=-40*Math.cos(index*2*Math.PI/n)
+        return
+      }
+    }
+  }
+  route(code:string,down:boolean,t=performance.now(),modified?:string){
+    if(!code||this.held.has(code)===down)return
+    if(down)this.held.add(code)
+    else this.held.delete(code)
+    if(this.wheel&&down){
+      if(code==='WheelDown'||code==='WheelUp'){this.scrollThrow(code==='WheelUp'?-1:1);return}
+      if(code==='Mouse0'||code==='touch:fire'){this.selectThrow(t,true);return}
+      if(code==='Mouse2'||this.prefs.bind.cancel.keys.includes(code)||this.prefs.bind.pause.keys.includes(code)){
+        this.wheel=undefined
+        return
+      }
+    }
+    const aboard=!!this.following||!!this.player()?.car
+    const mod=(key:string)=>this.held.has(key+'Left')||this.held.has(key+'Right')
+    const combination=modified??chord(code,mod('Control'),mod('Alt'),mod('Shift'))
+    const seat=aboard&&down?seatKeys.find(k=>this.prefs.bind[k].keys.includes(combination))??
+      seatKeys.find(k=>this.prefs.bind[k].keys.includes(code)):undefined
+    for(const k of keys){
+      const b=this.prefs.bind[k]
+      if(seatKeys.includes(k)){
+        if(k!==seat)continue
+      }else if(!b.keys.includes(code)&&code!=='touch:'+k)continue
+      if(seat&&k!==seat&&!['forward','back','left','right','sprint'].includes(k))continue
+      if(down&&(this.following&&footKeys.includes(k)||!this.driving&&drivingKeys.includes(k)))continue
+      if(!down&&!this.downAt.has(k)&&!this.sharedAim)continue
+      if(k==='ads'&&this.player()?.slot===5){
+        if(down)this.queue.push('toss')
+        this.sharedAim=undefined
+        this.downAt.delete(k)
+        continue
+      }
+      if(k==='ads'&&this.prefs.aimStyle!=='separate'&&!code.startsWith('touch:')){
+        this.dualAim(code,down,t)
+        continue
+      }
+      const toggled=b.behavior==='toggle'||b.behavior==='double'
+      if(!down){
+        if(k==='cycle')this.selectThrow(t)
+        if(b.behavior==='hold'){
+          if(this.held.has('touch:'+k)||b.keys.some(c=>this.held.has(c)))continue
+          this.active.delete(k)
+        }
+        if(b.behavior==='tap'&&b.continuous&&t-(this.downAt.get(k)??-Infinity)<230){
+          if(k==='crouch')this.queue.push('crouchPress')
+          if(k==='fire'||k==='forward'||k==='left'||k==='right'||k==='back')this.impulses.add(k)
+          else this.toggle(k)
+        }
+        this.downAt.delete(k)
+        continue
+      }
+      this.downAt.set(k,t)
+      if(b.behavior==='double'){
+        const last=this.last.get(k)??-Infinity
+        this.last.set(k,t)
+        if(t-last>280)continue
+        this.last.delete(k)
+      }
+      if(k===seat){
+        this.seatRequest=seatKeys.indexOf(k)
+        this.downAt.delete(k)
+      }else if(k==='cycle'){
+        const p=this.player()
+        if(p?.alive&&!p.down&&(p.motion==='ground'||p.motion==='air')){
+          this.wheel={start:t,x:0,y:0,index:-1}
+        }
+      }else if(b.continuous){
+        if(k==='crouch'&&b.behavior!=='tap')this.queue.push('crouchPress')
+        if(toggled)this.toggle(k)
+        if(b.behavior==='hold'){
+          if(!this.active.has(k))this.toggle(k)
+          if(k==='fire'||k==='forward'||k==='brake'||code.startsWith('Wheel'))this.impulses.add(k)
+        }
+      }else if(k==='pov')this.fpp=!this.fpp
+      else if(['inventory','bench','map','scores','pause','next','previous'].includes(k))this.ui(k)
+      else this.queue.push(k as Action)
+    }
+  }
+  on(k:Key){return this.active.has(k)||this.impulses.has(k)}
+  followWing(p:Player){
+    // The turn is relative to mouse heading in flight. Hand it back to the
+    // mouse once at touchdown, before sampling any further ground inputs.
+    if(!p.wing&&this.wingTurn)this.yaw+=this.wingTurn
+    this.wingTurn=p.wing?.turn??0
+  }
+  follow(car:Car|undefined,dt:number,seat=0){
+    this.driving=!!car&&!seat
+    if(!this.driving){
+      this.active.delete('brake')
+      this.impulses.delete('brake')
+    }
+    if(!car){
+      this.following=''
+      return
+    }
+    if(car.id!==this.following){
+      this.following=car.id
+      this.heading=this.yaw=car.yaw
+      this.pitch=0
+      this.lookGrace=0
+    }
+    const turn=car.yaw-this.heading
+    this.heading=car.yaw
+    this.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))
+    this.lookGrace=Math.max(0,this.lookGrace-dt)
+    if(seat>0){
+      if(this.on('ads')||this.on('shoulder')){
+        this.pitch=Math.max(-.94,Math.min(1.05,this.pitch))
+      }
+      return
+    }
+    if(this.lookGrace>0||Math.abs(car.speed)<.75||this.on('free'))return
+    const diff=car.yaw-this.yaw
+    const factor=1-Math.exp(-dt*4)
+    this.yaw+=Math.atan2(Math.sin(diff),Math.cos(diff))*factor
+    this.pitch*=1-factor
+  }
+  look(x:number,y:number,zoom:number){
+    if(this.wheel){
+      const w=this.wheel,n=throwables.length
+      const scale=Math.max(1,Math.hypot(w.x+x,w.y+y)/85)
+      w.x=(w.x+x)/scale
+      w.y=(w.y+y)/scale
+      w.index=Math.hypot(w.x,w.y)<14?-1:(Math.round(Math.atan2(w.x,-w.y)*n/(2*Math.PI))+n)%n
+      return
+    }
+    const p=this.prefs,v=p.values
+    const factor=this.on('ads')?v.ads*(zoom>=2?v[('zoom'+Math.round(zoom)) as Range]/100:1)/zoom:this.on('shoulder')?v.shoulder:100
+    const speed=.0023*v.general*.01*factor*.01
+    const dx=x*speed*(p.invertX?-1:1),dy=y*speed*(p.invertY?1:-1)*v.vertical*.01
+    if(this.on('free')){
+      this.offsetX+=dx
+      this.offsetY=Math.max(-1.4,Math.min(1.4,this.offsetY+dy))
+    }else{
+      if(this.following&&(x||y))this.lookGrace=1.16
+      this.yaw+=dx
+      this.pitch=Math.max(-1.49,Math.min(1.49,this.pitch+dy))
+    }
+  }
+  // Continuous inputs can be read between ticks without consuming a press.
+  movement(paused:boolean|'inventory'=false):Input{
+    const i=neutral()
+    i.yaw=this.yaw
+    i.pitch=this.pitch
+    i.crouch=this.on('crouch')
+    i.prone=this.on('prone')
+    if(!paused||paused==='inventory'){
+      i.moveX=this.stick.x||Number(this.on('right'))-Number(this.on('left'))
+      i.moveZ=this.stick.z||Number(this.on('forward'))-Number(this.on('back'))
+      i.sprint=this.on('sprint')
+      i.walk=this.on('walk')
+    }
+    if(!paused){
+      i.lean=Number(this.on('leanR'))-Number(this.on('leanL'))
+      i.dive=this.on('dive')
+      if(this.driving&&this.on('brake'))i.brake=true
+    }
+    return i
+  }
+  sample(paused:boolean|'inventory'=false,t=performance.now()):Input{
+    const i=this.movement(paused)
+    const p=this.player()
+    if(this.wheel&&(!p?.alive||p.down||p.car))this.wheel=undefined
+    const held=p?.slots[p.slot]
+    if(p&&held&&guns[held.id].category==='Sniper'&&p.cooldown>0&&(!p.scopeHold||!this.on('fire'))){
+      this.active.delete('ads')
+      if(this.sharedAim?.hold==='ads')this.sharedAim=undefined
+    }
+    if(p?.slot===5){
+      this.sharedAim=undefined
+      this.active.delete('ads')
+      this.active.delete('shoulder')
+    }
+    i.commands=this.commands.splice(0)
+    if(this.waypoint!==undefined){
+      i.waypoint=this.waypoint
+      this.waypoint=undefined
+    }
+    if(!paused||paused==='inventory')i.autoPickup=this.prefs.autoPickup
+    if(paused==='inventory')this.queue=[]
+    if(paused&&p?.task?.kind==='cook'&&p.task.held)i.actions.push('cancel')
+    if(!paused){
+      if(this.sharedAim&&t-this.sharedAim.start>=holdMs){
+        this.active.delete(this.sharedAim.tap)
+        this.active.add(this.sharedAim.hold)
+      }
+      i.actions=this.queue.splice(0)
+      if(this.seatRequest!==undefined){
+        i.seatRequest=this.seatRequest
+        this.seatRequest=undefined
+      }
+      // Send distinct presses on separate ticks even if they arrived in one render frame.
+      for(const edge of ['crouchPress','holster','handbrake'] as const){
+        const duplicate=i.actions.indexOf(edge,i.actions.indexOf(edge)+1)
+        if(duplicate!==-1){
+          this.queue.push(...i.actions.splice(duplicate))
+        }
+      }
+      i.aim=this.on('ads')?'ads':this.on('shoulder')?'shoulder':'hip'
+      i.fire=this.on('fire')
+    }
+    this.impulses.clear()
+    return i
+  }
+}

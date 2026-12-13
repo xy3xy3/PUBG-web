@@ -1,0 +1,14 @@
+{
+  "name": "@rift/game",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "pathfinding": "^0.4.18",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/pathfinding": "^0.1.0",
+    "@types/three": "^0.180.0"
+  }
+}

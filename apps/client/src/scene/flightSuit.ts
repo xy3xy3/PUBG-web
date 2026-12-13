@@ -1,3 +1,4 @@
+import {calfCut,cargo,denim,facing,sleeveCut,sleevePatch,thighCut,twill,yoke} from './fieldWear.js'
 import * as T from 'three'
 import {Batch,hoop,oval,padded,soft,suitProfile,tube} from './geometry.js'
 
@@ -146,17 +147,16 @@ export function visor() {
 }
 
 export function thigh(){
-  return new Batch()
-    .part(fabric([[.051,.141,.187],[-.032,.185,.214],[-.139,.177,.191],[-.25,.165,.177],[-.339,.145,.157],[-.404,.125,.147],[-.461,.091,.108]]),canvas,0,0,0)
-    .part(tube,graphite,0,-.237,0,.176,.047,.185)
-    .part(soft,graphite,0,-.162,.072,.152,.137,.059)
-    .part(soft,shell,0,-.156,.077,.147,.104,.057)
-    .part(soft,graphite,0,-.143,.084,.153,.045,.057)
-    .part(tube,rubber,0,-.351,0,.15,.039,.157)
+  const b=new Batch()
+    .part(fabric(thighCut,.024),denim,0,0,0)
+    .part(soft,facing,0,-.129,.094,.138,.081,.035)
+    .part(tube,graphite,0,-.357,0,.163,.031,.178)
+  cargo(b)
+  return b
 }
 export function shin(){
   return new Batch()
-    .part(fabric([[.031,.132,.169],[-.048,.134,.152],[-.106,.148,.173],[-.163,.141,.154],[-.288,.116,.143],[-.346,.117,.126]]),canvas,0,0,0)
+    .part(fabric(calfCut,.024),denim,0,0,0)
     .part(padded,graphite,0,-.008,-.062,.143,.155,.087)
     .part(soft,shell,0,-.007,-.095,.117,.111,.04)
     .part(tube,graphite,0,-.335,0,.134,.169,.147)
@@ -177,15 +177,12 @@ export function boot(){
 }
 export function sleeve(){
   const b=new Batch()
-    .part(fabric([[.072,.124,.146],[.027,.167,.178],[-.097,.153,.167],[-.179,.148,.152],[-.27,.124,.134],[-.324,.127,.124]],.047),shell,0,0,0)
-    .part(padded,white,0,-.029,0,.178,.211,.199)
-    .part(padded,orange,0,.02,0,.189,.137,.207)
-    .part(soft,graphite,0,.014,0,.189,.037,.215)
-    .part(tube,graphite,0,-.212,0,.154,.036,.155)
-  for(const s of [-1,1]){
-    b.part(soft,rubber,s*.077,-.123,0,.022,.098,.105)
-    for(let i=0;i<3;i++)b.box(white,s*.089,-.123,(i-1)*.021,.008,.053,.011,-.31)
-  }
+    .part(fabric(sleeveCut,.027),twill,0,0,0)
+    .part(fabric([[.087,.037,.046],[.057,.139,.162],[.014,.17,.184],[-.041,.173,.181]],.011),yoke,0,0,.003)
+    .part(tube,orange,0,-.04,.004,.176,.021,.19)
+    .part(tube,graphite,0,-.196,0,.16,.024,.17)
+    .part(padded,graphite,0,-.275,.069,.132,.134,.083,.28)
+  sleevePatch(b)
   return b
 }
 export function forearm(){

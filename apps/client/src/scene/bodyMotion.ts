@@ -27,14 +27,27 @@ class Chain {
 
   // Two-bone solve with an explicit pole. Clamp extension so a large network
   // correction cannot detach a joint or send a knee through the opposite leg.
-  solve(origin:T.Vector3,target:T.Vector3,pole:T.Vector3){
+  solve(origin:T.Vector3,target:T.Vector3,pole:T.Vector3,kneel=0){
     const axis=this.axis.subVectors(target,origin)
     const length=clamp(axis.length(),abs(this.a-this.b)+.005,this.a+this.b-.0001)
     if(axis.lengthSq()<1e-6)axis.copy(down)
     axis.normalize()
     pole.addScaledVector(axis,-pole.dot(axis)).normalize()
     const along=(length*length+this.a*this.a-this.b*this.b)/(2*length)
-    const joint=this.joint.copy(origin).addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(max(0,this.a*this.a-along*along)))
+    const radius=Math.sqrt(max(0,this.a*this.a-along*along))
+    const joint=this.joint.copy(origin).addScaledVector(axis,along)
+    if(kneel>0){
+      // The knee is free to move on this circle. Choose a point on its
+      // outer arc that rests the pad on the floor, even as the hip leans.
+      const {x,y,z}=axis, horizontal=hypot(x,z)
+      if(horizontal*radius>1e-5){
+        const up=clamp((target.y-.078-joint.y)/(radius*horizontal),-1,1)
+        const out=Math.sqrt(max(0,1-up*up))
+        pole.lerp(this.v.set(z*out-x*y*up,horizontal*horizontal*up,-x*out-z*y*up)
+          .divideScalar(horizontal),kneel).normalize()
+      }
+    }
+    joint.addScaledVector(pole,radius)
     const end=this.tip.position.copy(origin).addScaledVector(axis,length)
     this.upper.position.copy(origin)
     this.lower.position.copy(joint)
@@ -48,6 +61,7 @@ class Leg extends Chain {
   private planted=false
   constructor(lib:Limbs,private side:number){
     super(lib.get('thigh',suit.thigh),lib.get('lowerLeg',suit.shin),lib.get('boot',suit.boot),.437,.421)
+    this.upper.scale.x=side
   }
   pose(p:Player,mode:MapId,hip:T.Vector3,body:BodyMotion) {
     const {walk,phase,pace,crouch,prone,swimming,falling,jump,mantle,sprint,chute,
@@ -61,12 +75,17 @@ class Leg extends Chain {
     // return arc during the swing. The travel limit keeps the boot in reach.
     const swingStride=contact*(smoothstep(swing,0,1)-.5)-(1-contact)*swing*(1-swing)*(1-2*swing)
     const stride=(t<contact ? contact/2-t : swingStride)*pace*walk
-    const offset=s*(.143+.043*crouch+.099*abs(side)*walk)
+    // Settle onto the trailing knee only at rest. Release before gait contact
+    // locks so the stride never drags the heel behind the pilot.
+    const kneel=crouch*(1-smoothstep(walk,0,.52))*(1-jump)*(1-prone)
+    const trailing=s>0?kneel:0
+    const offset=s*(.143+.043*crouch-.027*kneel+.099*abs(side)*walk)
     const roll=front*walk*(.17*(1-smoothstep(t,0,contact*.2))
       -.28*smoothstep(t,contact*.73,contact)+swing*.45)
-    const toe=roll-lift*(.36+.42*run)*sin(PI*swing+.61)
+    const toe=roll-lift*(.36+.42*run)*sin(PI*swing+.61)-.65*trailing
     const rise=lift*(.093+.095*run+.104*sprint)*(1+.34*cos(PI*swing))
-    const foot=new V(offset+side*stride,.106+rise+max(-.175*toe,.076*toe),.111*s*(1-.9*walk)-front*stride)
+    const foot=new V(offset+side*stride,.106+rise+max(-.175*toe,.076*toe)-.017*trailing,
+      .111*s*(1-.9*walk)+(s>0?.22:-.17)*kneel-front*stride)
     foot.x=s*max(.09,s*foot.x)
 
     // Pin contacts in world-space, including during turns. Re-acquire an
@@ -105,10 +124,10 @@ class Leg extends Chain {
     const tuck=Math.max(0,body.dive)
     foot.lerp(new V((.42-.29*tuck)*s,.98+.08*cycle+.74*body.dive,.77-.58*tuck*tuck),falling)
     const hipJoint=hip.clone().add(new V(.094*s,0,0))
-    const pole=new V(.222*s+.42*side*walk+.47*s*crouch,.03*run,-1)
+    const pole=new V(s*(.222+.22*crouch-.26*kneel)+.42*side*walk,.03*run,-1)
     pole.lerp(new V(1.89*s,-.79,-.11),prone)
     pole.lerp(new V(.08*s,-1,.01),swimming+falling)
-    this.solve(hipJoint,foot,pole)
+    this.solve(hipJoint,foot,pole,trailing)
     this.tip.rotation.set(slope+toe-.38*jump-.31*chute-1.33*prone-1.14*(swimming+falling)-body.dive*1.45,
       -.13*s-.36*side*walk,.11*s*prone)
   }
@@ -119,6 +138,7 @@ type ArmGoal={point:T.Vector3;rotation:T.Quaternion}
 class Arm extends Chain {
   constructor(lib:Limbs,private side:number) {
     super(lib.get('sleeve',suit.sleeve),lib.get('arm',suit.forearm),lib.get('glove',suit.glove),.304,.351)
+    this.upper.scale.x=side
     this.tip.scale.x=-side
   }
   pose(p:Player,body:BodyMotion,chest:T.Object3D,grip:ArmGoal,loaded:boolean) {

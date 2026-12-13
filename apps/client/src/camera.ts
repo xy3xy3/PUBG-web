@@ -23,6 +23,32 @@ export function leftShoulderWeight(side:CameraSide,lean:number){
   return side==='left'?1:side==='right'?0:MathUtils.clamp(-lean,0,1)
 }
 
+// Local-space third-person boom. Frame the back below the horizon while
+// walking; a closer shoulder view leaves more space on the open side.
+// Narrow windows need both less lateral displacement and more depth: simply
+// shrinking X leaves the near shoulder and hood outside the portrait frame.
+export function followArm(aspect:number,fov:number,pitch:number,eyeHeight:number,
+  shoulder:number,left:number,pace:number){
+  const {lerp,smoothstep,degToRad}=MathUtils
+  const halfWidth=Math.max(.01,aspect*Math.tan(degToRad(fov)*.5))
+  const narrow=1-smoothstep(halfWidth,.25,.85)
+  const crouch=1-smoothstep(eyeHeight,1.1,1.66)
+  const down=smoothstep(-pitch,.25,1.16)
+  const rear=lerp(2.08+.14*pace+.07*crouch,1.73,shoulder)+narrow*(.27+.13*shoulder)+.15*down
+  const back=Math.max(rear,Math.min(4.65,lerp(.82,.90,shoulder)/halfWidth))
+  const side=Math.min(lerp(.34,.54,shoulder),lerp(.30,.365,shoulder)*(back-.09)*halfWidth)
+  const shift=1-2*left
+  // Pass over, not through, the hood when changing shoulders.
+  const lift=lerp(.32+.055*crouch+.04*pace,.094,shoulder)+.05*narrow+.09*down
+    +.23*(1-shift*shift)*shoulder
+  return new Vector3(side*shift,lift,back)
+}
+
+// Do not toggle between body and first-person every other frame at a wall.
+export function compressedView(distance:number,wasCompressed:boolean){
+  return distance<(wasCompressed?.77:.68)
+}
+
 // Only mark near cover when the offset camera can see beyond the actor's view.
 export function coverContact(s:State,origin:Vector3,forward:Vector3,cam:PerspectiveCamera){
   const point=origin.clone().addScaledVector(forward,6)

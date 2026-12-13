@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mapId,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {Landscape} from './scene/landscape.js'
-import {cameraEye,cameraReach,coverContact,coverMarker,leftShoulderWeight,pivotHeight} from './camera.js'
+import {cameraEye,cameraReach,compressedView,coverContact,coverMarker,followArm,leftShoulderWeight,pivotHeight} from './camera.js'
 import {graphicsInfo} from './diagnostics.js'
 import {Sites} from './scene/sites.js'
 import {Rides,cabinView} from './scene/rides.js'
@@ -118,6 +118,8 @@ export class Renderer {
   private ads=0
   private shoulder=0
   private leftShoulder=0
+  private compressed=false
+  private runOut=0
   coverDot:{x:number;z:number}|null=null
   private gliding=0
   private spread=0
@@ -198,6 +200,8 @@ export class Renderer {
       this.ads=+ads
       this.shoulder=+(p.aim==='shoulder')
       this.leftShoulder=left
+      this.compressed=false
+      this.runOut=+p.sprint
       this.offset=+(orbit||(!v.fpp&&!ads))
       this.height=viewHeight
       this.gliding=+falling
@@ -214,6 +218,7 @@ export class Renderer {
     this.spread=falling?inflation:damp(this.spread,0,8,dt)
     this.height=damp(this.height,viewHeight,18,dt)
     const speed=Math.min(1,Math.hypot(p.vx,p.vz)*.21)
+    this.runOut=damp(this.runOut,p.sprint?speed:0,9,dt)
     this.stride+=dt*speed*13
     const step=p.motion==='ground'? Math.sin(this.stride*2)*.014*speed*(1-this.ads*.78) : 0
     const aerial=lerp(-.48+v.pitch*.71,-.31+v.pitch*.46,this.spread)
@@ -234,10 +239,10 @@ export class Renderer {
     }
     if(p.motion==='ground')center.y=pivotHeight(s,origin,center.y)
     const aerialBack=lerp(4.1,Math.max(8.4,7.65/cam.aspect)+Math.abs(pitch)*1.35,this.spread)
-    const back=plane?Math.max(28,24/cam.aspect):vehicle?7:lerp(lerp(2.55,1.73,this.shoulder),aerialBack,this.gliding)
-    const side=orbit?0:lerp(.67,.54,this.shoulder)*(1-2*this.leftShoulder)*Math.min(cam.aspect*1.41,1)
-    const displacement=new T.Vector3(side,orbit?0:lerp(.315,.094,this.shoulder),back)
-      .multiplyScalar(this.offset).applyQuaternion(cam.quaternion)
+    const displacement=orbit?new T.Vector3(0,0,plane?Math.max(28,24/cam.aspect):vehicle?7:lerp(2.55,aerialBack,this.gliding)):
+      followArm(cam.aspect,v.fov,pitch,this.height,this.shoulder,this.leftShoulder,this.runOut)
+    if(!orbit)displacement.z=lerp(displacement.z,aerialBack,this.gliding)
+    displacement.multiplyScalar(this.offset).applyQuaternion(cam.quaternion)
     let distance=displacement.length()
     if(!orbit&&distance>.01){
       distance=this.reach=cameraReach(s,center,displacement,this.reach,dt)
@@ -247,13 +252,14 @@ export class Renderer {
       distance=Math.max(0,Math.min(distance,limit-.065))
     }else this.reach=Infinity
     cam.position.copy(center).add(displacement.setLength(distance))
+    this.compressed=!orbit&&!v.fpp&&!ads&&compressedView(distance,this.compressed)
     // Converge at a fixed distance. Using the nearest surface here would
     // turn the camera as the center ray crosses an edge during a strafe.
     let contact=null
     if(!orbit&&distance>.01&&this.gliding<.05) {
       const ray=cam.getWorldDirection(new T.Vector3())
       cam.lookAt(center.clone().addScaledVector(ray,42))
-      if(!v.fpp&&!ads&&distance>=.68&&p.motion==='ground'&&p.alive&&!p.down&&held&&p.slot<=3){
+      if(!v.fpp&&!ads&&!this.compressed&&p.motion==='ground'&&p.alive&&!p.down&&held&&p.slot<=3){
         contact=coverContact(s,center,ray,cam)
       }
     }
@@ -276,7 +282,7 @@ export class Renderer {
     cam.fov=2*T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(this.angle)*.5)/zoom))
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
-    return {first:!!inside||distance<.68&&!orbit,contact}
+    return {first:!!inside||this.compressed||distance<.68&&!orbit,contact}
   }
   render(s:State,p:Player,v:View,dt:number) {
     const {webgl,canvas,camera}=this

@@ -99,6 +99,8 @@ function gear(id:string) {
 }
 export function take(s:State,p:Player,l:Loot,count=l.count,slot:number|'pack'=0,auto=false) {
   const {item:id}=l, def=items[id]
+  // Retired loot IDs and mismatched pre-equipped payloads never grant a replacement.
+  if(!Object.hasOwn(items,id)||l.weapon&&l.weapon.id!==id)return false
   // A human explicitly selects items in a cache; bots have no inventory panel.
   if(auto&&(def.kind==='fuel'||discardedBy.get(l)===p.id||l.container&&!p.bot))return false
   let n=1
@@ -111,7 +113,7 @@ export function take(s:State,p:Player,l:Loot,count=l.count,slot:number|'pack'=0,
     // Pre-equipped loot bypasses the usual per-item attach path.
     let incoming=l.weapon
     if(incoming&&twoSlotKit(id)){
-      if(incoming.id!==id||!Array.isArray(incoming.mods))return false
+      if(!Array.isArray(incoming.mods))return false
       incoming={...incoming,mods:weapon(id,incoming.mods).mods}
       incoming.ammo=Math.min(incoming.ammo,magSize(incoming))
     }

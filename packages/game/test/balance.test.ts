@@ -8,7 +8,7 @@ const range=()=>createGame({mode:'training',teamSize:1,bots:false,difficulty:'no
 
 test('range loot covers the full catalog including all tiers and attachments',()=>{
   const loot=new Set(range().loot.map(l=>l.item))
-  for(const k of Object.keys(items))if(k!=='blade')assert.ok(loot.has(k),k)
+  for(const k of Object.keys(items))assert.ok(loot.has(k),k)
   for(const [id,g] of Object.entries(guns)){
     const suffix=g.category==='Sniper'?'SR':['SMG','Pistol'].includes(g.category)?'SMG':''
     const base=weapon(id),quick=weapon(id,['quick'+suffix]),both=weapon(id,['combo'+suffix])

@@ -20,7 +20,7 @@ function scene(id='pan'){
 
 const xyz=({x,y,z}:Vec)=>({x,y,z})
 
-test('all four tools follow the preview, leave slot four exactly once, replicate and can be recovered',()=>{
+test('all tools follow the preview, leave slot four exactly once, replicate and can be recovered',()=>{
   for(const id of MELEE_IDS){
     const {p,s,tick,ready,hold}=scene(id)
     const bag=structuredClone(p.bag),before=structuredClone(s)

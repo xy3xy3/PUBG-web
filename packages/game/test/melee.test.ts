@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {applyDelta,createGame,makeDelta,MELEE_IDS,neutral,predict,step,weapon,world,
+import {applyDelta,createGame,defaultKit,validKit,validSetup,guns,items,makeDelta,MELEE_IDS,neutral,predict,step,weapon,world,
   type Input,type Mode} from '../src/index.js'
 import {command,dropAll,take} from '../src/inventory.js'
 import {eliminatePlayer,fire} from '../src/combat.js'
@@ -14,13 +14,38 @@ function game(mode:Mode='training'){
   return {s,p,tick,advance}
 }
 
+test('only three tools remain: old IDs cannot grant equipment or invalidate a saved primary pair',()=>{
+  assert.deepEqual(MELEE_IDS,['pan','crowbar','pickaxe'])
+  assert.deepEqual(Object.keys(guns).filter(id=>guns[id].slot===4),[...MELEE_IDS])
+  assert.equal(Object.hasOwn(items,'blade'),false)
+  assert.equal(validSetup('blade',[]),false)
+  const saved={...defaultKit(),primary:'pulse',secondary:'prism',melee:'blade'}
+  assert.ok(validKit(saved))
+  const s=createGame({mode:'training',seed:4,teamSize:1,difficulty:'normal',bots:false},[{id:'p',name:'P',team:0,kit:saved}])
+  const p=s.players[0],before=structuredClone(p)
+  assert.equal(p.slots[4],null)
+  assert.equal(p.slots[1]?.id,saved.primary)
+  assert.equal(p.slots[2]?.id,saved.secondary)
+  for(const op of ['practice','drop','use','equip','loadout'] as const)command(s,p,{op,id:'blade'})
+  const stale={id:'old',item:'blade',count:1,x:p.x,y:p.y,z:p.z}
+  assert.equal(take(s,p,stale),false)
+  assert.equal(take(s,p,{...stale,item:'pan',weapon:{...weapon('pan'),id:'blade'}}),false)
+  s.loot.push(stale)
+  step(s,{p:{...neutral(),commands:[{op:'take',id:'old',pickup:'key'}]}},dt)
+  for(let i=0;i<6;i++)step(s,{p:neutral()},dt)
+  assert.deepEqual(p.slots,before.slots)
+  assert.equal(p.loadout,before.loadout)
+  assert.equal(p.task,null)
+})
+
 test('tool drops use the existing fourth slot, never become attachments or phantom ammo stacks',()=>{
   for(const mode of ['training','br','ffa','tdm'] as const){
     const {s}=game(mode)
+    assert.ok(s.players.every(p=>p.slots[4]===null))
+    assert.ok(s.loot.every(l=>l.item!=='blade'))
     assert.equal(new Set(s.loot.map(l=>l.id)).size,s.loot.length)
     assert.ok(s.loot.every(l=>l.count>0&&l.item!==''))
     for(const id of MELEE_IDS){
-      if(mode==='br'&&id==='blade')continue
       const same=s.loot.filter(l=>l.item===id)
       assert.equal(same.length,mode==='br'?6:1)
       for(const l of same)assert.ok(world(mode==='ffa'?'tdm':mode).loot.some(a=>a.x===l.x&&a.z===l.z))
@@ -48,7 +73,7 @@ test('tool drops use the existing fourth slot, never become attachments or phant
 
 test('empty slot 4 selects hands; fire and kick have independent press edges, never a third action',()=>{
   const {s,p,tick,advance}=game()
-  p.slots[4]=null
+  assert.equal(p.slots[4],null)
   tick({actions:['slot4']})
   assert.equal(p.slot,0)
   advance()
@@ -103,6 +128,7 @@ test('each fourth-slot gesture is predicted but only authority can emit events o
 
 test('hand and tool inputs are inert during forced holsters and invalid contexts',()=>{
   const {s,p}=game()
+  p.slots[4]=weapon('pan')
   for(const mode of ['drive','swim','air','vault','chute','plane','fall'] as const){
     for(const slot of [0,4]){
       p.slot=slot
@@ -157,10 +183,11 @@ test('punch hands alternate on accepted gestures only, survive deltas and reset 
   assert.equal(p.melee?.id,'kick')
   assert.equal(p.melee?.side,undefined)
   advance()
+  p.slots[4]=weapon('crowbar')
   tick({actions:['slot4']})
   advance()
   tick({fire:true})
-  assert.equal(p.melee?.id,'blade')
+  assert.equal(p.melee?.id,'crowbar')
   assert.equal(p.melee?.side,undefined)
   advance()
   tick({actions:['holster']})
@@ -174,6 +201,7 @@ test('punch hands alternate on accepted gestures only, survive deltas and reset 
   assert.equal(applyDelta(last,JSON.parse(JSON.stringify(makeDelta(last,s)))).players[0].nextPunch,undefined)
   advance(60)
   assert.ok(p.alive)
+  assert.equal(p.slots[4],null)
   assert.equal(p.nextPunch,undefined)
   tick({actions:['holster']})
   advance()

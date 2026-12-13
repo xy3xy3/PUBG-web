@@ -21,7 +21,7 @@ export type Item = {
 // Flux uses a shorter empty animation inspired by the direction of PC 30.1.
 // Partial is a game estimate for a non-empty
 // refill, per round for the two progressive actions (scatter and zenith).
-export const MELEE_IDS=['blade','pan','crowbar','pickaxe'] as const
+export const MELEE_IDS=['pan','crowbar','pickaxe'] as const
 const tool=(name:string,damage:number,interval:number):Gun=>({
   name,category:'Melee',ammo:'',mag:0,modes:['swing'],slot:4,
   damage,interval,reload:0,partial:0,speed:0,recoil:0,spread:0
@@ -51,7 +51,6 @@ export const guns:Record<string,Gun> = {
   bolt: {name:'Burst pistol',category:'Pistol',ammo:'spark',mag:12,extended:18,modes:['single','burst'],slot:3,damage:21,interval:.15,reload:1.8,partial:1.3,speed:200,recoil:.009,spread:.021},
   nova: {name:'Heavy pistol',category:'Pistol',ammo:'core',mag:9,extended:12,modes:['single'],slot:3,damage:34,interval:.26,reload:2.2,partial:1.65,speed:225,recoil:.015,spread:.026},
   // Original, game-only timing and scoring. Hand actions are not loot.
-  blade:tool('Knife',65,.65),
   pan:tool('Frying pan',72,.8),
   crowbar:tool('Crowbar',60,.62),
   pickaxe:tool('Pickaxe',68,.85)

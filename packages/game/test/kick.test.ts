@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {applyDelta,createGame,makeDelta,neutral,predict,step,terrainHeight,world,
+import {applyDelta,createGame,makeDelta,neutral,predict,step,terrainHeight,world,weapon,
   type Input,type Player} from '../src/index.js'
 import {fire} from '../src/combat.js'
 import {advanceLaunch} from '../src/movement.js'
@@ -106,7 +106,7 @@ test('the solid sweep stops a kick on dry footing above the deep-water threshold
 test('a voluntary sprint jump permits a kick, not a punch or a mid-air item throw',()=>{
   for(const action of ['kick','readyThrow','punch']){
     const {p,tick}=fixture()
-    if(action==='readyThrow')p.slot=4
+    if(action==='readyThrow'){p.slot=4;p.slots[4]=weapon('pan')}
     tick({sprint:true,moveZ:1,actions:['jump']})
     assert.equal(p.jumping,true)
     tick({sprint:true,moveZ:1,actions:action==='kick'?['kick']:action==='readyThrow'?['readyThrow']:[],fire:action==='punch'})

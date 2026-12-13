@@ -25,7 +25,7 @@ test('clearance follows each game model and accounts for the longer tip',()=>{
   }
   for(const [id,gap,mods,expected] of [
     ['surge',.78,[],-1],['bolt',.78,[],undefined],['bolt',.44,[],1],
-    ['pulse',1.1,[],undefined],['pulse',1.1,['suppressor'],-1],['blade',.4,[],undefined]
+    ['pulse',1.1,[],undefined],['pulse',1.1,['suppressor'],-1],['pan',.4,[],undefined]
   ] as const){
     const {p,tick}=fixture(id,[...mods],gap)
     tick()

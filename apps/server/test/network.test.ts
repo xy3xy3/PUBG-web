@@ -560,11 +560,10 @@ test('vehicle prediction replays each pending input without mutating the baselin
   assert.equal(local.z,authoritative.players[0].z)
 })
 
-test('online fourth-slot ready survives a brief gap, cancels on timeout, and releases once on explicit input', {timeout:9000},async t=>{
+test('online fourth-slot ready survives a brief gap, cancels on timeout, and releases once on explicit input', {timeout:14000},async t=>{
   const client=await (await start(t))()
   client.send({type:'quick',name:'Pilot',config:{...config,mode:'training',teamSize:1}})
   let {state}=await client.read('state')
-  const previous=state.loot.length
   const actor=()=>state.players.find(p=>p.id===client.hello.id)!
   const send=(seq:number,input:Partial<Input>)=>client.send({type:'input',seq,input:{...neutral(),...input}})
   async function update(){
@@ -572,27 +571,37 @@ test('online fourth-slot ready survives a brief gap, cancels on timeout, and rel
     state=applyDelta(state,packet.delta)
     return packet.ack
   }
-  send(1,{actions:['slot4']})
+  // Walk to a real rack and request a pickup, rather than presuming a free tool.
+  assert.equal(actor().slots[4],null)
+  const tool=state.loot.find(l=>l.item==='pan')!
+  let seq=0
+  while(Math.hypot(actor().x-tool.x,actor().z-tool.z)>2.2){
+    assert.ok(seq<32)
+    send(++seq,{moveZ:1,yaw:Math.atan2(tool.x-actor().x,actor().z-tool.z)})
+    while(await update()<seq){}
+  }
+  send(++seq,{commands:[{op:'take',id:tool.id,slot:4,pickup:'drag'}]})
   while(actor().slot!==4||actor().task)await update()
-  send(2,{actions:['readyThrow'],fire:true})
-  while(await update()<2){}
+  const previous=state.loot.length
+  send(++seq,{actions:['readyThrow'],fire:true})
+  while(await update()<seq){}
   for(let i=0;i<3;i++)await update()
   assert.equal(actor().task?.kind,'meleeThrow')
   assert.equal(actor().task?.held,true)
   while(actor().task)await update()
-  assert.equal(actor().slots[4]?.id,'blade')
+  assert.equal(actor().slots[4]?.id,'pan')
   assert.equal(state.projectiles.length,0)
-  send(3,{actions:['readyThrow'],fire:true})
-  send(4,{fire:false})
-  send(4,{fire:false})
-  while(await update()<4){}
+  send(++seq,{actions:['readyThrow'],fire:true})
+  send(++seq,{fire:false})
+  send(seq,{fire:false})
+  while(await update()<seq){}
   assert.equal(actor().slots[4],null)
   assert.equal(state.projectiles.length,1)
   assert.equal(state.projectiles[0].thrown,true)
   while(state.projectiles.length)await update()
   assert.equal(state.events.filter(e=>e.kind==='throw').length,1)
   assert.equal(state.loot.length,previous+1)
-  assert.equal(state.loot.at(-1)?.item,'blade')
+  assert.equal(state.loot.at(-1)?.item,'pan')
 })
 
 test('a duplicate online jump kick is acknowledged once and returns to neutral on landing', {timeout:6000},async t=>{

@@ -67,7 +67,7 @@ function spawn(s:State,team:number,order:number,id:string,name:string,bot:boolea
   const primaryWeapon=br?null:weapon(kit,mods)
   const second=gear&&primarySetup(gear.secondary)
   const secondary=second?weapon(second.id,second.mods??defaultMods(second.id)):train?weapon('surge',['scope']):null
-  const slots=[null,primaryWeapon,secondary,weapon('bolt'),weapon('blade'),null]
+  const slots=[null,primaryWeapon,secondary,weapon('bolt'),null,null]
   const slot=br?3:1
   const pack=br?0:gear?.pack??(train?3:1)
   const bag:Record<string,number>=br?{spark:24,bandage:2}:{}
@@ -186,12 +186,12 @@ export function createGame(config:Config,humans:Human[]):State {
     }
   }
   // Append tools after all seeded loot so older item IDs and rolls stay stable.
-  // Practice locations are the four front racks, just outside the spawn pad.
+  // Practice locations use the front racks, just outside the spawn pad.
   const anchors=training?map.loot.filter(pos=>Math.abs(pos.x)===3.4&&pos.z>18):map.loot
   const count=br?18:MELEE_IDS.length
   for(let n=0;n<count&&anchors.length;n++){
     const pos=anchors[Math.floor(n*anchors.length/count)]
-    const id=MELEE_IDS[br?1+n%3:n]
+    const id=MELEE_IDS[n%MELEE_IDS.length]
     spawnLoot(s,{...pos,y:ground(layout,pos.x,pos.z)},id)
   }
   spawnGasCans(s)

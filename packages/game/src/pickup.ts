@@ -53,7 +53,7 @@ export function updatePickups(s:State,p:Player,cancel=false) {
     })]
     const slot=Number.isInteger(c.slot)&&c.slot!>=1&&c.slot!<=5?c.slot!:0
     for(const loot of candidates){
-      if(loot.count<=0)continue
+      if(loot.count<=0||!Object.hasOwn(items,loot.item))continue
       const kind=items[loot.item].kind
       if(p.task&&(kind!=='mod'||p.task.kind!=='reload'&&p.task.kind!=='switch'))continue
       const count=c.count===undefined?loot.count:Math.floor(c.count)

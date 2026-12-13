@@ -117,6 +117,8 @@ export function take(s:State,p:Player,l:Loot,count=l.count,slot:number|'pack'=0,
       incoming={...incoming,mods:weapon(id,incoming.mods).mods}
       incoming.ammo=Math.min(incoming.ammo,magSize(incoming))
     }
+    if(incoming&&id==='mist'&&(!Array.isArray(incoming.mods)||incoming.mods.length||
+      incoming.mode!=='single'||(incoming.ammo!==0&&incoming.ammo!==1)))return false
     if (slot && slot!==g.slot && !(g.slot===1 && slot===2))return false
     const target=g.slot===1 ? (slot===1 || slot===2 ? slot : !p.slots[1]?1:!p.slots[2]?2:p.slot===2?2:1) : g.slot
     const old=p.slots[target]

@@ -53,7 +53,10 @@ export const guns:Record<string,Gun> = {
   // Original, game-only timing and scoring. Hand actions are not loot.
   pan:tool('Frying pan',72,.8),
   crowbar:tool('Crowbar',60,.62),
-  pickaxe:tool('Pickaxe',68,.85)
+  pickaxe:tool('Pickaxe',68,.85),
+  // A chargeable field utility, not a damage or pattern model.
+  mist:{name:'Mist projector',category:'Utility',ammo:'mistPod',mag:1,modes:['single'],slot:3,
+    damage:0,interval:.4,reload:2,partial:2,speed:0,recoil:0,spread:0}
 }
 
 export const MEDICINE_IDS=['med','aid','bandage','drink','pain','stim'] as const
@@ -64,6 +67,7 @@ export const items:Record<string,Item> = {
   core:{name:'7.62 mm',kind:'ammo',weight:.4},
   spark:{name:'9 mm',kind:'ammo',weight:.15},
   shard:{name:'12 gauge',kind:'ammo',weight:.55},
+  mistPod:{name:'Mist capsule',kind:'ammo',weight:14},
   frag:{name:'Frag grenade',kind:'throwable',weight:8},
   smoke:{name:'Smoke grenade',kind:'throwable',weight:6},
   flash:{name:'Stun grenade',kind:'throwable',weight:5},
@@ -171,6 +175,7 @@ export function fits(w:Weapon,mod:string) {
 export function weapon(id:string, mods:string[]=[]):Weapon {
   // Direct previews may still supply a pre-migration list. Network requests
   // must pass validSetup independently, before a loadout is constructed.
+  if(id==='mist')mods=[]
   if(mods.length&&twoSlotKit(id)){
     const allowed=kitProfile(id)!
     const seen=new Set<string>()

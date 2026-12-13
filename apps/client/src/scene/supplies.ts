@@ -1,9 +1,11 @@
 import * as T from 'three'
+import {mistCapsule} from './mist.js'
 import {Batch,soft,padded,tube} from './geometry.js'
 
 const graphite=0x20282d, trim=0x424a48, steel=0xa0a5a0, bone=0xf2ead7, orange=0xf16d24
 
 export function supplies(type:string){
+  if(type==='mistPod')return mistCapsule()
   const b=new Batch()
   if(type==='air'||type==='crate'){
     const large=type==='air',w=large?1.85:.89,d=large?1.4:.52,h=large?1.34:.39

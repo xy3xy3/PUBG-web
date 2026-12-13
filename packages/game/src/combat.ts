@@ -129,6 +129,17 @@ export function fire(s:State,p:Player,i:Input,predicted=false) {
   if (g.mag) w.ammo--
   p.protection=0
   p.cooldown=Math.max(0,g.interval+p.cooldown)
+  // Only the authoritative game creates a mist orb. Its resource and
+  // cooldown are predicted above, but it never enters the damage pipeline.
+  if(w.id==='mist'){
+    if(!predicted){
+      const q=toss(s,{...p,throwable:'smoke',lowToss:false})
+      q.mistPod=true
+      s.projectiles.push(q)
+      effect(s,'throw',p.id,q,{item:'mistPod'})
+    }
+    return
+  }
   if(g.category==='Sniper'&&p.aim==='ads')p.scopeHold=true
   const {kick,spread,side}=handling(p)
   const start=eye(p)
@@ -381,6 +392,7 @@ function bounce(s:State,q:Projectile,dt:number,preview=false) {
     const b=solids(s,to.x,to.z,.1).find(b=>to.y>b.y-.1 && to.y<b.y+b.h+.1)
     const c=s.cars.find(c=>to.y>c.y-.1 && to.y<c.y+1.95 && atCar(c,to.x,to.z,.1))
     if (to.y<y+.1 || b || c) {
+      if(q.mistPod)return true // unfold here, no bounce cue
       const strength=Math.hypot(q.vx,q.vy,q.vz)
       if(!preview&&strength>1.6&&q.kind!=='fire')effect(s,'bounce',q.owner,q,{item:q.kind,value:strength})
       if(q.kind==='fire')return true
@@ -623,7 +635,7 @@ export function ordnance(s:State,dt:number) {
       const expired=q.time<=1e-6
       const waitForGround=q.kind==='rift'&&!q.landed&&q.time>-5
       const hit=(!expired||waitForGround)&&bounce(s,q,dt)
-      if((q.kind==='fire'&&hit)||(expired&&(!waitForGround||q.landed)))explode(s,q)
+      if(((q.kind==='fire'||q.mistPod)&&hit)||(expired&&(!waitForGround||q.landed)))explode(s,q)
       else s.projectiles.push(q)
     }
   }

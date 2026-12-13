@@ -10,7 +10,7 @@ import {ImpactMarks} from './impactMarks.js'
 
 const {sin,cos,min,max}=Math
 const infer=(id:string,container?:string)=>container ? container.startsWith('drop')?'air':'crate':
-  items[id]?.kind==='gear'||guns[id]||podColors[id]?id:items[id]?.kind
+  items[id]?.kind==='gear'||guns[id]||podColors[id]||id==='mistPod'?id:items[id]?.kind
 
 export class Effects {
   private fields=new T.InstancedMesh(new T.SphereGeometry(1,48,24),new T.ShaderMaterial({
@@ -191,7 +191,7 @@ export class Effects {
     for(const [i,q] of s.projectiles.entries()) {
       if(q.thrown&&guns[q.kind]?.slot===4)this.loot('prop:'+q.kind+':'+i,q.kind,q,0,(q.travel??0)*.88,true)
       else if(guns[q.kind])this.draw('spark',q.x,q.y,q.z,.073,.17)
-      else this.loot('shot'+i,q.kind,q,0,q.time*6,true)
+      else this.loot('shot'+i,q.mistPod?'mistPod':q.kind,q,0,q.time*6,true)
     }
     for(const [k,obj] of this.active)if(!obj.visible){
       this.scene.remove(obj)

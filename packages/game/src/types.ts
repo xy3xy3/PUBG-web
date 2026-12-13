@@ -87,7 +87,7 @@ export type Car = Vec & {
   id:string; yaw:number; speed:number; hp:number; pitch?:number; roll?:number; steer?:number
   handbrake?:boolean; boosting?:boolean; flip?:number; tiltTime?:number; contacts?:string[]
 }
-export type Projectile = Vec & {kind:string; owner:string; vx:number; vy:number; vz:number; time:number;lag?:number;travel?:number;low?:boolean;landed?:boolean;thrown?:true}
+export type Projectile = Vec & {kind:string; owner:string; vx:number; vy:number; vz:number; time:number;lag?:number;travel?:number;low?:boolean;landed?:boolean;thrown?:true;mistPod?:true}
 export type Area = Vec & {kind:string; owner:string; radius:number;time:number;wood?:boolean;gaps?:import('./smoke.js').SmokeGap[]}
 export type HitZone='head'|'chest'|'abdomen'|'arm'|'leg'
 export type Effect = Vec & {id:number; kind:string; owner:string; time:number; target?:string; item?:string; end?:Vec; value?:number;zone?:HitZone;travel?:number;aimX?:number;aimY?:number;surface?:string} // time = s.time at event

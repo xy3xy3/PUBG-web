@@ -197,6 +197,17 @@ export function createGame(config:Config,humans:Human[]):State {
     const id=MELEE_IDS[n%MELEE_IDS.length]
     spawnLoot(s,{...pos,y:ground(layout,pos.x,pos.z)},id)
   }
+  // Dedicated supplies come in pairs after the normal rolls. In practice
+  // the last front-rack anchor has no melee prop; BR varies by match.
+  if(training||br){
+    const pairs=training?1:6
+    for(let n=0;n<pairs&&anchors.length;n++){
+      const pos=training?anchors[anchors.length-1]:anchors[Math.floor((n+rng())*anchors.length/pairs)]
+      const point={...pos,y:ground(layout,pos.x,pos.z)}
+      spawnLoot(s,point,'mist')
+      spawnLoot(s,point,'mistPod',training||rng()<.5?3:2)
+    }
+  }
   spawnGasCans(s)
   return s
 }

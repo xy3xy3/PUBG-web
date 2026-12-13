@@ -18,6 +18,7 @@
 #sockets{margin-block:12px;display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;min-height:122px;align-content:center}
 #sockets label,.benchReport label{display:flex;align-items:center;gap:7px;font:700 15px var(--fit);color:var(--faded);min-width:0}
 #sockets select{flex:1;color:white}
+#sockets small{grid-column:1/-1;color:var(--faded);font-size:13px}
 #adjust{grid-auto-flow:row;grid-template-columns:repeat(3,1fr);border-bottom:0}
 .benchReport strong{flex:1}
 .plots{margin-block:16px}

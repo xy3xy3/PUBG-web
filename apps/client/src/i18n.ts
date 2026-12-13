@@ -13,6 +13,7 @@ const chinese:Record<string,string>={
   Compensator:'补偿器','Muzzle brake':'制退器','Flash hider':'消焰器',
   'Range bench':'训练配装','Apply loadout':'应用配装',None:'无','Vertical kick':'垂直后坐','Horizontal kick':'水平后坐','First kick':'首发后坐',Recovery:'回正速度','ADS speed':'开镜速度',Shake:'镜头抖动',Spread:'散布',
   'Test pattern':'模拟散点','Current setup':'当前配装','Base setup':'裸装','Live group':'实射方向','Target gear':'目标防具','Per pellet':'单颗伤害',Distance:'距离',
+  'No optic slot':'不支持瞄具',
   'Scatter summary':'散点统计',Simulation:'游戏模拟',Setup:'配装',First:'首发','First 5':'前 5 发','First 20':'前 20 发',
   'Pin comparison':'固定对比',Unpin:'取消固定',Pinned:'已固定','Clear pins':'清空固定','Copy table':'复制表格','Table copied':'已复制表格',
   'Keep this setup while browsing other models':'切换型号后仍保留当前配装的对比结果',

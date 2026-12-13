@@ -162,6 +162,11 @@ export function armory(session?:Session){
       return keys.length?`<label>${t(socket)}<select data-socket="${socket}">${options(['',...keys],['None',...labels])}</select></label>`:''
     }).join('')
     const fields=Array.from(panel.querySelectorAll('select'))
+    if(!fields.some(field=>field.dataset.socket==='optic')){
+      const note=document.createElement('small')
+      note.textContent=t('No optic slot')
+      panel.append(note)
+    }
     for(const field of fields)field.value=setup.mods.find(k=>items[k].socket===field.dataset.socket)??''
     panel.onchange=()=>{
       setup=weapon(model.value,fields.map(field=>field.value).filter(Boolean))

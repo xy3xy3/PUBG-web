@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {ground,roadDistance,world,type MapId,type Box,type State} from '@rift/game'
+import {ground,inletBridge,roadDistance,world,type MapId,type Box,type State} from '@rift/game'
 import {random,painted,texture,Tau} from './geometry.js'
 import {cutsNear,cutVersion} from './terrainCuts.js'
 
@@ -317,7 +317,7 @@ export class Foliage{
     this.wet.value=wetness
     const cx=Math.round(eye.x/4)*4,cz=Math.round(eye.z/4)*4
     const airborne=eye.y>ground(this.mode,cx,cz)+33
-    const nearby=airborne?[]:cutsNear(cuts,cx,cz,27)
+    const nearby=airborne?[]:cutsNear(cuts,cx,cz,36)
     const key=[cx,cz,high,airborne,cutVersion(nearby)].join(':')
     if(key===this.previous)return
     this.previous=key
@@ -333,7 +333,10 @@ export class Foliage{
       this.needles.setColorAt(this.needles.count,tint.setRGB(.33,.4,.52))
       set(this.needles,t.x,t.y,t.z,width,t.h,width,t.x)
     }
-    if(!airborne)this.plant(cx,cz,high,nearby)
+    if(!airborne){
+      const {mode,roofs,surface,field,shrubs,scree}=this
+      plantField({mode,roofs,surface,field,shrubs,scree},cx,cz,high,nearby)
+    }
     for(const m of [this.trunks,this.stems,this.needles,this.field,this.shrubs,this.scree]){
       if(!m.count)continue
       m.instanceMatrix.clearUpdateRanges()
@@ -346,45 +349,60 @@ export class Foliage{
       }
     }
   }
-  // Regenerate only on a 4 m cell crossing. Coordinates seed the tufts so they stay rooted.
-  private plant(cx:number,cz:number,high:boolean,cuts:ReturnType<typeof cutsNear>){
-    const roofs=this.roofs.filter(r=>Math.abs(r.x-cx)<50&&Math.abs(r.z-cz)<50)
-    const map=world(this.mode)
-    const extent=high?51:42
-    for(let i=-extent;i<=extent;i++)for(let j=-extent;j<=extent;j++){
-      const dist=(i*i+j*j)/2.25
-      if(dist>1160)continue
-      const rng=random(Math.imul(i+cx*1.5,12809711)^Math.imul(j+cz*1.5,5299499))
-      const x=cx+(i+rng())/1.5,z=cz+(j+rng())/1.5
-      if(this.mode==='foundry'&&Math.max(Math.abs(x),Math.abs(z))<46)continue
-      const density=.89+.24*Math.sin(x*1.28+z*.27)+.28*Math.sin(.74*z)
-      if(rng()>density||roadDistance(this.mode,x,z)<3.7||Math.max(Math.abs(x),Math.abs(z))>map.radius+4)continue
-      if(roofs.some(r=>Math.abs(r.x-x)<r.w*.5+.3&&Math.abs(r.z-z)<r.d*.5+.3))continue
-      if(cuts.some(c=>(x-c.x)**2+(z-c.z)**2<(c.radius+.18)**2))continue
-      const y=this.surface(x,z)
-      if(y<.65)continue
-      const h=Math.min(.45,(.11+.2*rng())*density+.1)
-      const angle=rng()*Tau
-      const color=.8+rng()*.58
-      const fern=rng()<.068 && density>.95
-      const patch=fern?this.shrubs:this.field
-      const w=fern?.75:3.15*h
-      const height=fern?.46:h
-      if(dist<(high?280:125) && rng()<.108){
-        const r=.09+rng()*.21
-        this.scree.setColorAt(this.scree.count,tint.setScalar(.58+rng()*.67))
-        set(this.scree,x,y,z,r*1.35,r*.59,r,angle)
-      }
-      for(let k=0;k<(fern||dist<(high?430:135)?2:1);k++){
-        if(patch.count>=patch.instanceMatrix.count)break
-        const a=angle+k*1.57
-        const dx=Math.cos(a)*w*.5,dz=-Math.sin(a)*w*.5
-        const right=this.surface(x+dx,z+dz),left=this.surface(x-dx,z-dz)
-        const slope=right-left
-        const base=Math.min(y,(left+right)*.5)
-        patch.setColorAt(patch.count,tint.setRGB(color*1.05,color*(.85+.18*density),color*.95))
-        set(patch,x,base-.048,z,w,height,1,a,slope)
-      }
+}
+
+type Cover={
+  mode:MapId; roofs:Box[]; surface:(x:number,z:number)=>number
+  field:T.InstancedMesh; shrubs:T.InstancedMesh; scree:T.InstancedMesh
+}
+
+// Regenerate only on a 4 m cell crossing. Global lattice seeds keep each tuft
+// rooted. In BR, quality may drop pebbles, never the silhouettes of the grass.
+export function plantField(cover:Cover,cx:number,cz:number,high:boolean,cuts:ReturnType<typeof cutsNear>){
+  const {mode,field,shrubs,scree,surface}=cover
+  const roofs=cover.roofs.filter(r=>Math.abs(r.x-cx)<50&&Math.abs(r.z-cz)<50)
+  const map=world(mode),meadow=mode==='br'
+  const extent=meadow||high?51:42
+  const clearance=meadow?.64:.3
+  for(let i=-extent;i<=extent;i++)for(let j=-extent;j<=extent;j++){
+    const dist=(i*i+j*j)/2.25
+    if(dist>1160)continue
+    const rng=random(Math.imul(i+cx*1.5,12809711)^Math.imul(j+cz*1.5,5299499))
+    const x=cx+(i+rng())/1.5,z=cz+(j+rng())/1.5
+    if(mode==='foundry'&&Math.max(Math.abs(x),Math.abs(z))<46)continue
+    // Interleaved swathes rather than raising every lawn uniformly. Mown
+    // gaps sit below a prone eye; a dense stand can break that sightline.
+    const growth=meadow?T.MathUtils.clamp(.49+.24*Math.sin(x*.61+z*.23)
+      +.21*Math.sin(z*.94-x*.17)+.16*Math.sin(x*1.44+z*.81),0,1):0
+    const density=meadow?.42+.58*growth:.89+.24*Math.sin(x*1.28+z*.27)+.28*Math.sin(.74*z)
+    if(rng()>density||roadDistance(mode,x,z)<(meadow?4.05:3.7)||Math.max(Math.abs(x),Math.abs(z))>map.radius+4)continue
+    if(meadow&&Math.abs(x-inletBridge.x)<inletBridge.length/2+12&&Math.abs(z-inletBridge.z)<inletBridge.width/2+clearance)continue
+    if(roofs.some(r=>Math.abs(r.x-x)<r.w*.5+clearance&&Math.abs(r.z-z)<r.d*.5+clearance))continue
+    if(cuts.some(c=>(x-c.x)**2+(z-c.z)**2<(c.radius+clearance)**2))continue
+    const y=surface(x,z)
+    if(y<.65)continue
+    const h=meadow?.22+.36*growth+.22*rng():Math.min(.45,(.11+.2*rng())*density+.1)
+    const angle=rng()*Tau
+    const color=.8+rng()*.58
+    const fern=rng()<.068 && density>(meadow?.78:.95)
+    const patch=fern?shrubs:field
+    const w=fern?.75:meadow?.55+.84*h:3.15*h
+    const height=fern?.46+.16*growth:h
+    if(dist<(high?280:125) && rng()<.108&&scree.count<scree.instanceMatrix.count){
+      const r=.09+rng()*.21
+      scree.setColorAt(scree.count,tint.setScalar(.58+rng()*.67))
+      set(scree,x,y,z,r*1.35,r*.59,r,angle)
+    }
+    for(let k=0;k<(fern||dist<(high||meadow?430:135)?2:1);k++){
+      if(patch.count>=patch.instanceMatrix.count)break
+      const a=angle+k*1.57
+      const dx=Math.cos(a)*w*.5,dz=-Math.sin(a)*w*.5
+      const right=surface(x+dx,z+dz),left=surface(x-dx,z-dz)
+      if(meadow&&Math.min(right,left)<.2)continue
+      const slope=right-left
+      const base=Math.min(y,(left+right)*.5)
+      patch.setColorAt(patch.count,tint.setRGB(color*1.05,color*(.85+.18*density),color*.95))
+      set(patch,x,base-.048,z,w,height,1,a,slope)
     }
   }
 }

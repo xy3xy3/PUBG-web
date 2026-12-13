@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {breastStroke,swimCadence} from './swimPose.js'
 import * as suit from './flightSuit.js'
 import {gearModel,hood,Outfit} from './gear.js'
 import {textile} from './tailoring.js'
@@ -373,7 +374,7 @@ export class ViewModel {
     this.heading=p.yaw
     const side=(p.vx*cos(p.yaw)+p.vz*sin(p.yaw))/Math.max(.01,speed)
     const pace=strideLength(speed,side,Number(p.stance==='crouch'))
-    this.gait+=dt*(swim?5.3:stepping?2*PI*speed/pace:0)
+    this.gait+=dt*(swim?2*PI*swimCadence(p):stepping?2*PI*speed/pace:0)
     const sway=this.grip.sway
     const walk=this.step*(1-ads*.89)*sin(this.gait)
     const toss=task?.kind==='throw'?sin(progress*Math.PI):0
@@ -499,9 +500,10 @@ export class ViewModel {
       showLeft=showRight=true
     }
     if(vault||swim){
+      const {reach,out,recovery}=breastStroke(this.gait)
       const pose=(target:T.Vector3,side:number)=>{
         if(vault)target.set(side*.198*narrow,-.417+.282*sin(PI*progress),-.55+.21*progress)
-        else target.set(side*.246*narrow,-.206+.123*sin(this.gait)*side,-.375-.25*cos(this.gait)*side)
+        else target.set(side*(.09+.18*out+.048*(1-reach))*min(1,aspect*.92),-.166-.056*recovery+.049*out,-.439-.244*reach)
       }
       pose(left,-1)
       pose(right,1)

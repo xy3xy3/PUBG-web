@@ -3,7 +3,7 @@ import { world } from './world.js'
 import { vehicleSpec } from './vehicles.js'
 import { task, effect, distance, clamp } from './events.js'
 import {canRevive,rescueTarget} from './revive.js'
-import {hasSidearm,submerged,surfaceSidearm} from './swim.js'
+import {hasSidearm,remainingAir,submerged,surfaceSidearm} from './swim.js'
 import { command, consume, setSlot, startUse, take, refillTraining, practice } from './inventory.js'
 import { magSize, guns, throwables, nearby, items, reloadPlan } from './items.js'
 import {zoomRange} from './optics.js'
@@ -402,6 +402,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
 export function predict(s:State,p:Player,i:Input,dt:number) {
   if(s.phase!=='playing'||!p.alive)return
   // Match the authoritative vitals step before selecting a movement tier.
+  p.air=remainingAir(p,dt)
   if(!p.down&&p.boost>0)p.boost=remainingBoost(p.boost,dt)
   return control(s,p,i,dt,true)
 }

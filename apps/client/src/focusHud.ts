@@ -1,4 +1,4 @@
-import {FOCUS_SECONDS,sighted,type Player} from '@rift/game'
+import {FOCUS_SECONDS,MAX_AIR,sighted,type Player} from '@rift/game'
 import {short} from './controls.js'
 import {esc} from './ui.js'
 import {t} from './i18n.js'
@@ -15,7 +15,17 @@ export function focusHud(p:Player,key:string|undefined){
   const label=locked?t(left<FOCUS_SECONDS*.25?'Catching breath':'Release to reset'):
     holding?t('Holding breath'):left<FOCUS_SECONDS?t('Catching breath'):t('Hold breath')
   const hint=key&&!holding?' · '+esc(short(key)):''
-  return `<svg class="focusGauge${locked?' spent':holding?' held':''}" viewBox="0 0 28 28" role="meter" aria-label="${label}${hint}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
+  return lungMeter(percent,label+hint,locked?' spent':holding?' held':'')
+}
+
+export function oxygenHud(p:Player){
+  if(!p.alive||p.motion!=='swim')return ''
+  const air=p.air??MAX_AIR
+  return lungMeter(Math.round(100*air/MAX_AIR),t('Air'),air<5?' oxygen spent':' oxygen')
+}
+
+function lungMeter(percent:number,label:string,style:string){
+  return `<svg class="focusGauge${style}" viewBox="0 0 28 28" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
     <defs><linearGradient id="lungFill" x1="0" y1="1" x2="0" y2="0">
       <stop offset="${percent}%" stop-color="currentColor"/><stop offset="${percent}%" stop-color="#09151e" stop-opacity=".82"/>
     </linearGradient></defs>

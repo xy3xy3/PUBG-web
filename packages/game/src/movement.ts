@@ -8,7 +8,7 @@ import { clamp, task, point, effect, distance } from './events.js'
 import { damage, release } from './combat.js'
 import { canCutChute,endFlight,steerFlight } from './flight.js'
 import { guns } from './items.js'
-import { MAX_AIR, hasSidearm, submerged } from './swim.js'
+import { MAX_AIR, hasSidearm, remainingAir, submerged } from './swim.js'
 import {boostPerks,remainingBoost} from './boost.js'
 import {updateFocus} from './focus.js'
 import {disperseSmokeFromVehicle} from './smoke.js'
@@ -377,6 +377,7 @@ export function previewMotion(s:State,p:Player,input:Input,dt:number,car?:Car){
   const i={...input,actions:[],seatRequest:undefined,aim:p.aim}
   q.yaw=i.yaw
   q.pitch=i.pitch
+  q.air=remainingAir(q,dt)
   if(!q.down&&q.boost>0)q.boost=remainingBoost(q.boost,dt)
   if(p.motion==='drive'&&car&&!p.seat){
     const c={...car}
@@ -464,7 +465,8 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   const crouching=p.stance==='crouch'
   const surfaceAim=swim && !p.down && !p.task && !i.dive && !submerged(p) &&
     i.aim==='ads' && p.slot===3 && hasSidearm(p)
-  const swimSpeed=p.down?.9:surfaceAim?1.25:3.5
+  const fastSwim=swim && i.sprint && moving>.1 && !surfaceAim && !p.down && !p.task && !p.launched
+  const swimSpeed=p.down?.9:surfaceAim?1.25:fastSwim?3.5*1.25:3.5
   const speed=swim?swimSpeed:p.down?.9:consuming?(p.stance==='prone'?.6:crouching?1:1.35):p.stance==='prone'?1.05:
     p.sprint?(loaded?5.98:6.24):busy?1.35:i.walk?(crouching?1.25:1.6):
     crouching?1.95:p.aim==='ads'?1.85:p.aim==='shoulder'?2.45:loaded?3:3.15
@@ -511,7 +513,7 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     p.air=p.air??MAX_AIR
     p.aim=surfaceAim?'ads':'hip'
     p.lean=0
-    p.sprint=false
+    p.sprint=fastSwim
     return
   }
   if (swim) {p.motion='ground';p.y=base}

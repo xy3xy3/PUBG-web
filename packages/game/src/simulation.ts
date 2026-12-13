@@ -14,7 +14,7 @@ import { control } from './controller.js'
 import { settleVehicles,advanceLaunch } from './movement.js'
 import { clamp, effect } from './events.js'
 import { reviverFor } from './revive.js'
-import { MAX_AIR, submerged } from './swim.js'
+import { MAX_AIR, remainingAir } from './swim.js'
 import {useBoostTime} from './boost.js'
 import {terrainHeight} from './terrain.js'
 import {updateTactics} from './tactics.js'
@@ -281,10 +281,8 @@ function vitals(s:State,p:Player,dt:number) {
   }
   if (s.config.mode==='br' && Math.hypot(p.x-s.zone.x,p.z-s.zone.z)>=s.zone.radius)
     damage(s,p,dt*(3+Math.floor(s.time/60)*3),'','zone')
-  if (submerged(p)) {
-    p.air=Math.max(0,(p.air??MAX_AIR)-dt)
-    if (!p.air) damage(s,p,dt*16,'','water')
-  } else p.air=p.motion==='swim'?Math.min(MAX_AIR,(p.air??MAX_AIR)+dt*5):MAX_AIR
+  p.air=remainingAir(p,dt)
+  if (!p.air) damage(s,p,dt*16,'','water')
 }
 
 function respawn(s:State,p:Player) {
@@ -307,7 +305,8 @@ function respawn(s:State,p:Player) {
   delete p.burnOwner
   delete p.ringing
   delete p.shock
-  Object.assign(p,fresh,{kills,damage,deaths,revives,trigger:false,burst:0})
+  delete p.focus
+  Object.assign(p,fresh,{kills,damage,deaths,revives,trigger:false,burst:0,air:MAX_AIR})
 }
 
 export function step(s:State,inputs:Record<string,Input>,dt:number) {

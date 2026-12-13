@@ -132,3 +132,54 @@ test('surface rescue takes precedence, but a landing press cannot trigger it',()
   assert.equal(p.revives,1)
   assert.equal(surfaceSidearm(p),true)
 })
+
+test('fast swim uses replicated sprint, with the same stroke and air on preview and replay',()=>{
+  const {s,p,tick}=pool(),copy=structuredClone(p)
+  const speed=()=>Math.hypot(p.vx,p.vz)
+  for(const [frame,options] of [
+    [30,{moveZ:1}],[30,{moveZ:1,sprint:true}],[30,{moveZ:1,sprint:true,dive:true}],
+    [60,{moveZ:1,sprint:true}],[15,{sprint:true}]
+  ] as const){
+    for(let n=0;n<frame;n++){
+      const i={...neutral(),yaw:Math.PI/2,...options}
+      const before=p.air
+      const preview=previewMotion(s,p,i,dt).actor
+      assert.equal(p.air,before)
+      predict(s,copy,i,dt)
+      tick(i)
+      for(const k of ['x','y','z','sprint','air','motion'] as const){
+        assert.equal(copy[k],p[k],k+' prediction')
+        assert.equal(preview[k],p[k],k+' preview')
+      }
+    }
+    assert.equal(p.sprint,!!('sprint' in options&&'moveZ' in options))
+    if('moveZ' in options)assert.ok(Math.abs(speed()-(p.sprint?4.375:3.5))<.001)
+    if('dive' in options)assert.ok(p.air!<MAX_AIR)
+    else assert.equal(p.air,MAX_AIR)
+  }
+})
+
+test('fast swim does not bypass diving, surface aim or downed movement limits',()=>{
+  const {p,tick,w}=pool(),ammo=w.ammo
+  tick({moveZ:1,sprint:true,aim:'ads'},15)
+  assert.equal(p.sprint,false)
+  assert.equal(p.aim,'ads')
+  assert.ok(Math.abs(p.vz+1.25)<.001)
+  tick({moveZ:1,sprint:true,dive:true,aim:'ads',fire:true},30)
+  assert.equal(w.ammo,ammo)
+  assert.ok(p.sprint&&submerged(p))
+  p.down=true
+  tick({moveZ:1,sprint:true,dive:true},15)
+  assert.equal(p.sprint,false)
+  assert.ok(Math.abs(p.vz+.9)<.001)
+})
+
+test('a new life clears independent swimming and sight reserves',()=>{
+  const s=createGame({mode:'training',teamSize:1,difficulty:'normal',seed:9,bots:false},[{id:'p',name:'p',team:0}])
+  const p=s.players[0]
+  Object.assign(p,{alive:false,respawn:.01,air:0,focus:{locked:true,left:0}})
+  step(s,{},dt)
+  assert.ok(p.alive)
+  assert.equal(p.air,MAX_AIR)
+  assert.equal(p.focus,undefined)
+})

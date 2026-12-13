@@ -14,7 +14,7 @@ import {vehicleMeters} from './vehicleMeters.js'
 import {itemArt} from './itemArt.js'
 import {showScope} from './scopeOverlay.js'
 import {approach,drawRoute,mapView,markerReadout} from './tactical.js'
-import {focusHud,idleLungs} from './focusHud.js'
+import {focusHud,idleLungs,oxygenHud} from './focusHud.js'
 import {activeHud,slotHud,touchSlots,wornHud} from './fieldHud.js'
 
 const atlases=new Map<MapId,HTMLCanvasElement>()
@@ -325,7 +325,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const activePace=!p.down&&p.motion==='ground'&&pace>0&&!['heal','boost','revive','land'].includes(p.task?.kind??'')
   const energy=Math.ceil(p.boost)
   const touch=!!document.getElementById('stick')
-  const breath=p===me&&!controls.wheel?focusHud(p,touch?undefined:controls.prefs.bind.sprint.keys.find(Boolean)):''
+  const breath=p.motion==='swim'?oxygenHud(p):p===me&&!controls.wheel?focusHud(p,touch?undefined:controls.prefs.bind.sprint.keys.find(Boolean)):''
   const auxiliary=!!car||p.motion==='swim'||p.motion==='plane'||!!descent
   el('hud').classList.toggle('auxiliary',auxiliary)
   const rail=touch
@@ -358,8 +358,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
       !depth&&p===me&&!p.down&&!p.task&&p.slot!==3&&hasSidearm(p)?`<div>${key('slot3')}${t(guns[p.slots[3]!.id].name)}</div>`:''
     const dive=p===me&&!p.down&&!depth?`${key('dive')}${t('Dive')}`:t('Surface')
     html('ammo',`<div>${depth?icon('ChevronDown',16)+' '+depth.toFixed(1)+' m':dive}</div>${equipment}
-      <div class="breath" style="color:${air<5?'#ff896d':'#ccfaff'}">${t('Air')} <strong>${Math.ceil(air)}</strong> s</div>
-      <div class="bar"><i style="width:${100*air/MAX_AIR}%;background:${air<5?'#ff704a':'#81e5ed'}"></i></div>`)
+      <div class="breath" style="color:${air<5?'#ff896d':'#ccfaff'}">${t('Air')} <strong>${Math.ceil(air)}</strong> s</div>`)
   }else if(p.motion==='plane'){
     const height=Math.max(0,Math.round(p.y-landingHeight(s,p.x,p.z)))
     const pin=s.markers[p.id]

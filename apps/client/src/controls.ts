@@ -10,7 +10,7 @@ export function defaults(){
   return {
     forward:key('Forward','KeyW','hold'),back:key('Back','KeyS','hold'),left:key('Left','KeyA','hold'),right:key('Right','KeyD','hold'),
     sprint:key('Sprint','ShiftLeft','hold'),walk:key('Walk','ControlLeft','hold'),jump:key('Jump','Space'),vault:key('Vault / Climb','Space'),
-    crouch:key('Crouch','KeyC','toggle'),prone:key('Prone','KeyZ','toggle'),dive:key('Dive','KeyJ','hold'),
+    crouch:key('Crouch','KeyC','toggle'),prone:key('Prone','KeyZ','toggle'),dive:key('Dive','ControlLeft','hold'),
     leanL:key('Lean left','KeyQ','hold'),leanR:key('Lean right','KeyE','hold'),free:key('Free look','AltLeft','hold'),pov:key('Perspective','KeyV'),
     fire:key('Fire / Throw','Mouse0','hold'),shoulder:key('Shoulder aim','Mouse3','hold'),ads:key('Aim down sights','Mouse2','hold'),
     reload:key('Reload / Start timer','KeyR'),mode:key('Firing mode','KeyB'),zoomIn:key('Scope in','WheelUp'),zoomOut:key('Scope out','WheelDown'),
@@ -52,6 +52,7 @@ export const wheelItems=(kind:WheelKind):readonly string[]=>kind==='healWheel'?M
 export const wheelAvailable=(p:Player,kind:WheelKind,id:string)=>kind==='healWheel'?canUseMedicine(p,id):!!p.bag[id]
 export function preferences(){
   return {bind:defaults(),values:Object.fromEntries(Object.entries(ranges).map(([k,v])=>[k,v[3]])) as Record<Range,number>,
+    diveVersion:1,
     cameraSide:'follow' as CameraSide,
     invertX:false,invertY:false,autoPickup:false,showCompass:true,showFeed:true,showMap:true,showFps:true,aa:true,shadows:'medium' as ShadowLevel,post:true,aimStyle:defaultAim as AimStyle,aimVersion:2,quality:'medium' as 'low'|'medium'|'high'}
 }
@@ -64,7 +65,8 @@ const seatShared:Key[]=[...footKeys,'forward','back','left','right','slot1','slo
 export const share=(a:Key,b:Key)=>a==='expandMap'&&b==='next'||a==='next'&&b==='expandMap'||
   a==='jump'&&b==='vault'||a==='vault'&&b==='jump'||
   seatKeys.includes(a)&&seatShared.includes(b)||seatKeys.includes(b)&&seatShared.includes(a)||
-  drivingKeys.includes(a)&&footKeys.includes(b)||drivingKeys.includes(b)&&footKeys.includes(a)
+  drivingKeys.includes(a)&&footKeys.includes(b)||drivingKeys.includes(b)&&footKeys.includes(a)||
+  a==='walk'&&b==='dive'||a==='dive'&&b==='walk'
 export function assign(p:Prefs,k:Key,n:number,code:string){
   const conflicts:Key[]=[]
   if(code)for(const other of keys){
@@ -100,6 +102,10 @@ export function parsePrefs(raw:string,local=false){
     if(allowed.includes(rule.behavior))p.bind[k].behavior=rule.behavior
     rule.keys.forEach((s:string,i:number)=>assign(p,k,i,s))
   }
+  // Only migrate the original local default; leave imports and remaps intact.
+  const {dive,walk}=p.bind
+  if(local&&!data.diveVersion&&dive.keys[0]==='KeyJ'&&!dive.keys[1]&&dive.behavior==='hold'&&
+    walk.keys.includes('ControlLeft'))dive.keys[0]='ControlLeft'
   // Upgrade only the previous stock mouse layout. Explicit imports and
   // profiles saved after choosing independent aiming keep that choice.
   const {ads,shoulder}=p.bind
@@ -251,7 +257,8 @@ export class Controls{
         return
       }
     }
-    const aboard=!!this.following||!!this.player()?.car
+    const current=this.player(),swimming=current?.motion==='swim'
+    const aboard=!!this.following||!!current?.car
     const mod=(key:string)=>this.held.has(key+'Left')||this.held.has(key+'Right')
     const combination=modified??chord(code,mod('Control'),mod('Alt'),mod('Shift'))
     const seat=aboard&&down&&!movingOnMap?seatKeys.find(k=>this.prefs.bind[k].keys.includes(combination))??
@@ -264,6 +271,7 @@ export class Controls{
       }else if(!b.keys.includes(code)&&code!=='touch:'+k)continue
       if(seat&&k!==seat&&!['forward','back','left','right','sprint'].includes(k))continue
       if(down&&(this.following&&footKeys.includes(k)||!this.driving&&drivingKeys.includes(k)))continue
+      if(down&&(k==='walk'&&swimming || k==='dive'&&!swimming&&(current||code!=='touch:dive')))continue
       if(!down&&!this.downAt.has(k)&&!this.sharedAim)continue
       if(k==='fire'&&down)this.meleePress=false
       if(k==='ads'){
@@ -405,6 +413,12 @@ export class Controls{
   // Continuous inputs can be read between ticks without consuming a press.
   movement(paused:InputMode=false):Input{
     const i=neutral()
+    const current=this.player(),swimming=current?.motion==='swim'
+    if(current&&!swimming){
+      this.active.delete('dive')
+      this.downAt.delete('dive')
+      this.last.delete('dive')
+    }
     i.yaw=this.yaw
     i.pitch=this.pitch
     i.crouch=this.on('crouch')
@@ -417,11 +431,11 @@ export class Controls{
       // signal even outside ADS, so closing the sight cannot reset fatigue.
       const pressed=this.prefs.bind.sprint.keys.some(code=>this.held.has(code))
       if(pressed||i.sprint)i.focusKey=pressed
-      i.walk=this.on('walk')
+      i.walk=!swimming&&this.on('walk')
     }
     if(!paused){
       i.lean=Number(this.on('leanR'))-Number(this.on('leanL'))
-      i.dive=this.on('dive')
+      i.dive=(swimming||!current)&&this.on('dive')
     }
     if((!paused||paused==='map')&&this.driving&&this.on('brake'))i.brake=true
     return i

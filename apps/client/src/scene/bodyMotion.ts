@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {breastStroke,swimCadence} from './swimPose.js'
 import {diveAngle,ground,terrainHeight,guns,surfaceSidearm,leanPose,type MapId,type Player} from '@rift/game'
 import * as suit from './flightSuit.js'
 import {fitHead} from './headClearance.js'
@@ -129,13 +130,18 @@ class Leg extends Chain {
     const pendulum=p.wing?.swing??0
     foot.lerp(new V(.15*s-.22*pendulum,.282+.054*s+.06*s*pendulum,-.143-.081*s+.245*(p.wing?.trim??0)),chute)
     foot.lerp(new V(.21*s,.156+.049*walk*cycle,.97+.097*walk*cycle),prone)
-    foot.lerp(new V(.18*s,1.16+cycle*.192,1.05),swimming)
+    if(swimming){
+      const {tuck,recovery}=breastStroke(phase*PI*2)
+      const kick=new V((.12+.18*recovery+.07*tuck)*s,1.1+.18*tuck,1.03-.31*tuck)
+      kick.lerp(new V(.18*s,1.16+cycle*.192,1.05),body.crawl)
+      foot.lerp(kick,swimming)
+    }
     const tuck=Math.max(0,body.dive)
     foot.lerp(new V((.42-.29*tuck)*s,.98+.08*cycle+.74*body.dive,.77-.58*tuck*tuck),falling)
     const hipJoint=hip.clone().add(new V(.094*s,0,0))
     const pole=new V(s*(.222+.22*crouch-.26*kneel)+.42*side*walk,.03*run,-1)
     pole.lerp(new V(1.89*s,-.79,-.11),prone)
-    pole.lerp(new V(.08*s,-1,.01),swimming+falling)
+    pole.lerp(new V(s*(.08+.6*swimming*(1-body.crawl)),-1,.01),swimming+falling)
     const kick=s>0&&body.gesture?.id==='kick'?body.gesture:undefined
     if(kick){
       const {weight,press,jumpKick}=kick
@@ -195,7 +201,12 @@ class Arm extends Chain {
     reach.lerp(new V(.332*s,1.857-.37*pull,-.179),chute)
     const tuck=max(0,body.dive)
     reach.lerp(new V((.812-.48*tuck)*s,1.152-.17*tuck,-.15+.39*tuck),falling)
-    reach.lerp(new V(.303*s,1.283+.39*sin(cycle),-.45+.556*cos(cycle)),swimming*(1-armed))
+    if(swimming){
+      const {reach:extension,out,recovery}=breastStroke(phase*PI*2)
+      const stroke=new V(s*(.098+.49*out+.085*(1-extension)),1.26+.055*out-.13*recovery,-.39-.475*extension)
+      stroke.lerp(new V(.316*s,1.28+.4*sin(cycle),-.32+.56*cos(cycle)),body.crawl)
+      reach.lerp(stroke,swimming*(1-armed))
+    }
     reach.lerp(new V(.66*s-.14*body.side,1.38+.19*s,.31*body.front),body.launched)
     if(s<0&&p.flash>0&&!p.down)reach.lerp(transformPoint(chest,-.023,.745,-.23),min(1,p.flash*2))
     const pole=new V(s*(.41+.31*sprint-.38*tuckedArm),-1,.24)
@@ -278,6 +289,7 @@ export class BodyMotion {
   prone=0
   jump=0
   swimming=0
+  crawl=0
   falling=0
   dive=0
   mantle=0
@@ -340,6 +352,7 @@ export class BodyMotion {
     this.prone=blend(this.prone,prone&&onFoot,10)
     this.jump=blend(this.jump,motion==='air',9)
     this.swimming=blend(this.swimming,motion==='swim')
+    this.crawl=blend(this.crawl,motion==='swim'&&p.sprint,10)
     const open=motion==='chute'?smoothstep(p.deploy??1,0,.72):0
     this.falling=blend(this.falling,motion==='fall'?1:motion==='chute'?1-open:0)
     this.dive=blend(this.dive,diveAngle(p.pitch,p.sprint)*this.falling,12)
@@ -350,7 +363,7 @@ export class BodyMotion {
     this.shoulder=blend(this.shoulder,p.aim!=='hip',16)
     this.pace=strideLength(speed,this.side,this.crouch)
     this.contact=min(.56,(.68-.37*abs(this.side))/this.pace)
-    const cadence=motion==='swim'?.92:motion==='fall'?.29:stepping?speed/this.pace:0
+    const cadence=motion==='swim'?swimCadence(p):motion==='fall'?.29:stepping?speed/this.pace:0
     this.phase=(this.phase+dt*cadence)%1
     const gait=2*PI*this.phase
     this.swing=cos(gait+.24)*this.walk
@@ -375,6 +388,7 @@ export class BodyMotion {
     const pitch=lerp(tilt,-1.207+.022*cos(gait),proneBody)-1.59*this.dive-.35*(p.wing?.trim??0)*this.chute
     const bank=(p.wing?.swing??0)*this.chute
     const roll=lean.roll+.045*sway*(1-.75*tuck)-.22*bank-.065*strafe*(1-abs(this.lean))+.58*this.launched*this.side
+      +.145*this.crawl*sin(gait)
     chest.rotation.set(pitch,twist,roll,'ZXY')
     head.position.set(0,.731,-.034)
     if(this.lean){

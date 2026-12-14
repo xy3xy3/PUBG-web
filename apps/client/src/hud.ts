@@ -1,7 +1,7 @@
 import {updateMovementCourse} from './movementCourseHud.js'
 import {allyColors,drawSignals,teamSignals} from './mapSignals.js'
 import {boostPerks,canSprintFire,sprintCarry,medicineOutcome} from '@rift/game'
-import {mapId,ground,roadHeight,terrainRoadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,zoneMultiplier,type MapId,type State,type Player,type Vec} from '@rift/game'
+import {isBrMap,mapId,ground,roadHeight,terrainRoadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,zoneMultiplier,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {PersonalNotices} from './combatNotice.js'
 import {icon,el,esc,modes} from './ui.js'
 import {t,promptLabel} from './i18n.js'
@@ -32,11 +32,11 @@ function atlas(mode:MapId){
   const c=document.createElement('canvas'),ctx=c.getContext('2d')!
   const {radius:r,boxes}=world(mode)
   // Keep the 480 m training chart within its 960 px tactical canvas.
-  const f=mode==='br'?1:mode==='training'?2:4
+  const f=isBrMap(mode)?1:mode==='training'?2:4
   c.width=c.height=2*r*f
   // Rasterize the elevation field once, without changing the canvas paint
   // state for each of the 810,000 island samples.
-  const pixels=ctx.createImageData(c.width,c.height)
+  const pixels=ctx.createImageData(c.width,c.height),lagoon=mode==='sanhok'
   const row=new Float32Array(c.width)
   for(let j=0;j<c.height;j++){
     let left=0
@@ -48,9 +48,18 @@ function atlas(mode:MapId){
       const contour=Math.round(y)%6===0?-8:0
       const hill=y*1.55+contour+Math.max(-32,Math.min(32,shade*23*f))
       const i=(j*c.width+k)*4
-      pixels.data[i]=y<0?30+y:road?196:65+hill
-      pixels.data[i+1]=y<0?101+y*3:road?184:83+hill
-      pixels.data[i+2]=y<0?121+y*2:road?159:67+hill
+      if(lagoon){
+        // Pale tidal flats, deep teal channels and green contours. The raster
+        // and the flight path stay in the same world-space coordinate system.
+        const shore=Math.max(0,1-Math.abs(y)/1.85)
+        pixels.data[i]=y<0?20+39*shore:road?239:50+hill+108*shore
+        pixels.data[i+1]=y<0?118+28*shore+5*y:road?199:90+hill+63*shore
+        pixels.data[i+2]=y<0?132+24*shore+4*y:road?120:56+hill*.7+41*shore
+      }else{
+        pixels.data[i]=y<0?30+y:road?196:65+hill
+        pixels.data[i+1]=y<0?101+y*3:road?184:83+hill
+        pixels.data[i+2]=y<0?121+y*2:road?159:67+hill
+      }
       pixels.data[i+3]=255
     }
   }
@@ -60,7 +69,7 @@ function atlas(mode:MapId){
     if(b.kind==='pine'){
       ctx.fillStyle='#182c2566'
       ctx.beginPath()
-      ctx.arc(b.x,b.z,b.h*.31,0,Math.PI*2)
+      ctx.arc(b.x,b.z,b.h*(lagoon?.4:.31),0,Math.PI*2)
       ctx.fill()
       continue
     }
@@ -74,7 +83,7 @@ function atlas(mode:MapId){
 export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,signals=teamSignals(s,p),cssWidth=canvas.clientWidth){
   const ctx=canvas.getContext('2d')!,m=mapId(s.config),r=world(m).radius
   const half=canvas.width/2
-  const zoom=full?half/mapView().halfSpan:p.motion==='plane'?half/r:half/(m==='br'?90:31)
+  const zoom=full?half/mapView().halfSpan:p.motion==='plane'?half/r:half/(isBrMap(m)?90:31)
   const px=canvas.width/Math.max(1,cssWidth)/zoom
   const center=full?mapView().center:p.motion==='plane'?{x:0,z:0}:p
   ctx.fillStyle='#132e3b'
@@ -83,8 +92,8 @@ export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,s
   ctx.translate(half-center.x*zoom,half-center.z*zoom)
   ctx.scale(zoom,zoom)
   ctx.drawImage(atlas(m),-r,-r,2*r,2*r)
-  if(!full&&m==='br'&&p.motion!=='plane')drawMiniDistricts(ctx,world(m),center,half/zoom,px)
-  if(m==='br'){
+  if(!full&&isBrMap(m)&&p.motion!=='plane')drawMiniDistricts(ctx,world(m),center,half/zoom,px)
+  if(isBrMap(m)){
     ctx.beginPath()
     ctx.arc(s.zone.x,s.zone.z,s.zone.radius,0,2*Math.PI)
     ctx.strokeStyle='#69c4ff'
@@ -93,7 +102,7 @@ export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,s
     ctx.rect(-r,-r,2*r,2*r)
     ctx.fillStyle='#2a80f396'
     ctx.fill('evenodd')
-    const {next,pending}=zonePlan(s.config.seed,s.time)
+    const {next,pending}=zonePlan(s.config.seed,s.time,s.config.brMap)
     if(!pending&&next.radius>0){
       ctx.beginPath()
       ctx.arc(next.x,next.z,next.radius,0,Math.PI*2)
@@ -325,7 +334,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     root.lastElementChild!.textContent=String(bearing)
   }
   const alive=s.players.filter(v=>v.alive)
-  const plan=mode==='br'?zonePlan(s.config.seed,s.time):null
+  const plan=mode==='br'?zonePlan(s.config.seed,s.time,s.config.brMap):null
   if(plan){
     const {closing,done,pending,seconds,phase}=plan
     const exposure=p.alive?p.zoneExposure:undefined

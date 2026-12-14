@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
-import {ground,roadDistance,beltProfile,localRoads,inletBridge,world,type MapId,type State} from '@rift/game'
+import {isBrMap,ground,roadDistance,beltProfile,localRoads,inletBridge,world,type MapId,type State} from '@rift/game'
 import {texture} from './geometry.js'
 import {Foliage} from './foliage.js'
 import {Weather} from './weather.js'
@@ -10,12 +10,15 @@ import type {ShadowLevel} from '../controls.js'
 // Shared height and canopy mask, aligned to the simulation's world coordinates.
 function surfaceMap(mode:MapId) {
   const {radius,boxes}=world(mode)
-  const n=mode==='br'?512:192
+  const n=isBrMap(mode)?512:192
   const channels=new Uint8Array(n*n*4)
   const step=2*radius/n
   for(let i=0;i<n*n;i++){
     const x=(i%n+.5)*step-radius,z=(Math.floor(i/n)+.5)*step-radius
     channels[4*i]=T.MathUtils.clamp(128+ground(mode,x,z)*20,0,255)
+    // Keep the winding gravel lanes continuous on coarse LODs. Distance
+    // shares the unused blue channel so this needs no extra texture fetch.
+    if(mode==='sanhok')channels[4*i+2]=Math.min(255,roadDistance(mode,x,z)*25.5)
     channels[4*i+3]=255
   }
   for(const t of boxes){
@@ -51,7 +54,7 @@ function tile(mode:MapId, span:number, cx:number, cz:number, n:number) {
   grid.setAttribute('fields',new T.Float32BufferAttribute(fields,3))
   grid.setAttribute('excavation',new T.Float32BufferAttribute(new Float32Array(pos.count),1))
   grid.computeVertexNormals()
-  if(mode!=='br')return {grid,far:grid.index}
+  if(!isBrMap(mode))return {grid,far:grid.index}
   const ix:number[]=[], row=n+1, block=4
   for(let x=0;x<n;x+=block) for(let z=0;z<n;z+=block) {
     const a=z*row+x,b=a+block,c=b+block*row,d=c-block
@@ -107,8 +110,8 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
         dist*=1.-.34*flare;
         if(abs(worldXZ.x-${inletBridge.x}.0)<${inletBridge.length/2}.0)dist=10.;
       }
-    `:'float dist=vFields.x;'
-    shader.fragmentShader=`${mode==='foundry'?'#define FOUNDRY':''}
+    `:mode==='sanhok'?'float dist=surfaceData.b*10.;':'float dist=vFields.x;'
+    shader.fragmentShader=`${mode==='foundry'?'#define FOUNDRY':mode==='sanhok'?'#define MONSOON':''}
       uniform sampler2D pebble,forest,surface,road,turfMap,aerial;
       uniform float radius,rain,windTime;
       varying vec4 vFields; varying float vCut;\n`+shader.fragmentShader.replace(
@@ -117,7 +120,8 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
       vec3 gravel=texture2D(pebble,vMapUv*2.43).rgb;
       vec2 worldXZ=vMapUv*10.;
       vec3 field=texture2D(aerial,worldXZ*.009).rgb;
-      float canopy=texture2D(surface,.5+worldXZ/(2.*radius)).g;
+      vec4 surfaceData=texture2D(surface,.5+worldXZ/(2.*radius));
+      float canopy=surfaceData.g;
       vec2 xz=abs(worldXZ);
       float r=length(xz);
       ${roads}
@@ -140,7 +144,14 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
       dirt=mix(dirt,paving,asphalt);
       float edge=1.-smoothstep(.055,.1,abs(track-2.51));
       float center=(1.-smoothstep(.02,.074,track))*step(.56,fract((xz.x+xz.y)*.186));
-      dirt+=mix(vec3(.39,.33,.23)*edge,vec3(.73,.41,.09),center)*smoothstep(.012,.125,gravel.r);
+      #ifdef MONSOON
+        // Clay roads with two worn tracks rather than Skeld's striped belt.
+        vec3 laterite=mix(gravel,field,.14)*vec3(1.16,.67,.39)*(1.-.25*wheel);
+        dirt=mix(dirt*vec3(1.18,1.13,.92),laterite,asphalt);
+        turf*=mix(vec3(.68,1.33,.84),vec3(.53,1.14,.96),canopy);
+      #else
+        dirt+=mix(vec3(.39,.33,.23)*edge,vec3(.73,.41,.09),center)*smoothstep(.012,.125,gravel.r);
+      #endif
       float puddle=rain*(.3+.7*asphalt)*smoothstep(.04,.2,field.g+gravel.g*.3);
       #ifdef FOUNDRY
         float yard=1.-smoothstep(43.,50.,max(xz.x,xz.y)+rock.g*4.);
@@ -176,17 +187,17 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
       roughnessFactor=max(.21,roughnessFactor-.31*asphalt-.51*puddle);
     `)
   }
-  const count=mode==='br'?9:mode==='training'?4:2, span=(world(mode).radius+10)*2/count
+  const count=isBrMap(mode)?9:mode==='training'?4:2, span=(world(mode).radius+10)*2/count
   const pieces:TerrainPiece[]=[]
   for(let i=0;i<count;i++) for(let j=0;j<count;j++){
     const cx=span*(i+.5-count/2),cz=span*(j+.5-count/2)
-    const {grid,far}=tile(mode,span,cx,cz,mode==='br'?52:49)
+    const {grid,far}=tile(mode,span,cx,cz,isBrMap(mode)?52:49)
     const mesh=new T.Mesh(grid,material)
     mesh.receiveShadow=true
     pieces.push({cx,cz,near:grid.index,far,mesh,base:grid,key:''})
     scene.add(mesh)
   }
-  const update=mode==='br'?terrainLod(pieces,span):()=>{}
+  const update=isBrMap(mode)?terrainLod(pieces,span):()=>{}
   const dispose=()=>{
     // The scene will release the active geometry. Dispose detached originals.
     for(const {mesh,base} of pieces)if(mesh.geometry!==base)base.dispose()
@@ -275,10 +286,11 @@ function skybox(sky:T.Texture,alps:T.Texture) {
   return new T.Mesh(new T.SphereGeometry(1800,60,28),shader)
 }
 
-function ocean(sky:T.Texture,surface:T.DataTexture,radius:number,weather:Weather) {
+function ocean(sky:T.Texture,surface:T.DataTexture,radius:number,weather:Weather,lagoon:boolean) {
   const wave=texture('rocky_terrain_02_nor_gl_1k',false)
   const ocean=new T.ShaderMaterial({
     side:T.DoubleSide,
+    defines:lagoon?{MONSOON:1}:{},
     uniforms:{wave:{value:wave},clouds:{value:sky},time:weather.time,surface:{value:surface},radius:{value:radius},rain:weather.wetness,
       mirror:{value:null},projection:{value:new T.Matrix4()},reflectScene:{value:false}},
     vertexShader:`
@@ -306,7 +318,11 @@ function ocean(sky:T.Texture,surface:T.DataTexture,radius:number,weather:Weather
         float depth=max(0.,.50196-texture2D(surface,.5+vPos.xz/(2.*radius)).r)*12.75;
         float crest=sin(depth*5.+time*1.21+perturb.x*3.);
         float foam=1.-smoothstep(.05,.57,depth-.3*crest-perturb.y);
-        vec3 base=mix(vec3(.044,.336,.287),vec3(.009,.067,.097),smoothstep(0.,5.,depth));
+        #ifdef MONSOON
+          vec3 base=mix(vec3(.07,.56,.45),vec3(.006,.12,.16),smoothstep(0.,6.,depth));
+        #else
+          vec3 base=mix(vec3(.044,.336,.287),vec3(.009,.067,.097),smoothstep(0.,5.,depth));
+        #endif
         float span=distance(cameraPosition,vPos);
         float reflectance=.09+.6*fresnel;
         if(reflectScene){
@@ -374,10 +390,10 @@ export class Landscape {
     const mask=surfaceMap(mode)
     this.weather=new Weather(scene,mode)
     this.dome.material.uniforms.overcast=this.weather.cloud
-    this.sea=ocean(this.sky,mask,world(mode).radius,this.weather)
+    this.sea=ocean(this.sky,mask,world(mode).radius,this.weather,mode==='sanhok')
     // Test the view against shallow tiles instead of the ocean's unbounded
     // plane. Interior views should not pay for a second render of the island.
-    if(mode==='br'){
+    if(isBrMap(mode)){
       for(let x=-480;x<480;x+=24)for(let z=-480;z<480;z+=24){
         if(ground(mode,x+12,z+12)>0)continue
         this.shores.push(new T.Box3(new T.Vector3(x-12,-.2,z-12),new T.Vector3(x+36,.2,z+36)))

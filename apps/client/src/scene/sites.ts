@@ -1,12 +1,13 @@
 import {movementPaint} from './movementPaint.js'
 import {trainingPaint} from './trainingPaint.js'
 import * as T from 'three'
-import {architecture,world,ground,type MapId,type State,type Vec} from '@rift/game'
+import {isBrMap,architecture,world,ground,type MapId,type State,type Vec} from '@rift/game'
 import {radial,quad,texture,wear} from './geometry.js'
 import {DistrictBatch,signMaterial} from './architecture.js'
 import {homePaint,homeDoor} from './homes.js'
 import {Foundry} from './foundry.js'
 import {InletBridge} from './bridge.js'
+import {estuarySpan} from './monsoon.js'
 import {SiteMaterials} from './surfaces.js'
 import {siteBox,shutter,Freight,slideShutter} from './industry.js'
 import {Outcrops} from './outcrops.js'
@@ -33,7 +34,7 @@ export class Sites {
     if(mode==='br')this.bridge=new InletBridge(scene,all,structure,metal)
     const patches=new Map<string,DistrictBatch>()
     const patchAt=(x:number,z:number)=>{
-      const key=mode==='br'?Math.round(x/116)+','+Math.round(z/116):'arena'
+      const key=isBrMap(mode)?Math.round(x/116)+','+Math.round(z/116):'arena'
       if (!patches.has(key)) patches.set(key,new DistrictBatch())
       return patches.get(key)!
     }
@@ -62,6 +63,8 @@ export class Sites {
         const m=color===undefined?shutter(b,metal):homeDoor(b,metal,color)
         this.doors.set(b.id,m)
         scene.add(m)
+      } else if(mode==='sanhok'&&['bridge','parapet','pier'].includes(b.kind)){
+        estuarySpan(b,patchAt(b.x,b.z))
       } else if(mode==='br' && ['gantry','rail','post','stair'].includes(b.kind)) {
         arrayWalk(b,patchAt(b.x,b.z))
       } else if (b.kind==='crate' || b.kind==='cargo' || b.kind==='fence') {
@@ -77,6 +80,7 @@ export class Sites {
     const lamps=new T.MeshBasicMaterial({vertexColors:true})
     lamps.color.setScalar(1.9)
     const surfaces=new SiteMaterials()
+    if(mode==='sanhok')surfaces.get('granite').color.multiply(new T.Color(0xffefbf))
     this.rocks=new Outcrops(scene,all,surfaces)
     const glass=new T.MeshStandardMaterial({vertexColors:true,roughness:.17,metalness:.69,envMapIntensity:1.33})
     for(const patch of patches.values()) {

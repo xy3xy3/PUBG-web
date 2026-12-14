@@ -87,7 +87,7 @@ test('a stationary training player can orbit the camera without reuploading the 
 })
 
 test('ground anchors survive camera orbits on all maps; airborne stems and local cuts update independently',()=>{
-  for(const mode of ['tdm','foundry','training','br'] as const){
+  for(const mode of ['tdm','foundry','training','br','sanhok'] as const){
     const player={x:48,z:16}
     const cover=grow(48,16,false,flat,[],[],mode)
     const tree={x:51,z:16,y:0,w:1,d:1,h:12,kind:'pine',id:'tree'}

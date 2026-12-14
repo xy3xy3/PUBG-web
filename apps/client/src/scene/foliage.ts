@@ -1,7 +1,8 @@
+import {rainCrown,leafSpray} from './monsoon.js'
 import {onMovementTrail} from './movementPaint.js'
 import {mownPracticeAreas} from './trainingPaint.js'
 import * as T from 'three'
-import {ground,inletBridge,roadDistance,world,type MapId,type Box,type State} from '@rift/game'
+import {isBrMap,ground,inletBridge,roadDistance,world,type MapId,type Box,type State} from '@rift/game'
 import {random,painted,texture,Tau} from './geometry.js'
 import {cutsNear,cutVersion} from './terrainCuts.js'
 
@@ -291,22 +292,40 @@ export class Foliage{
       map:bark,normalMap,vertexColors:true,roughness:.93,normalScale:new T.Vector2(.76,.76)
     }),n)
     this.trunks.castShadow=this.stems.castShadow=true
-    const branch=needles()
-    this.needles=batch(scene,crown(),foliageMaterial(branch,this.time,this.wet,false,true),n)
-    const atlases=['fir','pine'].map(id=>{
-      const map=texture(id+'-crowns',true,'webp')
-      map.wrapS=map.wrapT=T.ClampToEdgeWrapping
-      return canopyMaterial(map,this.time,this.wet)
-    })
-    const widths=[.382,.458,.5,.45,.56,.506]
-    const variants=widths.map((_,i)=>batch(scene,canopy(i%3),atlases[Math.floor(i/3)],Math.ceil(n/6)))
-    for(const [index,t] of this.trees.entries()){
-      const variant=index%6,leaves=variants[variant]
-      leaves.castShadow=true
-      const width=t.h*widths[variant]*(1+.115*Math.sin(t.x))
-      const light=(variant<3?1.15:3.46)*(.94+.13*Math.cos(t.z))
-      leaves.setColorAt(leaves.count,tint.setRGB(light,light*1.14,light*(1.48+.21*Math.sin(t.z))))
-      set(leaves,t.x,t.y,t.z,width,t.h,width,t.x)
+    if(mode==='sanhok'){
+      // Palms prefer the tidal terraces; inland broadleaf trees fill out the
+      // hills. Keep the same trunk and canopy on both graphics presets.
+      const broad=leafSpray(false),palm=leafSpray(true)
+      const groves=[broad,palm].map((spray,i)=>
+        batch(scene,rainCrown(i===1),foliageMaterial(spray,this.time,this.wet,false,true),n))
+      this.needles=batch(scene,rainCrown(true),foliageMaterial(broad,this.time,this.wet,false,true),n)
+      for(const t of this.trees){
+        const coastal=Math.sin(t.x*17.1+t.z*1.7)>(t.y<6?-.64:.8)
+        const leaves=groves[Number(coastal)]
+        leaves.castShadow=true
+        const width=t.h*(coastal?.78:.91)*(1+.13*Math.sin(t.x))
+        const v=1.1+.33*Math.cos(t.z*8)
+        leaves.setColorAt(leaves.count,tint.setRGB(v,v*1.1,v*1.04))
+        set(leaves,t.x,t.y,t.z,width,t.h,width,t.x)
+      }
+    }else{
+      const branch=needles()
+      this.needles=batch(scene,crown(),foliageMaterial(branch,this.time,this.wet,false,true),n)
+      const atlases=['fir','pine'].map(id=>{
+        const map=texture(id+'-crowns',true,'webp')
+        map.wrapS=map.wrapT=T.ClampToEdgeWrapping
+        return canopyMaterial(map,this.time,this.wet)
+      })
+      const widths=[.382,.458,.5,.45,.56,.506]
+      const variants=widths.map((_,i)=>batch(scene,canopy(i%3),atlases[Math.floor(i/3)],Math.ceil(n/6)))
+      for(const [index,t] of this.trees.entries()){
+        const variant=index%6,leaves=variants[variant]
+        leaves.castShadow=true
+        const width=t.h*widths[variant]*(1+.115*Math.sin(t.x))
+        const light=(variant<3?1.15:3.46)*(.94+.13*Math.cos(t.z))
+        leaves.setColorAt(leaves.count,tint.setRGB(light,light*1.14,light*(1.48+.21*Math.sin(t.z))))
+        set(leaves,t.x,t.y,t.z,width,t.h,width,t.x)
+      }
     }
     const flat=new T.PlaneGeometry().translate(0,.5,0)
     this.field=batch(scene,flat,foliageMaterial(clumps(),this.time,this.wet,true),13000)
@@ -340,7 +359,7 @@ export class Foliage{
         const detail=1-T.MathUtils.smoothstep(d,high?18:12,high?39:28)
         if(!detail)continue
         const width=t.h*(.91+.12*Math.sin(t.x))*(.42+.58*detail)
-        this.needles.setColorAt(this.needles.count,tint.setRGB(.33,.4,.52))
+        this.needles.setColorAt(this.needles.count,this.mode==='sanhok'?tint.setRGB(.63,.82,.63):tint.setRGB(.33,.4,.52))
         set(this.needles,t.x,t.y,t.z,width,t.h,width,t.x)
       }
       for(const mesh of [this.trunks,this.stems,this.needles])upload(mesh)
@@ -374,7 +393,7 @@ type Cover={
 export function plantField(cover:Cover,cx:number,cz:number,high:boolean,cuts:ReturnType<typeof cutsNear>){
   const {mode,field,shrubs,scree,surface}=cover
   const roofs=cover.roofs.filter(r=>Math.abs(r.x-cx)<50&&Math.abs(r.z-cz)<50)
-  const map=world(mode),meadow=mode==='br'
+  const map=world(mode),meadow=isBrMap(mode)
   const mown=mode==='training'?mownPracticeAreas(cx,cz):null
   const extent=meadow||high?51:42
   const clearance=meadow?.64:.3
@@ -391,7 +410,7 @@ export function plantField(cover:Cover,cx:number,cz:number,high:boolean,cuts:Ret
       +.21*Math.sin(z*.94-x*.17)+.16*Math.sin(x*1.44+z*.81),0,1):0
     const density=meadow?.42+.58*growth:.89+.24*Math.sin(x*1.28+z*.27)+.28*Math.sin(.74*z)
     if(rng()>density||roadDistance(mode,x,z)<(meadow?4.05:3.7)||Math.max(Math.abs(x),Math.abs(z))>map.radius+4)continue
-    if(meadow&&Math.abs(x-inletBridge.x)<inletBridge.length/2+12&&Math.abs(z-inletBridge.z)<inletBridge.width/2+clearance)continue
+    if(mode==='br'&&Math.abs(x-inletBridge.x)<inletBridge.length/2+12&&Math.abs(z-inletBridge.z)<inletBridge.width/2+clearance)continue
     if(roofs.some(r=>Math.abs(r.x-x)<r.w*.5+clearance&&Math.abs(r.z-z)<r.d*.5+clearance))continue
     if(cuts.some(c=>(x-c.x)**2+(z-c.z)**2<(c.radius+clearance)**2))continue
     const y=surface(x,z)
@@ -416,7 +435,9 @@ export function plantField(cover:Cover,cx:number,cz:number,high:boolean,cuts:Ret
       if(meadow&&Math.min(right,left)<.2)continue
       const slope=right-left
       const base=Math.min(y,(left+right)*.5)
-      patch.setColorAt(patch.count,tint.setRGB(color*1.05,color*(.85+.18*density),color*.95))
+      patch.setColorAt(patch.count,mode==='sanhok'
+        ?tint.setRGB(color*.65,color*(1.07+.17*density),color*.92)
+        :tint.setRGB(color*1.05,color*(.85+.18*density),color*.95))
       set(patch,x,base-.048,z,w,height,1,a,slope)
     }
   }

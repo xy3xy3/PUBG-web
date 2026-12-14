@@ -4,7 +4,7 @@ import {world} from '@rift/game'
 import {setLanguage} from '../src/i18n.js'
 import {drawMiniDistricts} from '../src/miniDistricts.js'
 
-function paint(x:number,z:number,width:number){
+function paint(x:number,z:number,width:number,map:'br'|'sanhok'='br'){
   const grid:number[]=[],names:{text:string;x:number;y:number;max:number}[]=[]
   const unit=180/width
   const ctx={
@@ -15,7 +15,7 @@ function paint(x:number,z:number,width:number){
       names.push({text,x:(a-x)/unit,y:(b-z)/unit,max:max/unit})
     }
   } as unknown as CanvasRenderingContext2D
-  drawMiniDistricts(ctx,world('br'),{x,z},90,unit)
+  drawMiniDistricts(ctx,world(map),{x,z},90,unit)
   return {grid,names}
 }
 test('island grid and district names move with terrain and scale together on N expansion',()=>{
@@ -42,4 +42,13 @@ test('compact minimap limits text to one localized district, away from center an
       assert.equal(paint(site.x+88,site.z,72).names.length,0)
     }
   }finally{setLanguage('en')}
+})
+
+test('Monsoon minimap pins each district to its own world, not the Skeld atlas',()=>{
+  for(const {x,z,name} of world('sanhok').places){
+    const {names}=paint(x,z,180,'sanhok')
+    assert.equal(names.length,1)
+    assert.equal(names[0].text,name)
+    assert.equal(names[0].x,0)
+  }
 })

@@ -81,6 +81,26 @@ test('successive hand clips share a guard, keep the sleeve connected and never a
   }
 })
 
+test('a takeoff punch eases both gloves below the frame instead of dropping them before landing',()=>{
+  for(const hz of [30,60,90])for(const aspect of [390/844,16/9]){
+    const {frame,p}=fixture(hz,aspect)
+    Object.assign(p,{motion:'air',jumping:true,vz:-5})
+    const ticks=Math.ceil(.42*hz)
+    for(let i=0;i<ticks;i++){
+      p.melee={id:'punch',airborne:true,side:'left',duration:.42,time:.42-i/hz}
+      frame(i)
+    }
+    delete p.melee
+    const released=frame(ticks)
+    assert.ok(released.every(g=>g.visible&&g.ndc.y> -1))
+    let lower=released
+    for(let i=1;i<=Math.round(.18*hz);i++)lower=frame(ticks+i)
+    assert.ok(lower.every((g,i)=>g.ndc.y<released[i].ndc.y-.25))
+    delete p.jumping
+    assert.ok(frame(ticks+Math.round(.18*hz)+1).every(g=>!g.visible))
+  }
+})
+
 test('a new view or a cancelled pose cannot inherit the old guard',()=>{
   const {frame,p}=fixture(60)
   let tick=0

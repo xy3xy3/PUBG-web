@@ -14,7 +14,7 @@ import {handProp} from './handProps.js'
 import type {State} from '@rift/game'
 import {throwPose,foregroundGrip} from './throwVisual.js'
 import {meleePose} from './meleePose.js'
-import {canSprintFire,handPose,panCover,stanceBlend,clearanceStance} from '@rift/game'
+import {canSprintFire,handPose,panCover,stanceBlend,clearanceStance,jumpingUnarmed} from '@rift/game'
 import {foregroundPan} from './panView.js'
 import {FreeArms} from './freeArms.js'
 import {PilotGroup} from './pilotVisibility.js'
@@ -489,11 +489,11 @@ export class ViewModel {
     const handWidth=min(1,.78*aspect)
     const held=slot===4&&model.visible&&!p.wallPose
     const gesture=meleePose(p)
-    // Keep both wrists on the free-arm rig for a jump punch, even when
-    // the walking cycle is suspended. Ordinary falls still hide the rig.
-    const free=slot===0&&(stepping||gesture?.id==='punch')&&!p.wallPose&&!p.down&&!task
+    // A jump can outlast the punch. Let the wrists ease down during that
+    // gap without freezing a full running stride in midair.
+    const free=slot===0&&(stepping||jumpingUnarmed(p)&&gesture?.id!=='kick')&&!p.wallPose&&!p.down&&!task
     const unarmed=free&&(!gesture||gesture.id==='punch')
-    this.freeArms.update(speed,side,p.melee?.id==='punch'&&p.melee.time>0,resumed||!unarmed,dt)
+    this.freeArms.update(stepping?speed:0,side,p.melee?.id==='punch'&&p.melee.time>0,resumed||!unarmed,dt)
     const run=T.MathUtils.smoothstep(speed,1.6,3.6)
     const swing=armBeat(this.gait,run,carry)*this.step*(1-swap)
     if(held){

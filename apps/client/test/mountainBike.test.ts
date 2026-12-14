@@ -66,7 +66,12 @@ test('two wheels rotate together; only the front steers, and the pedals stop whi
   assert.equal(left.parent!.visible,true)
   assert.deepEqual(left.position,pedals[0].position)
   assert.deepEqual(right.position,pedals[1].position)
+  const stroke=left.position.clone()
+  rig.update({speed:8,pedaling:false,boosting:true},.1,true)
+  assert.notDeepEqual(left.position,stroke)
   const before=left.position.clone(),angle=rear.rotation.x
+  rig.update({speed:8,pedaling:true,airborne:true},.1,true)
+  assert.deepEqual(left.position,before)
   rig.update({speed:4,steer:0,pedaling:false},.2,false)
   assert.equal(left.parent!.visible,false)
   assert.notEqual(rear.rotation.x,angle)

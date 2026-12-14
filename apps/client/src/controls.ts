@@ -170,6 +170,7 @@ export class Controls{
   private following=''
   private seatFacing=0
   private driving=false
+  private cycling=false
   piloting=false
   private wingTurn=0
   private canopyTap=0
@@ -331,7 +332,11 @@ export class Controls{
       }else if(!b.keys.includes(code)&&code!=='touch:'+k)continue
       if(seat&&k!==seat&&!['forward','back','left','right','sprint'].includes(k))continue
       if(down&&this.piloting&&(k==='walk'||k==='sprint'))continue
-      if(down&&(this.following&&footKeys.includes(k)||!this.driving&&drivingKeys.includes(k)))continue
+      // A bicycle uses the configured jump edge, not the car brake that
+      // normally shares Space. A dedicated brake binding remains usable.
+      if(down&&this.cycling&&k==='brake'&&this.prefs.bind.jump.keys.includes(code))continue
+      if(down&&this.following&&footKeys.includes(k)&&!(this.cycling&&k==='jump'))continue
+      if(down&&!this.driving&&drivingKeys.includes(k))continue
       if(down&&(k==='walk'&&swimming || k==='dive'&&!swimming&&(current||code!=='touch:dive')))continue
       if(!down&&!this.downAt.has(k)&&!this.sharedAim)continue
       if(down&&(k==='forward'||k==='back'))this.autoRunning=false
@@ -408,7 +413,7 @@ export class Controls{
         }
         if(b.behavior==='hold'){
           if(!this.active.has(k))this.toggle(k)
-          if(k==='fire'||k==='forward'&&!movingOnMap||k==='brake'||code.startsWith('Wheel'))this.impulses.add(k)
+          if(k==='fire'||k==='forward'&&!movingOnMap||k==='back'&&this.cycling||k==='brake'||code.startsWith('Wheel'))this.impulses.add(k)
           if(current?.alive&&current.motion==='chute'&&(k==='left'||k==='right')){
             // Preserve the most recent physical direction, even if it was
             // tapped and released between two 30 Hz simulation samples.
@@ -444,6 +449,9 @@ export class Controls{
   }
   follow(car:Car|undefined,dt:number,seat=0){
     this.driving=!!car&&!seat
+    const bike=this.driving&&car?.kind==='bike'
+    if(bike!==this.cycling)this.queue=this.queue.filter(a=>a!=='jump')
+    this.cycling=bike
     const pilot=this.driving&&car?.kind==='glider'&&!car.flooded
     if(this.piloting!==pilot){
       this.cancelTouch('sprint')
@@ -528,6 +536,7 @@ export class Controls{
       if(current&&(!current.alive||current.down||current.car||current.motion==='swim'||
         current.motion==='plane'||current.motion==='fall'||current.motion==='chute'))this.autoRunning=false
       i.moveZ=this.stick.z||Number(this.on('forward')||this.autoRunning)-Number(this.on('back'))
+      if(this.cycling&&this.on('back'))i.moveZ=-1
       i.sprint=this.on('sprint')
       // A toggle or touch auto-run is not a held key. Keep the physical
       // signal even outside ADS, so closing the sight cannot reset fatigue.

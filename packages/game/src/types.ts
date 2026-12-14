@@ -90,6 +90,7 @@ export type Car = Vec & {
   rowing?:number; strokes?:import('./raft.js').Stroke[]
   power?:number; airborne?:boolean; climb?:number // motor glider: lever, flight mode, vertical motion
   pedaling?:boolean; cadence?:number // bicycle drive state for replay
+  bikeHop?:number; bikeJumpHeld?:boolean // seconds through flight + recovery; fresh edges only
   flooded?:boolean
   trunk?:Loot[]; trunkSequence?:number
   fuel?:number // percent

@@ -132,3 +132,58 @@ test('a missing server sample does not count as a skillful second pedal stroke',
   advanceBike(s,c,p,i,dt)
   assert.ok(c.cadence!>first)
 })
+
+test('a bunny hop pitches up, clears both tire contacts on a grade and lands back on the slope',()=>{
+  const {p,s,c,tick}=fixture()
+  c.z=26
+  assert.ok(ride(s,p,c,0))
+  c.speed=6
+  let maxLift=0,maxUp=0,minDown=0,maxGrade=0
+  for(let n=0;n<30;n++){
+    tick({moveZ:1,actions:n===0?['jump']:n===7?['interact']:[]})
+    assert.equal(p.car,c.id)
+    const {hub}=bikeShape,front=terrainRoadHeight(s,c.x,c.z-hub),rear=terrainRoadHeight(s,c.x,c.z+hub)
+    const lift=c.y-(front+rear)/2,grade=Math.atan2(front-rear,2*hub)
+    const angle=(c.pitch??0)-grade
+    maxGrade=Math.max(maxGrade,Math.abs(grade))
+    maxLift=Math.max(maxLift,lift)
+    maxUp=Math.max(maxUp,angle)
+    minDown=Math.min(minDown,angle)
+    if(n>=23)assert.ok(!c.airborne&&!c.climb&&Math.abs(lift)<1e-6&&Math.abs(angle)<1e-6)
+  }
+  assert.ok(maxGrade>.001&&maxLift>.63&&maxLift<.71&&maxUp>.08&&minDown<-.035)
+  assert.ok(c.z<21&&c.speed>0)
+})
+
+test('holding jump, missing input and early taps cannot chain hops; a fresh edge after recovery can',()=>{
+  const {p,s,c,tick}=fixture()
+  assert.ok(ride(s,p,c,0))
+  const jump=()=>tick({actions:['jump']})
+  jump()
+  for(let n=0;n<27;n++)tick({})
+  assert.ok(!c.airborne&&c.bikeHop)
+  for(let n=0;n<60;n++)jump()
+  assert.ok(!c.airborne&&!c.bikeHop)
+  tick({movementGap:true})
+  jump()
+  assert.ok(!c.airborne)
+  tick({})
+  jump()
+  assert.ok(c.airborne)
+})
+
+test('a bicycle hitting a parked vehicle during a hop stops and settles without clipping through it',()=>{
+  const {p,s,c,tick}=fixture()
+  assert.ok(ride(s,p,c,0))
+  const parked={...c,id:'parked',z:c.z-5}
+  s.cars.push(parked)
+  c.speed=12
+  tick({moveZ:1,actions:['jump']})
+  assert.ok(c.airborne)
+  for(let n=0;n<45;n++)tick({})
+  assert.equal(c.speed,0)
+  assert.ok(c.z>parked.z+1.7&&c.z<33&&!obstructed(s,c))
+  assert.ok(!c.airborne&&!c.bikeHop)
+  const {hub}=bikeShape
+  assert.ok(Math.abs(c.y-(terrainRoadHeight(s,c.x,c.z-hub)+terrainRoadHeight(s,c.x,c.z+hub))/2)<1e-6)
+})

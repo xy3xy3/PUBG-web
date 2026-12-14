@@ -46,7 +46,7 @@ export function foldableBike(s:State,p:Player,id?:string){
   if(!eligible(s,p)||p.motion!=='ground'||packRoom(p,'bike')<1)return
   let best:Car|undefined,nearest=3.4
   for(const c of s.cars){
-    if(c.kind!=='bike'||id!==undefined&&c.id!==id||c.flooded||c.flip||
+    if(c.kind!=='bike'||id!==undefined&&c.id!==id||c.flooded||c.flip||c.airborne||
        c.hp<=0||Math.abs(c.speed)>.01||c.trunk?.length)continue
     const d=distance(c,p)
     if(d<nearest&&Math.abs(c.y-p.y)<1.35&&reachable(s,p,c,.8)&&!s.players.some(q=>q.car===c.id)){

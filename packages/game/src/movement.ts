@@ -450,7 +450,7 @@ export function settleVehicles(s:State,inputs:Record<string,Input>,dt:number) {
       sampleCrew(s,c,inputs)
       if(!driver)c.rowing=0
     }
-    const settlingBike=c.kind==='bike'&&(c.pedaling||c.cadence||c.roll)
+    const settlingBike=c.kind==='bike'&&(c.pedaling||c.cadence||c.roll||c.bikeHop||c.bikeJumpHeld)
     if(!driver && !c.strokes && !c.airborne && !settlingBike && !c.speed && !c.steer&&!c.flip&&!c.boosting&&!c.flooded&&!floodedAt(s,c)) continue
     const smoked=s.areas.some(a=>a.kind==='smoke')
     const from=smoked?point(c):null

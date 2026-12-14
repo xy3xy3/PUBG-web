@@ -116,9 +116,9 @@ export class CycleRig {
     this.limbs.add(sleeves)
     this.update({speed:0},0,false)
   }
-  update(c:Pick<Car,'speed'|'steer'|'pedaling'>,dt:number,riding:boolean){
+  update(c:Pick<Car,'speed'|'steer'|'pedaling'|'boosting'|'airborne'>,dt:number,riding:boolean){
     this.spin=(this.spin-c.speed*dt/radius)%(Math.PI*2)
-    if(c.pedaling)this.phase=(this.phase-c.speed*dt*.79)%(Math.PI*2)
+    if(!c.airborne&&(c.pedaling||c.boosting))this.phase=(this.phase-c.speed*dt*.79)%(Math.PI*2)
     this.limbs.visible=riding
     this.wheels[0].rotation.set(this.spin,-(c.steer??0)*.68,0,'YXZ')
     this.wheels[1].rotation.x=this.spin

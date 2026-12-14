@@ -1,9 +1,9 @@
-import {calfCut,cargo,denim,facing,sleeveCut,sleevePatch,thighCut,twill,yoke} from './fieldWear.js'
+import {padded as clothPad,soft as clothTrim,calfCut,cargo,denim,facing,sleeveCut,sleevePatch,thighCut,twill,yoke} from './fieldWear.js'
 import * as T from 'three'
 import {Batch,hoop,oval,padded,soft,suitProfile,tube} from './geometry.js'
 
 const graphite=0x23272a, rubber=0x15191c, shell=0x52585b, canvas=0x5f625f
-const buckle=0x949396,orange=0xf15c17,white=0xdad7cd
+const buckle=0x838177,orange=0x927550,white=0xdad7cd
 const {sin,cos}=Math
 
 // Loft fabric through measured rings and gather it asymmetrically at joints.
@@ -11,7 +11,7 @@ function fabric(profile:number[][], amplitude=.042) {
   const rows:number[][]=[]
   for(let i=1;i<profile.length;i++) {
     const a=profile[i-1],b=profile[i]
-    const n=Math.max(1,Math.round((a[0]-b[0])/.022))
+    const n=Math.max(1,Math.round((a[0]-b[0])/.059))
     for(let j=0;j<n;j++) rows.push(a.map((x,k)=>x+(b[k]-x)*j/n))
   }
   rows.push(profile.at(-1)!)
@@ -27,34 +27,35 @@ function fabric(profile:number[][], amplitude=.042) {
 }
 
 function bucklePlate(b:Batch,x:number,y:number,z:number,s=1) {
-  b.part(soft,buckle,x,y,z,.062,.069,.017)
+  b.part(clothTrim,buckle,x,y,z,.062,.069,.017)
     .box(rubber,x,y,z+s*.01,.048,.047,.013)
     .box(graphite,x,y,z+s*.019,.057,.012,.008)
 }
 export function jacket(){
   const b=new Batch()
-  b.part(fabric([[.593,.24,.201],[.551,.399,.222],[.478,.431,.266],[.417,.406,.273],[.267,.36,.228],[.181,.34,.202],[.095,.346,.25],[.057,.34,.261],[-.011,.361,.265],[-.091,.327,.245]],.031),shell,0,0,0)
-  b.part(padded,graphite,0,.35,-.09,.336,.354,.121)
-    .part(soft,canvas,0,.356,-.145,.297,.297,.048)
-    .part(padded,rubber,0,.044,0,.378,.091,.286)
-    .part(soft,graphite,0,.348,.087,.335,.37,.119)
+  b.part(fabric([[.593,.24,.201],[.551,.399,.222],[.478,.431,.266],[.417,.406,.273],[.267,.36,.228],[.181,.34,.202],[.095,.346,.25],[.057,.34,.261],[-.011,.361,.265]],.023),0x6b6858,0,0,0)
+  b.part(suitProfile([[.02,.348,.249],[-.042,.374,.268],[-.097,.324,.236],[-.123,.182,.141]]),denim,0,0,0)
+  b.part(clothPad,graphite,0,.35,-.09,.336,.354,.121)
+    .part(clothTrim,canvas,0,.356,-.145,.297,.297,.048)
+    .part(clothPad,rubber,0,.044,0,.378,.091,.286)
+    .part(clothTrim,graphite,0,.348,.087,.335,.37,.119)
   for(let i=0;i<5;i++){
     b.part(tube,[rubber,graphite,shell,rubber,graphite][i],0,.548+i*.016,.008,.272-i*.014,.029,.249-i*.013)
     b.box(graphite,0,.272+i*.037,-.169,.279,.026,.014)
     for(const x of [-.1,-.06,-.02,.02,.06,.1])b.box(shell,x,.272+i*.037,-.177,.004,.024,.002)
   }
   for(const s of [-1,1]) {
-    b.part(soft,rubber,s*.127,.402,0,.072,.36,.323,0,0,-s*.126)
+    b.part(clothTrim,rubber,s*.127,.402,0,.072,.36,.323,0,0,-s*.126)
     for(const f of [-1,1]){
-      b.part(soft,shell,s*.126,.406,f*.16,.057,.318,.025,0,0,-s*.126)
-      b.part(soft,graphite,s*.126,.406,f*.173,.041,.318,.011,0,0,-s*.126)
+      b.part(clothTrim,shell,s*.126,.406,f*.16,.057,.318,.025,0,0,-s*.126)
+      b.part(clothTrim,graphite,s*.126,.406,f*.173,.041,.318,.011,0,0,-s*.126)
       bucklePlate(b,s*.133,.426,f*.184,f)
       b.box(orange,s*.13,.382,f*.185,.037,.009,.008)
     }
-    b.part(soft,graphite,s*.174,.079,0,.077,.133,.127)
-    b.part(soft,shell,s*.174,.103,0,.079,.052,.133)
-    b.part(soft,canvas,s*.107,.188,-.124,.103,.158,.098)
-    b.part(soft,graphite,s*.107,.222,-.133,.11,.078,.107)
+    b.part(clothTrim,graphite,s*.174,.079,0,.077,.133,.127)
+    b.part(clothTrim,shell,s*.174,.103,0,.079,.052,.133)
+    b.part(clothTrim,canvas,s*.107,.188,-.124,.103,.158,.098)
+    b.part(clothTrim,graphite,s*.107,.222,-.133,.11,.078,.107)
     b.part(tube,buckle,s*.107,.212,-.19,.014,.012,.014,1.57)
     b.box(shell,s*.135,.318,.155,.079,.093,.039)
     b.box(orange,s*.151,.309,.178,.013,.067,.008)
@@ -65,21 +66,21 @@ export function jacket(){
 }
 export function pack(){
   const b=new Batch()
-  b.part(padded,rubber,0,.342,.187,.323,.496,.154)
+  b.part(clothPad,rubber,0,.342,.187,.323,.496,.154)
     .part(fabric([[.58,.221,.105],[.523,.319,.171],[.311,.334,.182],[.155,.306,.193],[.106,.245,.158]],.023),canvas,0,0,.232)
-    .part(padded,graphite,0,.444,.271,.315,.198,.153)
-    .part(soft,shell,0,.428,.342,.272,.108,.03)
-    .part(soft,rubber,0,.424,.355,.215,.068,.022)
-    .part(soft,orange,0,.424,.367,.174,.041,.008)
-    .part(padded,shell,0,.231,.292,.259,.238,.126)
+    .part(clothPad,graphite,0,.444,.271,.315,.198,.153)
+    .part(clothTrim,shell,0,.428,.342,.272,.108,.03)
+    .part(clothTrim,rubber,0,.424,.355,.215,.068,.022)
+    .part(clothTrim,orange,0,.424,.367,.174,.041,.008)
+    .part(clothPad,shell,0,.231,.292,.259,.238,.126)
     .part(tube,rubber,.131,.565,.214,.011,.282,.011,0,0,-.094)
   for(let i=0;i<4;i++){
     b.box(graphite,0,.157+i*.049,.353,.231,.033,.021)
     for(let j=-2;j<=2;j++) b.box(shell,j*.04,.157+i*.049,.365,.005,.033,.004)
   }
   for(const s of [-1,1]){
-    b.part(soft,rubber,s*.103,.329,.362,.036,.427,.023)
-      .part(soft,shell,s*.103,.329,.376,.021,.42,.008)
+    b.part(clothTrim,rubber,s*.103,.329,.362,.036,.427,.023)
+      .part(clothTrim,shell,s*.103,.329,.376,.021,.42,.008)
       .part(tube,rubber,s*.172,.261,.226,.064,.243,.064)
       .part(tube,shell,s*.172,.274,.226,.067,.106,.067)
       .part(tube,orange,s*.172,.263,.226,.068,.058,.068)
@@ -149,7 +150,7 @@ export function visor() {
 export function thigh(){
   const b=new Batch()
     .part(fabric(thighCut,.024),denim,0,0,0)
-    .part(soft,facing,0,-.129,.094,.138,.081,.035)
+    .part(clothTrim,facing,0,-.129,.094,.138,.081,.035)
     .part(tube,graphite,0,-.357,0,.163,.031,.178)
   cargo(b)
   return b
@@ -157,18 +158,18 @@ export function thigh(){
 export function shin(){
   return new Batch()
     .part(fabric(calfCut,.024),denim,0,0,0)
-    .part(padded,graphite,0,-.008,-.062,.143,.155,.087)
-    .part(soft,shell,0,-.007,-.095,.117,.111,.04)
+    .part(clothPad,graphite,0,-.008,-.062,.143,.155,.087)
+    .part(clothTrim,shell,0,-.007,-.095,.117,.111,.04)
     .part(tube,graphite,0,-.335,0,.134,.169,.147)
     .part(tube,rubber,0,-.268,0,.146,.051,.164)
     .part(tube,shell,0,-.358,0,.135,.031,.151)
 }
 export function boot(){
   const b=new Batch()
-    .part(padded,graphite,0,-.019,-.039,.139,.137,.257)
-    .part(padded,rubber,0,-.042,-.121,.146,.078,.134)
-    .part(soft,rubber,0,-.077,-.052,.148,.046,.286)
-    .part(soft,shell,0,.013,.051,.102,.095,.052)
+    .part(clothPad,graphite,0,-.019,-.039,.139,.137,.257)
+    .part(clothPad,rubber,0,-.042,-.121,.146,.078,.134)
+    .part(clothTrim,rubber,0,-.077,-.052,.148,.046,.286)
+    .part(clothTrim,shell,0,.013,.051,.102,.095,.052)
   for(let i=0;i<5;i++){
     b.box(shell,0,-.098,.064-i*.053,.143,.014,.027)
     b.box(shell,0,.041-i*.008,-.047-i*.016,.087,.01,.011,.3,0,.18)
@@ -179,33 +180,29 @@ export function sleeve(){
   const b=new Batch()
     .part(fabric(sleeveCut,.027),twill,0,0,0)
     .part(fabric([[.087,.037,.046],[.057,.139,.162],[.014,.17,.184],[-.041,.173,.181]],.011),yoke,0,0,.003)
-    .part(tube,orange,0,-.04,.004,.176,.021,.19)
+    .part(tube,0x625f50,0,-.04,.004,.176,.014,.19)
     .part(tube,graphite,0,-.196,0,.16,.024,.17)
-    .part(padded,graphite,0,-.275,.069,.132,.134,.083,.28)
+    .part(clothPad,graphite,0,-.275,.069,.132,.134,.083,.28)
   sleevePatch(b)
   return b
 }
 export function forearm(){
   return new Batch()
-    .part(fabric([[.028,.117,.133],[-.019,.143,.155],[-.082,.145,.138],[-.149,.128,.133],[-.213,.119,.116],[-.276,.105,.106],[-.324,.086,.093]],.051),shell,0,0,0)
-    .part(padded,graphite,0,-.047,.058,.111,.166,.072)
+    .part(fabric([[.028,.117,.133],[-.019,.143,.155],[-.082,.145,.138],[-.149,.128,.133],[-.213,.119,.116],[-.276,.105,.106],[-.324,.086,.093]],.034),0x736e5b,0,0,0)
+    .part(clothPad,graphite,0,-.047,.058,.111,.166,.072)
     .part(tube,rubber,0,-.236,0,.134,.076,.139)
-    .part(tube,orange,0,-.235,0,.136,.017,.141)
+    .part(tube,0x5b564b,0,-.235,0,.136,.011,.141)
     .part(tube,graphite,0,-.313,0,.113,.085,.113)
 }
 export function glove() {
-  const b=new Batch().part(padded,rubber,0,0,.007,.087,.112,.109)
-    .part(padded,graphite,-.031,.002,.023,.06,.102,.107)
-    .part(padded,shell,-.048,.005,.019,.024,.081,.074)
-    .part(padded,canvas,.034,.032,.013,.045,.055,.087,-.4)
-    .part(padded,graphite,.043,.052,-.017,.041,.038,.074,-.46)
-  for(let i=0;i<4;i++) {
-    const y=-.037+i*.026
-    b.part(padded,shell,-.02,y,-.041,.048,.029,.046,-.07)
-     .part(padded,graphite,.011,y,-.056,.067,.026,.036,.09)
-     .part(padded,rubber,.04,y,-.03,.035,.024,.077,-.09)
-     .part(padded,rubber,-.04,y,-.019,.03,.021,.037)
-  }
+  const b=new Batch().part(clothPad,rubber,0,0,.004,.095,.112,.11)
+    .part(clothPad,graphite,-.031,.002,.023,.06,.102,.107)
+    .part(clothPad,shell,-.048,.005,.019,.024,.081,.074)
+    .part(clothPad,canvas,.034,.032,.013,.045,.055,.087,-.4)
+    .part(clothPad,graphite,.043,.052,-.017,.041,.038,.074,-.46)
+  // The individual finger silhouette is sub-pixel beyond the world LOD.
+  b.part(clothPad,graphite,-.013,0,-.04,.081,.105,.072)
+   .part(clothTrim,rubber,.025,0,-.034,.055,.093,.073)
   return b
 }
 export function neck(){

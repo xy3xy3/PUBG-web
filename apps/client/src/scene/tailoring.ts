@@ -196,7 +196,7 @@ export class Tailor extends Batch {
     const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
     const pos:number[]=[],uv:number[]=[],ix:number[]=[],shade:number[]=[]
     const length=path.getLength()
-    const n=max(5,round(length/.018))
+    const n=max(5,round(length/.026))
     const bands=[-.5,-.433,-.317,.317,.433,.5]
     const h=[0,.0048,.0033,.0031,.0048,0]
     for(let j=0;j<=n;j++) {
@@ -218,7 +218,7 @@ export class Tailor extends Batch {
     this.shade=undefined
     this.fiber=.43
     if(stitch)for(const side of [-1,1]) {
-      this.cord(0x969384,.00092,points.map(([x,y,z])=>[x+width*.376*side,y,z+face*.005]),n)
+      this.cord(0x969384,.00092,points.map(([x,y,z])=>[x+width*.376*side,y,z+face*.005]),max(5,round(n*.58)))
     }
     return this
   }

@@ -22,17 +22,8 @@ function buckle(b:Batch,x:number,y:number,z:number,color:number){
    .box(black,x,y,z+d*.016,.025,.016,.006)
 }
 
-// The underlying fabric hood stays with the character when a helmet is dropped.
-export function hood(){
-  const b=new Batch()
-  b.part(oval,coal,0,.005,0,.219,.27,.24)
-   .part(padded,black,0,-.044,-.052,.183,.16,.148)
-   .part(padded,black,0,.015,-.084,.207,.071,.094)
-   .part(soft,0x577384,0,.017,-.121,.144,.043,.033)
-   .box(0x98b2bc,0,.034,-.139,.123,.004,.004)
-  for(const s of both)b.box(steel,.065*s,-.043,-.12,.032,.013,.018,0,.31*s,.2*s)
-  return b
-}
+// Keep the same socket name in old replays and head-clearance checks.
+export {hood} from './portrait.js'
 
 // Small recessed marks and roll ends don't need full sphere/torus meshes.
 const vent=new T.SphereGeometry(.5,8,4)

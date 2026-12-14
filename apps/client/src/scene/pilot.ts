@@ -4,6 +4,8 @@ import * as suit from './flightSuit.js'
 import {gearModel,hood,Outfit} from './gear.js'
 import {textile} from './tailoring.js'
 import {detail} from './expedition.js'
+import {portrait} from './portrait.js'
+import {refit} from './fieldWear.js'
 import {BodyMotion,actionTime,armBeat,cyclePose,envelope,pickupPose,strideLength,transformPoint} from './bodyMotion.js'
 import {Parafoil,fabric,placePilot} from './parafoil.js'
 import {ChuteAttitude} from '../chuteAttitude.js'
@@ -68,12 +70,21 @@ export class Models {
     }
     return this.meshes.get('chute')!.clone()
   }
-  tailor(root:T.Object3D,near:boolean){
+  tailor(root:T.Object3D,near:boolean,female=false){
     root.traverse(obj=>{
       const key:string=obj.userData.garment
       if(!key || !(obj instanceof T.Mesh))return
-      const name=near?'near:'+key:key
-      if(!this.meshes.has(name))this.meshes.set(name,detail[key]().mesh(this.near))
+      // Refit once per cut and LOD, not per instance. Only the render mesh
+      // changes; the skeleton, carried equipment and collision stay put.
+      const base=near?'near:'+key:key
+      const name=female&&key!=='pack'?'f:'+base:base
+      if(!this.meshes.has(name)){
+        if(key==='hood')this.meshes.set(name,portrait(female,near).mesh(this.textile))
+        else{
+          if(!this.meshes.has(base))this.meshes.set(base,detail[key]().mesh(this.near))
+          if(name!==base)this.meshes.set(name,refit(this.meshes.get(base)!,key))
+        }
+      }
       const model=this.meshes.get(name)!
       obj.geometry=model.geometry
       obj.material=model.material
@@ -159,6 +170,7 @@ class Supply {
 
 export class Pilot {
   private near=false
+  private female=false
   root=new PilotGroup()
   private upper=new PilotGroup()
   private chest:T.Mesh
@@ -182,6 +194,7 @@ export class Pilot {
   constructor(private lib:Models,mode:MapId='training') {
     this.chest=lib.get('jacket',suit.jacket)
     this.helmet=lib.get('hood',hood)
+    this.helmet.userData.garment='hood'
     this.outfit=new Outfit(lib)
     this.parachutePack=lib.get('pack',suit.pack)
     this.backpack.add(this.parachutePack)
@@ -197,9 +210,11 @@ export class Pilot {
   }
   update(p:Player,dt:number,time:number,distance=0,state?:State,legsOnly=false) {
     const near=distance<(this.near?16:13)
-    if(near!==this.near) {
+    const female=p.appearance==='female'
+    if(near!==this.near||female!==this.female) {
       this.near=near
-      this.lib.tailor(this.root,near)
+      this.female=female
+      this.lib.tailor(this.root,near,female)
     }
     const {task,motion}=p
     const fly=motion==='chute',dive=motion==='fall'
@@ -364,7 +379,8 @@ export class ViewModel {
   private turn=0
   private heading=0
 
-  constructor(lib:Models) {
+  private female=false
+  constructor(private lib:Models) {
     this.grip=new Hand(lib,true)
     this.left=new Sleeve(lib,this.scene,-1)
     this.right=new Sleeve(lib,this.scene,1)
@@ -384,6 +400,14 @@ export class ViewModel {
   render(renderer:Pick<T.WebGLRenderer,'clearDepth'|'render'>,p:Player,aspect:number,ads:number,elapsed:number,time:number,
     state?:State,worldCamera?:T.PerspectiveCamera) {
     if(p.down||p.zoom>1.7&&ads>.8){this.observer=undefined;return}
+    const female=p.appearance==='female'
+    if(this.female!==female){
+      this.female=female
+      for(const sleeve of [this.left,this.right]){
+        this.lib.tailor(sleeve.arm,true,female)
+        this.lib.tailor(sleeve.wrist,true,female)
+      }
+    }
     // TPP skips this render pass. Don't carry a stale pose across a long gap,
     // a new spectator target, or the simulation clock restarting.
     const resumed=this.observer!==p.id||time<this.previousTime||time-this.previousTime>.25

@@ -44,6 +44,10 @@ export function rooms(list:Room[],invite=''){
         <button class="createRoom" data-do="create">${icon('Plus',18)} ${t('Create room')}</button>
       </div>
       <div class="peerRoomEntry">
+        <button data-do="sandboxRoom">${icon('SlidersHorizontal',18)} ${t('Create sandbox room')}</button>
+        <small>${t('Private server room for up to four players. Everyone can fly. Only the host can spawn or clear.')}</small>
+      </div>
+      <div class="peerRoomEntry">
         <button data-do="duel">${icon('Swords',18)} ${t('Private 1v1')}</button>
         <small>${t('Duel Hall · First two play, next two watch. First to 5 or 4 minutes.')}</small>
       </div>
@@ -107,7 +111,7 @@ export function management(cmd:'manage'|'remove'|'promote'|'cancelMember',id:str
   pending=cmd==='remove'||cmd==='promote'?{type:cmd,id}:undefined
 }
 function teamPicker(room:Room,team:number){
-  if(room.config.teamSize===1)return ''
+  if(room.sandbox||room.config.teamSize===1)return ''
   const n=room.capacity/room.config.teamSize
   return `<label>${t('Team selection')}</label><div class="teamPick">${Array.from({length:n},(_,i)=>{
     const count=room.members.filter(m=>m.team===i).length
@@ -147,32 +151,33 @@ export function party(room:Room,id:string,peer?:PeerRoomLabel|null){
   mapTitle(config)
   const entrants=room.members.filter(m=>!duelObserver(config,m.team))
   const connected=entrants.every(m=>m.connected)&&profile.connected
-  const needTeams=!config.bots&&config.mode!=='training'&&new Set(entrants.map(m=>m.team)).size<2
+  const needTeams=!room.sandbox&&!config.bots&&config.mode!=='training'&&new Set(entrants.map(m=>m.team)).size<2
   const ready=entrants.filter(m=>m.connected&&m.ready).length
   const status=!connected?'Reconnecting':room.countdown!==null?t('Deploying in {0}s',room.countdown):
     needTeams?'Waiting for opponents':t('{0} / {1} ready',ready,entrants.length)
   const manage=host&&managing
   const scroll=el('memberList')?.scrollTop??0
   const top=el('party')?.closest('section')?.scrollTop??0
-  modal(peer?'Browser-hosted room':room.managed?'Match lobby':'Matchmaking',`<div id="party">
+  modal(room.sandbox?'Sandbox room':peer?'Browser-hosted room':room.managed?'Match lobby':'Matchmaking',`<div id="party">
     <div class="lobbyBar row">
       ${icon(room.private?'Lock':'Globe',18)} <b>${esc(peer?.code||room.code)}</b>
       ${!peer||peer.code?tool('copy','Copy','Copy room code')+tool('invite','Link2','Copy invite link'):''}
       <span class="spacer"></span><span class="rosterState">${t(status)}</span>
-      ${host?tool('manage','SlidersHorizontal',manage?'Hide room settings':'Room settings'):''}
+      ${host&&!room.sandbox?tool('manage','SlidersHorizontal',manage?'Hide room settings':'Room settings'):''}
     </div>
     <input id="inviteFallback" aria-label="${t('Room invitation')}" readonly hidden>
     <div class="roomLayout">
       <section class="roomLeft">
         <div class="matchArt" style="background-image:url('/lobby/${map}.jpg')">
-          <div><span>${duel?t('Private 1v1'):modes[config.mode].title+' / '+t(size(config))}</span><h3>${t(duel?'Duel Hall':mapNames[map])}</h3></div>
+          <div><span>${room.sandbox?t('Sandbox'):duel?t('Private 1v1'):modes[config.mode].title+' / '+t(size(config))}</span><h3>${t(duel?'Duel Hall':mapNames[map])}</h3></div>
         </div>
         <div class="roomFacts"><span>${icon(room.private?'Lock':'Globe',15)} ${t(room.private?'Private':'Public')}</span>
-        <span>${icon(config.bots?'Bot':'Users',16)} ${fill(config)}</span>
+        <span>${icon(config.bots?'Bot':'Users',16)} ${room.sandbox?t('Shared team'):fill(config)}</span>
         ${peer?`<span data-peer-mode="${peer.mode}">${icon('Link2',16)} ${t(peerLabels[peer.mode])}</span>`:''}</div>
         ${peer?`<p class="peerNote">${t('The match ends if the host closes the page.')}</p>`:''}
         ${duel?`<p class="peerNote">${t('Duel Hall · First two play, next two watch. First to 5 or 4 minutes.')}</p>`:''}
-        ${manage&&!duel?`
+        ${room.sandbox?`<p class="peerNote">${t('Private server room for up to four players. Everyone can fly. Only the host can spawn or clear.')}</p>`:''}
+        ${manage&&!duel&&!room.sandbox?`
           ${peer?'':`<label>${t('Visibility')}</label>${choices('visibility',String(room.private),['false','true'],['Public','Private'])}`}
           <label>${t('Roster')}</label>${choices('roster',String(config.bots),['true','false'],['Fill with AI','Players only'])}
           ${config.bots?`<label>${t('Difficulty')}</label>${choices('difficulty',config.difficulty,['easy','normal','hard'])}`:''}`:

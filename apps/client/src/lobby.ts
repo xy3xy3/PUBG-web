@@ -120,7 +120,9 @@ export function lobby(){
       <h1>${modes[mode].title}</h1>
       <div class="details">${icon('MapPin',17)} ${isArena(mode)?`<button class="mapChoice" data-do="options" title="${t('Change arena')}">${map} ${icon('ChevronDown',16)}</button>`:`<span id="dropMap">${map}</span>`} <b></b> ${icon(mode==='training'?'Crosshair':'Users',18)}
         <span id="dropSize">${t(size)}</span> <b></b> ${icon(p.online?'Globe':'Bot',18)} ${t(!p.online?'Local AI':p.bots?'Online + AI':'Online')}</div>
-      <div class="mode-list">${Object.entries(modes).map(([id,m])=>`<button data-do="mode:${id}" aria-pressed="${id===mode}" class="mode ${id}">${icon(m.icon,32)}<strong>${m.title}</strong></button>`).join('')}</div>
+      <div class="mode-list">${Object.entries(modes).map(([id,m])=>`<button data-do="mode:${id}" aria-pressed="${id===mode}" class="mode ${id}">${icon(m.icon,32)}<strong>${m.title}</strong></button>`).join('')}
+        <button data-do="sandbox" class="mode sandboxEntry">${icon('SlidersHorizontal',32)}<strong>${t('Sandbox')}</strong></button>
+      </div>
       ${mode==='br'?dropPicker(true):''}
       <div class="launch"><button class="primary" data-do="deploy">${t(p.online?'Find match':'Deploy')} ${icon('ChevronsRight',30)}</button>
         <button class="options" data-do="options">${icon('SlidersHorizontal',18)} ${t('Match settings')}</button></div>

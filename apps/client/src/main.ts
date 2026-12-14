@@ -12,6 +12,8 @@ import './fieldHud.css'
 import './touchHud.css'
 import {editProfile,lobby,profile,config,matchConfig,pickDrop,mapTitle,options,connection} from './lobby.js'
 import {armory} from './armory.js'
+import {createSandboxGame,sandboxPlayer} from '@rift/game'
+import {SandboxControls,sandboxMaps} from './sandbox.js'
 import {trainingHelper} from './trainingHelper.js'
 import {RangeDrill,type DrillMode} from './rangeDrill.js'
 import {IndoorDrill,type IndoorDistance} from './indoorDrill.js'
@@ -47,6 +49,7 @@ const arena=el<HTMLCanvasElement>('arena')
 let renderer:Renderer|undefined,state:State|undefined
 let view='home', playerId='', online=false, previous=0, carry=0, inventoryVersion=''
 let observer=new Observer()
+let sandbox:SandboxControls|undefined
 const botView=new BotView()
 let animation=0, lastBoard=0, reported=false, observing=false
 let creating=false,creatingHosted=false
@@ -66,7 +69,7 @@ const playing=()=>view==='match'
 const inGame=()=>playing()||view==='spectating'
 let resetTouch:(()=>void)|undefined
 function setView(name:string){
-  if(playing()&&name!==view)resetTouch?.()
+  if(playing()&&name!==view){resetTouch?.();sandbox?.clear()}
   view=name
   document.documentElement.classList.toggle('gameInput',inGame())
 }
@@ -99,6 +102,7 @@ function pause(){
   panel('pause')
   modal(online?'Match menu':'Paused',`<div class="pause">
     ${state?.config.mode==='training'?`<button data-do="trainingHelper">${icon('Package')}${t('Training helper')}</button><button data-do="bench">${icon('SlidersHorizontal')}${t('Range bench')}</button>`:''}
+    ${sandbox?`<button data-do="sandboxPanel">${icon('SlidersHorizontal')}${t('Sandbox panel')}</button>`:''}
     <button data-do="close">${icon('Play')}${t('Resume')}</button><button data-do="settings">${icon('Settings')}${t('Settings')}</button>
     <button data-do="scores">${icon('Trophy')}${t('Scoreboard')}</button><button data-do="leave">${icon('LogOut')}${t('Leave match')}</button>
     </div>${state&&!gallery&&isArena(state.config.mode)?loadouts(me()):''}`,false,fullscreenTool())
@@ -141,6 +145,12 @@ function chooseIndoor(distance?:IndoorDistance){
   }else clearDrill()
   resume()
 }
+function openSandbox(){
+  if(!sandbox||observing||!['match','pause','sandbox'].includes(view))return
+  if(view==='sandbox'){resume();return}
+  panel('sandbox')
+  sandbox.open(resume)
+}
 function openTrainingHelper(){
   if(state?.config.mode!=='training'||observing)return
   if(view==='trainingHelper'){resume();return}
@@ -170,6 +180,7 @@ function leave(){
   panel('home')
   clearRoomUI()
   hide()
+  sandbox=undefined
   state=undefined
   gallery=undefined
   renderer?.dispose()
@@ -204,6 +215,9 @@ async function start(s:State,id:string){
   el('hud').classList.remove('expandedMini')
   el('hud').insertAdjacentHTML('beforeend','<div id="observer" hidden></div>')
   resetTouch=touch(arena,()=>playing()&&state?me():undefined,s.config.mode==='training')
+  // Never infer sandbox authority from a normal BR config or interpolated frame.
+  const creative=online?!net.hosted&&!!s.sandbox:sandboxPlayer(s)?.id===id
+  sandbox=creative?new SandboxControls(s,playing,online?net:undefined):undefined
   // Keep touch targets above whichever status block is present, including vehicles.
   if(resetTouch)el('vitals').prepend(el('loadoutRail'))
   arena.hidden=el('hud').hidden=false
@@ -214,7 +228,7 @@ async function start(s:State,id:string){
   el('overlay').hidden=false
   el('overlay').style.setProperty('--preview',`url('/lobby/${layout}.jpg')`)
   el('overlay').innerHTML=`<section class="loading" role="status">
-    <div class="eyebrow"><i></i> ${modes[s.config.mode].title}</div>
+    <div class="eyebrow"><i></i> ${sandbox?t('Sandbox'):modes[s.config.mode].title}</div>
     <h2>${t(isDuel(s.config)?'Duel Hall':mapNames[layout])}</h2><progress id="assetProgress" aria-label="${t('Loading terrain')}"></progress>
     <div class="row"><span>${t(online?'Connected':'Local match')} &nbsp; / &nbsp; ${s.players.length} ${t('deployed')}</span><strong id="assetCount">${t('Loading')}</strong></div></section>`
   if(!online)lock()
@@ -247,7 +261,7 @@ function report(s:State,p:Player,board=false){
 }
 function finish(s:State,p:Player){
   reported=true
-  if(!isDuel(s.config)){
+  if(!sandbox&&!isDuel(s.config)){
     const next=updateRecord(record(localStorage.getItem('career')),result(s,p))
     localStorage.setItem('career',JSON.stringify(next))
   }
@@ -259,12 +273,13 @@ function frame(now:number){
   const dt=Math.max(0,Math.min(.25,(now-previous)*.001))
   previous=now
   const tick=1/NETWORK_HZ
-  const paused=!online&&(view==='pause'||view==='settings'||view==='bench'||view==='trainingHelper')
+  const paused=!online&&(view==='pause'||view==='settings'||view==='bench'||view==='trainingHelper'||view==='sandbox')
   let inputMode:InputMode=view==='map'&&!observing?'map':view==='inventory'?'inventory':!playing()
   if(!paused)carry+=dt
   while(carry>=tick){
     carry-=tick
     const input=controls.sample(inputMode)
+    if(online)sandbox?.addLift(input)
     // Resolve once after key binding / touch processing, before any server-side pickup.
     if(playing()&&input.actions.includes('interact')&&opensContainer(state,me())){
       input.actions=input.actions.filter(a=>a!=='interact')
@@ -301,13 +316,18 @@ function frame(now:number){
       }
     }
   }
-  if(online&&net.state)state=net.sample(carry,now,controls.movement(inputMode))!
+  if(online&&net.state){
+    const movement=controls.movement(inputMode)
+    sandbox?.addLift(movement)
+    state=net.sample(carry,now,movement)!
+  }
+  sandbox?.sync(view==='sandbox')
   const self=me()
   if(!self){leave();return}
   if(online)controls.followWing(self)
   const displayed=online?state:frames.sample(state,carry,playerId)
   const viewer=gallery??displayed.players.find(a=>a.id===self.id)!
-  if(!observing&&!self.alive&&state.config.mode==='br'){
+  if(!sandbox&&!observing&&!self.alive&&state.config.mode==='br'){
     observing=true
     panel('spectating')
     hide()
@@ -325,6 +345,7 @@ function frame(now:number){
     const scale=resolution.sample(renderDt,p.frameLimit,p.values.scale/100,p.adaptiveResolution,inGame()&&!document.hidden)
     const observed=botView.sample(target,observing&&target!==viewer,renderDt)
     renderer.render(displayed,target,{
+      sandbox:!!sandbox,
       drillTarget:indoor?.target(state.time)??drill?.target(state.time),
       fpp:controls.fpp,yaw:target===viewer?controls.yaw+controls.offsetX:observed.yaw,
       pitch:target===viewer?controls.pitch+controls.offsetY:observed.pitch,
@@ -337,7 +358,7 @@ function frame(now:number){
     const path=net.hosted?.role==='guest'&&(transport==='direct'||transport==='relay')?
       ' · '+(transport==='direct'?'P2P':t('Relay')):''
     const latency=!online?'Local match':!net.connected?'Reconnecting':(net.ping||'--')+' ms'+path
-    hud(displayed,target,viewer,latency,v=>renderer!.project(v),renderer.bearing,renderer.focalLength,now,renderer.coverDot)
+    hud(displayed,target,viewer,latency,v=>renderer!.project(v),renderer.bearing,renderer.focalLength,now,renderer.coverDot,sandbox?{flying:sandbox.flying}:undefined)
     if(drill)drillHud(drill,state.time)
     if(indoor)indoorHud(indoor)
     spectatorBar(displayed,viewer,target)
@@ -350,7 +371,7 @@ function frame(now:number){
     lastBoard=now
   }
   if(state.phase==='over'){finish(state,self);return}
-  if(!reported&&canReport(state,self))finish(state,self)
+  if(!sandbox&&!reported&&canReport(state,self))finish(state,self)
   animation=requestAnimationFrame(frame)
 }
 function refreshInventory(s:State,p:Player){
@@ -453,6 +474,22 @@ document.addEventListener('click',e=>{
       start(createGame({...matchConfig('training'),bots:true},[localPlayer()]),'local')
       if(arg)controls.commands.push({op:'practice',id:arg})
       break
+    case 'sandbox':case 'sandboxRoom':
+      if(!state&&!net.room&&!net.hosted)
+        sandboxMaps(controls.prefs.bind.trainingHelper.keys.find(Boolean),touchMode(),act==='sandboxRoom')
+      break
+    case 'sandboxMap':{
+      if(state||net.room||net.hosted||net.state||!b.closest('.sandboxMaps')||(arg!=='br'&&arg!=='sanhok'))break
+      const launch:Config={...matchConfig('br'),brMap:arg,bots:false,teamSize:4}
+      if(view==='rooms')net.unlist()
+      if(el('sandboxLaunch').dataset.mode==='online')net.create(profile.name,launch,true,true)
+      else{
+        sound.start()
+        start(createSandboxGame(launch,localPlayer()),'local')
+      }
+      break
+    }
+    case 'sandboxPanel':openSandbox();break
     case 'trainingHelper':openTrainingHelper();break
     case 'bench':rangeBench();break
     case 'kit':
@@ -470,7 +507,7 @@ document.addEventListener('click',e=>{
     case 'next':case 'previous':controls.ui(act);break
     case 'spectate':resume();break
     case 'again':{
-      if(!state||online)break
+      if(!state||online||sandbox)break
       const replay={...state.config,seed:Math.floor(Math.random()*1e8)}
       leave()
       sound.start()
@@ -541,7 +578,7 @@ controls.ui=k=>{
     return
   }
   if(k==='mute'){profile.muted=!profile.muted;toast(t(profile.muted?'Mute':'Unmute'));return}
-  if(k==='trainingHelper'){openTrainingHelper();return}
+  if(k==='trainingHelper'){if(sandbox)openSandbox();else openTrainingHelper();return}
   if(k==='bench'){rangeBench();return}
   if(k==='next'||k==='previous'){
     if(view==='spectating'||view==='watchPack'){
@@ -567,6 +604,18 @@ function route(e:Event,code:string,down:boolean){
   if(view==='settings'&&!(e instanceof MouseEvent&&e.target instanceof Element&&e.target.closest('[data-unbind]'))&&capture(code,modified,down)){e.preventDefault();return}
   if(!state){
     if(down&&code==='Escape'&&!el('overlay').hidden)resume()
+    return
+  }
+  if(view==='sandbox'){
+    if(!(e instanceof KeyboardEvent)||e.isComposing)return
+    // Search text (including remapped movement keys) belongs to the input.
+    const close=code==='Escape'||(!(e.target instanceof HTMLInputElement)||code==='Comma')&&
+      (controls.prefs.bind.trainingHelper.keys.includes(code)||controls.prefs.bind.pause.keys.includes(code))
+    if(close&&down){e.preventDefault();resume()}
+    return
+  }
+  if(playing()&&sandbox&&e instanceof KeyboardEvent&&!controls.prefs.bind.trainingHelper.keys.includes(code)&&sandbox.key(code,down)){
+    e.preventDefault()
     return
   }
   // A remapped pointer button must not dismiss the helper while editing a slot.
@@ -609,7 +658,7 @@ function route(e:Event,code:string,down:boolean){
   if(e.cancelable)e.preventDefault()
   controls.route(code,down,performance.now(),modified,mapKey)
 }
-window.addEventListener('keydown',e=>{if(!e.repeat)route(e,e.code,true);else if(state)e.preventDefault()})
+window.addEventListener('keydown',e=>{if(!e.repeat)route(e,e.code,true);else if(state&&view!=='sandbox')e.preventDefault()})
 window.addEventListener('keyup',e=>route(e,e.code,false))
 function sideButton(e:MouseEvent){
   if(inGame()&&(e.button===1||e.button===3||e.button===4)&&e.cancelable)e.preventDefault()
@@ -651,6 +700,7 @@ window.addEventListener('mousemove',e=>{
 })
 function clearInput(){
   resetTouch?.()
+  sandbox?.clear()
   controls.clear()
 }
 window.addEventListener('blur',clearInput)
@@ -675,6 +725,7 @@ document.addEventListener('change',e=>{
       const key=button.dataset.touch as keyof typeof controls.prefs.bind
       button.setAttribute('aria-label',t(controls.prefs.bind[key].label))
     }
+    sandbox?.translate()
     el('observer').dataset.watch=''
   }
 })

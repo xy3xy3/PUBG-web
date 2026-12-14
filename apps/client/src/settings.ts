@@ -6,6 +6,7 @@ import {graphicsInfo} from './diagnostics.js'
 import {t} from './i18n.js'
 import {pubgKeyboardPreset} from './pubgKeyPreset.js'
 import {openFootstepClinic} from './footstepClinic.js'
+import {mountCalibration} from './mouseCalibration.js'
 import './settings.css'
 
 function load(){
@@ -190,7 +191,7 @@ export function settings(){
       matches.map(bindRow).join('')
   }
   const body=page==='Controls'?binds():
-    page==='Sensitivity'?title('Mouse')+toggle('invertX','Invert horizontal')+toggle('invertY','Invert vertical')+
+    page==='Sensitivity'?title('Mouse')+'<details class="turnCalibration" id="calibrateTurn"></details>'+toggle('invertX','Invert horizontal')+toggle('invertY','Invert vertical')+
       (['general','vertical','shoulder','ads'] as Range[]).map(slider).join('')+title('Optics')+
       (['zoom2','zoom3','zoom4','zoom6','zoom8'] as Range[]).map(slider).join(''):
     page==='Graphics'?title('Performance')+gpuStatus()+
@@ -231,6 +232,7 @@ export function settings(){
   }
   el('scroll').scrollTop=scroll
   document.querySelector('.keyGroups [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})
+  const refreshTurn=page==='Sensitivity'?mountCalibration(el<HTMLDetailsElement>('calibrateTurn'),controls,save):undefined
   el('scroll').oninput=e=>{
     const input=e.target as HTMLInputElement
     const {range,flag,rule}=input.dataset
@@ -248,6 +250,7 @@ export function settings(){
     }
     if(flag)Object.assign(p,{[flag]:input.checked})
     if(rule)p.bind[rule as Key].behavior=input.value as Behavior
+    if(range||flag)refreshTurn?.()
     save()
   }
 }

@@ -93,3 +93,24 @@
   .settingsBody{padding-block:4px}
   .settingsTabs .choices button{min-height:30px;padding-block:3px}
 }
+
+.turnCalibration{border:1px solid #ffb93755;background:#0f14184f;padding:10px 12px;margin:4px 0 10px}
+.turnCalibration summary{color:var(--accent);cursor:pointer;font:700 18px 'Barlow Condensed',sans-serif}
+.turnCalibration small{display:block;color:var(--faded);line-height:1.4;margin-top:6px;font-size:14px}
+.turnModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.turnModes button,.turnTools button{padding:7px 12px;min-height:36px;font-size:16px;text-transform:none}
+.turnModes button{display:block;background:#ffffff06;border-color:#ffffff25;padding:9px 3px;white-space:normal;overflow-wrap:anywhere}
+.turnModes button[aria-pressed=true]{background:#ffb93712;border-color:var(--accent);color:var(--accent)}
+.turnModes strong{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.turnModes small{margin:0;font:500 13px Barlow,sans-serif}
+.turnTools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px}
+.turnTools label,.turnTools [role=status]{font-size:15px}
+.turnTools select{padding:5px 8px}
+.turnTools [data-start],.turnTools [data-apply]:enabled{color:#181d1e;background:var(--accent)}
+@media(max-width:640px){
+ .turnCalibration{padding:7px}
+ .turnModes{gap:4px}
+ .turnModes strong{font-size:17px}
+ .turnModes small,.turnCalibration small{font-size:12px}
+ .turnTools label,.turnTools [role=status],.turnTools select{font-size:13px}
+}

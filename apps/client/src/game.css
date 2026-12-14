@@ -100,12 +100,17 @@ th{color:var(--faded)}
 }
 .flightScale i::before{content:'';width:8px;height:1px;background:currentColor}
 .flightScale i:empty::before{width:4px;opacity:.75}
-.flightSea .flightScale i:first-child,.flightSea .flightScale i:last-child{font-size:0}
-.flightSea .flightScale::after{
-  content:'';position:absolute;bottom:0;width:5px;height:var(--surface-level);
-  background:repeating-linear-gradient(-45deg,#ffe1a2 0 2px,transparent 2px 3px)
+.flightSea .flightScale{
+  width:9px;border-block:1px solid;
+  background-image:linear-gradient(to top,#fff6 var(--surface-level),#fff var(--surface-level))
 }
-.descent .flightScale{left:auto;right:0;background-position:right}
+.flightSea .flightScale::after{
+  content:'';position:absolute;bottom:var(--surface-level);width:7px;height:1px;background:#fff
+}
+.descent .flightScale{
+  left:auto;right:0;background-position:right;
+  mask-image:linear-gradient(transparent,#000 25% 75%,transparent)
+}
 .descent .flightScale>div{bottom:50%;transform:translateY(var(--speed-offset))}
 .descent .flightScale i{left:auto;right:0;flex-direction:row-reverse}
 .flightCaption,.flightValue{display:inline-block;position:relative;vertical-align:top}
@@ -122,6 +127,18 @@ th{color:var(--faded)}
 @media(max-width:720px),(max-height:550px){
   #flightHud{font-size:11px}
   .flightDetail{display:none}
+}
+/* Put only the keyboard deploy/cut action beside the pilot. Keep the
+   central position for touch controls, narrow windows and timed tasks. */
+@media(min-width:800px) and (min-height:420px){
+  #hud:not(:has(#stick)):has(#flightHud:not([hidden])) #prompt:has(>kbd:only-child){
+    top:57%;bottom:auto;left:56%;transform:none;text-align:left;
+    font-size:clamp(12px,1.65dvh,17px);padding:2px 6px 2px 2px;max-width:calc(18vw - 38px)
+  }
+  #hud:not(:has(#stick)):has(#flightHud:not([hidden])) #prompt>kbd:only-child{
+    font-size:1em;display:inline-block;padding:1px 5px;background:#0009;color:#fff;
+    border:1px solid #fff8;max-width:100%;overflow-wrap:anywhere
+  }
 }
 #throwWheel{
   width:min(356px,76vmin);aspect-ratio:1;top:50%;left:50%;transform:translate(-50%,-50%);

@@ -2,8 +2,8 @@ import {landingHeight,type Player,type State} from '@rift/game'
 import {language,t} from './i18n.js'
 
 // The island flight starts at 180 m. Show a fixed 0–200 m column on the
-// left and a moving ±100 km/h tape on the right, even during a 230 km/h dive.
-const heightScale=200,speedSpan=200
+// left and a moving ±75 km/h tape on the right, even during a 230 km/h dive.
+const heightScale=200,speedSpan=150
 const metres=(n:number)=>n<10?n.toFixed(1):String(Math.round(n))
 
 export function flightReadout(s:State,p:Player){
@@ -17,19 +17,19 @@ export function flightReadout(s:State,p:Player){
   }
 }
 
-function graduations(span:number,max:number){
+function speedTape(){
   let ticks=''
-  for(let value=0;value<=max;value+=10){
-    ticks+=`<i style="bottom:${100*value/span}%">${value%50===0?value:''}</i>`
+  for(let value=0;value<=350;value+=10){
+    ticks+=`<i style="bottom:${100*value/speedSpan}%">${value%50===0?value:''}</i>`
   }
-  return `<div class="flightScale" aria-hidden="true"><div>${ticks}</div></div>`
+  return `<div>${ticks}</div>`
 }
 
-function gauge(label:string,unit:string,detail:string,ticks:string,altitude=false){
+function gauge(label:string,unit:string,detail:string,altitude=false){
   return `<div class="flightGauge ${altitude?'flightSea':'descent'}">
     <span class="flightCaption">${t(label)}</span> <span class="flightValue"><strong></strong> ${unit}</span>
     <div class="flightDetail">${t(detail)} <b></b> ${unit}</div>
-    ${ticks}
+    <div class="flightScale" aria-hidden="true">${altitude?'':speedTape()}</div>
   </div>`
 }
 
@@ -40,8 +40,8 @@ export function showFlightHud(panel:HTMLElement,reading:ReturnType<typeof flight
   if(!reading)return
   if(panel.lang!==language){
     panel.lang=language
-    panel.innerHTML=gauge('Altitude','m','Above ground',graduations(heightScale,heightScale),true)+
-      gauge('Descent','km/h','Horizontal speed',graduations(speedSpan,350))
+    panel.innerHTML=gauge('Altitude','m','Above ground',true)+
+      gauge('Descent','km/h','Horizontal speed')
   }
   const set=(selector:string,text:string)=>{
     const node=panel.querySelector<HTMLElement>(selector)!

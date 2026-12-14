@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {fleet,seatMount,seatPose,vehicleTypes,type VehicleType} from '@rift/game'
+import {vehicleContact} from '../../../packages/game/src/tires.js'
+import {carPoint,createGame,fleet,seatMount,seatPose,vehicleTypes,type VehicleType} from '@rift/game'
 import {cabinView,cabin,cabinLook,clipsBuggy} from '../src/scene/rides.js'
-import {variantFrame,variantDistant,variantLights} from '../src/scene/vehicleBodies.js'
-import {roverFrame,roverDistant,roverLights} from '../src/scene/utilityBody.js'
+import {variantFrame,variantGlass,variantDistant,variantLights} from '../src/scene/vehicleBodies.js'
+import {roverFrame,roverGlass,roverDistant,roverLights} from '../src/scene/utilityBody.js'
 
 const material=new T.MeshBasicMaterial({side:T.DoubleSide})
 const frame=(kind:VehicleType)=>(kind==='rover'?roverFrame():variantFrame(kind)).mesh(material)
@@ -98,4 +99,42 @@ test('a pitched rear frame triggers the cabin fallback before the chase camera c
   assert.ok(clipsBuggy(car,close))
   assert.ok(!clipsBuggy(car,world(0,2.3,4)))
   assert.ok(!clipsBuggy({...car,kind:'coupe'},close))
+})
+
+test('cabin contacts agree with rendered glass, opaque posts and rear panels under body rotation',()=>{
+  const state=createGame({mode:'training',seed:21,bots:false,difficulty:'normal',teamSize:1},[{id:'p',name:'One',team:0}])
+  for(const kind of ['rover','sedan'] as const){
+    const shell=frame(kind),glass=(kind==='rover'?roverGlass():variantGlass(kind)).mesh(material)
+    const c=state.cars.find(car=>car.kind===kind)!
+    Object.assign(c,{yaw:1.1,pitch:.17,roll:-.2})
+    for(const side of [-1,1])for(const y of [1.38,1.49,1.57]){
+      const rear=1.354+(.865-1.354)*(y-1.067)/(1.698-1.067)
+      const pillars=kind==='rover'?[.079,1.058,1.42]:[-.034,.75,rear]
+      for(const z of [-.47,.62,...pillars]){
+        const view=new T.Raycaster(new T.Vector3(2*side,y,z),new T.Vector3(-side,0,0),0,1.5)
+        const surface=view.intersectObject(shell)[0]
+        const origin=carPoint(c,2*side,y,-z)
+        const ray=new T.Ray(origin,carPoint(c,0,y,-z).sub(origin).normalize())
+        const contact=vehicleContact(state,c,ray,1.5)
+        const label=[kind,side,y,z].join(' ')
+        if(pillars.includes(z)){
+          assert.ok(surface&&contact,label)
+          assert.ok(Math.abs(contact.distance-surface.distance)<.045,label)
+          assert.equal(contact.tire,-1)
+        }else{
+          assert.ok(!surface&&view.intersectObject(glass).length,label)
+          assert.equal(contact,undefined,label)
+          // Repair selection retains the original broad hull.
+          assert.equal(vehicleContact(state,c,ray,1.5,true)?.tire,-1)
+        }
+      }
+    }
+    const at=carPoint(c,0,1.4,.45)
+    const through=(x:number,y:number,z:number)=>new T.Ray(at,carPoint(c,x,y,-z).sub(at).normalize())
+    assert.equal(vehicleContact(state,c,through(1,1.4,-.45),2),undefined)
+    for(const y of [2,0]){
+      const contact=vehicleContact(state,c,through(0,y,-.45),2)
+      assert.ok(contact&&contact.distance>.2&&contact.distance<.4)
+    }
+  }
 })

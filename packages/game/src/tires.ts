@@ -2,6 +2,7 @@ import {Euler,Quaternion,type Ray} from 'three'
 import type {State,Car} from './types.js'
 import {chassis,carPoint,hitCar} from './collision.js'
 import {clamp} from './events.js'
+import {cabinContact} from './cabinFrame.js'
 import {hasRoadTires} from './vehicles.js'
 import {terrainRoadHeight} from './terrain.js'
 
@@ -62,12 +63,19 @@ function cylinder(x:number,y:number,z:number,dx:number,dy:number,dz:number,r:num
 // an exposed surface, not through the far side of the body or other cover.
 export function vehicleContact(s:State,c:Car,ray:Ray,limit:number,includeSockets=false){
   if(Math.abs(ray.origin.x-c.x)>limit+4||Math.abs(ray.origin.z-c.z)>limit+4)return
-  const body=hitCar(ray,c)
+  const body=hitCar(ray,c),kind=c.kind??'rover'
   let tire=-1,distance=body
-  if(c.hp&&body>0&&hasRoadTires(c)){
+  const refine=!includeSockets&&body<limit&&(kind==='rover'||kind==='sedan')
+  if(c.hp&&(body>0||refine)&&hasRoadTires(c)){
     const rotation=new Quaternion().setFromEuler(new Euler(c.pitch??0,-c.yaw,(c.roll??0)+(c.flip??0),'YXZ')).invert()
     const p=ray.origin.clone().sub(chassis(c)).applyQuaternion(rotation)
     const v=ray.direction.clone().applyQuaternion(rotation)
+    // Upper contacts are separate; wheel and repair queries keep the broad hull.
+    if(refine){
+      const frame=cabinContact(kind,p,v,body)
+      if(frame!==undefined)return frame<limit?{distance:frame,tire}:undefined
+      if(body===0)return {distance,tire}
+    }
     const rough=c.kind!=='sedan'&&c.kind!=='coupe'
     const width=(rough?.1595:.132)*tireWidthScale(c.kind)
     let first=Infinity

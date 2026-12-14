@@ -35,6 +35,15 @@ export function pubgKeyboardPreset(prefs:Prefs):Prefs{
     // Do not also keep a shared Space secondary on climb.
     if(action==='vault')p.bind[action].keys=p.bind[action].keys.map(k=>k==='Space'?'':k)
   }
+  // The tutorial uses direct vehicle seats. Preserve the previous
+  // passenger shortcut as a secondary when it does not conflict.
+  assign(p,'seat1',0,'Shift+KeyW')
+  assign(p,'seat1',1,'Shift+KeyS')
+  for(const [action,code] of [['seat2','KeyE'],['seat3','KeyQ']] as const){
+    const alternative=p.bind[action].keys.find(k=>k&&k!==code)
+    assign(p,action,0,code)
+    if(alternative)assign(p,action,1,alternative)
+  }
   for(const action of keys){
     if(p.bind[action].keys.some(Boolean)||!prefs.bind[action].keys.some(Boolean))continue
     const free=fallback[action]?.find(code=>keys.every(k=>share(action,k)||!p.bind[k].keys.includes(code)))

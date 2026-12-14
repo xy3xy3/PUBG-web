@@ -16,7 +16,7 @@ test('tutorial is opt-in, protects caller settings and round-trips without the C
   assert.equal(after.values.fpp,91)
   assert.equal(after.values.ads,65)
   assert.equal(after.bind.forward.keys[1],'ArrowUp')
-  assert.equal(after.bind.seat2.keys[0],'Ctrl+KeyE')
+  assert.deepEqual(after.bind.seat2.keys,['KeyE','Ctrl+KeyE'])
   assert.equal(after.bind.handbrake.keys[0],'KeyJ')
   assert.equal(after.bind.jump.keys[0],'Space')
   assert.equal(after.bind.vault.keys[0],'ControlLeft')
@@ -57,4 +57,24 @@ test('tutorial number keys reach the intended game slots and inventory shortcuts
     assert.deepEqual(tap(k).actions,[a])
   for(const [k,id] of [['Digit4','flash'],['Digit5','frag'],['Digit6','smoke'],['Digit7','rift'],['KeyT','fire']])
     assert.deepEqual(tap(k).commands,[{op:'equip',id}])
+})
+
+
+test('vehicle-only quick seats do not change on-foot lean or prevent moving input',()=>{
+  const s=createGame({mode:'training',seed:42,difficulty:'normal',bots:false,teamSize:1},[{id:'p',name:'P',team:0}])
+  const p=s.players[0]
+  const c=new Controls(pubgKeyboardPreset(preferences()))
+  c.player=()=>p
+  const tap=(k:string)=>{c.route(k,true,100);const i=c.sample(false,115);c.route(k,false,120);return i}
+  assert.equal(tap('KeyE').lean,1)
+  assert.equal(tap('KeyQ').lean,-1)
+  const car=s.cars[0]
+  p.car=car.id
+  p.motion='drive'
+  p.seat=1
+  c.follow(car,1/30,1)
+  assert.deepEqual([tap('KeyE').seatRequest,tap('KeyQ').seatRequest],[1,2])
+  c.route('ShiftLeft',true)
+  const forward=tap('KeyW'),back=tap('KeyS')
+  assert.deepEqual([forward.seatRequest,forward.moveZ,back.seatRequest,back.moveZ],[0,1,0,-1])
 })

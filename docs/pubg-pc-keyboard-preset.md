@@ -22,6 +22,9 @@ this preset.
   the corresponding held throwable, if available. Numbers 8 and 9
   preserve the melee and throwable slots when their original numbers are
   occupied. G, H, Y and U become direct-use medicine bindings.
+- In a vehicle, Shift+W / Shift+S select the driver, E selects the front
+  passenger, and Q selects the first rear seat. Existing usable passenger
+  bindings remain as secondary shortcuts; the fourth seat is not changed.
 - The profile does not repurpose optic magnification or vehicle controls
   as reticle selection, inspect or zeroing. Remaining conflicting stock
   actions move to an available fallback when one exists. Check the

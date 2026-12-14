@@ -27,7 +27,7 @@ function rig({x,z}:{x:number;z:number}){
       assert.ok(Math.abs(hip.distanceTo(knee)-.437)<1e-6)
       assert.ok(Math.abs(knee.distanceTo(boot.position)-.421)<1e-6)
       assert.ok(knee.x*hip.x>0&&boot.position.x*hip.x>0)
-      return {knee:knee.clone(),heel:boot.position.clone()}
+      return {hip:hip.clone(),knee:knee.clone(),heel:boot.position.clone(),pitch:boot.rotation.x}
     })
   }
   return {p,tick,body}
@@ -75,7 +75,14 @@ test('a continuous approach does not snap the boots at touchdown or leave them s
     const legs=tick(Math.max(0,6-frame/15),frame/60)
     for(const i of [0,1]){
       assert.ok(legs[i].heel.distanceTo(previous[i].heel)<.14)
-      if(frame===89)assert.ok(legs[i].heel.y>.45)
+      if(frame>=75&&frame<90){
+        // Through the last quarter-second, let the lower leg hang almost
+        // vertically and show a level sole rather than a pointed toe.
+        const {hip,knee,heel,pitch}=legs[i]
+        const angle=hip.clone().sub(knee).angleTo(heel.clone().sub(knee))*180/Math.PI
+        assert.ok(angle>88&&angle<105)
+        assert.ok(knee.y-heel.y>.39&&Math.abs(pitch)<.1)
+      }
       if(frame===150)assert.ok(legs[i].heel.y<.12)
     }
     previous=legs

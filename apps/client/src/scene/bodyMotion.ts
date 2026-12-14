@@ -138,11 +138,11 @@ class Leg extends Chain {
       .075+.05*fold-(.085+.21*liftOff)*s),jump)
     foot.lerp(new V(.28*s-side*.29,.48+.17*s,.08+front*.41-.21*s),launched)
     foot.lerp(new V(.23*s,.09+.15*(1+s),-.25*s),mantle)
-    // Pull both heels under the seat as the knees rise. Blend the ankle
-    // targets before the two-bone solve so neither leg needs to stretch.
-    const brace=body.approach
-    foot.lerp(new V(lerp(.15,.122,brace)*s,lerp(.282+.054*s,.495+.02*s,brace),
-      lerp(-.143-.081*s+.245*(p.wing?.trim??0),-.136-.04*s,brace)),chute)
+    // Bring the knees forward and the boots almost flat below them, not
+    // curled back under the seat. Keep the existing two-bone leg lengths.
+    const brace=smoothstep(body.approach,.05,.92)
+    foot.lerp(new V(lerp(.15,.122,brace)*s,lerp(.282+.054*s,.42+.009*s,brace),
+      lerp(-.143-.081*s+.245*(p.wing?.trim??0),-.39-.02*s,brace)),chute)
     foot.lerp(new V(.21*s,.21+.049*walk*cycle,.97+.097*walk*cycle),extend)
     foot.y+=.055*sin(PI*extend)
     if(swimming){
@@ -179,7 +179,7 @@ class Leg extends Chain {
       foot.lerp(hipJoint.clone().add(new V(-.08,-.46,.27)),body.gesture.weight*jump)
     }
     this.solve(hipJoint,foot,pole,trailing*(1-extend)**2*(1-(kick?.weight??0)))
-    const boot=slope+lerp(toe,-1.33,extend)+(kick?kick.weight*(.25+.9*kick.press):0)-.38*jump-(.31+.26*brace)*chute-1.14*swimming
+    const boot=slope+lerp(toe,-1.33,extend)+(kick?kick.weight*(.25+.9*kick.press):0)-.38*jump-lerp(.31,.06,brace)*chute-1.14*swimming
     this.tip.rotation.set(lerp(boot,-1.22+.62*tuck,falling),
       -.13*s*(1-.62*neutralStance)-.36*side*walk,.11*s*prone)
     if(falling)this.tip.quaternion.premultiply(body.fallFrame)

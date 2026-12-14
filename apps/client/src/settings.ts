@@ -15,7 +15,7 @@ const groups:Record<string,{icon:Icon;keys:Key[]}>={
   Movement:{icon:'Navigation',keys:['forward','back','left','right','sprint','autoRun','walk','jump','vault','crouch','prone','leanL','leanR','dive','free','pov']},
   Combat:{icon:'Crosshair',keys:['fire','ads','shoulder','focus','reload','mode','zoomIn','zoomOut','holster','slot1','slot2','slot3','slot4','kick','readyThrow']},
   Items:{icon:'Backpack',keys:['interact','healWheel','heal','boost','useMed','useAid','useBandage','useDrink','usePain','useStim','slot5','cycle','toss','selectFrag','selectSmoke','selectFlash','selectFire','selectRift','repair','cancel']},
-  Vehicles:{icon:'CarFront',keys:['seat',...seatKeys,'brake','handbrake','throttleUp','throttleDown']},
+  Vehicles:{icon:'CarFront',keys:['seat',...seatKeys,'brake','handbrake','engine','throttleUp','throttleDown']},
   Map:{icon:'MapPin',keys:['map','expandMap','ping','mapModifier','mapClear','mapZoomIn','mapZoomOut','mapReset']},
   Interface:{icon:'SlidersHorizontal',keys:['inventory','mute','scores','bench','pause']},
   Spectate:{icon:'Eye',keys:['next','previous']}

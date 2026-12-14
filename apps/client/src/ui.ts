@@ -1,8 +1,8 @@
 import {createElement, Languages, Crown, Link2, UserMinus, WifiOff, MountainSnow, Crosshair, Swords, Settings, UserRound, ChevronRight, ChevronsRight, ChevronDown, Signal, Volume2, VolumeX, X, Pencil, Plus, Users, Globe, Lock, RotateCcw, Upload, Download, RefreshCw, MapPin, Gamepad2, SlidersHorizontal, Backpack, Shield, HardHat, HeartPulse, Zap, Bomb, Target, Package, Trophy, Play, LogOut, Mouse, MoveRight, Copy, Check, Aperture, Plane, Radio, Bot, Eye, Skull, Minus, CirclePause, CircleDot, Navigation, TriangleAlert} from 'lucide'
-import {CarFront,CircleParking,Maximize,Minimize} from 'lucide'
+import {CarFront,CircleParking,Maximize,Minimize,Power} from 'lucide'
 import {t,language} from './i18n.js'
 import type {Mode} from '@rift/game'
-const shapes={Maximize,Minimize,CarFront,Languages,Crown,Link2,UserMinus,WifiOff,MountainSnow,Crosshair,Swords,Settings,UserRound,ChevronRight,ChevronsRight,ChevronDown,Signal,Volume2,VolumeX,X,Pencil,Plus,Users,Globe,Lock,RotateCcw,Upload,Download,RefreshCw,MapPin,Gamepad2,SlidersHorizontal,Backpack,Shield,HardHat,HeartPulse,Zap,Bomb,Target,Package,Trophy,Play,LogOut,Mouse,MoveRight,Copy,Check,Aperture,Plane,Radio,Bot,Eye,Skull,Minus,CirclePause,CircleDot,CircleParking,Navigation,TriangleAlert}
+const shapes={Power,Maximize,Minimize,CarFront,Languages,Crown,Link2,UserMinus,WifiOff,MountainSnow,Crosshair,Swords,Settings,UserRound,ChevronRight,ChevronsRight,ChevronDown,Signal,Volume2,VolumeX,X,Pencil,Plus,Users,Globe,Lock,RotateCcw,Upload,Download,RefreshCw,MapPin,Gamepad2,SlidersHorizontal,Backpack,Shield,HardHat,HeartPulse,Zap,Bomb,Target,Package,Trophy,Play,LogOut,Mouse,MoveRight,Copy,Check,Aperture,Plane,Radio,Bot,Eye,Skull,Minus,CirclePause,CircleDot,CircleParking,Navigation,TriangleAlert}
 export type Icon = keyof typeof shapes
 const cache=new Map<string,string>()
 export function icon(key:Icon,n=20){

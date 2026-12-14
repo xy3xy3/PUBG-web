@@ -8,7 +8,7 @@ import {advanceBike} from './mountainBike.js'
 import {flyGlider} from './glider.js'
 import { rearSeatAllowed } from './motorcycle.js'
 import {advanceRaft,sampleCrew} from './raft.js'
-import { motoShape, seatMount, vehicleSpec, watercraft } from './vehicles.js'
+import { hasRoadEngine, motoShape, seatMount, vehicleSpec, watercraft } from './vehicles.js'
 import {advanceBoat} from './motorboat.js'
 import {floodedAt,sink} from './waterVehicles.js'
 import {tireGrip} from './tires.js'
@@ -246,7 +246,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   }
   const speed=Math.abs(c.speed)
   const request=i?.moveZ||0
-  const throttle=fuelLevel(c)>0?request:0
+  const throttle=!c.engineOff&&fuelLevel(c)>0?request:0
   const braking=c.handbrake || i?.brake || c.speed*request<0
   c.boosting=!!i?.sprint&&throttle>0&&!braking&&c.speed>=0
   const spec=vehicleSpec(c)
@@ -262,8 +262,9 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   const steer=steeringStep(c.steer??0,target,speed,dt,Math.abs(steerInput)>.02)
   c.steer=clamp(steer,-stop+Math.min(0,tirePull),stop+Math.max(0,tirePull))
   if (braking || !throttle) {
-    // An empty driver's seat leaves the vehicle coasting, including on slopes.
-    const coasting=!driver&&!braking
+    // Switching the motor off leaves the same rolling momentum as an empty
+    // seat, but still permits steering, braking and tire contact.
+    const coasting=(!driver||c.engineOff)&&!braking
     const drag=c.handbrake?28:braking?23:coasting?.55+.0035*speed**2:3+.012*speed**2
     const gravity=coasting?-7*Math.sin(c.pitch||0):0
     const rolling=c.speed+gravity*dt
@@ -363,7 +364,16 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
   const current=s.cars.find(c=>c.id===p.car)
   if (!current) { p.car=''; p.motion='ground';p.seat=0;p.aim='hip';p.task=null; return }
   const c=predict?{...current}:current
-  // Latch controls before changing seats so a simultaneous park + exit sticks.
+  // Apply driver-only ignition and parking edges before evaluating a seat
+  // switch or exit. A fully settled wreck cannot be powered upright.
+  if(!p.seat&&c.hp&&!c.flooded&&!c.airborne&&hasRoadEngine(c)&&
+     Math.abs(c.flip??0)<Math.PI&&i.actions.includes('engine')){
+    if(c.engineOff){delete c.engineOff;delete c.recovering}
+    else {
+      c.engineOff=true;c.boosting=false
+      if(c.flip&&Math.abs(c.flip)<Math.PI/2&&c.kind!=='motorcycle')c.recovering=true
+    }
+  }
   if(!p.seat&&c.hp&&!c.flip&&!c.flooded&&!c.airborne){
     if(c.kind!=='raft'&&i.actions.includes('handbrake'))c.handbrake=!c.handbrake
   }

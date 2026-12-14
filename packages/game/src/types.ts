@@ -11,7 +11,7 @@ export type Point = { x:number; z:number }
 export type Vec = Point & { y:number }
 export type Box = Vec & {id:string; w:number; h:number; d:number; kind:string} // center X,Z, bottom Y; full dimensions
 export type World = {radius:number; boxes:Box[]; spawns:Point[]; loot:Point[]; vehicles:Point[]; places:(Point & {name:string})[]}
-export type Action = 'jump'|'vault'|'crouchPress'|'interact'|'reload'|'mode'|'seat'|'handbrake'|'holster'|'slot1'|'slot2'|'slot3'|'slot4'|'slot5'|'cycle'|'toss'|'cancel'|'heal'|'boost'|'zoomIn'|'zoomOut'|'kick'|'readyThrow'|'repair'
+export type Action = 'jump'|'vault'|'crouchPress'|'interact'|'reload'|'mode'|'seat'|'handbrake'|'engine'|'holster'|'slot1'|'slot2'|'slot3'|'slot4'|'slot5'|'cycle'|'toss'|'cancel'|'heal'|'boost'|'zoomIn'|'zoomOut'|'kick'|'readyThrow'|'repair'
 export type PickupMethod = 'key'|'drag'|'menu'
 export type Command = {op:'take'|'drop'|'use'|'equip'|'detach'|'loadout'|'swap'|'transfer'|'practice'; id:string; count?:number; slot?:number; from?:number; pack?:boolean; pickup?:PickupMethod; trunk?:string}
 export const MAX_WAYPOINTS=4
@@ -97,7 +97,7 @@ export type Car = Vec & {
   tires?:import('./tires.js').Tires // FL, FR, RL, RR; older snapshots start intact
   kind?:import('./vehicles.js').VehicleType
   id:string; yaw:number; speed:number; hp:number; pitch?:number; roll?:number; steer?:number
-  handbrake?:boolean; boosting?:boolean; flip?:number; tiltTime?:number; contacts?:string[]
+  handbrake?:boolean; engineOff?:boolean; recovering?:boolean; crestBrake?:number; boosting?:boolean; flip?:number; tiltTime?:number; contacts?:string[]
 }
 export type Projectile = Vec & {kind:string; owner:string; vx:number; vy:number; vz:number; time:number;lag?:number;travel?:number;low?:boolean;landed?:boolean;thrown?:true;mistPod?:true;mistStart?:Vec}
 export type Area = Vec & {kind:string; owner:string; radius:number;time:number;wood?:boolean;gaps?:import('./smoke.js').SmokeGap[];mist?:'near'|'first'|'second'}

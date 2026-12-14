@@ -11,7 +11,7 @@ import {FrameRate} from './diagnostics.js'
 import {repairHint} from './repairHud.js'
 import {reviverFor,MAX_AIR,SUBMERGED_Y,hasSidearm,surfaceSidearm} from '@rift/game'
 import {short,wheelItems} from './controls.js'
-import {arenaRanks,SCORE_LIMIT,vehicleSpec,rearSeatAllowed} from '@rift/game'
+import {arenaRanks,SCORE_LIMIT,hasRoadEngine,vehicleSpec,rearSeatAllowed} from '@rift/game'
 import {vehicleMeters} from './vehicleMeters.js'
 import {itemArt} from './itemArt.js'
 import {showScope} from './scopeOverlay.js'
@@ -367,6 +367,9 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const car=s.cars.find(c=>c.id===p.car)
   el('hud').classList.toggle('inCar',!!car)
   el('hud').classList.toggle('atWheel',!!car&&!p.seat)
+  el('hud').classList.toggle('roadIgnition',!!car&&!p.seat&&hasRoadEngine(car))
+  el('hud').classList.toggle('inBike',car?.kind==='bike')
+  el('hud').classList.toggle('engineOff',!!car?.engineOff)
   const piloting=car?.kind==='glider'&&!p.seat&&p===me&&!car.flooded&&car.hp>0
   el('hud').classList.toggle('piloting',piloting)
   const motion=car?p.seat?'Passenger':'Driver':p.motion==='ground'?p.stance:p.motion
@@ -402,7 +405,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     const height=glide?Math.max(0,Math.round(car.y-Math.max(0,terrainRoadHeight(s,car.x,car.z)))):0
     const rowing=car.kind==='raft'&&p.aim==='hip'
     const status=rowing?(p.seat?t('Tap forward to paddle'):t('Paddle')):glide&&!car.handbrake?`${t('Throttle')} ${Math.round((car.power??0)*100)}% · ${height}m`:
-      car.flooded?t('Flooded'):car.flip?t(Math.abs(car.flip)<Math.PI?'Rolling':'Overturned'):car.handbrake?t('Handbrake on'):
+      car.flooded?t('Flooded'):car.flip?t(Math.abs(car.flip)<Math.PI?'Rolling':'Overturned'):car.handbrake?t('Handbrake on'):car.engineOff?t('Engine off'):
       !p.seat&&p===me&&controls.on('brake')?t('Braking'):car.boosting?t('Accelerating'):''
     el('hud').classList.toggle('parked',!!car.handbrake)
     const equipped=!car.flooded&&p.seat&&!rearSeatAllowed(car,p)?`<div>${t('Rear seat: SMG or pistol')}</div>`:

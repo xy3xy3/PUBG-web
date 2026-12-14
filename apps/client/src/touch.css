@@ -19,7 +19,7 @@
 }
 #touchPad button{width:var(--tap);height:var(--tap);align-self:center;justify-self:center}
 #touchPad button svg{width:58%;height:58%;pointer-events:none;filter:drop-shadow(0 1px 1px #101920aa)}
-#touchPad button:is(:active,.pressed),#hud.parked [data-touch=handbrake]{
+#touchPad button:is(:active,.pressed),#hud.parked [data-touch=handbrake],#hud.engineOff [data-touch=engine]{
   background:#d79525ae;border-color:#ffe2a5;box-shadow:0 0 0 3px #fff4
 }
 #touchMenu{
@@ -66,12 +66,15 @@
 #touchAction :is([data-touch=jump],[data-touch=seat]){grid-area:jump}
 #touchAction :is([data-touch=crouch],[data-touch=dive],[data-touch=handbrake]){grid-area:crouch}
 #touchAction [data-touch=prone]{grid-area:prone}
-#touchAction [data-touch=reload]{grid-area:reload}
+#touchAction :is([data-touch=reload],[data-touch=engine]){grid-area:reload}
+#hud:not(.roadIgnition) #touchAction [data-touch=engine]{display:none}
 #hud:not(.inCar) #touchPad [data-touch=seat],
 #hud:not(.atWheel) #touchPad :is([data-touch=brake],[data-touch=handbrake]),
 #hud:not(.swimming) #touchPad [data-touch=dive],
 #hud.swimming #touchPad :is([data-touch=crouch],[data-touch=prone],[data-touch=heal],[data-touch=cycle]),
-#hud.inCar #touchPad :is([data-touch=jump],[data-touch=crouch],[data-touch=prone],[data-touch=cycle]),
+#hud.inCar:not(.inBike) #touchPad [data-touch=jump],
+#hud.inBike #touchAction :is([data-touch=handbrake],[data-touch=seat]),
+#hud.inCar #touchPad :is([data-touch=crouch],[data-touch=prone],[data-touch=cycle]),
 #hud.atWheel #touchPad :is([data-touch=fire],[data-touch=ads],[data-touch=reload]){display:none}
 
 #hud:has(#throwWheel:not([hidden])) #touchQuick{opacity:.32}

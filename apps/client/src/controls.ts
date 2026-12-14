@@ -23,7 +23,7 @@ export function defaults(){
     selectFire:key('Select incendiary',''),selectRift:key('Select blue-field grenade',''),
     cycle:key('Throwable wheel','KeyG'),toss:key('Toss style','KeyT'),holster:key('Holster','KeyX'),interact:key('Interact','KeyF'),seat:key('Change seat','KeyY'),
     throttleUp:key('Glider throttle up',''),throttleDown:key('Glider throttle down',''),
-    brake:key('Brake','Space','hold'),handbrake:key('Handbrake','KeyZ'),
+    brake:key('Brake','Space','hold'),handbrake:key('Handbrake','KeyJ'),engine:key('Toggle engine','KeyZ'),
     seat1:key('Driver seat','Ctrl+Digit1'),seat2:key('Front passenger','Ctrl+Digit2'),
     seat3:key('Rear left seat','Ctrl+Digit3'),seat4:key('Rear right seat','Ctrl+Digit4'),
     healWheel:key('Medicine wheel','Backquote'),
@@ -76,7 +76,7 @@ export function mapRouteModifier(p:Prefs,e:Pick<MouseEvent,'altKey'|'shiftKey'|'
   return p.bind.mapModifier.keys.some(code=>code.startsWith('Alt')?e.altKey:
     code.startsWith('Shift')?e.shiftKey:code.startsWith('Control')?e.ctrlKey:code.startsWith('Meta')?e.metaKey:false)
 }
-const drivingKeys:Key[]=['brake','handbrake']
+const drivingKeys:Key[]=['brake','handbrake','engine']
 const mapMovement:Key[]=[...inventoryMovement,...drivingKeys]
 export const seatKeys:Key[]=['seat1','seat2','seat3','seat4']
 const medicineBinding={useMed:'med',useAid:'aid',useBandage:'bandage',useDrink:'drink',usePain:'pain',useStim:'stim'} as const
@@ -130,7 +130,8 @@ export function parsePrefs(raw:string,local=false){
     if(!Array.isArray(rule.keys)||rule.keys.length!==2||rule.keys.some((s:unknown)=>typeof s!=='string'||!valid.test(s)))throw Error('Invalid key')
     const allowed=p.bind[k].continuous?['toggle','hold','tap','double']:['tap','double']
     if(allowed.includes(rule.behavior))p.bind[k].behavior=rule.behavior
-    rule.keys.forEach((s:string,i:number)=>assign(p,k,i,s))
+    const oldStockParking=local&&!data.bind.engine&&k==='handbrake'&&rule.keys[0]==='KeyZ'&&!rule.keys[1]&&rule.behavior==='tap'
+    ;(oldStockParking?['KeyJ','']:rule.keys).forEach((s:string,i:number)=>assign(p,k,i,s))
   }
   // Only migrate the original local default; leave imports and remaps intact.
   const {dive,walk}=p.bind
@@ -572,7 +573,9 @@ export class Controls{
       if(i.sprint)i.focusKey??=false
     }else this.sprintEdges=[]
     if(!paused||paused==='inventory')i.autoPickup=this.prefs.autoPickup
-    if(paused==='map'&&this.driving&&this.queue.includes('handbrake'))i.actions.push('handbrake')
+    if(paused==='map'&&this.driving){
+      for(const action of ['handbrake','engine'] as const)if(this.queue.includes(action))i.actions.push(action)
+    }
     if(paused==='inventory'||paused==='map'){this.queue=[];this.crouchEdges=[]}
     if(paused&&(p?.task?.kind==='cook'&&p.task.held||p?.task?.kind==='meleeThrow'))i.actions.push('cancel')
     if(!paused){
@@ -587,7 +590,7 @@ export class Controls{
         this.seatRequest=undefined
       }
       // Send distinct presses on separate ticks even if they arrived in one render frame.
-      for(const edge of ['crouchPress','holster','handbrake','readyThrow','repair','mode'] as const){
+      for(const edge of ['crouchPress','holster','handbrake','engine','readyThrow','repair','mode'] as const){
         const duplicate=i.actions.indexOf(edge,i.actions.indexOf(edge)+1)
         if(duplicate!==-1){
           this.queue.push(...i.actions.splice(duplicate))

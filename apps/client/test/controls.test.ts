@@ -163,20 +163,22 @@ test('independent vault/jump and double tap, quick clicks, stance exclusivity an
   c.clear()
   assert(!c.sample().prone)
 })
-test('driver brake and handbrake do not trigger jump or prone and survive binding reload',()=>{
+test('driver brake, parking and ignition do not trigger jump or prone and survive binding reload',()=>{
   const c=new Controls(parsePrefs(JSON.stringify(preferences())))
   const car={id:'test',x:0,y:0,z:0,yaw:0,speed:5,hp:420}
   c.follow(car,.03)
   c.route('Space',true)
   c.route('KeyZ',true)
+  c.route('KeyJ',true)
   const press=c.sample()
   assert.equal(press.brake,true)
-  assert.deepEqual(press.actions,['handbrake'])
+  assert.deepEqual(press.actions,['engine','handbrake'])
   assert.equal(press.prone,false)
   const held=c.sample()
   assert.equal(held.brake,true)
   assert.deepEqual(held.actions,[])
   c.route('Space',false)
+  c.route('KeyJ',false)
   c.route('KeyZ',false)
   assert.ok(!c.sample().brake)
   c.follow(car,.03,1)
@@ -499,4 +501,18 @@ test('medicine wheel and per-item key respect the vehicle seat, speed and steeri
   assert.deepEqual(c.sample().commands,[{op:'use',id:'aid'}])
   c.route('KeyG',true,600)
   assert.equal(c.wheel,undefined,'no throwable wheel regression for vehicles')
+})
+
+test('legacy local parking presets migrate Z to ignition without taking custom bindings',()=>{
+  const legacy=preferences()
+  const old:Record<string,unknown>={...legacy.bind,handbrake:{keys:['KeyZ',''],behavior:'tap'}}
+  delete old.engine
+  const migrated=parsePrefs(JSON.stringify({...legacy,bind:old}),true)
+  assert.equal(migrated.bind.engine.keys[0],'KeyZ')
+  assert.equal(migrated.bind.prone.keys[0],'KeyZ')
+  assert.equal(migrated.bind.handbrake.keys[0],'KeyJ')
+  old.handbrake={keys:['KeyO',''],behavior:'tap'}
+  const remapped=parsePrefs(JSON.stringify({...legacy,bind:old}),true)
+  assert.equal(remapped.bind.handbrake.keys[0],'KeyO')
+  assert.equal(remapped.bind.engine.keys[0],'KeyZ')
 })

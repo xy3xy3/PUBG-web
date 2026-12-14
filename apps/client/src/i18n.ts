@@ -20,7 +20,7 @@ const chinese:Record<string,string>={
   Motorcycle:'双座摩托','Rear seat: SMG or pistol':'后座仅限冲锋枪或手枪',
   'Inflatable boat':'橡皮艇','Mountain bike':'山地自行车',
   Jeep:'吉普','Sports coupe':'双人跑车',Sedan:'轿车',Buggy:'蹦蹦',Motorboat:'汽艇','Motor glider':'动力滑翔机',
-  Flooded:'进水熄火',Handbrake:'手刹','Handbrake on':'手刹已拉起',Braking:'制动中',Accelerating:'加速中',Rolling:'翻滚中',Overturned:'已翻车',
+  Flooded:'进水熄火',Handbrake:'手刹','Toggle engine':'启动／关闭引擎','Engine off':'引擎已关闭','Handbrake on':'手刹已拉起',Braking:'制动中',Accelerating:'加速中',Rolling:'翻滚中',Overturned:'已翻车',
   'Land to exit':'降落后离开',Throttle:'油门','Increase throttle':'增加油门','Decrease throttle':'减少油门',
   Pitch:'俯仰',Bank:'侧倾',Lift:'抬头起飞','Pitch / Bank':'俯仰 / 侧倾',
   'Hold breath':'屏息','Holding breath':'屏息中','Catching breath':'恢复呼吸中','Release to reset':'松开按键重置',

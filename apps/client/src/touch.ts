@@ -31,7 +31,7 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
         ${button('jump','jump')}${button('crouch','crouch')}${button('prone','prone')}
         ${button('reload','RotateCcw')}${button('dive','ChevronDown')}
         ${button('sprint','Plus','Increase throttle')}${button('walk','Minus','Decrease throttle')}
-        ${button('seat','Users')}${button('brake','CirclePause')}${button('handbrake','CircleParking')}
+        ${button('seat','Users')}${button('brake','CirclePause')}${button('handbrake','CircleParking')}${button('engine','Power')}
       </div>
       <div id="touchQuick">${button('inventory','Backpack')}${button('heal','HeartPulse','Tap to heal · Hold for wheel')}${button('cycle','Bomb')}</div>
       <div id="touchAssist">${button('fire','fire')}${button('pov','Eye')}</div>

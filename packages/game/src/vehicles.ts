@@ -8,7 +8,8 @@ export type RoadVehicleType=typeof vehicleTypes[number]
 export type VehicleType=RoadVehicleType|'boat'|'glider'|'raft'|'bike'|'motorcycle'
 export const hasMotor=(car:Pick<Car,'kind'>)=>car.kind!=='raft'&&car.kind!=='bike'
 export const watercraft=(car:Pick<Car,'kind'>)=>car.kind==='boat'||car.kind==='raft'
-export const hasRoadTires=(car:Pick<Car,'kind'>)=>hasMotor(car)&&!watercraft(car)&&car.kind!=='glider'&&car.kind!=='motorcycle'
+export const hasRoadEngine=(car:Pick<Car,'kind'>)=>hasMotor(car)&&!watercraft(car)&&car.kind!=='glider'
+export const hasRoadTires=(car:Pick<Car,'kind'>)=>hasRoadEngine(car)&&car.kind!=='motorcycle'
 // Riftfall road speed caps, not a single reference build's measurements.
 // Convert normal / boost km/h here; drive and boost remain accelerations.
 const roadLimits=(normalKmh:number,boostKmh:number)=>({cruise:normalKmh/3.6,max:boostKmh/3.6})

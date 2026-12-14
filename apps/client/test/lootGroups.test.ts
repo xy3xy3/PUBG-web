@@ -106,3 +106,30 @@ test('half transfer preserves the exact ID; custom and single-entry semantics st
   assert.equal(t('Fits {0}',4),'可拿 4')
   setLanguage('en')
 })
+
+test('Alt + right-click retrieves only from cargo; Ctrl takes precedence and odd stacks round down',()=>{
+  const take={op:'take',id:'tcar0-7',trunk:'car0'} as const
+  assert.deepEqual(splitAction(take,60,false,false,true),{...take,count:30})
+  assert.deepEqual(splitAction(take,23,false,false,true),{...take,count:11})
+  assert.equal(splitAction(take,23,false,true,true),'choose')
+  assert.equal(splitAction(take,1,false,false,true),undefined)
+  assert.equal(splitAction({op:'take',id:'ground'},23,false,false,true),undefined)
+  assert.equal(splitAction({op:'use',id:'drink',trunk:'car0'},23,false,false,true),undefined)
+})
+
+test('a moving driver can store a selected amount and take half without a second ground transaction',()=>{
+  const {s,p,tick}=setup(),car=s.cars[0]
+  Object.assign(p,{car:car.id,seat:0,motion:'drive',pack:3,bag:{bandage:70}})
+  car.speed=11
+  const store={op:'use',id:'bandage',trunk:car.id} as const
+  assert.equal(splitAction(store,70,false,true),'choose')
+  tick({commands:[{...store,op:'drop',count:60}]})
+  assert.equal(p.bag.bandage,10)
+  assert.equal(car.trunk?.[0].count,60)
+  const half=splitAction({op:'take',trunk:car.id,id:car.trunk![0].id},60,false,false,true)
+  assert.ok(half&&half!=='choose')
+  tick({commands:[half]})
+  assert.ok(car.speed>1)
+  assert.deepEqual([p.bag.bandage,car.trunk?.[0].count],[40,30])
+  assert.equal(s.loot.length,0)
+})

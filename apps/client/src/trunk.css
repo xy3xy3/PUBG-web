@@ -2,6 +2,7 @@
 .inventory .trunk .lootSource{margin:0}
 .inventory .trunk .lootSource summary{background:#245149a8;color:#dff9eb;font-size:14px}
 .inventory .trunk .lootSource summary b{font-variant-numeric:tabular-nums}
+#splitStack[data-trunk] input[type=number]{width:5em;padding:3px 5px;min-height:29px;color:var(--accent)}
 .inventory .trunk .inventory-empty{margin:0;padding:9px}
 .inventory #storeMode{width:100%;gap:5px;min-height:36px;padding:4px;font:700 15px var(--fit);color:#b0f0dd}
 .inventory #storeMode[aria-pressed=false] svg:last-child{visibility:hidden}

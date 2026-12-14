@@ -31,8 +31,9 @@ export function fitsInPack(p:Player,l:Loot){
   return kind==='weapon'||kind==='gear'||kind==='mod'?l.count:Math.min(l.count,packRoom(p,l.item))
 }
 
-export function splitAction(c:Command,total:number,shift:boolean,custom:boolean):Command|'choose'|undefined {
+export function splitAction(c:Command,total:number,shift:boolean,custom:boolean,altRight=false):Command|'choose'|undefined {
   if(total<2||!['take','use'].includes(c.op))return
   if(custom)return 'choose'
-  if(shift)return {...c,op:c.op==='take'?'take':'drop',count:Math.floor(total/2)}
+  // Alt + secondary click is retrieve-only, never a shortcut to discard.
+  if(shift||altRight&&c.op==='take'&&c.trunk)return {...c,op:c.op==='take'?'take':'drop',count:Math.floor(total/2)}
 }

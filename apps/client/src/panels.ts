@@ -5,7 +5,7 @@ import {controls} from './settings.js'
 import {itemArt} from './itemArt.js'
 import {inventoryDrag} from './inventoryDrag.js'
 import {inventoryCharacter} from './inventoryCharacter.js'
-import {accessibleTrunk,trunkRoom,refuelTarget,foldableBike,portablePlacement} from '@rift/game'
+import {accessibleTrunk,packRoom,trunkRoom,refuelTarget,foldableBike,portablePlacement} from '@rift/game'
 import {trunkPanel} from './trunk.js'
 import {fitsInPack,lootGroups,splitAction} from './lootGroups.js'
 
@@ -168,7 +168,7 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
     const entry=all[Number(row.dataset.entry)]
     if(!entry)return
     const c=storing()&&entry.op!=='take'?toTrunk(entry):entry
-    if(!quickSplit(e,c,row))activate(c)
+    if(!quickSplit(e,c,row,e.altKey&&e.button===2))activate(c)
   }
   panel.onclick=e=>{
     const b=(e.target as HTMLElement).closest<HTMLElement>('button')
@@ -185,13 +185,13 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
     if(act==='discard')send({...c,op:'drop'})
     if(act==='split')choose(storing()&&c.op!=='take'?toTrunk(c):c,b!.closest<HTMLElement>('.item')!)
   }
-  function choose(c:Command,row:HTMLElement){
+  function choose(c:Command,row:HTMLElement,typed=false){
     const ground=c.op==='take'
     const loot=ground?local.find(l=>l.id===c.id):undefined
     const n=loot?.count??p.bag[c.id]
     if(!n||n<=1)return
-    const room=loot?fitsInPack(p,loot):car&&c.trunk?trunkRoom(car,c.id):n
-    const max=Math.min(n-1,room)
+    const room=loot?(c.trunk&&c.pack?packRoom(p,loot.item):fitsInPack(p,loot)):car&&c.trunk?trunkRoom(car,c.id):n
+    const max=Math.min(typed?n:n-1,room)
     if(!max){toast(loot?'Not enough pack space':'Trunk full');return}
     const count=Math.min(max,Math.floor(n/2))
     el('splitStack')?.remove()
@@ -206,20 +206,52 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
     if(ground)form.dataset.loot=c.id
     else form.dataset.item=c.id
     const slider=form.querySelector('input')!
-    slider.oninput=()=>form.querySelector('output')!.value=slider.value+' / '+n
+    const output=form.querySelector('output')!
+    slider.oninput=()=>output.value=slider.value+' / '+n
+    if(typed){
+      // Keep the touch split button's slider-only UI. Keyboard drags also
+      // support typing the amount directly and confirming it with Enter.
+      const amount=slider.cloneNode() as HTMLInputElement
+      amount.type='number'
+      amount.required=true
+      output.before(amount)
+      output.value='/ '+n
+      slider.oninput=()=>amount.value=slider.value
+      amount.oninput=()=>{if(amount.validity.valid)slider.value=amount.value}
+      amount.onkeydown=e=>{
+        if(e.key!=='Tab'&&e.key!=='Escape')e.stopPropagation()
+      }
+      amount.focus({preventScroll:true})
+      amount.select()
+    }
     form.onreset=()=>form.remove()
     form.onsubmit=e=>{
       e.preventDefault()
-      send({...c,op:ground?'take':'drop',count:slider.valueAsNumber})
+      if(!form.isConnected||!form.checkValidity())return
       form.remove()
+      if(c.trunk){
+        // The shared cargo may have changed while we were choosing a count.
+        const world=current(),actor=world.players.find(q=>q.id===p.id)
+        const vehicle=actor&&accessibleTrunk(world,actor)
+        if(!actor||vehicle?.id!==c.trunk)return
+        const available=ground?vehicle.trunk?.find(l=>l.id===c.id)?.count:actor.bag[c.id]
+        if(available!==n)return
+      }
+      send({...c,op:ground?'take':'drop',count:slider.valueAsNumber})
     }
     form.scrollIntoView({block:'nearest'})
   }
-  function quickSplit(e:MouseEvent,c:Command,row:HTMLElement){
-    const total=c.op==='take'?local.find(l=>l.id===c.id)?.count:p.bag[c.id]
-    const move=splitAction(c,total??0,e.shiftKey,e.ctrlKey||e.metaKey)
+  let dragCustom=false
+  function quickSplit(e:MouseEvent,c:Command,row:HTMLElement,altRight=false){
+    const loot=c.op==='take'?local.find(l=>l.id===c.id):undefined
+    const total=c.op==='take'?loot?.count:p.bag[c.id]
+    // Explicit counts must go into the pack; automatic fitting can take
+    // just one piece from a stack even when a larger count was requested.
+    if(c.trunk&&loot&&items[loot.item].kind==='mod')c={...c,pack:true}
+    const custom=e.ctrlKey||e.metaKey||!!c.trunk&&dragCustom
+    const move=splitAction(c,total??0,e.shiftKey,custom,altRight)
     if(!move)return false
-    if(move==='choose')choose(c,row)
+    if(move==='choose')choose(c,row,!!c.trunk)
     else send(move)
     return true
   }
@@ -227,6 +259,7 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
   panel.ondragstart=e=>{
     const row=(e.target as HTMLElement).closest<HTMLElement>('[data-entry]')
     if(!row||!e.dataTransfer)return
+    dragCustom=e.ctrlKey||e.metaKey
     e.dataTransfer.setData(dragType,row.dataset.entry!)
     e.dataTransfer.effectAllowed='move'
     beginDrag(row)
@@ -251,6 +284,7 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
   }
   panel.ondragend=endDrag
   function endDrag(){
+    dragCustom=false
     highlight(null)
     panel.classList.remove('dragging')
     panel.querySelectorAll('.compatible').forEach(node=>node.classList.remove('compatible'))
@@ -259,16 +293,23 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
     if(!panel.classList.contains('dragging'))return
     const target=(e.target as HTMLElement).closest<HTMLElement>('[data-target]')
     highlight(target)
-    if(target)e.preventDefault()
+    if(target){
+      e.preventDefault()
+      // Ctrl normally requests a copy. Only a real transfer is allowed;
+      // otherwise some browsers cancel the drop instead of asking quantity.
+      if(e.dataTransfer)e.dataTransfer.dropEffect='move'
+    }
   }
   panel.ondragleave=e=>{
     if(!(e.relatedTarget instanceof Node)||!panel.contains(e.relatedTarget))highlight(null)
   }
   panel.ondrop=e=>{
     e.preventDefault()
+    if(!panel.classList.contains('dragging'))return
     const target=(e.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target
     const idx=e.dataTransfer?.getData(dragType)
     if(idx)dropItem(e,idx,target)
+    endDrag()
   }
   inventoryDrag(panel,beginDrag,highlight,endDrag,dropItem)
   function dropItem(e:MouseEvent,idx:string,target?:string){

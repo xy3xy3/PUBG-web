@@ -10,6 +10,7 @@ const chinese:Record<string,string>={
   'You knocked down':'你击倒了','You eliminated':'你击杀了',
   'No compatible weapon':'当前装备没有可用的配件槽','Already equipped':'已装有相同配件',
   'Not enough pack space':'背包空间不足',
+  'Ctrl + drag: choose · Alt + right-click: take half':'Ctrl 拖动选数量 · Alt 右键取回一半',
   Trunk:'后备箱','Store in trunk':'存入后备箱','Trunk full':'后备箱空间不足','Finish current action first':'请先完成当前动作',
   'Drop outside the vehicle':'拖到这里丢至车外',
   'Star charge':'星辉能量','Air supply':'空投限定','Sealed charge':'不可补充',

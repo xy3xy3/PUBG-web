@@ -12,6 +12,7 @@ export function trunkPanel(car:Car,entries:string,collapsed:boolean){
   return `<div class="trunk" data-target="trunk">
     <button id="storeMode" data-car="${id}" aria-pressed="${active}">${icon('CarFront',16)}
       <span>${t('Store in trunk')}</span>${icon('Check',16)}</button>
+    <small class="lootTip">${t('Ctrl + drag: choose · Alt + right-click: take half')}</small>
     <details class="lootSource" data-source="${id}" ${collapsed?'':'open'}>
       <summary><b>${used} / ${trunkCapacity(car)}</b>${t(vehicleSpec(car).name)} · ${t('Trunk')}</summary>
       ${entries||`<p class="inventory-empty">${t('Empty')}</p>`}

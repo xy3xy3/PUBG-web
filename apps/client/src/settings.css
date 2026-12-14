@@ -1,5 +1,5 @@
 .modal:has(.settingsTabs){
-  display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;
+  display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
   height:min(790px,92dvh);overflow:hidden;padding:20px 28px;
   background:#151a1dee;border:1px solid #ffffff2b;border-top:3px solid var(--accent)
 }
@@ -35,7 +35,14 @@
 .settingsBody .bind button:not(.tool):is(:hover,[aria-pressed=true]){color:var(--accent);border-color:var(--accent)}
 .settingsBody .bind .tool{color:var(--faded)}
 .settingsBody .keyHeader,.settingsBody .keyHeader:hover{background:#282f32;position:sticky;top:0;z-index:1;min-height:39px}
+#keySearch{width:clamp(140px,30vw,290px);min-height:34px;padding:4px 10px;font-size:15px}
+#keySearch:focus{outline:1px solid var(--accent)}
+.settingsBody .bind b{min-width:0;overflow-wrap:anywhere}
+.settingsBody .bind small{display:block;font-size:12px;font-weight:500;color:var(--faded);margin-top:2px}
 .settingsFooter{padding-top:14px}
+.settingsFooter [role=status]{font-size:14px;color:var(--accent);margin-right:auto}
+.settingsFooter [data-unbind]{flex-shrink:0}
+.settingsFooter [data-unbind=clear]{border-color:var(--accent);color:var(--accent)}
 .settingsFooter [data-do=close]{color:#181d1e;background:var(--accent);min-width:118px}
 .mode-list .mode strong{overflow-wrap:anywhere;line-height:1.08}
 .modal .choices:has([data-do="game:ffa"]){display:grid;grid-template-columns:1fr 1fr}
@@ -59,6 +66,9 @@
   :lang(zh) .settingsTabs .choices button{white-space:nowrap}
   .modal .settingsBody .choices button{overflow-wrap:anywhere}
   .settingsFooter [data-do=close]{min-width:75px}
+  #keySearch{flex:1;width:0;padding:3px 6px;font-size:12px}
+  .settingsFooter [role=status]{font-size:12px}
+  .settingsFooter [data-unbind]{padding-inline:7px;font-size:13px}
   .settingsBody .slide{grid-template-columns:minmax(85px,1fr) 1.4fr 28px;gap:5px}
   .settingsBody .slide input{width:100%}
 }

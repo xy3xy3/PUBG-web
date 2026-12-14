@@ -16,6 +16,7 @@ import {itemArt} from './itemArt.js'
 import {showScope} from './scopeOverlay.js'
 import {approach,drawRoute,mapView,markerReadout} from './tactical.js'
 import {drawTraining} from './trainingMap.js'
+import {keysWithFallback} from './controls.js'
 import {focusHud,idleLungs,oxygenHud} from './focusHud.js'
 import {activeHud,bloomDial,slotHud,touchSlots,wornHud} from './fieldHud.js'
 
@@ -337,7 +338,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const activePace=!p.down&&p.motion==='ground'&&pace>0&&!['heal','boost','revive','land'].includes(p.task?.kind??'')
   const energy=Math.ceil(p.boost)
   const touch=!!document.getElementById('stick')
-  const breath=p.motion==='swim'||car?oxygenHud(p):p===me&&!controls.wheel?focusHud(p,touch?undefined:controls.prefs.bind.sprint.keys.find(Boolean)):''
+  const breath=p.motion==='swim'||car?oxygenHud(p):p===me&&!controls.wheel?focusHud(p,touch?undefined:keysWithFallback(controls.prefs,'focus','sprint').find(Boolean)):''
   const auxiliary=!!car||p.motion==='swim'||p.motion==='plane'||!!descent
   el('hud').classList.toggle('auxiliary',auxiliary)
   const rail=touch
@@ -400,7 +401,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const prompt=service&&!task?service+(standard?'<br><small>'+standard+'</small>':''):standard
   if(piloting&&!task){
     const binding=(id:'sprint'|'walk'|'forward'|'back'|'left'|'right'|'brake')=>esc(short(controls.prefs.bind[id].keys.find(Boolean)||''))
-    const lever=touch?'＋/−':binding('sprint')+'/'+binding('walk')
+    const lever=touch?'＋/−':short(keysWithFallback(controls.prefs,'throttleUp','sprint').find(Boolean)??'')+'/'+short(keysWithFallback(controls.prefs,'throttleDown','walk').find(Boolean)??'')
     const instruction=car.airborne
       ? touch?t('Pitch / Bank'):`${binding('forward')}/${binding('back')} ${t('Pitch')} · ${binding('left')}/${binding('right')} ${t('Bank')}`
       : touch?'↓ '+t('Lift'):`${binding('back')} ${t('Lift')} · ${binding('brake')} ${t('Brake')}`

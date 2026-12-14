@@ -9,18 +9,27 @@ function key(label:string,code:string,behavior:Behavior='tap'):Setting{
 export function defaults(){
   return {
     forward:key('Forward','KeyW','hold'),back:key('Back','KeyS','hold'),left:key('Left','KeyA','hold'),right:key('Right','KeyD','hold'),
-    sprint:key('Sprint','ShiftLeft','hold'),walk:key('Walk','ControlLeft','hold'),jump:key('Jump','Space'),vault:key('Vault / Climb','Space'),
+    autoRun:key('Auto-run','Equal'),sprint:key('Sprint','ShiftLeft','hold'),walk:key('Walk','ControlLeft','hold'),jump:key('Jump','Space'),vault:key('Vault / Climb','Space'),
     crouch:key('Crouch','KeyC','toggle'),prone:key('Prone','KeyZ','toggle'),dive:key('Dive','ControlLeft','hold'),
+    focus:key('Hold breath',''),
     leanL:key('Lean left','KeyQ','hold'),leanR:key('Lean right','KeyE','hold'),free:key('Free look','AltLeft','hold'),pov:key('Perspective','KeyV'),
     fire:key('Fire / Throw','Mouse0','hold'),shoulder:key('Shoulder aim','Mouse3','hold'),ads:key('Aim down sights','Mouse2','hold'),
     reload:key('Reload / Start timer','KeyR'),mode:key('Firing mode','KeyB'),zoomIn:key('Scope in','WheelUp'),zoomOut:key('Scope out','WheelDown'),
     slot1:key('Primary I','Digit1'),slot2:key('Primary II','Digit2'),slot3:key('Sidearm','Digit3'),slot4:key('Melee','Digit4'),slot5:key('Throwable','Digit5'),
+    kick:key('Kick',''),readyThrow:key('Ready melee throw',''),repair:key('Repair equipment',''),
+    selectFrag:key('Select frag grenade',''),selectSmoke:key('Select smoke grenade',''),selectFlash:key('Select flashbang',''),
+    selectFire:key('Select incendiary',''),selectRift:key('Select blue-field grenade',''),
     cycle:key('Throwable wheel','KeyG'),toss:key('Toss style','KeyT'),holster:key('Holster','KeyX'),interact:key('Interact','KeyF'),seat:key('Change seat','KeyY'),
+    throttleUp:key('Glider throttle up',''),throttleDown:key('Glider throttle down',''),
     brake:key('Brake','Space','hold'),handbrake:key('Handbrake','KeyZ'),
     seat1:key('Driver seat','Ctrl+Digit1'),seat2:key('Front passenger','Ctrl+Digit2'),
     seat3:key('Rear left seat','Ctrl+Digit3'),seat4:key('Rear right seat','Ctrl+Digit4'),
     healWheel:key('Medicine wheel','Backquote'),
+    useMed:key('Use med kit',''),useAid:key('Use first aid kit',''),useBandage:key('Use bandage',''),
+    useDrink:key('Drink energy drink',''),usePain:key('Use painkillers',''),useStim:key('Use adrenaline syringe',''),
     heal:key('Heal','KeyH'),boost:key('Boost','KeyU'),cancel:key('Interrupt','Backspace'),inventory:key('Inventory','Tab'),map:key('Tactical map','KeyM'),
+    mute:key('Toggle mute',''),mapZoomIn:key('Zoom map in',''),mapZoomOut:key('Zoom map out',''),mapReset:key('Reset map zoom',''),
+    mapClear:key('Clear map marks','Delete'),mapModifier:key('Append route modifier','AltLeft'),
     expandMap:key('Enlarge minimap','KeyN'),ping:key('Quick mark','Mouse1'),
     bench:key('Range bench','KeyI'),scores:key('Scoreboard','KeyP'),next:key('Next player','KeyN'),previous:key('Previous player','KeyK'),pause:key('Pause / Settings','Escape')
   }
@@ -57,12 +66,25 @@ export function preferences(){
     invertX:false,invertY:false,autoPickup:false,showCompass:true,showFeed:true,showMap:true,showFps:true,aa:true,shadows:'medium' as ShadowLevel,post:true,aimStyle:defaultAim as AimStyle,aimVersion:2,quality:'medium' as 'low'|'medium'|'high'}
 }
 export type Prefs=ReturnType<typeof preferences>
+export function mapRouteModifier(p:Prefs,e:Pick<MouseEvent,'altKey'|'shiftKey'|'ctrlKey'|'metaKey'>){
+  return p.bind.mapModifier.keys.some(code=>code.startsWith('Alt')?e.altKey:
+    code.startsWith('Shift')?e.shiftKey:code.startsWith('Control')?e.ctrlKey:code.startsWith('Meta')?e.metaKey:false)
+}
 const drivingKeys:Key[]=['brake','handbrake']
 const mapMovement:Key[]=[...inventoryMovement,...drivingKeys]
 export const seatKeys:Key[]=['seat1','seat2','seat3','seat4']
+const medicineBinding={useMed:'med',useAid:'aid',useBandage:'bandage',useDrink:'drink',usePain:'pain',useStim:'stim'} as const
+const throwableBinding={selectFrag:'frag',selectSmoke:'smoke',selectFlash:'flash',selectFire:'fire',selectRift:'rift'} as const
+const directThrowable=(k:Key):string|undefined=>Object.hasOwn(throwableBinding,k)?throwableBinding[k as keyof typeof throwableBinding]:undefined
+const medical=(k:Key):string|undefined=>Object.hasOwn(medicineBinding,k)?medicineBinding[k as keyof typeof medicineBinding]:undefined
+const isFocus=(p:Prefs,k:Key)=>k==='focus'||k==='sprint'&&!p.bind.focus.keys.some(Boolean)
+export const keysWithFallback=(p:Prefs,k:Key,fallback:Key)=>p.bind[k].keys.some(Boolean)?p.bind[k].keys:p.bind[fallback].keys
 const footKeys:Key[]=['jump','vault','prone','crouch','leanL','leanR','walk','dive']
 const seatShared:Key[]=[...footKeys,'forward','back','left','right','slot1','slot2','slot3','slot4','slot5','sprint']
+export const mapKeyboardKeys:Key[]=['mapClear','mapZoomIn','mapZoomOut','mapReset']
+const mapOnly=(k:Key)=>mapKeyboardKeys.includes(k)
 export const share=(a:Key,b:Key)=>a==='expandMap'&&b==='next'||a==='next'&&b==='expandMap'||
+  a!==b&&(a==='mapModifier'||b==='mapModifier'||mapOnly(a)!==mapOnly(b)&&a!=='map'&&b!=='map')||
   a==='jump'&&b==='vault'||a==='vault'&&b==='jump'||
   seatKeys.includes(a)&&seatShared.includes(b)||seatKeys.includes(b)&&seatShared.includes(a)||
   drivingKeys.includes(a)&&footKeys.includes(b)||drivingKeys.includes(b)&&footKeys.includes(a)||
@@ -114,7 +136,7 @@ export function parsePrefs(raw:string,local=false){
     shoulder.keys[0]==='Mouse3'&&!shoulder.keys[1]&&shoulder.behavior==='hold')p.aimStyle=defaultAim
   return p
 }
-export const short=(s:string)=>s.replace(/\b(Key|Digit)(?=\w)/,'').replace('Left',' L').replace('Right',' R').replace('Mouse0','LMB').replace('Mouse1','MMB').replace('Mouse2','RMB').replace('Control','Ctrl').replace('Backquote','~ / `')||'-'
+export const short=(s:string)=>s.replace(/^Equal$/,'=').replace(/\b(Key|Digit)(?=\w)/,'').replace('Left',' L').replace('Right',' R').replace('Mouse0','LMB').replace('Mouse1','MMB').replace('Mouse2','RMB').replace('Control','Ctrl').replace('Backquote','~ / `')||'-'
 export const chord=(code:string,ctrl:boolean,alt:boolean,shift:boolean)=>
   (ctrl?'Ctrl+':'')+(alt?'Alt+':'')+(shift?'Shift+':'')+code
 export class Controls{
@@ -128,6 +150,7 @@ export class Controls{
   private queue:Action[]=[]
   seatRequest?:number
   private meleePress=false
+  private autoRunning=false
   private sharedAim?:{code:string;start:number;tap:'ads'|'shoulder';hold:'ads'|'shoulder'}
   private following=''
   private seatFacing=0
@@ -185,6 +208,7 @@ export class Controls{
     this.wheel=undefined
     this.impulses.clear()
     this.meleePress=false
+    this.autoRunning=false
     for(const k of this.last.keys())if(!keepMovement||!keep.includes(k))this.last.delete(k)
     for(const k of this.downAt.keys())if(!keepMovement||!keep.includes(k))this.downAt.delete(k)
     // A focus loss can clear a held button without opening an overlay.
@@ -265,6 +289,7 @@ export class Controls{
     const seat=aboard&&down&&!movingOnMap?seatKeys.find(k=>this.prefs.bind[k].keys.includes(combination))??
       seatKeys.find(k=>this.prefs.bind[k].keys.includes(code)):undefined
     for(const k of keys){
+      if(['mapClear','mapModifier','mapZoomIn','mapZoomOut','mapReset','focus','throttleUp','throttleDown'].includes(k))continue
       if(movingOnMap&&!mapMovement.includes(k))continue
       const b=this.prefs.bind[k]
       if(seatKeys.includes(k)){
@@ -275,6 +300,7 @@ export class Controls{
       if(down&&(this.following&&footKeys.includes(k)||!this.driving&&drivingKeys.includes(k)))continue
       if(down&&(k==='walk'&&swimming || k==='dive'&&!swimming&&(current||code!=='touch:dive')))continue
       if(!down&&!this.downAt.has(k)&&!this.sharedAim)continue
+      if(down&&(k==='forward'||k==='back'))this.autoRunning=false
       if(k==='fire'&&down)this.meleePress=false
       if(k==='ads'){
         const p=this.player()
@@ -310,7 +336,7 @@ export class Controls{
       }
       // Scope focus follows physical key-down, never the run toggle. Do not
       // leave sprint toggled on after releasing a focus-only press.
-      if(down&&k==='sprint'&&b.behavior!=='hold'&&this.on('ads')&&this.player()?.motion==='ground')continue
+      if(down&&isFocus(this.prefs,k)&&b.behavior!=='hold'&&this.on('ads')&&this.player()?.motion==='ground')continue
       const toggled=b.behavior==='toggle'||b.behavior==='double'
       if(!down){
         if(b.behavior==='hold'){
@@ -347,12 +373,20 @@ export class Controls{
           if(!this.active.has(k))this.toggle(k)
           if(k==='fire'||k==='forward'&&!movingOnMap||k==='brake'||code.startsWith('Wheel'))this.impulses.add(k)
         }
+      }else if(k==='autoRun'){
+        if(current?.alive&&!current.down&&!current.car&&current.motion==='ground')this.autoRunning=!this.autoRunning
       }else if(k==='pov')this.fpp=!this.fpp
       else if(k==='ping'){
         if(!this.wheel&&this.player()?.alive)this.tactical={op:'ping'}
       }
-      else if(['inventory','bench','map','expandMap','scores','pause','next','previous'].includes(k))this.ui(k)
-      else this.queue.push(k as Action)
+      else if(['inventory','bench','map','expandMap','scores','pause','next','previous','mute'].includes(k))this.ui(k)
+      else {
+        const item=medical(k)
+        const throwable=directThrowable(k)
+        if(item){const p=this.player();if(p&&canUseMedicine(p,item))this.commands.push({op:'use',id:item})}
+        else if(throwable){if(this.player()?.bag[throwable])this.commands.push({op:'equip',id:throwable})}
+        else this.queue.push(k as Action)
+      }
     }
   }
   on(k:Key){return this.active.has(k)||this.impulses.has(k)}
@@ -445,18 +479,20 @@ export class Controls{
     i.prone=this.on('prone')
     if(paused!==true){
       i.moveX=this.stick.x||Number(this.on('right'))-Number(this.on('left'))
-      i.moveZ=this.stick.z||Number(this.on('forward'))-Number(this.on('back'))
+      if(current&&(!current.alive||current.down||current.car||current.motion==='swim'||
+        current.motion==='plane'||current.motion==='fall'||current.motion==='chute'))this.autoRunning=false
+      i.moveZ=this.stick.z||Number(this.on('forward')||this.autoRunning)-Number(this.on('back'))
       i.sprint=this.on('sprint')
       // A toggle or touch auto-run is not a held key. Keep the physical
       // signal even outside ADS, so closing the sight cannot reset fatigue.
-      const pressed=this.prefs.bind.sprint.keys.some(code=>this.held.has(code))
-      if(pressed||i.sprint)i.focusKey=pressed
+      const pressed=keysWithFallback(this.prefs,'focus','sprint').some(code=>this.held.has(code))
+      if(pressed||i.sprint||this.prefs.bind.focus.keys.some(Boolean))i.focusKey=pressed
       i.walk=!swimming&&this.on('walk')
       if(this.piloting){
         // Adjust the lever only while physically held, not from a stored
         // sprint/walk toggle, a joystick auto-run or an old footstep.
-        i.sprint=pressed||this.held.has('touch:sprint')
-        i.walk=this.held.has('touch:walk')||this.prefs.bind.walk.keys.some(code=>this.held.has(code))
+        i.sprint=this.held.has('touch:sprint')||keysWithFallback(this.prefs,'throttleUp','sprint').some(code=>this.held.has(code))
+        i.walk=this.held.has('touch:walk')||keysWithFallback(this.prefs,'throttleDown','walk').some(code=>this.held.has(code))
       }
     }
     if(!paused){

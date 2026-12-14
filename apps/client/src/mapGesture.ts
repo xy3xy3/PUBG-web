@@ -3,7 +3,7 @@ import type {Point} from '@rift/game'
 
 // Snapshot the intent on pointer-down. A pan, pinch, cancel, or release
 // outside the canvas never also places a marker.
-export function mapGesture(canvas:HTMLCanvasElement,camera:MapCamera,route:()=>boolean,mark:(p:Point,append:boolean)=>void){
+export function mapGesture(canvas:HTMLCanvasElement,camera:MapCamera,route:()=>boolean,mark:(p:Point,append:boolean)=>void,appendRight:(e:PointerEvent)=>boolean=e=>e.altKey){
   type Contact={x:number;y:number;startX:number;startY:number;moved:boolean;right:boolean;append:boolean}
   const contacts=new Map<number,Contact>()
   const at=(x:number,y:number)=>{
@@ -18,7 +18,7 @@ export function mapGesture(canvas:HTMLCanvasElement,camera:MapCamera,route:()=>b
     canvas.focus({preventScroll:true})
     for(const c of contacts.values())c.moved=true
     contacts.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:!!contacts.size,
-      right:e.button===2,append:e.button===2?e.altKey:route()})
+      right:e.button===2,append:e.button===2?appendRight(e):route()})
     canvas.setPointerCapture(e.pointerId)
   }
   canvas.onpointermove=e=>{

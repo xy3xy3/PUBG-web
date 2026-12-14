@@ -1,4 +1,4 @@
-import {assign, aimStyles, cameraSides, Controls, defaultAim, defaults, seatKeys, parsePrefs, preferences, ranges, short, shadowLevels, type AimStyle, type Flag, type Key, type Behavior,type Range} from './controls.js'
+import {assign, aimStyles, cameraSides, Controls, defaultAim, defaults, mapKeyboardKeys, seatKeys, parsePrefs, preferences, ranges, short, shadowLevels, type AimStyle, type Flag, type Key, type Behavior,type Range} from './controls.js'
 import {el, esc, modal, choices, tool, toast, languagePicker,icon,type Icon} from './ui.js'
 import {graphicsInfo} from './diagnostics.js'
 import {t} from './i18n.js'
@@ -10,14 +10,18 @@ function load(){
 export const controls=new Controls(load())
 const tabs=['Graphics','Audio','Sensitivity','Controls','Gameplay']
 const groups:Record<string,{icon:Icon;keys:Key[]}>={
-  Movement:{icon:'Navigation',keys:['forward','back','left','right','sprint','walk','jump','vault','crouch','prone','leanL','leanR','dive','free','pov']},
-  Combat:{icon:'Crosshair',keys:['fire','ads','shoulder','reload','mode','zoomIn','zoomOut','holster','slot1','slot2','slot3','slot4']},
-  Items:{icon:'Backpack',keys:['interact','healWheel','heal','boost','slot5','cycle','toss','cancel']},
-  Vehicles:{icon:'CarFront',keys:['seat',...seatKeys,'brake','handbrake']},
-  Interface:{icon:'SlidersHorizontal',keys:['inventory','map','expandMap','ping','scores','bench','pause']},
+  Movement:{icon:'Navigation',keys:['forward','back','left','right','sprint','autoRun','walk','jump','vault','crouch','prone','leanL','leanR','dive','free','pov']},
+  Combat:{icon:'Crosshair',keys:['fire','ads','shoulder','focus','reload','mode','zoomIn','zoomOut','holster','slot1','slot2','slot3','slot4','kick','readyThrow']},
+  Items:{icon:'Backpack',keys:['interact','healWheel','heal','boost','useMed','useAid','useBandage','useDrink','usePain','useStim','slot5','cycle','toss','selectFrag','selectSmoke','selectFlash','selectFire','selectRift','repair','cancel']},
+  Vehicles:{icon:'CarFront',keys:['seat',...seatKeys,'brake','handbrake','throttleUp','throttleDown']},
+  Map:{icon:'MapPin',keys:['map','expandMap','ping','mapModifier','mapClear','mapZoomIn','mapZoomOut','mapReset']},
+  Interface:{icon:'SlidersHorizontal',keys:['inventory','mute','scores','bench','pause']},
   Spectate:{icon:'Eye',keys:['next','previous']}
 }
-let page='Controls',group='Movement'
+// These actions read physical inputs directly, not the tap/double-tap recognizer.
+const holds:Key[]=['focus','throttleUp','throttleDown','mapModifier']
+const inherited:Partial<Record<Key,Key>>={focus:'sprint',throttleUp:'sprint',throttleDown:'walk'}
+let page='Controls',group='Movement',query=''
 let binding:{key:Key;n:number}|null=null
 const save=()=>localStorage.setItem('controls',JSON.stringify(controls.prefs))
 export function capture(code:string,modified:string,down:boolean){
@@ -26,8 +30,19 @@ export function capture(code:string,modified:string,down:boolean){
   const modifier=/^(Control|Shift|Alt)(Left|Right)$/.test(code)
   const seat=seatKeys.includes(key)
   if(!down||seat&&modifier)return true
-  const clear=code==='Delete'||code==='Escape'||code==='Backspace'
-  const list=assign(controls.prefs,key,n,clear?'':seat?modified:code)
+  if(key==='mapModifier'&&!modifier&&!/^Meta(Left|Right)$/.test(code)){
+    toast('Choose Alt, Shift, Ctrl or Meta')
+    return true
+  }
+  if(mapKeyboardKeys.includes(key)&&/^(Mouse|Wheel)/.test(code)){
+    toast('Choose a keyboard key')
+    return true
+  }
+  if(holds.includes(key)&&code.startsWith('Wheel')){
+    toast('Choose a key or mouse button to hold')
+    return true
+  }
+  const list=assign(controls.prefs,key,n,seat?modified:code)
   binding=null
   if(list.length)toast(t('Binding moved from {0}',list.map(k=>t(controls.prefs.bind[k].label)).join(', ')))
   save()
@@ -55,20 +70,33 @@ export function settings(){
   function toggle(k:Flag,name:string){
     return `<label class="row">${t(name)}<input data-flag="${k}" type="checkbox" ${p[k]?'checked':''}></label>`
   }
-  const binds=()=>`<div class="bind row keyHeader"><b>${t('Action')}</b><span>${t('Primary')}</span><span>${t('Secondary')}</span><span>${t('Behavior')}</span><i></i></div>`+
-    groups[group].keys.map(k=>{
-      const b=p.bind[k]
-      return `<div class="bind row"><b>${t(b.label)}</b>
-        ${b.keys.map((v,n)=>`<button aria-label="${t(b.label)} ${t(n?'secondary':'primary')}" data-do="bind:${k}:${n}">${short(v)}</button>`).join('')}
-        <select data-rule="${k}" aria-label="${t(b.label)} ${t('behavior')}" ${k==='ads'&&p.aimStyle!=='separate'?'disabled':''}>
-        ${(b.continuous?['hold','toggle','tap','double']:['tap','double']).map(v=>`<option value="${v}" ${b.behavior===v?'selected':''}>${t(v==='double'?'Double tap':v)}</option>`).join('')}
-        </select>${tool('reset:'+k,'RotateCcw',t('Reset {0}',t(b.label)))}</div>`
-    }).join('')
   const title=(name:string)=>`<h3>${t(name)}</h3>`
   const aim=title('Aim input')+choices('aimStyle',p.aimStyle,[...aimStyles],['Separate','Tap ADS / Hold shoulder','Tap shoulder / Hold ADS'])
   const categories=Object.entries(groups).map(([name,v])=>
-    `<button data-do="group:${name}" aria-pressed="${name===group}">${icon(v.icon,18)}${t(name==='Movement'?'On foot':name)}</button>`).join('')
-  const body=page==='Controls'?(group==='Combat'?aim:'')+binds():
+    `<button data-do="group:${name}" aria-pressed="${!query.trim()&&name===group}">${icon(v.icon,18)}${t(name==='Movement'?'On foot':name)}</button>`).join('')
+  function bindRow(k:Key){
+    const b=p.bind[k],fallback=inherited[k]
+    const fixed=holds.includes(k)?'hold':mapKeyboardKeys.includes(k)?'tap':''
+    const modes=fixed?[fixed]:b.continuous?['hold','toggle','tap','double']:['tap','double']
+    const hint=fallback&&!b.keys.some(Boolean)?t('Uses {0}',t(p.bind[fallback].label)):''
+    return `<div class="bind row"><b>${t(b.label)}${hint?`<small>${hint}</small>`:''}</b>
+      ${b.keys.map((v,n)=>`<button aria-label="${t(b.label)} ${t(n?'secondary':'primary')}" data-do="bind:${k}:${n}">${esc(short(v))}</button>`).join('')}
+      <select data-rule="${k}" aria-label="${t(b.label)} ${t('behavior')}" ${fixed||k==='ads'&&p.aimStyle!=='separate'?'disabled':''}>
+      ${modes.map(v=>`<option value="${v}" ${(fixed||b.behavior)===v?'selected':''}>${t(v==='double'?'Double tap':v)}</option>`).join('')}
+      </select>${tool('reset:'+k,'RotateCcw',t('Reset {0}',t(b.label)))}</div>`
+  }
+  function binds(){
+    const term=query.trim().toLowerCase()
+    const matches=term?Object.values(groups).flatMap(g=>g.keys).filter(k=>{
+      const b=p.bind[k]
+      return [b.label,t(b.label),...b.keys.map(short)].some(label=>label.toLowerCase().includes(term))
+    }):groups[group].keys
+    if(!matches.length)return `<p>${t('No bindings found')}</p>`
+    return (!term&&group==='Combat'?aim:'')+
+      `<div class="bind row keyHeader"><b>${t('Action')}</b><span>${t('Primary')}</span><span>${t('Secondary')}</span><span>${t('Behavior')}</span><i></i></div>`+
+      matches.map(bindRow).join('')
+  }
+  const body=page==='Controls'?binds():
     page==='Sensitivity'?title('Mouse')+toggle('invertX','Invert horizontal')+toggle('invertY','Invert vertical')+
       (['general','vertical','shoulder','ads'] as Range[]).map(slider).join('')+title('Optics')+
       (['zoom2','zoom3','zoom4','zoom6','zoom8'] as Range[]).map(slider).join(''):
@@ -82,11 +110,24 @@ export function settings(){
       title('Interface')+
       toggle('showCompass','Compass')+toggle('showFeed','Elimination feed')+toggle('showMap','Minimap'):
     title('Audio')+slider('volume')+slider('effectsVolume')+slider('ambientVolume')
+  const search=page==='Controls'?`<input type="search" id="keySearch" value="${esc(query)}" autocomplete="off" placeholder="${t('Find action or key')}" aria-label="${t('Find action or key')}">`:''
   modal('Settings',`<div class="settingsTabs">${choices('tab',page,tabs,['Graphics','Audio','Sensitivity','Key Bindings','Gameplay'])}</div>
     <div class="settingsBody">${page==='Controls'?`<div class="keyGroups">${categories}</div>`:''}
       <div id="scroll">${body}</div>
     </div>
-    <div class="row settingsFooter">${tool('import','Upload','Import settings')}${tool('export','Download','Export settings')}<span class="spacer"></span><button data-do="resetAll">${t('Reset all')}</button><button data-do="close">${t('Done')}</button></div>`,true,languagePicker())
+    <div class="row settingsFooter">${tool('import','Upload','Import settings')}${tool('export','Download','Export settings')}<span class="spacer"></span><button data-do="resetAll">${t('Reset all')}</button><button data-do="close">${t('Done')}</button></div>`,true,search+languagePicker())
+  const field=el<HTMLInputElement>('keySearch')
+  if(field){
+    field.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'&&!field.value)field.blur()}
+    field.onkeyup=e=>e.stopPropagation()
+    field.oninput=()=>{
+      query=field.value
+      el('scroll').innerHTML=binds()
+      el('scroll').scrollTop=0
+      field.closest('.modal')!.querySelectorAll<HTMLElement>('.keyGroups button').forEach(b=>
+        b.setAttribute('aria-pressed',String(!query.trim()&&b.dataset.do==='group:'+group)))
+    }
+  }
   el('scroll').scrollTop=scroll
   document.querySelector('.keyGroups [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})
   el('scroll').oninput=e=>{
@@ -104,9 +145,9 @@ export function settings(){
 export function settingsAction(act:string,arg:string,n:string,button:HTMLElement){
   const p=controls.prefs
   switch(act){
-    case 'settings':settings();return
-    case 'tab': page=arg; el('scroll').scrollTop=0;break
-    case 'group':group=arg;el('scroll').scrollTop=0;break
+    case 'settings':query='';settings();return
+    case 'tab': query='';page=arg; el('scroll').scrollTop=0;settings();return
+    case 'group':query='';group=arg;el('scroll').scrollTop=0;settings();return
     case 'cameraSide':p.cameraSide=arg as typeof p.cameraSide;break
     case 'aimStyle':p.aimStyle=arg as AimStyle;break
     case 'quality':
@@ -117,11 +158,23 @@ export function settingsAction(act:string,arg:string,n:string,button:HTMLElement
       p.aa=p.post=arg!=='low'
       break
     case 'shadow':p.shadows=arg as typeof p.shadows;break
-    case 'bind':
+    case 'bind':{
       binding={key:arg as Key,n:+n}
+      const hint=arg==='mapModifier'?'Choose Alt, Shift, Ctrl or Meta':mapKeyboardKeys.includes(binding.key)?'Choose a keyboard key':'Press a key or mouse button'
+      const footer=document.querySelector<HTMLElement>('.settingsFooter')!
+      footer.innerHTML=`<span role="status">${t(hint)}</span>
+        <button data-unbind="clear" data-do="unbind">${t('Clear binding')}</button>
+        <button data-unbind="cancel" data-do="cancelBind">${t('Cancel')}</button>`
       button.textContent='...'
+      button.focus({preventScroll:true})
       button.setAttribute('aria-pressed','true')
       return
+    }
+    case 'cancelBind':settings();return
+    case 'unbind':
+      if(!binding)return
+      assign(p,binding.key,binding.n,'')
+      break
     case 'reset':{
       const k=arg as Key, rule=defaults()[k]
       if(k==='ads')p.aimStyle=defaultAim

@@ -2,6 +2,7 @@ import {MAX_WAYPOINTS,canTravelTraining,aircraftAt,closestPass,mapId,mapNames,wo
 import {el,esc,icon,modal,tool} from './ui.js'
 import {t} from './i18n.js'
 import {MapCamera} from './mapCamera.js'
+import {mapRouteModifier,short} from './controls.js'
 import {controls} from './settings.js'
 import {routeLength,teamColor,type Signal} from './mapSignals.js'
 import {mapGesture} from './mapGesture.js'
@@ -14,7 +15,8 @@ export function openTactical(s:State,p:Player){
   const id=mapId(s.config)
   camera=new MapCamera(world(id).radius)
   const touch=!!document.getElementById('stick')
-  const hint=touch?t('Tap to place · Pinch to zoom'):t('Right-click to pin · Alt + right-click adds a stop')
+  const modifier=controls.prefs.bind.mapModifier.keys.filter(Boolean).map(short).join(' / ')
+  const hint=touch?t('Tap to place · Pinch to zoom'):modifier?t('Right-click to pin · {0} + right-click adds a stop',modifier):t('Right-click to pin')
   modal(mapNames[id],`<div class="tactical"><canvas id="fullmap" width="960" height="960" tabindex="0" aria-label="${t('Tactical map')}"></canvas>
     <aside><div class="mapTools">${tool('mapOut','Minus','Zoom out')}<output id="mapScale"></output>${tool('mapIn','Plus','Zoom in')}${tool('mapReset','RotateCcw','Reset map')}</div>
     ${p.alive?`<div class="mapActions">
@@ -37,7 +39,7 @@ export function openTactical(s:State,p:Player){
     if(!enabled())return
     controls.tactical={op:append?'waypoint':'marker',...point}
     if(!append)button?.setAttribute('aria-pressed','false')
-  })
+  },event=>mapRouteModifier(controls.prefs,event))
   layout.onclick=e=>{
     const target=(e.target as Element).closest('button')
     const action=target?.dataset.do
@@ -55,10 +57,16 @@ export function openTactical(s:State,p:Player){
     if(action==='mapRoute')button?.setAttribute('aria-pressed',String(!routing()))
   }
   layout.closest<HTMLElement>('[role=dialog]')!.onkeydown=e=>{
-    if(e.code!=='Delete'||e.repeat)return
+    const action=(['mapClear','mapZoomIn','mapZoomOut','mapReset'] as const)
+      .find(k=>controls.prefs.bind[k].keys.includes(e.code))
+    if(!action)return
     e.preventDefault()
     e.stopPropagation()
-    clear()
+    if(e.repeat)return
+    if(action==='mapClear')clear()
+    if(action==='mapZoomIn')camera.zoom(1.5)
+    if(action==='mapZoomOut')camera.zoom(1/1.5)
+    if(action==='mapReset')camera.zoom(1/camera.factor)
   }
   canvas.focus({preventScroll:true})
 }

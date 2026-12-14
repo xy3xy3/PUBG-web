@@ -407,6 +407,7 @@ controls.ui=k=>{
     }
     return
   }
+  if(k==='mute'){profile.muted=!profile.muted;toast(t(profile.muted?'Mute':'Unmute'));return}
   if(k==='bench'){rangeBench();return}
   if(k==='next'||k==='previous'){
     if(view==='spectating')observer.follow(state,me(),k==='next'?1:-1)
@@ -422,7 +423,7 @@ controls.ui=k=>{
 }
 function route(e:Event,code:string,down:boolean){
   const modified=e instanceof KeyboardEvent||e instanceof MouseEvent?chord(code,e.ctrlKey,e.altKey,e.shiftKey):code
-  if(view==='settings'&&capture(code,modified,down)){e.preventDefault();return}
+  if(view==='settings'&&!(e instanceof MouseEvent&&e.target instanceof Element&&e.target.closest('[data-unbind]'))&&capture(code,modified,down)){e.preventDefault();return}
   if(!state){
     if(down&&code==='Escape'&&!el('overlay').hidden)resume()
     return

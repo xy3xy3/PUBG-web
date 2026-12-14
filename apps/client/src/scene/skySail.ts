@@ -7,14 +7,18 @@ const teal=0x385968,gold=0xc29754,axis=PI/2
 
 // Segmented fabric sail, swept back at the tips. The same panel edges form
 // the striped silhouette at distance, without the cords or cockpit detail.
-function panel(side:number,inner:number,outer:number){
-  const geo=new T.BoxGeometry(1,1,1)
+function panel(side:number,inner:number,outer:number,distant:boolean){
+  const geo=new T.BoxGeometry(1,1,1,1,1,distant?1:4)
   const p=geo.getAttribute('position')
   for(let i=0;i<p.count;i++){
     const t=p.getX(i)*side+.5
     const span=inner+(outer-inner)*t
     const trailing=p.getZ(i)+.5
-    p.setXYZ(i,span*side,2.44-span*.047+.085*p.getY(i)-.083*trailing,
+    // Camber the fabric over the front spar and taper the trailing edge.
+    // Far silhouettes retain their original single chord.
+    const rise=distant?0:.083*Math.sin(Math.PI*trailing)*(1-.42*trailing)
+    const thickness=distant?.085:.082-.064*trailing
+    p.setXYZ(i,span*side,2.44-span*.047+thickness*p.getY(i)-.083*trailing+rise,
       -.99+span*.34+trailing*(2.02-.247*span))
   }
   geo.computeVertexNormals()
@@ -24,11 +28,11 @@ function panel(side:number,inner:number,outer:number){
 export function sailBody(distant=false){
   const b=new Batch()
   for(const sign of sides){
-    b.part(panel(sign,0,.53),teal,0,0,0)
-      .part(panel(sign,.53,2.56),gold,0,0,0)
-      .part(panel(sign,2.56,2.83),bone,0,0,0)
-      .part(panel(sign,2.83,3.51),orange,0,0,0)
-      .part(panel(sign,3.51,3.7),teal,0,0,0)
+    b.part(panel(sign,0,.53,distant),teal,0,0,0)
+      .part(panel(sign,.53,2.56,distant),gold,0,0,0)
+      .part(panel(sign,2.56,2.83,distant),bone,0,0,0)
+      .part(panel(sign,2.83,3.51,distant),orange,0,0,0)
+      .part(panel(sign,3.51,3.7,distant),teal,0,0,0)
       .box(teal,sign*.49,.63,0,.065,.21,2.37)
       .box(gold,sign*.66,1.12,2.04,.97,.063,.48,0,-sign*.09)
     if(distant){

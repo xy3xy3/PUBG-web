@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {motoShape,seatMount,type Car} from '@rift/game'
 import {Batch,soft,padded,tube} from './geometry.js'
+import {crown} from './coachwork.js'
 import {loft,Fleet,black,iron,bone,aluminium,sides,PI} from './fleet.js'
 
 const crimson=0x733930,ember=0x994930,brass=0x987444
@@ -29,12 +30,15 @@ export function motoFrame(far=false){
     for(const sign of sides)b.part(tube,black,0,radius,sign*hub,radius*2,.175,radius*2,0,0,axis)
     return b
   }
+  // The front mudguard follows the tyre instead of floating as a flat plank.
+  const guard=crown([[-1.086,.078,.633],[-.975,.102,.714],[-.787,.102,.756],[-.636,.094,.727],[-.542,.08,.657]],.049)
+  b.part(guard,ember,0,0,0)
+  guard.dispose()
   b.part(loft([[-.651,.06,.083,.781],[-.524,.22,.19,.792],[-.331,.239,.18,.772],[-.206,.194,.098,.716],[-.13,.1,.061,.69]],14),crimson,0,0,0)
-    .part(soft,bone,0,.956,-.433,.065,.022,.272,-.025)
+    .box(bone,0,.956,-.433,.065,.022,.272,-.025)
     .part(tube,black,0,.965,-.391,.074,.02,.074)
     .part(tube,aluminium,0,.967,-.736,.2,.095,.2,axis)
     .part(tube,bone,0,.967,-.785,.15,.023,.15,axis)
-    .part(soft,ember,0,.747,-.852,.19,.052,.48,-.09)
     .part(soft,iron,0,.423,.017,.423,.313,.366)
     .part(soft,aluminium,0,.241,-.032,.325,.053,.507)
     .beam(black,[0,.325,.13],[0,.851,-.582],.098)
@@ -46,7 +50,8 @@ export function motoFrame(far=false){
       .beam(brass,[x,.395,.604],[x,.817,.418],.055)
       .beam(iron,[x,.514,-.28],[x,.266,-.319],.053)
       .part(soft,ember,x,.672,.27,.082,.231,.54,.239)
-      .part(soft,bone,x*1.224,.732,.304,.015,.045,.212,.239)
+      .box(bone,x*1.224,.732,.304,.015,.045,.212,.239)
+      .beam(iron,[x,.721,.382],[x,.8,.704],.032)
       .part(soft,brass,x,.942,-.683,.053,.059,.049)
       .box(black,x,.356,-.113,.24,.048,.062)
       .box(black,x,.473,.395,.218,.051,.058)

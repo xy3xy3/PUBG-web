@@ -22,6 +22,9 @@ function hull(detail:boolean){
       face(hi,[s*(w-.115),y,z],[s*(W-.115),Y,Z],HI,cream)
       if(!deck)face([s*(w-.115),.427,z],[s*(W-.115),.427,Z],[s*(W-.115),Y,Z],[s*(w-.115),y,z],iron)
       if(detail){
+        // Narrow waterline stripe follows the changing chine and sheer.
+        const stripe=(w:number,y:number,z:number,f:number)=>[s*(w*(1-.29*f)+.003),y+(.03-y)*f,z]
+        face(stripe(w,y,z,.58),stripe(w,y,z,.52),stripe(W,Y,Z,.52),stripe(W,Y,Z,.58),cream)
         b.beam(black,hi,HI,.066)
         b.beam(orange,[s*w*.954,y-.105,z],[s*W*.954,Y-.105,Z],.066)
         if(deck)b.beam(aluminium,[s*w*.88,y+.145,z],[s*W*.88,Y+.145,Z],.028)
@@ -49,6 +52,9 @@ export function boatFrame(){
       .box(teal,s*.556,.825,1.284,.59,.083,.497)
     for(const z of [-.74,.26,1.08])b.part(padded,black,s*.978,.555,z,.105,.363,.179,.22)
   }
+  b.box(iron,0,.751,-1.318,.484,.042,.423,.12)
+    .box(teal,0,.762,-1.317,.431,.042,.36,.12)
+    .box(aluminium,0,.796,-1.399,.151,.017,.031,.12)
   b.part(hoop,orange,.556,.882,1.284,.434,.434,.434,Math.PI/2)
   for(let n=0;n<6;n++)b.box(black,0,.918+n*.012,2.081,.304,.006,.007)
   return b

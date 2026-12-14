@@ -26,6 +26,7 @@ import {initHud,hud} from './hud.js'
 import {openTactical} from './tactical.js'
 import {accessibleTrunk,refuelTarget,foldableBike} from '@rift/game'
 import {inventory,loadouts} from './panels.js'
+import {watchPack} from './watchPack.js'
 import {opensContainer} from './lootGroups.js'
 import {Observer,canReport,record,updateRecord,result} from './standings.js'
 import {career,showResult,scores,liveScores,spectatorBar} from './scoreboard.js'
@@ -261,6 +262,7 @@ function frame(now:number){
   }
   sound.update(state,target,profile.muted||paused||view==='result'?0:p.values.volume/100,renderer.bearing,p.values.effectsVolume/100,p.values.ambientVolume/100)
   if(view==='inventory')refreshInventory(state,self)
+  if(view==='watchPack'&&state.phase!=='over'&&!watchPack(displayed,viewer,target))resume()
   if(el('standings')&&now-lastBoard>250){
     liveScores(state,self)
     lastBoard=now
@@ -388,6 +390,7 @@ document.addEventListener('click',e=>{
       break
     case 'career':career(profile.name);break
     case 'result':if(state&&canReport(state,me()))report(state,me(),arg==='board');break
+    case 'watchPack':controls.ui('inventory');break
     case 'next':case 'previous':controls.ui(act);break
     case 'spectate':resume();break
     case 'again':{
@@ -458,10 +461,17 @@ controls.ui=k=>{
   if(k==='mute'){profile.muted=!profile.muted;toast(t(profile.muted?'Mute':'Unmute'));return}
   if(k==='bench'){rangeBench();return}
   if(k==='next'||k==='previous'){
-    if(view==='spectating')observer.follow(state,me(),k==='next'?1:-1)
+    if(view==='spectating'||view==='watchPack'){
+      const target=observer.follow(state,me(),k==='next'?1:-1)
+      if(view==='watchPack'&&!watchPack(state,me(),target))resume()
+    }
     return
   }
-  if(observing&&k==='inventory')return
+  if(observing&&k==='inventory'){
+    if(view==='watchPack')resume()
+    else if(view==='spectating'&&watchPack(state,me(),observer.follow(state,me())))panel('watchPack')
+    return
+  }
   if(view===k||k==='pause'&&!playing()&&view!=='spectating'){resume();return}
   if(k==='pause'){pause();return}
   panel(k)
@@ -476,10 +486,19 @@ function route(e:Event,code:string,down:boolean){
     if(down&&code==='Escape'&&!el('overlay').hidden)resume()
     return
   }
+  // A spectator's pack is a viewer, never the interactive inventory mode.
+  if(view==='watchPack'){
+    const key=code==='Escape'?'pause':(['inventory','pause','next','previous'] as const).find(k=>controls.prefs.bind[k].keys.includes(code))
+    if(key){
+      if(e.cancelable)e.preventDefault()
+      if(down)controls.ui(key)
+    }
+    return
+  }
   // The overlay owns all pointer gestures, including user-remapped mouse buttons.
   if(view==='map'&&!(e instanceof KeyboardEvent))return
   const mapKey=view==='map'&&!observing&&controls.mapKey(code)
-  const allowed=view==='settings'?['pause'] as const:view==='spectating'?['pause','map','scores','next','previous','pov'] as const:['pause','map','inventory','scores'] as const
+  const allowed=view==='settings'?['pause'] as const:view==='spectating'?['pause','map','inventory','scores','next','previous','pov'] as const:['pause','map','inventory','scores'] as const
   const rangeShortcut=state.config.mode==='training'&&['inventory','bench','pause'].includes(view)&&controls.prefs.bind.bench.keys.includes(code)
   const inventoryKey=view==='inventory'&&e instanceof KeyboardEvent
   if(inventoryKey&&controls.prefs.bind.interact.keys.includes(code)){

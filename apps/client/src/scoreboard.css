@@ -87,3 +87,29 @@ table.standings{margin:0;table-layout:fixed;font:700 18px var(--fit);font-varian
   .reportStats strong{font-size:22px}
   #observer{bottom:24%}
 }
+
+/* Spectators get two scrollable lists, with no pickup or equipment controls. */
+#observer:has([data-do=watchPack]) div{min-width:0;max-width:16em}
+.modal.wide:has(#watchPack){width:min(770px,100%);min-width:0;padding:clamp(9px,2.5vw,22px)}
+.modal:has(#watchPack) .heading{gap:9px;margin-bottom:10px;padding-bottom:8px}
+.modal:has(#watchPack) h2{font-size:clamp(20px,4vw,29px)}
+.watchOwner{display:grid;min-width:0;margin-left:auto;text-align:right}
+.watchOwner bdi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watchOwner small{color:var(--accent)}
+#watchPack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(6px,2vw,16px);font:700 17px var(--fit)}
+#watchPack section{max-height:min(64dvh,calc(92dvh - 114px));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#watchPack h3{position:sticky;top:0;z-index:1;background:var(--sheet);padding:4px 0 8px;display:flex;flex-wrap:wrap;justify-content:space-between;font-size:19px}
+#watchPack h3 span{color:var(--paper);font-size:16px}
+#watchPack ul{list-style:none;margin:0;padding:0}
+#watchPack li{display:flex;align-items:center;gap:8px;margin:2px 0;padding:3px 7px;background:#ffffff0d;border-left:2px solid transparent}
+#watchPack .held{border-color:var(--accent);background:#ffbd3e21}
+#watchPack li span{overflow-wrap:anywhere}
+#watchPack li b{white-space:nowrap;margin-left:auto}
+#watchPack li small{display:block;color:var(--faded)}
+@media(max-width:510px){
+  #watchPack{font-size:14px}
+  #watchPack li{flex-wrap:wrap;gap:3px;padding:4px}
+  #watchPack li span{flex:1 1 62px}
+  #watchPack .itemArt{width:32px;height:32px}
+  #watchPack h3{font-size:16px}
+}

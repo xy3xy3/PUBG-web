@@ -1,7 +1,7 @@
 import {arenaRanks,isArena,mapId,mapNames,SCORE_LIMIT,type State,type Player} from '@rift/game'
 import {el,esc,icon,modes,modal,tool} from './ui.js'
 import {t} from './i18n.js'
-import {duration,result,record,spectators} from './standings.js'
+import {duration,result,record,spectators,canWatchPack} from './standings.js'
 import './scoreboard.css'
 
 function stats(p:Player){
@@ -90,13 +90,15 @@ export function spectatorBar(s:State,p:Player,target:Player){
   }
   const count=spectators(s,p).length
   layer.hidden=false
-  const key=target.id+':'+count+':'+(p.placement??0)
+  const pack=canWatchPack(s,p,target)
+  const key=target.id+':'+count+':'+(p.placement??0)+':'+Number(pack)
   if(layer.dataset.watch===key)return
   layer.dataset.watch=key
   layer.innerHTML=`
     ${count>1?tool('previous','ChevronRight','Previous player'):''}
     <div><small>${t(target.team===p.team?'Watching ally':'Spectating')}</small><b>${esc(target.name)}</b></div>
     ${count>1?tool('next','ChevronRight','Next player'):''}
+    ${pack?tool('watchPack','Backpack','Inventory'):''}
     ${p.placement?tool('result:summary','Trophy','Match results'):tool('scores','Trophy','Scoreboard')}
     ${tool('leave','LogOut','Leave match')}`
 }

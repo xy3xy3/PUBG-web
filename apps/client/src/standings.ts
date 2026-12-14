@@ -9,6 +9,13 @@ export function spectators(s:State,p:Player){
   return team.length?team:s.players.filter(v=>v.alive)
 }
 
+// A departing human can be handed to AI. Only native bots spawned by
+// createGame have bot<number> IDs; don't expose a former opponent's pack.
+export function canWatchPack(s:State,viewer:Player,target:Player){
+  return (target.team===viewer.team||target.bot&&/^bot\d+$/.test(target.id))&&
+    spectators(s,viewer).includes(target)
+}
+
 export class Observer {
   private id=''
   follow(s:State,p:Player,delta=0){

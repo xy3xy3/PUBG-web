@@ -1,3 +1,5 @@
+import {sanhokSites,sanhokBridges,sanhokGround,sanhokRoadDistance} from './sanhok.js'
+export {sanhokRoads,sanhokBridges,sanhokBoatSpawns,sanhokGliderSpawn,sanhokBikeSpawns} from './sanhok.js'
 import {indoorRange} from './indoorRange.js'
 import {buildDuelHall} from './duelHall.js'
 import type {MapId, World, Point, Box} from './types.js'
@@ -45,6 +47,11 @@ export const localRoads=[
   [-188,-252,-190,16],[-199,179,251,24],[177,-260,-209,10],[inletBridge.z,0,270,8]
 ] as const
 export function roadHeight(mode:MapId,x:number,z:number) {
+  if(mode==='sanhok'){
+    for(const span of sanhokBridges)
+      if(abs(x-span.x)<=span.length/2&&abs(z-span.z)<=span.width/2)return span.y
+    return sanhokGround(x,z)
+  }
   const b=inletBridge
   return mode==='br' && abs(x-b.x)<=b.length/2 && abs(z-b.z)<=b.width/2 ? b.y : ground(mode,x,z)
 }
@@ -65,6 +72,7 @@ export const trainingRanges=[
   {pad:{name:'Coastal Range',x:-165,z:150},lanes:[[-177,150],[-165,200],[-153,300]]}
 ] as const
 export function roadDistance(mode:MapId,x:number,z:number) {
+  if(mode==='sanhok')return sanhokRoadDistance(x,z)
   if (mode==='foundry') return min(abs(z+17),abs(z-17),abs(abs(x)-41),abs(x))
   if (mode==='training'){
     // The tactical chart samples this 960² times. Compare squared distances
@@ -90,6 +98,7 @@ export function roadDistance(mode:MapId,x:number,z:number) {
 }
 
 export function ground(mode:MapId,x:number,z:number) {
+  if(mode==='sanhok')return sanhokGround(x,z)
   if(mode==='foundry') {
     // Two broad graded approaches link the generator deck and lower cooling yard.
     const terrace=4.5+4.5*fade((-z-11)/11)-2*fade((z-11)/11)
@@ -166,10 +175,11 @@ export function ground(mode:MapId,x:number,z:number) {
 
 // Only elevated, ungraded BR terrain is editable. The whole footprint
 // must be clear of town pads, the shoreline and the road carriageway.
-export function mountainSite(x:number,z:number,radius:number){
-  return x*x+z*z<(345-radius)**2 && ground('br',x,z)>=20 &&
-    roadDistance('br',x,z)>radius*1.5+7 &&
-    !sites.some(s=>(x-s.x)**2+(z-s.z)**2<(s.radius+radius+3)**2)
+export function mountainSite(x:number,z:number,radius:number,mode:MapId='br'){
+  const towns=mode==='sanhok'?sanhokSites:sites
+  return x*x+z*z<(345-radius)**2 && ground(mode,x,z)>=20 &&
+    roadDistance(mode,x,z)>radius*1.5+7 &&
+    !towns.some(s=>(x-s.x)**2+(z-s.z)**2<(s.radius+radius+3)**2)
 }
 
 const cache = new Map<MapId,World>()
@@ -193,7 +203,8 @@ export function architecture(mode:MapId) {
 export function world(mode:MapId):World {
   const ready=cache.get(mode)
   if (ready) return ready
-  const radius=mode==='br' ? 450 : mode==='training' ? 240 : 60
+  const island=mode==='br'||mode==='sanhok'
+  const radius=island ? 450 : mode==='training' ? 240 : 60
   const map:World={radius,boxes:[],loot:[],spawns:[],vehicles:[],places:[]}
   const {boxes,spawns,loot,vehicles}=map
   const buildings:Building[]=[]
@@ -213,7 +224,7 @@ export function world(mode:MapId):World {
     const y=ground(mode,x,z)
     const parts:Box[]=[]
     const site:Building={x,z,w,d,front,y,h,levels,style,parts,seed:buildings.length*7919+23}
-    if(mode==='br') site.home=industrial?'warehouse':levels===1?'cottage':'townhouse'
+    if(island) site.home=industrial?'warehouse':levels===1?'cottage':'townhouse'
     buildings.push(site)
     function add(kind:string,u:number,v:number,width:number,depth:number,height:number,base=0) {
       const b={kind,x:x+u,z:z+front*v,y:y+base,w:width,d:depth,h:height,id:String(boxes.length)}
@@ -328,6 +339,57 @@ export function world(mode:MapId):World {
         spawns.push({x:x+dx*10,z})
       }
       vehicles.push({x:x-5,z:z+9})
+    }
+  } else if(mode==='sanhok'){
+    map.places=sanhokSites.map(({x,z,name})=>({x,z,name}))
+    for(const {x,z,y,width,length} of sanhokBridges){
+      const part=(kind:string,x:number,y:number,z:number,w:number,h:number,d:number)=>
+        boxes.push({kind,x,y,z,w,h,d,id:String(boxes.length)})
+      part('bridge',x,y-.7,z,length,.7,width)
+      for(const side of [-1,1]){
+        part('parapet',x,y,z+side*(width/2-.16),length,1,.32)
+        part('pier',x+side*length*.29,-9,z,1.3,y+9-.7,width-1)
+      }
+    }
+    // Build each district around an open cross street. Preserve clear
+    // cardinal approaches for final circles, vehicles and squad drops.
+    for(const {x,z,kind} of sanhokSites){
+      for(const dx of [-1,1])for(const dz of [-1,1]){
+        const lot=(u:number,v:number,w:number,d:number,style:Style,levels=1)=>
+          building(x+dx*u,z+dz*v,w,d,-dz,style,levels)
+        if(kind==='camp'){
+          lot(17,16,14,12,dx===dz?'station':'barracks',dx===dz?3:2)
+          lot(38,15,16,13,dz<0?'works':'depot')
+          lot(17,36,16,11,dx<0?'barracks':'lodge',2)
+          box('fence',x+dx*36,z+dz*33,15,.3,1.4)
+        }else if(kind==='resort'){
+          lot(16,17,14,12,'lodge',dz<0?3:2)
+          lot(33,15,10,10,'lodge')
+          box('fence',x+dx*20,z+dz*27,21,.3,1.15)
+        }else if(kind==='court'){
+          lot(23,21,13,11,dx===dz?'station':'lodge',dx===dz?2:1)
+          box('fence',x+dx*14,z+dz*12,11,.32,1.8)
+          box('fence',x+dx*11,z+dz*20,.32,9,1.25)
+          crate(x+dx*32,z+dz*15,1.8)
+        }else if(kind==='port'||kind==='mill'){
+          if(dx===dz||kind==='mill'&&dx<0)lot(18,16,18,14,'works')
+          else lot(18,17,14,11,'station',2)
+          box('cargo',x+dx*14,z+dz*27,7,2.4,2.5)
+          if(kind==='port')box('cargo',x+dx*31,z+dz*13,2.6,6,2.5)
+        }else if(kind==='market'){
+          lot(15,15,11,10,'store')
+          lot(28,15,10,10,'store')
+          box('fence',x+dx*22,z+dz*24,13,.3,1.15)
+        }else{
+          if(kind==='ridge'&&dx===dz)lot(17,15,14,12,'station',2)
+          else lot(dx===dz?16:19,dz<0?17:14,11,9,dz<0?'lodge':'store')
+          box('fence',x+dx*19,z+dz*26,13,.3,.95)
+        }
+        crate(x+dx*8,z+dz*9)
+        loot.push({x:x+dx*9.7,z:z+dz*7})
+      }
+      spawns.push({x:x-8,z},{x:x+8,z})
+      vehicles.push({x:x+5,z:z+16})
     }
   } else if (mode==='foundry') {
     map.places=[
@@ -465,12 +527,14 @@ export function world(mode:MapId):World {
     buildDuelHall(box)
   }
   // Keep vegetation away from arena spawns, roads and the level pads.
-  const extent=mode==='br' ? 410 : radius
-  for(let i=0; i<(mode==='br'?3550:380);i++) {
+  const extent=island ? 410 : radius
+  const attempts=mode==='sanhok'?4700:mode==='br'?3550:380
+  for(let i=0;i<attempts;i++) {
     const x=(rng()*2-1)*extent,z=(rng()*2-1)*extent
     if (ground(mode,x,z)<.7 || roadDistance(mode,x,z)<6) continue
-    if (mode==='br') {
-      if (sites.some(s=>(s.x-x)**2+(s.z-z)**2<(s.radius+2)**2)) continue
+    if (island) {
+      const towns=mode==='sanhok'?sanhokSites:sites
+      if (towns.some(s=>(s.x-x)**2+(s.z-z)**2<(s.radius+2)**2)) continue
     } else if (mode==='foundry' ? abs(x)<50 && abs(z)<49 :
        mode==='tdm' ? abs(x)<49 && abs(z)<41 :
        (abs(x)<89 && z>-90 && z<40) || (abs(x)<40 && abs(z)<90) ||

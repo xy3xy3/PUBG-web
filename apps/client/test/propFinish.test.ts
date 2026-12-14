@@ -1,6 +1,8 @@
 import {strict as assert} from 'node:assert'
 import {test} from 'node:test'
 import * as T from 'three'
+import {MEDICINE_IDS} from '@rift/game'
+import {supplies} from '../src/scene/supplies.js'
 import {gearModel} from '../src/scene/gear.js'
 import {PropFinish} from '../src/scene/propFinish.js'
 import {kitModel} from '../src/scene/kitModels.js'
@@ -40,5 +42,22 @@ test('all nine wearable tiers stay within the original combined geometry budget'
     mesh.geometry.dispose()
   }
   assert.ok(triangles<=28236)
+  finish.dispose()
+})
+
+test('six medicines have distinct silhouettes, compact ground meshes and stable origins',()=>{
+  const finish=new PropFinish(),shapes=new Set<string>()
+  for(const id of [...MEDICINE_IDS,'air','crate','mod','ammo','fuel']){
+    const mesh=finish.mesh(supplies(id))
+    const g=mesh.geometry,box=g.boundingBox!
+    assert.ok(box.min.y>=-.001&&box.min.y<.025,id)
+    assert.equal(g.groups.length,0,id)
+    const budget=id==='air'?1272:id==='crate'?1200:id==='fuel'?450:300
+    assert.ok(g.index!.count/3<=budget,id)
+    const size=box.getSize(new T.Vector3())
+    shapes.add(size.toArray().map(v=>v.toFixed(3)).join(':'))
+    g.dispose()
+  }
+  assert.equal(shapes.size,MEDICINE_IDS.length+5)
   finish.dispose()
 })

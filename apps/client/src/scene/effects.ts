@@ -9,8 +9,12 @@ import {limitThrowCue} from './throwCue.js'
 import {ImpactMarks} from './impactMarks.js'
 
 const {sin,cos,min,max}=Math
-const infer=(id:string,container?:string)=>container ? container.startsWith('drop')?'air':'crate':
-  items[id]?.kind==='portable'||items[id]?.kind==='gear'||guns[id]||podColors[id]||id==='mistPod'?id:items[id]?.kind
+function infer(id:string,container?:string){
+  if(container)return container.startsWith('drop')?'air':'crate'
+  const kind=items[id]?.kind
+  // Preserve the medicine ID so a bottle, a roll and a case don't share the same cached mesh.
+  return kind==='portable'||kind==='gear'||kind==='heal'||kind==='boost'||guns[id]||podColors[id]||id==='mistPod'?id:kind
+}
 
 const billboardAxis=new T.Vector3(0,0,1)
 const flatShadow=new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,0,0))

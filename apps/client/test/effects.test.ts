@@ -1,7 +1,7 @@
 import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {createGame,terrainHeight,type Loot} from '@rift/game'
+import {createGame,terrainHeight,MEDICINE_IDS,type Loot} from '@rift/game'
 import {Effects} from '../src/scene/effects.js'
 import type {Models} from '../src/scene/pilot.js'
 
@@ -50,7 +50,7 @@ test('stack fan order and live positions survive snapshot replacement and all th
   s.loot[0].z=s.loot[1].z=-20.01
   s.loot[2].z=-54.01
   update()
-  assert.deepEqual(active().map(o=>o.userData.type),['boost'])
+  assert.deepEqual(active().map(o=>o.userData.type),['drink'])
   s.loot[0].z=s.loot[1].z=-34
   update()
   assert.equal(first.matrixWorld.elements[14],-34)
@@ -60,6 +60,16 @@ test('stack fan order and live positions survive snapshot replacement and all th
   s.loot=[b]
   update()
   assert.deepEqual(active()[0].matrixWorld.elements,center.elements)
+})
+
+test('changing a single pile preserves the specific medicine model, not just its category',t=>{
+  const {s,update,active}=fixture(t)
+  s.loot=[{id:'same',item:'med',count:1,x:1,y:0,z:-1}]
+  for(const id of MEDICINE_IDS){
+    s.loot[0].item=id
+    update()
+    assert.deepEqual(active().map(o=>o.userData.type),[id])
+  }
 })
 
 test('a distant airdrop remains visible and transitions from canopy to signal on landing',t=>{

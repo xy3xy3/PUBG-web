@@ -4,6 +4,7 @@ import {
   type Room, type ServerPacket, type State, type Vec, type StartingKit
 } from '@rift/game'
 import {blendWing,vehicleSample} from './frames.js'
+import type {HostedRoom,HostedRequest,HostedStatus} from './hostedRooms.js'
 
 const storageKey = 'riftfall.reconnect'
 const tick = 1 / NETWORK_HZ
@@ -24,7 +25,10 @@ export class Network {
   state: State | null = null
   onChange = () => {}
   onError = (_message: string) => {}
-  private socket?: WebSocket
+  hosted: HostedStatus | null = null
+  private hostedKit?: StartingKit
+  private loading?: ReturnType<typeof setTimeout>
+  private socket?: WebSocket | HostedRoom
   private retry = 0
   private token = ''
   private seq = 0
@@ -40,12 +44,71 @@ export class Network {
   private lastSample?:number
   private renderTime = 0
 
+  host(name:string,config:Config,kit?:StartingKit){
+    void this.beginHosted(name,{role:'host',config},kit)
+  }
+
+  joinHosted(name:string,code:string,kit?:StartingKit){
+    if(!/^[a-zA-Z0-9_-]{16}$/.test(code))return this.onError('Invalid peer invite')
+    void this.beginHosted(name,{role:'guest',code},kit)
+  }
+
+  private async beginHosted(name:string,request:HostedRequest,kit?:StartingKit){
+    if(this.room||this.hosted)return this.onError('Leave your current room first')
+    const old=this.socket
+    this.clear()
+    this.connected=this.listing=this.leaving=false
+    this.token=this.id=''
+    this.retry=this.ping=0
+    this.hostedKit=kit
+    const status:HostedStatus={role:request.role,code:request.role==='host'?'':request.code,mode:'connecting'}
+    this.hosted=status
+    this.socket=undefined
+    old?.close()
+    this.loading=setTimeout(()=>this.endHosted('Peer room timed out'),15_000)
+    this.onChange()
+    try{
+      // Keep the browser server/RTC chunk off the normal dedicated path.
+      // A late import or old socket must never resurrect a canceled room.
+      const {HostedRoom}=await import('./hostedRooms.js')
+      if(this.hosted!==status)return
+      clearTimeout(this.loading)
+      const room=new HostedRoom(request,name,status,{
+        packet:msg=>{ if(this.socket===room)this.receive(msg) },
+        changed:()=>{ if(this.socket===room)this.onChange() },
+        failed:reason=>{ if(this.socket===room)this.endHosted(reason) }
+      })
+      this.socket=room
+      room.start()
+    }catch{
+      if(this.hosted===status)this.endHosted('Peer service unavailable')
+    }
+  }
+
+  private endHosted(reason?:string){
+    clearTimeout(this.loading)
+    const room=this.socket
+    this.socket=undefined
+    this.hosted=null
+    this.hostedKit=undefined
+    this.connected=this.leaving=false
+    this.token=this.id=''
+    this.ping=0
+    this.clear()
+    room?.close()
+    this.onChange()
+    if(reason)this.onError(reason)
+    this.connect()
+  }
+
   connect() {
+    if(this.hosted)return
     if (this.socket && this.socket.readyState <= WebSocket.OPEN) return
     const url = new URL('/ws', location.href)
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const socket = this.socket = new WebSocket(url)
     socket.onopen = () => {
+      if (this.socket !== socket) return
       this.token = sessionStorage.getItem(storageKey) ?? ''
       socket.send(JSON.stringify({ type:'hello', token:this.token }))
     }
@@ -56,7 +119,7 @@ export class Network {
       if (this.socket !== socket) return
       this.connected = false
       this.ping = 0
-      window.setTimeout(() => this.connect(), Math.min(5000, 400 * 2 ** this.retry++))
+      window.setTimeout(() => { if(this.socket===socket)this.connect() }, Math.min(5000, 400 * 2 ** this.retry++))
       this.onChange()
     }
   }
@@ -95,12 +158,12 @@ export class Network {
         this.id = msg.id
         this.connected = true
         this.retry = 0
-        this.token = msg.token
+        this.token = this.hosted ? '' : msg.token
         this.seq = 0
         this.pending = []
         if (!msg.resumed) {
           this.leaving = false
-          sessionStorage.removeItem(storageKey)
+          if(!this.hosted)sessionStorage.removeItem(storageKey)
           this.clear()
         } else if (this.leaving) this.send({ type:'leave' })
         if(this.listing&&!msg.resumed)this.send({type:'list'})
@@ -112,9 +175,9 @@ export class Network {
         this.listing=false
         if (!msg.room) {
           this.leaving = false
-          sessionStorage.removeItem(storageKey)
+          if(!this.hosted)sessionStorage.removeItem(storageKey)
           this.clear()
-        } else sessionStorage.setItem(storageKey, this.token)
+        } else if(!this.hosted)sessionStorage.setItem(storageKey, this.token)
         this.room = msg.room
         break
       case 'state':
@@ -171,9 +234,11 @@ export class Network {
   }
   join(name: string, code: string) { this.send({ type:'join', name, code }) }
   quick(name: string, config: Config,kit:StartingKit) { this.send({ type:'quick', name, config,kit }) }
-  ready(value: boolean,kit:StartingKit) { this.send({ type:'ready', value,kit }) }
+  ready(value: boolean,kit:StartingKit|undefined=this.hostedKit) { this.send({ type:'ready', value,kit }) }
   team(team: number) { this.send({ type:'team', team }) }
   leave() {
+    if(this.hosted)return this.endHosted()
+    if(!this.socket)return
     this.leaving = true
     sessionStorage.removeItem(storageKey)
     if (this.connected) this.send({ type:'leave' })

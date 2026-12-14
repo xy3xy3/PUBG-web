@@ -389,18 +389,26 @@ test('descending speed follows captured coast, glide and steep-dive regimes with
   assert.equal(coast.horizontal,0)
 })
 
-test('a high manual opening spreads first and continues bleeding speed, while low deployment still brakes immediately',()=>{
+test('a high manual opening follows the measured slowdown and matches online prediction',()=>{
   const {s,p,tick}=flight()
-  Object.assign(p,{y:landingHeight(s,p.x,p.z)+129,vy:-204/3.6})
-  const speed=()=>-p.vy*3.6
-  tick({actions:['interact']})
-  for(let n=1;n<24;n++)tick()
-  assert.equal(p.motion,'chute')
-  assert.ok(p.deploy!>.999)
-  const inflated=speed()
-  assert.ok(inflated>120&&inflated<155,inflated.toFixed(1))
-  for(let n=24;n<60;n++)tick()
-  assert.ok(speed()>38&&speed()<58,speed().toFixed(1))
+  const base=landingHeight(s,p.x,p.z)
+  Object.assign(p,{y:base+129,vy:-204/3.6})
+  const remote=structuredClone(p)
+  const expected:Record<number,number>={24:141,30:129,48:105,60:46,72:22}
+  for(let frame=1;frame<=72;frame++){
+    const input={...neutral(),actions:frame===1?['interact'] as const:[]}
+    predict(s,remote,{...input,actions:[...input.actions]},dt)
+    tick({...input,actions:[...input.actions]})
+    assert.equal(remote.y,p.y)
+    assert.equal(remote.vy,p.vy)
+    assert.deepEqual(remote.wing,p.wing)
+    if(expected[frame]){
+      const speed=-p.vy*3.6
+      assert.ok(Math.abs(speed-expected[frame])<6,`frame ${frame}: ${speed.toFixed(1)} km/h`)
+    }
+    if(frame===24)assert.ok(p.deploy!>.999)
+    if(frame===60)assert.ok(Math.abs(129-(p.y-base)-73)<4)
+  }
 
   const low=flight()
   Object.assign(low.p,{y:landingHeight(low.s,low.p.x,low.p.z)+64,vy:-204/3.6})

@@ -455,7 +455,7 @@ export class BodyMotion {
     const input=this.falling?diveAngle(p.pitch,p.sprint):0
     const fold=input<=0?input:lerp(input,smoothstep(input,.4,1),.82)
     this.dive=this.falling?blend(this.dive,fold,9):0
-    const armTarget=motion==='fall'?(p.sprint?lerp(.86,1,max(0,fold)):.68*max(0,fold)):0
+    const armTarget=motion==='fall'?(p.sprint?lerp(.86,1,max(0,fold)):lerp(.68,1,smoothstep(input,.72,.99))*max(0,fold)):0
     this.fallArmTuck=this.falling?blend(this.fallArmTuck,armTarget,
       motion==='chute'?5:armTarget>this.fallArmTuck?16:8):0
     // Body-local drift is available for remote pilots too. Fade at very

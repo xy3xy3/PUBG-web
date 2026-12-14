@@ -16,10 +16,12 @@ export function displayModel(canvas:HTMLCanvasElement,w:Weapon){
   key.position.set(2,3,2)
   scene.add(key)
   camera.position.z=4
-  let yaw=-1.34,tilt=.1
+  let yaw=-1.34,tilt=.1,dirty=true
+  canvas.addEventListener('webglcontextrestored',()=>dirty=true)
   canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
   canvas.onpointermove=e=>{
     if(!canvas.hasPointerCapture(e.pointerId))return
+    dirty=true
     yaw+=e.movementX*.015
     tilt+=e.movementY*.012
   }
@@ -34,6 +36,7 @@ export function displayModel(canvas:HTMLCanvasElement,w:Weapon){
     camera.left=-(camera.right=aspect*factor)
     camera.bottom=-(camera.top=factor)
     camera.updateProjectionMatrix()
+    dirty=true
     renderer.setSize(w*1.5,h*1.5,false)
   }
   const watch=new ResizeObserver(resize)
@@ -47,7 +50,10 @@ export function displayModel(canvas:HTMLCanvasElement,w:Weapon){
       renderer.forceContextLoss()
       return
     }
-    spin.rotation.set(tilt,yaw+Math.sin(t*.001)*.16,.06)
+    const still=document.documentElement.classList.contains('reduceMotion')
+    if(still&&!dirty)return
+    dirty=!still
+    spin.rotation.set(tilt,still?yaw:yaw+Math.sin(t*.001)*.16,.06)
     renderer.render(scene,camera)
   })
   return (w:Weapon)=>{

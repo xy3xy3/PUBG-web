@@ -1,6 +1,7 @@
 import {assign, aimStyles, cameraSides, Controls, defaultAim, defaults, mapKeyboardKeys, seatKeys, parsePrefs, preferences, ranges, short, shadowLevels, type AimStyle, type Flag, type Key, type Behavior,type Range} from './controls.js'
 import {el, esc, modal, choices, tool, toast, languagePicker,icon,type Icon} from './ui.js'
 import {frameLimits,isFrameLimit} from './frameLimit.js'
+import {motionModes,reduceMotion} from './motion.js'
 import {graphicsInfo} from './diagnostics.js'
 import {t} from './i18n.js'
 import './settings.css'
@@ -24,7 +25,16 @@ const holds:Key[]=['focus','throttleUp','throttleDown','mapModifier']
 const inherited:Partial<Record<Key,Key>>={focus:'sprint',throttleUp:'sprint',throttleDown:'walk'}
 let page='Controls',group='Movement',query=''
 let binding:{key:Key;n:number}|null=null
-const save=()=>localStorage.setItem('controls',JSON.stringify(controls.prefs))
+const motionQuery=window.matchMedia('(prefers-reduced-motion: reduce)')
+function syncMotion(){
+  document.documentElement.classList.toggle('reduceMotion',reduceMotion(controls.prefs.motion,motionQuery.matches))
+}
+motionQuery.addEventListener('change',syncMotion)
+syncMotion()
+function save(){
+  syncMotion()
+  localStorage.setItem('controls',JSON.stringify(controls.prefs))
+}
 export function capture(code:string,modified:string,down:boolean){
   if(!binding)return false
   const {key,n}=binding
@@ -106,6 +116,8 @@ export function settings(){
       `<label class="row">${t('Match frame rate limit')}<select data-frame-limit>${frameLimits.map(f=>
         `<option value="${f}"${p.frameLimit===f?' selected':''}>${f} FPS</option>`).join('')}</select></label>`+
       toggle('showFps','Show FPS in matches')+
+      `<label class="row">${t('Decorative motion')}<select data-motion>${motionModes.map((mode,i)=>
+        `<option value="${mode}"${p.motion===mode?' selected':''}>${t(['Use system setting','Reduced','Full motion'][i])}</option>`).join('')}</select></label>`+
       toggle('adaptiveResolution','Dynamic resolution')+
       `<small class="graphicsNote">${t('Lowers 3D resolution during sustained frame drops. The resolution slider sets the ceiling.')}</small>`+
       title('Quality preset')+choices('quality',p.quality,['low','medium','high'])+
@@ -147,6 +159,10 @@ export function settings(){
     if('frameLimit' in input.dataset){
       const limit=Number(input.value)
       if(isFrameLimit(limit))p.frameLimit=limit
+    }
+    if('motion' in input.dataset){
+      const mode=motionModes.find(mode=>mode===input.value)
+      if(mode)p.motion=mode
     }
     if(flag)Object.assign(p,{[flag]:input.checked})
     if(rule)p.bind[rule as Key].behavior=input.value as Behavior

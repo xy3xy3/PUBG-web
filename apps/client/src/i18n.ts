@@ -103,6 +103,7 @@ const chinese:Record<string,string>={
   'Third-person camera':'第三人称镜头','Follow lean':'跟随探身','Right shoulder':'固定右肩','Left shoulder':'固定左肩',
   'Quality preset':'画面预设','Field of view':'视野',Effects:'画面效果',Mouse:'鼠标',Optics:'瞄具',
   Performance:'性能','Match frame rate limit':'帧率上限','95th-percentile frame time':'慢帧耗时（第 95 百分位）','Lobby GPU':'大厅 GPU','Match GPU':'对局 GPU','Show FPS in matches':'对局中显示帧率 (FPS)',
+  'Decorative motion':'装饰动效','Use system setting':'跟随系统','Reduced':'减少动效','Full motion':'完整动效',
   'Dynamic resolution':'动态分辨率','3D buffer':'3D 渲染尺寸',
   'Lowers 3D resolution during sustained frame drops. The resolution slider sets the ceiling.':'持续掉帧时自动降低 3D 分辨率，恢复后逐步调回。分辨率滑块设定上限。',
   'GPU renderer detected':'检测到 GPU 渲染器','Software rendering (CPU)':'软件渲染 (CPU)','GPU use unknown':'无法确认 GPU 加速','WebGL 2 unavailable':'WebGL 2 不可用',

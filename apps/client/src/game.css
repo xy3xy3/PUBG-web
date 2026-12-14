@@ -196,6 +196,8 @@ kbd{font:700 16px var(--fit);color:#111;background:white;padding:0 6px;text-shad
 #exposure.charged{box-shadow:inset 0 0 60px 7px #229cffb8;outline:3px solid #b4f7ff;outline-offset:-5px}
 #exposure.burning{box-shadow:inset 0 -40px 88px #ff5f13d6,inset 0 0 38px #ffac40ac}
 #exposure.charged,#exposure.burning{animation:exposurePulse .32s ease-in-out alternate infinite}
+.reduceMotion #exposure:is(.charged,.burning){animation:none;opacity:.8}
+.reduceMotion #pilot,.reduceMotion button{transition:none}
 @keyframes exposurePulse{from{opacity:.55}to{opacity:.98}}
 progress{width:100%;accent-color:var(--accent)}
 #preview{width:100%;height:clamp(100px,23dvh,225px);display:block;touch-action:none;cursor:grab}

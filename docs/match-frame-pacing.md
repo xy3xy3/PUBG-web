@@ -36,3 +36,10 @@ covered views and long gaps reset sampling. The browser cannot tell if
 a missed frame was caused by GPU work, JavaScript or the display itself;
 leave this off for fixed sharpness or use a lower frame limit on slow
 screens. Profile on the target device before claiming an FPS improvement.
+
+**Decorative motion** follows the OS reduced-motion preference, including
+changes while the page is open, unless explicitly set to Reduced or Full
+motion. Reduced keeps the lobby portrait and equipment preview still until
+an asset loads, a resize occurs or the preview is manipulated. It holds
+the danger border steady instead of pulsing. The warning stays visible;
+match movement, camera, aiming and touch gestures are unchanged.

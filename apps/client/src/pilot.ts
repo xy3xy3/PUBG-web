@@ -140,9 +140,11 @@ export function startPilot(canvas:HTMLCanvasElement){
   key(0xff9e4d,8,-3,3,-4)
   key(0xbde6ff,4,4,2,-5)
   scene.add(new T.HemisphereLight(0xd2eeff,0x332f27,1.25))
+  let dirty=true
   new T.TextureLoader().load('/lobby/peak.jpg',tex=>{
     tex.mapping=T.EquirectangularReflectionMapping
     tex.colorSpace=T.SRGBColorSpace
+    dirty=true
     scene.environment=tex
     scene.environmentIntensity=1.4
   })
@@ -152,6 +154,7 @@ export function startPilot(canvas:HTMLCanvasElement){
   model.add(head)
   new GLTFLoader().load('/lobby/pilot.glb',g=>{
     g.scene.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=true})
+    dirty=true
     head.add(g.scene)
     canvas.classList.add('loaded')
   })
@@ -160,6 +163,7 @@ export function startPilot(canvas:HTMLCanvasElement){
   const dust=new T.Points(dustGeo,new T.PointsMaterial({color:0xffc56e,size:.016,transparent:true,opacity:.64,blending:T.AdditiveBlending}))
   scene.add(dust)
   function resize(){
+    dirty=true
     const w=innerWidth,h=innerHeight, mobile=w<700
     camera.aspect=w/h
     camera.position.set(0,mobile?-.79:-.47,mobile?14.6:11.95)
@@ -170,15 +174,21 @@ export function startPilot(canvas:HTMLCanvasElement){
   }
   resize()
   window.addEventListener('resize',resize)
+  canvas.addEventListener('webglcontextrestored',()=>dirty=true)
+  document.addEventListener('visibilitychange',()=>dirty=true)
   let gaze=0,last=0
   const overlay=document.getElementById('overlay')!
   window.addEventListener('pointermove',e=>gaze=e.clientX/innerWidth-.5)
   renderer.setAnimationLoop(ms=>{
     if(canvas.parentElement!.hidden||ms-last<32||!overlay.hidden&&ms-last<600)return
+    const still=document.documentElement.classList.contains('reduceMotion')
+    if(still&&!dirty)return
+    dirty=!still
     last=ms
-    const t=ms*.001
+    const t=still?0:ms*.001
     model.position.y=.025*Math.sin(t*1.7)
-    head.rotation.y+=(-.13+.09*Math.sin(t*.73)+gaze*.28-head.rotation.y)*.06
+    if(still)head.rotation.y=-.13
+    else head.rotation.y+=(-.13+.09*Math.sin(t*.73)+gaze*.28-head.rotation.y)*.06
     head.rotation.x=.072+.03*Math.sin(t*1.5+.2)
     dust.rotation.z=t*.038
     dust.position.y=Math.sin(t*.21)

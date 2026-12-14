@@ -69,7 +69,7 @@ Under **Rooms**, filter by mode and AI fill, join by code or invite link, or cre
 
 In a custom lobby, the crown marks the host. Room settings let the host change visibility, AI fill and difficulty. Changing AI rules resets readiness for everyone. Use the crown or remove icon beside a teammate to transfer hosting or release their seat. A lost connection reserves a seat for 45 seconds. Removing a player is not a ban.
 
-Match bots look for nearby solid cover, then try to regain sight after a short pause. Their weapon choice depends on distance and the usable equipment they already carry: close-range weapons up close, and rifles, machine guns or precision weapons farther away. Training targets keep their separate range behavior.
+Match bots look for nearby solid cover, then try to regain sight after a short pause. Their weapon choice depends on distance and the usable equipment they already carry: close-range weapons up close, and rifles, machine guns or precision weapons farther away. Easy, Normal and Hard are skill bands rather than identical bots: reaction delay, vision, turning speed and tracking error vary by bot, without changing health or weapon damage. A bot keeps its level when it respawns in the same match. Training targets stay unchanged.
 
 ### Drop route and squad markers
 

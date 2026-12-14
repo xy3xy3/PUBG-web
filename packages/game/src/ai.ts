@@ -1,5 +1,6 @@
 import PF from 'pathfinding'
 import {findCover,type CoverPlan} from './botCover.js'
+import {botSkill,botSkillBase,type BotSkill} from './botSkill.js'
 import {aircraftAt, closestPass, landingHeight} from './flight.js'
 import { isArena, mapId, neutral, type Input, type Player, type Point, type State, type Vec, type Loot } from './types.js'
 import { clamp, distance, point } from './events.js'
@@ -7,11 +8,6 @@ import { guns, items, magSize, type Family } from './items.js'
 import { canSee, eye, height, reachable, solids, trace } from './collision.js'
 import { architecture, ground, inletBridge, roadHeight, world, type Building } from './world.js'
 
-const tuning = {
-  easy: { reaction:.68, vision:75, error:.032, turn:3.3, lapse:.24 },
-  normal: { reaction:.4, vision:110, error:.018, turn:4.7, lapse:.16 },
-  hard: { reaction:.25, vision:145, error:.009, turn:6.1, lapse:.08 }
-}
 const horizontal = (a: Point, b: Point) => Math.hypot(a.x-b.x, a.z-b.z)
 const direction = (a: Point, b: Point) => Math.atan2(b.x-a.x, a.z-b.z)
 const delta = (a: number, b: number) => Math.atan2(Math.sin(b-a), Math.cos(b-a))
@@ -21,6 +17,7 @@ type Goal = Point & { y?:number }
 type Waypoint = Point & { stair?:boolean }
 
 class Memory {
+  constructor(readonly skill:Readonly<BotSkill>){}
   scan = 0
   route: Waypoint[] = []
   planned?: Goal
@@ -197,7 +194,7 @@ function move(s: State, p: Player, m: Memory, goal: Goal, i: Input, dt: number, 
     m.wanderUntil = Math.min(m.wanderUntil,s.time+.15)
   }
   if (!watch) {
-    const turn = dt * tuning[s.config.difficulty].turn
+    const turn = dt * m.skill.turn
     i.yaw += clamp(delta(i.yaw,walk),-turn,turn)
   }
   i.moveX = Math.sin(walk-i.yaw)
@@ -234,8 +231,8 @@ function useCover(s:State,p:Player,m:Memory,i:Input){
   i.crouch=rest
 }
 
-function visible(s:State,p:Player,v:Player,d=distance(p,v)) {
-  const range=tuning[s.config.difficulty].vision*(isArena(s.config.mode) ? .42 : 1)
+function visible(s:State,p:Player,v:Player,vision:number,d=distance(p,v)) {
+  const range=vision*(isArena(s.config.mode) ? .42 : 1)
   return v.alive && v.motion!=='plane' && d<=range &&
     Math.abs(delta(p.yaw,direction(p,v)))<=1.26 && canSee(s,p,v)
 }
@@ -263,7 +260,7 @@ function listen(s:State,p:Player,m:Memory) {
 }
 
 function observe(s: State, p: Player, m: Memory) {
-  const level = tuning[s.config.difficulty]
+  const level=m.skill
   const hit = p.hp<m.hp
   m.hp = p.hp
   m.scan = s.time+.14+jitter(.04)
@@ -273,7 +270,7 @@ function observe(s: State, p: Player, m: Memory) {
         Math.abs(v.x-p.x)>level.vision || Math.abs(v.z-p.z)>level.vision) continue
     const d = distance(p,v)
     const cost = d + (v.down ? 50 : 0) - (m.enemy===v.id ? 8 : 0)
-    if (cost>=best || !visible(s,p,v,d)) continue
+    if (cost>=best || !visible(s,p,v,level.vision,d)) continue
     // An unfamiliar contact near the edge of vision may go unnoticed for a scan.
     const edge=Math.abs(delta(p.yaw,direction(p,v)))/1.26
     if (m.enemy!==v.id && Math.random()<level.lapse*(.5+edge)) continue
@@ -611,7 +608,7 @@ export function botInput(s: State,p: Player,dt: number): Input {
   }
   let m=memories.get(p)
   if (!m || m.deaths!==p.deaths) {
-    m=new Memory()
+    m=new Memory(p.bot?botSkill(s.config.difficulty,s.config.seed,p.id):botSkillBase[s.config.difficulty])
     m.deaths=p.deaths
     memories.set(p,m)
   }
@@ -629,8 +626,9 @@ export function botInput(s: State,p: Player,dt: number): Input {
   i.autoPickup=true
   // observe() just checked the selected target in this call. Between scans
   // always recheck live visibility, including moving vehicles and smoke.
+  const {vision}=m.skill
   const enemy=s.time>=m.scan ? observe(s,p,m) :
-    m.enemy ? s.players.find(v=>v.id===m!.enemy && visible(s,p,v)) : undefined
+    m.enemy ? s.players.find(v=>v.id===m!.enemy && visible(s,p,v,vision)) : undefined
   if (!enemy) m.enemy=''
   const d=enemy ? distance(enemy,p) : Infinity
   const zone=s.config.mode==='br' && horizontal(p,s.zone)>s.zone.radius*.89
@@ -684,7 +682,7 @@ export function botInput(s: State,p: Player,dt: number): Input {
     }
   }
   if (enemy && m.focus && w && (!zone || d<15)) {
-    const level=tuning[s.config.difficulty]
+    const level=m.skill
     const from=eye(p),focus=m.focus
     const yaw=direction(from,focus)+m.driftX
     const pitch=Math.atan2(focus.y-from.y,horizontal(from,focus))+m.driftY

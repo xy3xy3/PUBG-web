@@ -1,29 +1,40 @@
+import {crown,wipers} from './coachwork.js'
 import {Batch,hoop,padded,soft,tube} from './geometry.js'
 import {pane,black,blue,iron,bone,aluminium,sides,PI,cos,sin} from './fleet.js'
 
-const khaki=0x76784c,canvas=0x494833,webbing=0x292e26,axle=PI/2
+const khaki=0x5f634e,canvas=0x454839,webbing=0x282b24,axle=PI/2
 export function roverFrame(){
   // Tall utility body, ribbed soft top and square tail. Glazing is separate,
   // so the driver sees the same controls without an opaque cabin shell.
   const b=new Batch()
+  const roof=crown([[-.823,.89,1.797],[-.615,.938,1.854],[.499,.941,1.85],[1.697,.941,1.849],[1.87,.898,1.787]],.154)
+  const hood=crown([[-2.029,.599,1.079],[-1.927,.68,1.1],[-1.066,.711,1.16],[-.938,.695,1.145]],.132)
+  wipers(b,1.144,-.982)
   b.part(soft,black,0,.52,0,1.339,.294,3.882)
     .part(soft,iron,0,.519,0,1.857,.243,1.545)
     .part(soft,khaki,0,.898,-1.487,1.875,.375,1.099,-.044)
-    .part(padded,khaki,0,1.058,-1.475,1.366,.164,1.115,-.06)
+    .part(hood,khaki,0,0,0)
     .part(soft,khaki,0,.784,-1.991,1.762,.393,.152)
     .part(soft,iron,0,.555,-2.024,1.984,.159,.16)
     .part(soft,black,0,.836,-2.052,.954,.285,.069)
     .part(soft,khaki,0,.845,1.656,1.851,.577,.567)
     .part(soft,iron,0,.503,1.912,1.965,.183,.197)
     .part(soft,black,0,.88,1.953,1.595,.154,.037)
-    .part(soft,canvas,0,1.774,.53,1.861,.149,2.718)
+    .part(roof,canvas,0,0,0)
     .part(soft,canvas,0,1.673,1.799,1.852,.177,.137)
     .part(soft,khaki,0,1.678,-.757,1.811,.141,.111)
     .part(soft,canvas,0,1.193,1.834,1.795,.164,.086)
   for(let i=0;i<5;i++)b.box(khaki,0,.736+i*.05,-2.09,.961,.022,.028)
-  for(let i=0;i<4;i++)b.part(soft,webbing,0,1.844,-.595+i*.764,1.802,.026,.047)
+  for(let i=0;i<4;i++)b.box(webbing,0,1.839,-.595+i*.764,1.48,.029,.041)
   for(const s of sides){
-    b.part(soft,black,s*.898,.446,0,.196,.102,1.73)
+    b.box(black,s*.873,1.621,.093,.111,.049,1.783)
+      .box(iron,s*.951,1.675,.549,.032,.043,2.467)
+      .box(iron,s*.809,.337,1.837,.296,.301,.035,.098)
+      .box(iron,s*.809,.327,-.794,.265,.303,.037,.096)
+      .box(black,s*.858,.663,-2.101,.115,.226,.089)
+      .box(iron,s*.466,1.071,-1.996,.047,.089,.087)
+      .box(webbing,s*.851,1.254,1.871,.035,.297,.034)
+      .part(soft,black,s*.898,.446,0,.196,.102,1.73)
       .part(soft,khaki,s*.857,.937,.359,.176,.357,2.897)
       .box(webbing,s*.941,1.089,.38,.035,.048,2.872)
       .part(soft,khaki,s*.882,1.38,-.876,.093,.697,.094,.36)
@@ -46,7 +57,9 @@ export function roverFrame(){
       .part(hoop,iron,s*.416,.478,-2.085,.144,.154,.118)
       .part(hoop,iron,s*.522,.426,2.003,.13,.146,.121)
     for(const z of [-.441,.521]){
-      b.part(soft,khaki,s*.903,.849,z,.095,.522,.942)
+      b.box(webbing,s*.953,.846,z-.428,.013,.48,.012)
+        .box(webbing,s*.967,.571,z,.02,.021,.78)
+        .part(soft,khaki,s*.903,.849,z,.095,.522,.942)
         .part(soft,black,s*.952,1.011,z+.219,.039,.039,.196)
         .box(iron,s*.945,.671,z,.022,.036,.702)
       for(const y of [.685,.969])b.box(webbing,s*.952,y,z-.393,.037,.046,.107)
@@ -64,6 +77,7 @@ export function roverFrame(){
   b.part(soft,khaki,.429,1.048,1.98,.311,.516,.19)
     .beam(webbing,[.277,1.31,2.079],[.567,.788,2.079],.037)
     .beam(webbing,[.567,1.31,2.079],[.277,.788,2.079],.037)
+  roof.dispose();hood.dispose()
   return b
 }
 

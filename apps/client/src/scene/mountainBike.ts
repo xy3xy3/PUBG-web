@@ -4,7 +4,7 @@ import {Batch,padded,soft,tube} from './geometry.js'
 import {black,iron,aluminium,bone,orange,sides,type Fleet} from './fleet.js'
 
 const {hub,radius}=bikeShape
-const jade=0x15b8a7,pearl=0xc3efe0,seat=0x293237
+const jade=0x3d7268,pearl=0xabb5a8,seat=0x292f2c
 const axle=Math.PI/2,crank=.145
 
 // A light open frame. Moving wheels are separate only at the close LOD.

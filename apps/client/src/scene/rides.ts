@@ -13,6 +13,7 @@ import {Fleet,black,blue,iron,orange,bone,aluminium,sides,PI,sin,cos} from './fl
 import {MotoRig,motoSaddle} from './mesa.js'
 import {sailCockpit,sailRotor} from './skySail.js'
 import {cycleBars,CycleRig} from './mountainBike.js'
+import {roadWheel} from './roadWheel.js'
 import {Transport} from './transport.js'
 import {forecast} from './weather.js'
 
@@ -43,29 +44,6 @@ export function clipsBuggy(car:Car,point:T.Vector3){
   const rotation=new T.Euler(car.pitch??0,-car.yaw,car.roll??0,'YXZ')
   const local=point.clone().sub(car).applyQuaternion(new T.Quaternion().setFromEuler(rotation).invert())
   return Math.abs(local.x)<1.17&&Math.abs(local.z)<2.22&&local.y>-.12&&local.y<2.12
-}
-
-function tire(kind:VehicleType) {
-  const b=new Batch(),rough=kind==='rover'||kind==='buggy',roadster=kind==='coupe'
-  const radius=rough?.412:.423,spokes=roadster?5:kind==='sedan'?10:8
-  const rim=kind==='rover'?0x7c7f65:kind==='buggy'?0xe3a342:aluminium
-  b.part(new T.CylinderGeometry(radius,radius,rough?.319:.264,32),black,0,0,0,1,1,1,0,0,axle)
-    .part(new T.TorusGeometry(.344,.073,6,28),black,.095,0,0,1,1,1,0,axle)
-    .part(tube,rim,.154,0,0,roadster?.59:.501,.042,roadster?.59:.501,0,0,axle)
-    .part(tube,roadster?black:iron,.176,0,0,roadster?.532:.44,.029,roadster?.532:.44,0,0,axle)
-    .part(tube,black,.192,0,0,roadster?.461:.352,.015,roadster?.461:.352,0,0,axle)
-    .part(tube,rim,.204,0,0,kind==='sedan'?.295:.136,.047,kind==='sedan'?.295:.136,0,0,axle)
-    .part(tube,iron,.229,0,0,.094,.019,.094,0,0,axle)
-  if(rough)for(let i=0;i<28;i++){
-    const a=i*PI/14
-    b.box(black,0,.414*sin(a),.414*cos(a),.293,.057,.046,-a,i%2?.126:-.126)
-  }
-  for(let i=0;i<spokes;i++){
-    const a=i*2*PI/spokes
-    b.box(roadster?aluminium:iron,.2,.15*sin(a),.15*cos(a),.032,.037,roadster?.209:.167,-a)
-    if(kind!=='sedan')b.part(tube,aluminium,.213,.098*sin(a),.098*cos(a),.024,.041,.024,0,0,axle)
-  }
-  return b
 }
 
 export function cabin(kind:VehicleType){
@@ -137,6 +115,10 @@ class RoadVehicle {
   private steering:T.Mesh
   private needle:T.Mesh
   private wheels:T.Mesh[]=[]
+  private fineTire?:T.BufferGeometry
+  private coarseTire?:T.BufferGeometry
+  private spare?:T.Mesh
+  private detailed=true
   private seats=new Map<number,Rider>()
   private previousSpeed=0
   private paddles?:Paddles
@@ -184,14 +166,16 @@ class RoadVehicle {
     if(kind==='bike')this.cycles=new CycleRig(this.body,fleet)
     if(!hasRoadTires({kind}))return
     for(const {x,z} of hubs){
-      const m=fleet.get('tire:'+kind,()=>tire(kind),fleet.rubber)
+      const m=fleet.get('tire:'+kind,()=>roadWheel(kind),fleet.rubber)
       this.wheels.push(m)
       m.position.set(x,.43,z)
       m.scale.x=Math.sign(x)*tireWidthScale(kind)
       this.close.add(m)
     }
+    this.fineTire=this.wheels[0].geometry
+    this.coarseTire=fleet.get('rolling:'+kind,()=>roadWheel(kind,true),fleet.rubber).geometry
     if(kind==='rover'){
-      const spare=fleet.get('tire:'+kind,()=>tire(kind),fleet.rubber)
+      const spare=this.spare=fleet.get('tire:'+kind,()=>roadWheel(kind),fleet.rubber)
       spare.position.set(-.375,1.196,1.951)
       spare.rotation.y=-axle
       spare.scale.setScalar(.811)
@@ -349,6 +333,16 @@ class RoadVehicle {
       this.rotor.rotation.z=(this.rotor.rotation.z+dt*((c.power??0)*38+c.speed*.12))%(2*PI)
       this.steering.rotation.z=roll-steer
       return
+    }
+    // Don't draw the full rim profiles or tiny cockpit controls at range.
+    // Hysteresis prevents LOD churn when a vehicle idles on the boundary.
+    const detailed=inside||range<(this.detailed?25:21)
+    if(detailed!==this.detailed&&this.fineTire&&this.coarseTire){
+      this.detailed=detailed
+      this.steering.visible=this.needle.visible=detailed
+      const wheel=detailed?this.fineTire:this.coarseTire
+      for(const tire of this.wheels)tire.geometry=wheel
+      if(this.spare)this.spare.geometry=wheel
     }
     const accel=(c.speed-this.previousSpeed)/Math.max(dt,.01)
     this.previousSpeed=c.speed

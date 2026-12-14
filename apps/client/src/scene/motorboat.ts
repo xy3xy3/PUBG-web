@@ -4,7 +4,7 @@ import {aluminium,black,blue,bone,iron,orange,pane,sides} from './fleet.js'
 
 // Original harbor launch; each station is [local Z, beam / 2, gunwale height].
 // Near and distant hulls use the same chine and waterline.
-const teal=0x09666f, cream=0xf4edcd
+const teal=0x35595b, cream=0xc0baa5
 const stations=[[-2.09,.115,.852],[-1.65,.722,.78],[-1.03,.986,.703],[1.33,.986,.679],[1.74,.853,.666]]
 function hull(detail:boolean){
   const b=new Batch()

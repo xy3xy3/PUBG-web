@@ -3,7 +3,7 @@ import {seatMount} from '@rift/game'
 import {Batch,soft,padded,tube} from './geometry.js'
 import {loft,aluminium,black,iron,bone,orange,PI,sides} from './fleet.js'
 
-const teal=0x087c85,gold=0xf9b73d,axis=PI/2
+const teal=0x385968,gold=0xc29754,axis=PI/2
 
 // Segmented fabric sail, swept back at the tips. The same panel edges form
 // the striped silhouette at distance, without the cords or cockpit detail.

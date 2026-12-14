@@ -1,8 +1,9 @@
+import {crown} from './coachwork.js'
 import {seatMount} from '@rift/game'
 import {Batch,soft,tube} from './geometry.js'
 import {black,iron,aluminium,sides,PI,pane} from './fleet.js'
 
-const amber=0xeaa437, rust=0xb25124, steel=0x787875
+const amber=0xb67d36, rust=0x854126, steel=0x68645c
 const axle=PI/2
 const front=-1.31,rear=1.31
 
@@ -10,13 +11,29 @@ const front=-1.31,rear=1.31
 // Keep the rear crossbar behind the passenger and the power pod below the boots.
 export function buggyFrame(){
   const b=new Batch()
+  const nose=crown([[-1.954,.295,.661],[-1.784,.389,.77],[-1.417,.441,.921],[-1.016,.639,1.014]],.137)
+  b.part(nose,amber,0,0,0)
+  nose.dispose()
   b.box(black,0,.494,-.286,1.45,.136,1.664)
     .box(iron,0,.567,1.282,.798,.297,1.306)
-    .box(amber,0,.685,-1.425,.701,.215,1.068,-.26)
+    .box(rust,0,.679,-1.422,.57,.186,1.047,-.26)
     .box(iron,0,.924,-1.033,1.463,.157,.193)
     .box(black,0,.785,.638,1.134,.337,.647)
   for(const s of sides){
     const x=s*.805,top=s*.695
+    // Folded outer rocker panel and a recessed trim strip, kept below
+    // the shoulder rail so the two open cockpit silhouettes stay distinct.
+    const l=[x,.527,-.826],m=[x,.842,-.815],n=[x,.698,.281],o=[x,.587,.281]
+    const outside=s>0?pane(l,m,n,o):pane(o,n,m,l)
+    const inside=s>0?pane(o,n,m,l):pane(l,m,n,o)
+    b.part(outside,rust,0,0,0)
+      .part(inside,iron,0,0,0)
+      .box(iron,s*.808,.677,-.32,.016,.107,.493,.116)
+      .box(amber,s*.821,.67,-.346,.014,.015,.396,.116)
+      .beam(iron,[s*.494,.694,-1.584],[s*.655,.916,-1.119],.035)
+      .part(tube,0xafa792,s*.408,.728,-1.878,.153,.01,.153,axle)
+      .part(soft,0x782b21,s*.458,.773,1.927,.143,.069,.02)
+    outside.dispose();inside.dispose()
     // Front bumper to hoop, sill to rear, with a tapered double roll bar.
     b.beam(amber,[s*.316,.533,-1.965],[x,1.001,-.961],.074)
       .beam(black,[x,1.001,-.961],[top,1.82,-.511],.078)
@@ -53,7 +70,7 @@ export function buggyFrame(){
         .beam(aluminium,[s*.455,tower,z],[s*.731,.484,z],.056)
       for(let i=0;i<6;i++){
         const f=.09+i*.099
-        b.part(tube,i===0||i===5?steel:0xc54222,s*(.455+f*.276),tower+f*(.484-tower),z,.116,.033,.116,0,0,s*Math.atan2(.276,tower-.484))
+        b.part(tube,i===0||i===5?steel:0x8c3923,s*(.455+f*.276),tower+f*(.484-tower),z,.116,.033,.116,0,0,s*Math.atan2(.276,tower-.484))
       }
     }
     // Rear power pod with paired pipes, ribs and exposed gearbox.
@@ -77,7 +94,8 @@ export function buggyFrame(){
     .part(tube,iron,0,.744,1.597,.372,.542,.372,axle)
     .part(tube,steel,0,.744,1.867,.256,.057,.256,axle)
     .part(tube,black,0,.744,1.904,.186,.063,.186,axle)
-    .box(black,0,.812,-1.429,.134,.02,.882,-.265)
+    .box(iron,0,.943,-1.32,.329,.055,.321,-.237)
+  for(let i=0;i<5;i++)b.box(black,0,.923+i*.014,-1.457+i*.057,.281,.035,.024,-.237)
   for(const x of [-.368,-.123,.123,.368])
     b.part(tube,black,x,1.852,-.529,.179,.137,.179,axle)
       .part(tube,steel,x,1.852,-.602,.157,.024,.157,axle)

@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {VehicleType} from '@rift/game'
 import {Batch,soft,padded,tube} from './geometry.js'
 import {pane,black,blue,iron,bone,aluminium,sides,PI} from './fleet.js'
+import {crown,wheelLip,wipers} from './coachwork.js'
 import {raftHull} from './raft.js'
 import {boatFrame,boatLights,boatDistant} from './motorboat.js'
 import {sailBody,sailLights} from './skySail.js'
@@ -11,7 +12,7 @@ import {buggyFrame,buggyLights,buggyDistant} from './buggy.js'
 
 type Variant=Exclude<VehicleType,'rover'>
 type Road=Exclude<Variant,'buggy'|'boat'|'glider'|'raft'|'bike'|'motorcycle'>
-const paint={sedan:0x307499,coupe:0xc74932}
+const paint={sedan:0x496774,coupe:0x8e3c2d}
 const axle=PI/2
 const cabin={
   sedan:{front:-.631,rear:.865,base:1.354,top:1.698,half:.744},
@@ -46,37 +47,58 @@ export function variantFrame(kind:Variant){
   if(kind==='buggy')return buggyFrame()
   const b=new Batch(),colour=paint[kind],sport=kind==='coupe'
   const {front,rear,base,top,half}=cabin[kind],sill=1.064
-  const side=flank(sport),trim=sport?black:aluminium
+  const side=flank(sport),trim=sport?black:0x777e7c
+  const bonnet=crown([
+    [-2.047,.78,sport?.844:.965],[-1.895,.885,sport?.911:.993],
+    [-1.44,.916,sport?1.017:1.043],[-1.088,.887,1.067],[-.977,.832,1.052]
+  ],.123)
+  const boot=crown([[base-.089,.839,sport?1.16:1.092],[base+.031,.9,sport?1.17:1.112],
+    [1.834,.903,sport?1.145:1.069],[2.033,.846,sport?1.108:1.025]],.125)
+  const roof=crown([[front-.069,half-.01,top+.041],[front+.074,half+.051,top+.072],
+    [(front+rear)/2,half+.059,top+.083],[rear-.066,half+.041,top+.067],
+    [rear+.064,half-.015,top+.051]],.067)
   b.part(soft,black,0,.47,0,1.399,.193,3.956)
     .part(soft,iron,0,.51,-.141,1.769,.158,1.701)
     .part(soft,colour,0,.677,-1.55,1.406,.356,.983)
     .part(soft,colour,0,.766,1.542,1.485,.47,1.014)
-    .part(soft,colour,0,sport?.879:.94,-1.534,1.738,.124,1.089,sport?-.203:-.109)
-    .part(soft,colour,0,sport?1.063:.987,1.635,1.776,.123,.845,-.064)
+    .part(bonnet,colour,0,0,0)
+    .part(boot,colour,0,0,0)
     .part(soft,black,0,sport?.491:.567,-2.019,1.822,.151,.146)
     .part(soft,black,0,.576,2.018,1.861,.158,.145)
     .part(soft,trim,0,.623,2.066,1.843,.045,.076)
     .part(soft,iron,0,.73,2.039,.499,.143,.065)
     .part(soft,bone,0,.732,2.074,.415,.093,.017)
     .part(soft,black,0,.714,-2.031,1.813,sport?.189:.274,.081)
-    .part(soft,colour,0,top+.026,(rear+front)/2,half*2+.116,.106,rear-front+.172)
-    .beam(trim,[-half,top,front],[half,top,front],.055)
-    .beam(trim,[-half,top,rear],[half,top,rear],.055)
+    .part(roof,colour,0,0,0)
+    .box(black,0,top-.008,front-.018,half*2,.038,.054)
+    .box(black,0,top-.008,rear+.018,half*2,.038,.054)
+  wipers(b,1.066,-1.103)
+  // Cowl vent and the inset between bumper and grille.
+  for(let i=-7;i<=7;i++)b.box(iron,.065*i,1.07-.015*(i/7)**2,-1.168,.034,.01,.077,-.083)
+  b.box(black,0,.583,-2.052,1.605,.055,.073)
+    .box(iron,0,.728,-2.097,.125,.085,.029)
+    .box(trim,0,.733,-2.116,.086,.024,.012)
   for(const s of sides){
     const x=.853*s,u=half*s
+    for(const z of [-1.31,1.31])wheelLip(b,s,z,sport?0x62352d:0x37494f)
     b.part(side,colour,s>0?.927:-.815,0,0,1,1,1,0,-axle)
       .beam(colour,[x,1.023,-1.134],[u,top+.012,front],.104)
       .beam(colour,[x,1.067,base],[u,top,rear],sport?.131:.106)
-      .beam(trim,[u,top,front-.053],[u,top,rear+.044],.064)
-      .beam(trim,[x,1.052,-1.121],[x,1.079,base],.055)
-      .part(soft,colour,s*.866,1.019,.171,.143,.072,2.623,-.013)
+      .box(black,u,top-.031,(front+rear)/2,.086,.067,rear-front+.072)
+      .box(colour,u,top+.003,(front+rear)/2,.096,.051,rear-front+.079)
+      .box(black,x,1.06,(base-1.121)/2,.076,.061,base+1.121,-.012)
+      .box(colour,s*.869,1.015,.171,.142,.081,2.623,-.013)
+      .box(trim,s*.931,1.043,.134,.018,.023,2.588,-.013)
+      .box(iron,s*.936,.54,0,.021,.031,1.602)
+      .box(black,s*.914,.465,1.818,.083,.237,.048,.11)
+      .beam(black,[s*.837,1.067,-1.026],[s*(half-.014),top-.034,front+.069],.039)
       .part(soft,black,s*.917,.481,0,.09,.099,1.602)
       .beam(iron,[x,1.035,-.846],[s*1.024,1.146,-.888],.04)
       .part(padded,sport?colour:iron,s*1.009,1.151,-.888,.226,.116,.128)
       .part(soft,aluminium,s*1.022,1.156,-.831,.169,.076,.027)
       .box(iron,s*.931,.757,-.818,.014,.398,.013)
     const post=sport?.224:-.034
-    b.beam(trim,[s*.85,sill,post],[u,top,post],sport?.059:.094)
+    b.beam(black,[s*.85,sill,post],[u,top,post],sport?.072:.094)
     for(const z of sport?[.246]:[-.043,.772]){
       b.box(iron,s*.931,.775,z,.014,.452,.014)
         .part(soft,trim,s*.947,.944,z-.122,.03,.036,.16)
@@ -96,12 +118,14 @@ export function variantFrame(kind:Variant){
         .part(tube,aluminium,s*.665,.751,-2.114,.198,.031,.198,axle)
         .part(tube,iron,s*.573,.477,2.046,.117,.231,.117,axle)
         .part(tube,black,s*.573,.477,2.165,.088,.014,.088,axle)
-        .box(bone,s*.201,.944,-1.53,.051,.012,.95,-.203)
-      for(const z of [1.589,1.676,1.763])b.box(iron,s*.452,1.124,z,.375,.023,.045,-.068)
+
+      for(const z of [1.608,1.685,1.762])b.box(iron,s*.418,1.167-(z-1.608)*.103,z,.347,.016,.035,-.095)
       for(const x of [.537,.758])b.part(tube,black,x*s,.895,2.047,.194,.075,.194,axle)
+        .part(tube,0x82241a,x*s,.895,2.087,.145,.008,.145,axle)
     }else{
       b.beam(colour,[x,1.07,.786],[u,top,.721],.089)
-        .box(aluminium,s*.935,.71,0,.033,.04,1.673)
+        .box(black,s*.935,.71,0,.033,.069,1.673)
+        .box(trim,s*.95,.725,0,.016,.017,1.673)
         .part(soft,iron,s*.697,.769,-2.079,.439,.187,.052)
         .part(soft,0xe9dcbf,s*.667,.781,-2.112,.287,.131,.035)
         .part(soft,0xe88a2e,s*.85,.781,-2.109,.076,.113,.027)
@@ -116,6 +140,7 @@ export function variantFrame(kind:Variant){
     .part(soft,iron,0,.921,2.038,1.763,.214,.038)
   else b.part(soft,aluminium,0,.586,-2.086,1.846,.063,.049)
     .part(soft,colour,0,.922,-2.008,1.781,.101,.125)
+  side.dispose();roof.dispose();bonnet.dispose();boot.dispose()
   return b
 }
 

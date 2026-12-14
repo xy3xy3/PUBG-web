@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test,{type TestContext} from 'node:test'
 import * as T from 'three'
 import {createGame,makeDelta,neutral,NETWORK_HZ,type Car,type ServerPacket} from '@rift/game'
 import {LocalFrames} from '../src/frames.js'
@@ -58,7 +58,7 @@ test('late join and resumed snapshots reconcile changed order without crossing i
   assert.deepEqual(view(),[])
 })
 
-test('Three scene detaches vanished models, including one-for-one replacements',t=>{
+function inertSurface(t:TestContext){
   // No GPU: use real groups and geometry with an inert texture paint surface.
   const ctx={fillRect(){},strokeRect(){},fillText(){},putImageData(){},
     createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),getImageData:()=>({data:[]})}
@@ -66,6 +66,10 @@ test('Three scene detaches vanished models, including one-for-one replacements',
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>ctx})}})
   t.after(()=>{if(previous)Object.defineProperty(globalThis,'document',previous)
     else Reflect.deleteProperty(globalThis,'document')})
+}
+
+test('Three scene detaches vanished models, including one-for-one replacements',t=>{
+  inertSurface(t)
   const s=fixture(),scene=new T.Scene(),camera=new T.PerspectiveCamera()
   const rides=new Rides(scene,{} as Models)
   const update=(cars:Car[])=>{
@@ -89,4 +93,47 @@ test('Three scene detaches vanished models, including one-for-one replacements',
   for(let n=0;n<20;n++)update([vehicle('new'+n,n)])
   assert.equal(retained.parent,null)
   update([])
+})
+
+test('road detail swaps share wheel geometry, keep tyre state and avoid boundary chatter',t=>{
+  inertSurface(t)
+  const s=fixture(),scene=new T.Scene(),camera=new T.PerspectiveCamera()
+  const rides=new Rides(scene,{} as Models)
+  const draw=(z:number)=>{
+    camera.position.set(0,0,z)
+    s.time+=1/NETWORK_HZ
+    rides.update(s,camera,1/NETWORK_HZ,'viewer',false)
+  }
+  for(const kind of ['sedan','coupe','rover','buggy'] as const){
+    const car:Car={...vehicle(kind,0),kind,tires:[0,80,80,80],missingTires:2}
+    s.cars=[car]
+    draw(10)
+    const vehicleGroup=scene.children[0]
+    const close=vehicleGroup.children[0]
+    // Find the four independently sprung hubs, excluding the contact plane.
+    const wheels=close.children.filter((o):o is T.Mesh=>o instanceof T.Mesh&&Math.abs(o.position.x)>.8)
+    assert.equal(wheels.length,4,kind)
+    const fine=wheels[0].geometry
+    assert.ok(wheels.every(w=>w.geometry===fine))
+    draw(23)
+    assert.equal(wheels[0].geometry,fine)
+    draw(30)
+    const coarse=wheels[0].geometry
+    assert.ok(coarse.index!.count<fine.index!.count*.25)
+    assert.ok(wheels.every(w=>w.geometry===coarse))
+    assert.equal(wheels[0].scale.y,.69)
+    assert.ok(!wheels[1].visible&&wheels[2].visible)
+    draw(23)
+    assert.equal(wheels[0].geometry,coarse)
+    draw(70)
+    assert.ok(!close.visible)
+    draw(19)
+    assert.equal(wheels[0].geometry,fine)
+    assert.ok(close.visible&&!wheels[1].visible)
+    for(const g of [fine,coarse]){
+      g.computeBoundingBox()
+      assert.ok(g.boundingBox!.max.y<.45&&g.boundingBox!.max.y>.41)
+      for(const k of ['position','normal','uv','color'])assert.ok(g.attributes[k].array.every(Number.isFinite))
+    }
+  }
 })

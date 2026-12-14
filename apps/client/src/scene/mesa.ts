@@ -3,7 +3,7 @@ import {motoShape,seatMount,type Car} from '@rift/game'
 import {Batch,soft,padded,tube} from './geometry.js'
 import {loft,Fleet,black,iron,bone,aluminium,sides,PI} from './fleet.js'
 
-const crimson=0xbe362b,ember=0xf55529,brass=0xd99a3b
+const crimson=0x733930,ember=0x994930,brass=0x987444
 const {hub,radius}=motoShape
 const axis=PI/2
 

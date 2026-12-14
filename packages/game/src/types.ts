@@ -1,11 +1,13 @@
 export type Mode = 'br' | 'tdm' | 'ffa' | 'training'
-export type Arena = 'switchyard'|'foundry'
+export type Arena = 'switchyard'|'foundry'|'duel'
 export type MapId = Exclude<Mode,'ffa'>|'foundry'
 export type Config = {mode:Mode; arena?:Arena; teamSize:number; bots:boolean; difficulty:'easy'|'normal'|'hard'; seed:number}
 // Sessions created before arena selection use the original 'tdm' world key.
 export const isArena=(mode:Mode):mode is 'tdm'|'ffa'=>mode==='tdm'||mode==='ffa'
 export const ARENA_CAPACITY=10
-export const mapId=(config:Config):MapId=>isArena(config.mode)?config.arena==='foundry'?'foundry':'tdm':config.mode
+export const isDuel=(config:Config)=>config.mode==='ffa'&&config.arena==='duel'
+export const duelObserver=(config:Config,seat:number)=>isDuel(config)&&seat>=2
+export const mapId=(config:Config):MapId=>isDuel(config)?'training':isArena(config.mode)?config.arena==='foundry'?'foundry':'tdm':config.mode
 export const mapNames:Record<MapId,string>={br:'Skeld Island',training:'Breakwater',tdm:'Switchyard',foundry:'Foundry'}
 export type Point = { x:number; z:number }
 export type Vec = Point & { y:number }

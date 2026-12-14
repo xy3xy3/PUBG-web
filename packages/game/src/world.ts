@@ -1,4 +1,5 @@
 import {indoorRange} from './indoorRange.js'
+import {buildDuelHall} from './duelHall.js'
 import type {MapId, World, Point, Box} from './types.js'
 
 // Level pads blend into ridges over 24 m. Both rendering and collision sample this height field.
@@ -455,6 +456,7 @@ export function world(mode:MapId):World {
     map.places.push({x:ix,z:iz,name:indoorName})
     // An optional weaving lane inside the circuit, leaving the outer lap clear.
     for(let i=0;i<7;i++)crate(-83+(i%2?1.3:-1.3),20-i*14,1.15)
+    buildDuelHall(box)
   }
   // Keep vegetation away from arena spawns, roads and the level pads.
   const extent=mode==='br' ? 410 : radius

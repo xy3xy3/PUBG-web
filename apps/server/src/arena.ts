@@ -1,6 +1,6 @@
 import { OPEN, type ArenaSocket } from './transport.js'
 import {
-  ARENA_CAPACITY, HOSTED_MATCH_START_GRACE_MS, createGame, forfeit, hasRoadEngine, INTERPOLATION_TIME, isArena, mapId, neutral, NETWORK_HZ, SNAPSHOT_TICKS, step,
+  ARENA_CAPACITY, HOSTED_MATCH_START_GRACE_MS, createGame, forfeit, hasRoadEngine, INTERPOLATION_TIME, isArena, isDuel, duelObserver, mapId, neutral, NETWORK_HZ, SNAPSHOT_TICKS, step,
   type Car, type ClientPacket, type Config, type Input, type InputFrame,
   validKit, type StartingKit, type Member, type Room, type ServerPacket, type State
 } from '@rift/game'
@@ -142,7 +142,7 @@ class Match {
     readonly code: string, readonly config: Config, public hidden: boolean,
     readonly managed: boolean, public host: string
   ) {
-    this.capacity = isArena(config.mode) ? ARENA_CAPACITY : config.mode === 'br' ? 24 : 1
+    this.capacity = isDuel(config) ? 4 : isArena(config.mode) ? ARENA_CAPACITY : config.mode === 'br' ? 24 : 1
   }
 
   get room(): Room {
@@ -177,6 +177,10 @@ class Match {
   }
 
   ready() {
+    if (isDuel(this.config)) {
+      const players=this.peers.filter(p=>!duelObserver(this.config,p.member.team))
+      return players.length===2 && players.every(p=>p.member.connected&&p.member.ready)
+    }
     if (!this.peers.every(p => p.member.connected && p.member.ready)) return false
     return this.config.bots || this.config.mode === 'training' ||
       new Set(this.peers.map(p => p.member.team)).size > 1
@@ -367,7 +371,7 @@ export class Arena {
         if (!m) return p.send({type:'room',room:null})
         return this.leave(p)
       case 'input':
-        if (m?.state && m.state.phase !== 'over') p.enqueue(msg)
+        if (m?.state && m.state.phase !== 'over' && !duelObserver(m.config,p.member.team)) p.enqueue(msg)
         return
       case 'promote':
       case 'remove':
@@ -375,6 +379,8 @@ export class Arena {
       case 'roster': {
         if (!m?.managed || m.host !== p.id) return p.error('Only the custom room host can do that')
         if (m.state) return p.error('Match already started')
+        if (isDuel(m.config) && (msg.type === 'roster' || msg.type === 'visibility'))
+          return p.error('Duel settings are fixed')
         if (msg.type === 'roster') {
           if (typeof msg.bots !== 'boolean' || !['easy','normal','hard'].includes(msg.difficulty))
             return p.error('Invalid bot settings')
@@ -406,14 +412,14 @@ export class Arena {
         return m.sync()
       }
       case 'team':
-        if (!m || m.state || msg.team === p.member.team) return
+        if (!m || m.state || isDuel(m.config) || msg.team === p.member.team) return
         if (!Number.isInteger(msg.team) || msg.team < 0 || msg.team >= m.capacity / m.config.teamSize ||
             m.teamCount(msg.team) >= m.config.teamSize) return p.error('Team unavailable')
         p.member.team = msg.team
         p.member.ready = false
         return this.changed(m)
       case 'ready':
-        if (!m || m.state || typeof msg.value !== 'boolean') return
+        if (!m || m.state || duelObserver(m.config,p.member.team) || typeof msg.value !== 'boolean') return
         if(msg.value&&validKit(msg.kit))p.kit=msg.kit
         if(p.member.ready===msg.value)return
         p.member.ready = msg.value
@@ -429,6 +435,8 @@ export class Arena {
         } else {
           const cfg = parseConfig(msg.config)
           if (!cfg) return p.error('Invalid game mode or arena')
+          if (isDuel(cfg) && (this.options.hosted || msg.type!=='create' || msg.private!==true))
+            return p.error('Duels need a private server room')
           if (msg.type === 'quick') {
             target = Array.from(this.rooms.values()).find(r => !r.hidden && r.available &&
               r.config.mode === cfg.mode && mapId(r.config) === mapId(cfg) && r.config.teamSize === cfg.teamSize &&

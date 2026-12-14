@@ -689,3 +689,50 @@ test('route and ping deltas, both reconnect keyframes and clear are filtered by 
   assert.deepEqual(clear.tactics,{})
   assert.deepEqual(clear.markers,{})
 })
+
+test('Breakwater private duel: two players start, observer seats do not play or block', {timeout:15000}, async t=>{
+  const connect=await start(t)
+  const [a,b,c,d,e]=await Promise.all(Array.from({length:5},()=>connect()))
+  const duel:Config={...config,mode:'ffa',arena:'duel',teamSize:1}
+  a.send({type:'quick',config:duel,name:'Host'})
+  assert.match((await a.read('error')).message,/private/)
+  a.send({type:'create',config:duel,name:'Host',private:false})
+  assert.match((await a.read('error')).message,/private/)
+  a.send({type:'create',config:{...duel,bots:true},name:'Host',private:true})
+  assert.match((await a.read('error')).message,/Invalid/)
+  a.send({type:'create',config:duel,name:'Host',private:true})
+  const room=(await a.read('room')).room!
+  const {code}=room
+  assert.equal(room.capacity,4)
+  assert.equal(room.private,true)
+  a.send({type:'visibility',private:false})
+  assert.match((await a.read('error')).message,/fixed/)
+  a.send({type:'roster',bots:true,difficulty:'easy'})
+  assert.match((await a.read('error')).message,/fixed/)
+  a.send({type:'ready',value:true})
+  assert.equal((await a.read('room')).room!.countdown,null)
+  for (const [i,client] of [b,c,d].entries()){
+    client.send({type:'join',code,name:'Guest '+i})
+    const joined=(await client.read('room')).room!
+    assert.equal(joined.members.find(m=>m.id===client.hello.id)?.team,i+1)
+  }
+  e.send({type:'join',code,name:'Extra'})
+  assert.match((await e.read('error')).message,/full/)
+  c.send({type:'ready',value:true})
+  c.send({type:'team',team:1})
+  b.send({type:'ready',value:true})
+  const packets=await Promise.all([a,b,c,d].map(client=>client.read('state')))
+  for(const packet of packets){
+    assert.deepEqual(packet.state.players.map(p=>p.id),[a.hello.id,b.hello.id])
+    assert.deepEqual(packet.state.players.map(p=>p.x),[148,184])
+    assert.equal(packet.state.cars.length+packet.state.loot.length,0)
+  }
+  c.send({type:'leave'})
+  await c.read('room',r=>!r.room)
+  const active=(await a.read('room',r=>r.room?.members.length===3&&r.room.members.some(m=>m.id===d.hello.id))).room!
+  assert.equal(active.members.find(m=>m.id===d.hello.id)?.team,3)
+  b.send({type:'leave'})
+  const final=await d.read('delta',r=>r.delta.phase==='over')
+  assert.equal(final.delta.endReason,'forfeit')
+  assert.equal(final.delta.winner,0)
+})

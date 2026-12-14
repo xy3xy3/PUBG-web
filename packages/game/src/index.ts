@@ -30,7 +30,7 @@ export {handPose,panSweep,panBowl,bowlOffset,type PanCover} from './panCover.js'
 export { trajectory, throwOrigin, panCover } from './combat.js'
 export { promptFor, predict, rangeReserve } from './controller.js'
 export { previewMotion } from './movement.js'
-export { step, createGame, forfeit, arenaRanks, SCORE_LIMIT, timeLimit, zonePlan } from './simulation.js'
+export { step, createGame, forfeit, arenaRanks, SCORE_LIMIT, pointsToWin, timeLimit, zonePlan } from './simulation.js'
 
 export {zoneMultiplier,BLUE_ZONE_PHASES,BLUE_ZONE_CLOSE_TIME} from './zone.js'
 

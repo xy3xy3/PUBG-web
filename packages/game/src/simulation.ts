@@ -1,7 +1,8 @@
 import {resetStride} from './sprintCarry.js'
 import {newTires} from './tires.js'
 import { MathUtils } from 'three'
-import { ARENA_CAPACITY, isArena, neutral, mapId, type Config, type Input, type State, type Player, type Mode, type StartingKit, type StartingGear } from './types.js'
+import {duelPad} from './duelHall.js'
+import { ARENA_CAPACITY, isDuel, duelObserver, isArena, neutral, mapId, type Config, type Input, type State, type Player, type Mode, type StartingKit, type StartingGear } from './types.js'
 import {clear} from './collision.js'
 import { ground, world } from './world.js'
 import {spawnMotorcycles} from './motorcycle.js'
@@ -32,6 +33,7 @@ import {BLUE_ZONE_CLOSE_TIME,zonePlan,zoneDamage} from './zone.js'
 export {zonePlan} from './zone.js'
 
 export const SCORE_LIMIT=30
+export const pointsToWin=(config:Config)=>isDuel(config)?5:SCORE_LIMIT
 export const timeLimit=(mode:Mode)=>mode==='br'?BLUE_ZONE_CLOSE_TIME:isArena(mode)?240:0
 const aliases=['Vesper','Omen','Delta','Wisp','Atlas','Crux','Rook','Comet','Polaris','Fable','Sol','Mercury','Halo','Reef','Juno','Apex','Echo','Janus','Quartz','Mira','Aster','Zephyr','Nova','Arrow']
 const primary=Object.keys(guns).filter(isStarter)
@@ -40,6 +42,7 @@ const catalog=Object.keys(guns).filter(id=>guns[id].mag&&guns[id].category!=='Ut
 function freeSpawn(s:State,team:number,id:string){
   const layout=mapId(s.config)
   const old=s.players.find(p=>p.id===id)
+  if(isDuel(s.config))return duelPad(team,old?.deaths??0)
   if(old&&s.phase==='countdown')return {x:old.x,z:old.z}
   // Seed each life independently. Prefer open ground clear of players,
   // persistent effects and the previous elimination site.
@@ -112,7 +115,7 @@ function spawn(s:State,team:number,order:number,id:string,name:string,bot:boolea
   return {
     ...pos,id,name,team,bot,hp:100,boost:0,helmet:protection(gear?.helmet),armor:protection(gear?.armor),pack,
     alive:true,down:false,kills:0,deaths:0,damage:0,revives:0,respawn:0,protection:isArena(mode)?3:0,
-    yaw:train?(bot?Math.PI:0):br?s.flight.yaw:mode==='ffa'?Math.atan2(-base.x,base.z):team===0?Math.PI/2:-Math.PI/2,pitch:0,vx:0,vy:0,vz:0,stance:'stand',sprint:false,
+    yaw:train?(bot?Math.PI:0):br?s.flight.yaw:isDuel(s.config)?(team?-Math.PI/2:Math.PI/2):mode==='ffa'?Math.atan2(-base.x,base.z):team===0?Math.PI/2:-Math.PI/2,pitch:0,vx:0,vy:0,vz:0,stance:'stand',sprint:false,
     motion:br?'plane':'ground',lean:0,aim:'hip',zoom:maxZoom(slots[slot]),task:null,car:'',seat:0,
     bag,slots,slot,throwable:throwables.find(key=>bag[key])??'frag',lowToss:false,loadout:kit,
     ...(gear?{startingGear:gear}:{}),...(loadoutMods?{loadoutMods}:{}),flash:0,recoil:0,cooldown:0,drift:0,chain:0,sinceShot:0
@@ -137,6 +140,7 @@ export function createGame(config:Config,humans:Human[]):State {
   const pick=(list:string[])=>list[Math.floor(rng()*list.length)]
   const teamCount=(n:number)=>s.players.filter(p=>p.team===n).length
   for (const h of humans){
+    if(duelObserver(config,h.team))continue
     let team=h.team
     if(mode==='ffa'&&teamCount(team))team=s.scores.findIndex((_,n)=>!teamCount(n))
     const setup=validKit(h.kit)?h.kit:defaultKit()
@@ -145,6 +149,8 @@ export function createGame(config:Config,humans:Human[]):State {
     const gear=br?undefined:{secondary,helmet,armor,pack,throwables:{...setup.throwables},medicines:startingMedicines(setup)}
     s.players.push(spawn(s,team,teamCount(team),h.id,h.name,false,br?'pulse':first.id,br?undefined:first.mods,gear))
   }
+  // Duels reuse the practice geometry, not the public stations or supplies.
+  if (isDuel(config)) return s
   if (training || bots) {
     const size=training?map.spawns.length-1:br?teamSize:mode==='ffa'?1:5
     let count=0
@@ -277,9 +283,9 @@ function checkEnd(s:State) {
   if(mode==='ffa'){
     const ranked=arenaRanks(s)
     const [first,second]=ranked
-    if(s.remaining>0&&first.kills<SCORE_LIMIT)return
+    if(s.remaining>0&&first.kills<pointsToWin(s.config))return
     s.winner=second&&first.kills===second.kills&&first.deaths===second.deaths&&first.damage===second.damage?null:first.team
-    s.endReason=first.kills>=SCORE_LIMIT?'score':'time'
+    s.endReason=first.kills>=pointsToWin(s.config)?'score':'time'
     ranked.forEach((p,i)=>p.placement=i+1)
   }else if (mode==='tdm') {
     const [a,b]=s.scores

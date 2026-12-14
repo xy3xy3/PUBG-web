@@ -16,6 +16,9 @@ function matchSeed() {
 
 export function parseConfig(c: Config): Config | null {
   if (!c || !['br','tdm','ffa','training'].includes(c.mode)) return null
+  if (c.arena==='duel') return c.mode==='ffa' && c.bots===false
+    ? {mode:'ffa',arena:'duel',teamSize:1,bots:false,difficulty:'normal',seed:matchSeed()}
+    : null
   if (isArena(c.mode) && c.arena!==undefined && c.arena!=='switchyard' && c.arena!=='foundry') return null
   return {
     mode: c.mode,

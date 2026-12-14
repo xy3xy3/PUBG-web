@@ -1,3 +1,5 @@
+import {isDuel} from './types.js'
+import {confineDuel} from './duelHall.js'
 import {canSprintFire} from './sprintCarry.js'
 import {travelTraining} from './trainingTravel.js'
 import {portableAction} from './portableVehicles.js'
@@ -421,6 +423,7 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   let vehicle
   if (p.motion==='drive') vehicle=drive(s,p,i,dt,predicted)
   else move(s,p,i,dt,predicted)
+  if(isDuel(s.config))confineDuel(p)
   if(!predicted)updatePickups(s,p,i.actions.includes('cancel'))
   if(p.melee&&!gesturePose(p))delete p.melee
   if(p.task?.kind==='meleeThrow'&&p.motion!=='ground')p.task=null

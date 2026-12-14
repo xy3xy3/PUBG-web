@@ -103,3 +103,9 @@
 @media(max-height:500px) and (min-width:551px){
   #sandboxList{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+@media(orientation:portrait) and (max-width:540px){
+  /* The extra menu button extends the column below the mini-map. */
+  #hud:has(#touchMenu [data-do=sandboxPanel]:not([hidden])) #metrics{
+    top:calc(var(--touch-top) + max(142px,var(--map-side) + 24px))
+  }
+}

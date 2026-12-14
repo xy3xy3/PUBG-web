@@ -30,7 +30,8 @@ function flyCanopy(p:Player,i:Input,altitude:number,dt:number){
   const open=u*u*(3-2*u)
   const flare=clamp(1-altitude/(p.sprint?6:3.5),0,1)
   const wing=p.wing??={turn:0,bank:0,swing:0,rate:0,trim:0}
-  const steer=clamp(i.moveX,-1,1)*open*(1-.67*flare)
+  const axis=clamp(i.moveX,-1,1)
+  const steer=axis*open*(1-.67*flare)
   const pitch=diveAngle(p.pitch,p.sprint)
   const trim=clamp(.43*i.moveZ+.32*pitch+(p.sprint?.25:i.walk?-.78:0),-1,1)
   // Reserve part of the travel for pitch even with the forward key held.
@@ -41,10 +42,11 @@ function flyCanopy(p:Player,i:Input,altitude:number,dt:number){
   // centre once on release. Carry that momentum into the actual trajectory.
   wing.rate+=(31*(wing.bank-wing.swing)-4.25*wing.rate)*dt
   wing.swing+=wing.rate*dt
-  // Let the heading lead lateral momentum. A deliberate full turn reaches
-  // 120°/s (72°/s in glide); only the banked fraction coasts after release.
-  // Keep this offset unwrapped and separate from the player's mouse yaw.
-  const rudder=.68*steer+.32*wing.bank
+  // Heading responds before the fabric fully inflates. Keep most of the
+  // steering through the flare without changing bank, sink or lift. A small
+  // bank contribution softens release without fighting the next turn.
+  const heading=axis*(1-(1-u)**4)*(1-.21*flare)
+  const rudder=.92*heading+.08*wing.bank
   wing.turn+=rudder*(i.walk?72:120)*(Math.PI/180)*dt
   const yaw=p.yaw+wing.turn
   const sn=Math.sin(yaw),cs=Math.cos(yaw)

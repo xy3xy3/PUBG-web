@@ -160,6 +160,7 @@ export class Controls{
   private driving=false
   piloting=false
   private wingTurn=0
+  private canopyTap=0
   private lookGrace=0
   private heading=0
   commands:Command[]=[]
@@ -219,6 +220,7 @@ export class Controls{
     // A focus loss can clear a held button without opening an overlay.
     this.crouchEdges=[]
     this.sprintEdges=[]
+    this.canopyTap=0
     this.queue=this.player()?.task?.kind==='meleeThrow'?['cancel']:[]
     this.seatRequest=undefined
     this.stick.x=this.stick.z=0
@@ -390,6 +392,11 @@ export class Controls{
         if(b.behavior==='hold'){
           if(!this.active.has(k))this.toggle(k)
           if(k==='fire'||k==='forward'&&!movingOnMap||k==='brake'||code.startsWith('Wheel'))this.impulses.add(k)
+          if(current?.alive&&current.motion==='chute'&&(k==='left'||k==='right')){
+            // Preserve the most recent physical direction, even if it was
+            // tapped and released between two 30 Hz simulation samples.
+            this.canopyTap=k==='right'?1:-1
+          }
         }
       }else if(k==='autoRun'){
         if(current?.alive&&!current.down&&!current.car&&current.motion==='ground')this.autoRunning=!this.autoRunning
@@ -523,6 +530,9 @@ export class Controls{
   sample(paused:InputMode=false,t=performance.now()):Input{
     const i=this.movement(paused)
     const p=this.player()
+    if(paused!==true&&p?.alive&&p.motion==='chute'&&!this.stick.x&&this.canopyTap)
+      i.moveX=this.canopyTap
+    this.canopyTap=0
     if(this.wheel&&(paused||!p?.alive||p.down||p.car||p.launched||p.motion!=='ground'&&p.motion!=='air'))this.wheel=undefined
     const held=p?.slots[p.slot]
     if(p&&held&&needsCycle(held.id)&&p.cooldown>0&&(!p.scopeHold||!this.on('fire'))){

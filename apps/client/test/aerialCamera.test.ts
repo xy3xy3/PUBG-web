@@ -13,9 +13,9 @@ test('the first turn accelerates smoothly and the chase camera banks subtly',()=
     assert.ok(sample.roll<=0&&sample.roll>=-.018)
     last=sample.turn
   }
-  assert.ok(steps[0]>.002&&steps[0]<.006)
+  assert.ok(steps[0]>.006&&steps[0]<.008)
   assert.ok(steps[39]>.019&&steps[39]<.021)
-  assert.ok(.8-last<.1)
+  assert.ok(.8-last<.045)
 })
 
 test('deployment, release and a change of spectator do not snap the presentation',()=>{
@@ -78,4 +78,25 @@ test('releasing after a full orbit never unwinds an extra revolution',()=>{
   assert.ok(returnLookYaw(179*d,elapsed)>0)
   assert.ok(returnLookYaw(181*d,elapsed)<0)
   assert.ok(returnLookYaw(-181*d,elapsed)>0)
+})
+
+
+test('a short steering pulse shows on the first frame and a reversal takes at most 34 ms',()=>{
+  for(const hz of [30,60,120]){
+    const dt=1/hz,rig=new AerialCamera()
+    rig.sample(true,0,0,1,dt,true)
+    let turn=0,previous=0
+    for(let i=0;i<hz;i++){
+      turn+=2*dt
+      previous=rig.sample(true,turn,1,1,dt).turn
+    }
+    let reversed=false
+    for(let i=0;i<Math.ceil(hz*.034);i++){
+      turn-=2*dt
+      const next=rig.sample(true,turn,-1,1,dt).turn
+      if(next<previous)reversed=true
+      previous=next
+    }
+    assert.ok(reversed,hz+'Hz')
+  }
 })

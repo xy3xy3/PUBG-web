@@ -154,7 +154,7 @@ test('canopy steering crosses a full turn in both directions and coasts only a f
     }
     const held=heading()
     for(let frame=0;frame<45;frame++)tick({walk})
-    assert.ok(heading()>held&&heading()-held<(walk?4:7))
+    assert.ok(heading()>held&&heading()-held<(walk?1.1:1.8))
     const steady=heading()
     tick({moveX:-side,walk})
     assert.ok(heading()<steady)
@@ -174,9 +174,56 @@ test('the canopy follows mouse heading with W and retains reduced steering durin
     return p.wing!.turn
   }
   const high=firstTurn(1,90)
-  assert.ok(firstTurn(0,90)<high*.01)
+  const opening=firstTurn(0,90)
+  assert.ok(opening>high*.1&&opening<high*.25)
   const flare=firstTurn(1,.5)
-  assert.ok(flare>0&&flare<high*.5)
+  assert.ok(flare>high*.75&&flare<high*.9)
+})
+
+test('a short steering tap or immediate reversal takes effect before the canopy banks',()=>{
+  for(const side of [-1,1])for(const walk of [false,true]){
+    const {s,p,tick}=flight()
+    Object.assign(p,{motion:'chute',deploy:1,vy:-4.9})
+    const q=structuredClone(p)
+    const pull=(moveX:number,n:number)=>{
+      const i={...neutral(),moveX,walk}
+      const start=p.wing?.turn??0
+      for(let k=0;k<n;k++){
+        const preview=previewMotion(s,q,i,dt).actor
+        predict(s,q,i,dt)
+        tick(i)
+        assert.deepEqual(p.wing,q.wing)
+        assert.deepEqual(p.wing,preview.wing)
+      }
+      return side*(p.wing!.turn-start)*180/Math.PI
+    }
+    const limit=walk?2.4:4
+    for(let i=0;i<3;i++)assert.ok(pull(side,1)>limit*.9)
+    assert.ok(pull(0,30)<limit*.2)
+    pull(side,60)
+    assert.ok(p.wing!.bank*side>.99)
+    assert.ok(pull(-side,1)<-limit*.85)
+    assert.ok(p.wing!.bank*side>0,'side momentum has not flipped instantly')
+    assert.ok(pull(-side,2)<-limit*1.7)
+  }
+})
+
+test('a pilot can adjust heading while the wing fills and during a normal or fast flare',()=>{
+  for(const [deploy,altitude,sprint,ticks,minDegrees,maxDegrees] of [
+    [0,80,false,9,16,22],[1,.4,false,3,8,10],[1,2,true,3,9,11]
+  ] as const){
+    const {s,p,tick}=flight()
+    Object.assign(p,{motion:'chute',deploy,vy:-2,y:landingHeight(s,p.x,p.z)+altitude})
+    const q=structuredClone(p)
+    for(let frame=0;frame<ticks;frame++){
+      const i={...neutral(),moveX:1,sprint}
+      predict(s,q,i,dt)
+      tick(i)
+      assert.deepEqual([p.y,p.vy,p.wing],[q.y,q.vy,q.wing])
+    }
+    const degrees=p.wing!.turn*180/Math.PI
+    assert.ok(degrees>minDegrees&&degrees<maxDegrees)
+  }
 })
 
 test('alternating canopy pulls turn the flight path, rebound and damp out deterministically',()=>{

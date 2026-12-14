@@ -28,8 +28,15 @@ Presentation and steering are separate:
 
 - With the canopy fully open and away from the ground, sustained A/D steering
   reaches 120°/s in Riftfall (previously about 75°/s). The slow glide mode
-  retains a gentler turn. Releasing the input reduces steering overrun;
-  unlike free look, steering changes the actual horizontal trajectory.
+  retains a gentler turn. The canopy starts answering steer input during
+  inflation and retains heading authority close to the ground; the sink and
+  flare rules remain separate. A short keyboard tap that starts and ends
+  between simulation ticks gets one steering sample. Releasing the input
+  reduces steering overrun; unlike free look, steering changes the actual
+  horizontal trajectory.
+- The local chase view uses the latest simulated canopy turn without waiting
+  for the avatar interpolation. Remote pilot transforms still interpolate,
+  and the camera does not feed back into controls.
 - Hold Alt and look around, or drag the eye button on touch screens during
   the drop. The view can tilt up to see the canopy, and letting go returns
   by the shortest horizontal arc. Looking around does not change pitch or

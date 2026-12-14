@@ -24,7 +24,7 @@ import {FXAAShader} from 'three/addons/shaders/FXAAShader.js'
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 export type View={fpp:boolean; yaw:number; pitch:number; fov:number; zoom:number; quality:'low'|'medium'|'high'
-  cameraSide?:CameraSide; aerialLookPitch?:number; shadows:boolean; shadowLevel?:ShadowLevel; distance:number; scale:number; aa:boolean; post:boolean}
+  cameraSide?:CameraSide; aerialLookPitch?:number; aerialTurn?:number; shadows:boolean; shadowLevel?:ShadowLevel; distance:number; scale:number; aa:boolean; post:boolean}
 
 const {damp,lerp}=T.MathUtils
 const vec=(p:Vec)=>new T.Vector3(p.x,p.y,p.z)
@@ -215,7 +215,9 @@ export class Renderer {
     const interior=car&&v.fpp&&!car.flip
     const falling=p.motion==='fall'||p.motion==='chute'
     const chute=p.motion==='chute'
-    const aerialView=this.aerialCamera.sample(chute,p.wing?.turn??0,p.wing?.bank??0,p.deploy??1,dt,this.observer!==p.id)
+    // The avatar still interpolates his transform; the local view can follow
+    // the most recently simulated turn without waiting for that extra tick.
+    const aerialView=this.aerialCamera.sample(chute,chute?(v.aerialTurn??p.wing?.turn??0):0,p.wing?.bank??0,p.deploy??1,dt,this.observer!==p.id)
     const orbit=plane||vehicle||falling
     const origin=cameraEye(p)
     // The eye for collision switches immediately. Only the rendered pivot

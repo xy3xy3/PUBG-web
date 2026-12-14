@@ -415,3 +415,47 @@ test('touch free-look drag never changes steering pitch or yaw, and never owns k
   c.clear()
   assert.ok(!c.on('free'))
 })
+
+
+test('a canopy tap between samples is delivered once and a quick countersteer wins the next sample',()=>{
+  const c=new Controls(preferences())
+  const p=createGame({mode:'br',seed:1,bots:false,difficulty:'normal',teamSize:1},
+    [{id:'pilot',name:'Pilot',team:0}]).players[0]
+  p.motion='chute'
+  c.player=()=>p
+  c.route('KeyA',true,1)
+  c.route('KeyA',false,12)
+  assert.equal(c.movement().moveX,0)
+  assert.equal(c.sample(false,33).moveX,-1)
+  assert.equal(c.sample(false,66).moveX,0)
+  c.route('KeyA',true,70)
+  assert.equal(c.sample(false,100).moveX,-1)
+  c.route('KeyD',true,101)
+  c.route('KeyD',false,112)
+  assert.equal(c.sample(false,133).moveX,1)
+  assert.equal(c.sample(false,166).moveX,-1)
+  c.clear()
+  assert.equal(c.sample(false,200).moveX,0)
+})
+
+test('canopy pulse does not leak to freefall, landing, through pause or override a live stick',()=>{
+  const c=new Controls(preferences())
+  const p=createGame({mode:'br',seed:2,bots:false,difficulty:'normal',teamSize:1},
+    [{id:'pilot',name:'Pilot',team:0}]).players[0]
+  c.player=()=>p
+  const tap=(t:number)=>{c.route('KeyD',true,t);c.route('KeyD',false,t+10)}
+  p.motion='fall'
+  tap(1)
+  assert.equal(c.sample(false,33).moveX,0)
+  p.motion='chute'
+  tap(34)
+  assert.equal(c.sample(true,66).moveX,0)
+  assert.equal(c.sample(false,99).moveX,0)
+  tap(100)
+  c.stick.x=-.6
+  assert.equal(c.sample(false,132).moveX,-.6)
+  c.stick.x=0
+  tap(133)
+  p.motion='ground'
+  assert.equal(c.sample(false,165).moveX,0)
+})

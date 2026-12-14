@@ -20,11 +20,13 @@ export class AerialCamera {
     }else{
       if(chute&&this.inChute){
         const delta=MathUtils.euclideanModulo(this.turn-turn+Math.PI,2*Math.PI)-Math.PI
-        this.correction=MathUtils.clamp(this.correction+delta,-.24,.24)
+        this.correction=MathUtils.clamp(this.correction+delta,-.13,.13)
       }
+      // Follow short steering pulses without carrying the previous turn
+      // through a reversal. Free-look yaw is added outside this filter.
       // When the chute ends, the control system already transfers the
       // wing heading into mouse yaw. Only the small display error survives.
-      this.correction=MathUtils.damp(this.correction,0,chute?12:15,dt)
+      this.correction=MathUtils.damp(this.correction,0,chute?25:17,dt)
       this.roll=MathUtils.damp(this.roll,-MathUtils.clamp(bank,-1,1)*.018*opening,12,dt)
       this.opening=MathUtils.damp(this.opening,opening,chute?15:8,dt)
       this.turn=turn

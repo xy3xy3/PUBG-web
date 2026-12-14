@@ -231,3 +231,19 @@ test('a pilot can look up under the canopy close to landing without sinking the 
   assert.ok(camera.rotation.x>1)
   assert.ok(camera.position.y>terrainHeight(state,camera.position.x,camera.position.z)+.04)
 })
+
+test('a local canopy camera follows the latest simulated heading without changing a remote pilot',()=>{
+  const ground={x:0,z:21}
+  const p:Partial<Player>={...ground,y:100,motion:'chute',deploy:1,
+    wing:{turn:.04,bank:0,swing:0,rate:0,trim:0}}
+  const heading=(camera:PerspectiveCamera)=>{
+    const dir=camera.getWorldDirection(new Vector3())
+    return Math.atan2(dir.x,-dir.z)
+  }
+  const remote=scene(1440,900,p).camera
+  const local=scene(1440,900,p,{aerialTurn:.25}).camera
+  assert.ok(Math.abs(heading(remote)-.04)<1e-6)
+  assert.ok(Math.abs(heading(local)-.25)<1e-6)
+  const falling=scene(1440,900,{...p,motion:'fall',wing:undefined},{aerialTurn:.25}).camera
+  assert.ok(Math.abs(heading(falling))<1e-6)
+})

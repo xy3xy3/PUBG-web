@@ -77,6 +77,7 @@ th{color:var(--faded)}
 #feed div{background:#10141691;margin-bottom:4px;padding:3px 8px}
 #feed svg{color:var(--accent);margin:0 4px}
 #notice{top:24%;font:32px var(--poster)}
+#notice .zoneCue{color:#ffe48a;font:700 clamp(13px,2.3dvh,23px) var(--fit);text-transform:none}
 #prompt{bottom:24%;background:#101416a6;padding:7px 15px}
 #prompt:empty{display:none}
 /* Frame the pilot: altitude travels down the left rule, speed scrolls

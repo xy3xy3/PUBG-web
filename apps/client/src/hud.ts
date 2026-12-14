@@ -19,6 +19,7 @@ import {showScope} from './scopeOverlay.js'
 import {approach,drawRoute,mapView,markerReadout} from './tactical.js'
 import {drawTraining} from './trainingMap.js'
 import {drawMiniDistricts} from './miniDistricts.js'
+import {ZoneNotice} from './zoneNotice.js'
 import {keysWithFallback} from './controls.js'
 import {focusHud,idleLungs,oxygenHud} from './focusHud.js'
 import {activeHud,bloomDial,slotHud,touchSlots,wornHud} from './fieldHud.js'
@@ -182,6 +183,7 @@ export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,s
 }
 const clock=(n:number)=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')
 const frameRate=new FrameRate()
+const zoneCue=new ZoneNotice()
 let fpsLabel:HTMLElement
 let frameLabel:HTMLElement
 let miniAt=-Infinity,miniActor='',miniMode:MapId|undefined
@@ -318,8 +320,9 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     root.lastElementChild!.textContent=String(bearing)
   }
   const alive=s.players.filter(v=>v.alive)
-  if(mode==='br'){
-    const {closing,done,pending,seconds,phase}=zonePlan(s.config.seed,s.time)
+  const plan=mode==='br'?zonePlan(s.config.seed,s.time):null
+  if(plan){
+    const {closing,done,pending,seconds,phase}=plan
     const exposure=p.alive?p.zoneExposure:undefined
     el('zone').classList.toggle('blue-exposed',!!exposure)
     const timer=done?t('Final zone'):pending?t('First zone'):closing?t('Shrinking'):t('Zone waiting')
@@ -460,7 +463,9 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   }else html('prompt',task?.kind==='reload'?'':prompt)
   html('reloadNotice',task?.kind==='reload'?prompt:'')
   const warning=mode==='br'&&p.alive&&!!p.zoneExposure
-  html('notice',s.phase==='countdown'?String(Math.ceil(-s.time)):!me.alive&&mode!=='br'?t('Respawn')+' '+Math.max(0,Math.ceil(me.respawn)):p.down?t('Downed'):warning?t('Outside zone'):p.protection>0?t('Protected')+' '+Math.ceil(p.protection):'')
+  const notice=s.phase==='countdown'?String(Math.ceil(-s.time)):!me.alive&&mode!=='br'?t('Respawn')+' '+Math.max(0,Math.ceil(me.respawn)):p.down?t('Downed'):warning?t('Outside zone'):p.protection>0?t('Protected')+' '+Math.ceil(p.protection):''
+  const cue=plan?zoneCue.read(s.matchId,plan,!!notice||s.phase!=='playing'||!p.alive||!!controls.wheel||!!task||!el('overlay').hidden):''
+  html('notice',notice||(cue?'<span class="zoneCue">'+esc(cue)+'</span>':''))
   const hit=recent.some(e=>e.kind==='hit'&&e.owner===p.id&&s.time-e.time<.22)
   if(mode==='training'){
     const hits=recent.filter(e=>e.kind==='hit'&&e.owner===p.id&&e.zone&&s.time-e.time<1.3)

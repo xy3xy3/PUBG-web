@@ -17,3 +17,26 @@ With the default 69° TPP view and a stationary, level character in the training
 ## Local verification
 
 Use the Breakwater training map and the same standing position, look direction and kit before/after. Check hip, shoulder and ADS with V switching between personal perspectives. Verify a close window from both camera shoulders, then repeat in crouch and prone. `pnpm playtest shoulder-cover` runs the browser cover check. `node --import tsx --test apps/client/test/{fieldWear,fppFraming,thirdPerson,headClearance}.test.ts` runs the local model, framing and clearance assertions. Check the vertical phone layout separately rather than cropping desktop footage. Collision dimensions, projectile state and actor visibility for other players are independent of camera framing.
+
+## Crouch and prone
+
+Standing, crouching and going prone use one visual transition sampled by the
+character rig and both perspectives. Match simulation and input still decide
+the authoritative pose and clearance as before. The local and network
+presentation layers sample the appropriate simulation frames rather than
+starting a new animation whenever a packet arrives or the view changes. A
+new stance request starts from the visible blend, not from the end of the
+interrupted movement.
+
+[19.1](https://pubg.com/en/news/1738) and [38.2](https://pubg.com/en/news/9356)
+describe fixes for skipping crouch/prone animations, but do not publish a
+complete PC timing table. The default visual timings in this project are
+0.24/0.25 s for standing ↔ crouch, 0.56/0.62 s for standing ↔ prone and
+0.48/0.52 s for crouch ↔ prone (first value is the left-to-right direction).
+These are animation durations, not controller hold thresholds or published
+PUBG constants.
+
+At a low opening, movement still obeys the actual collision shape. If the
+taller transitional pose would intersect the opening, the renderers settle
+to the allowed stance for that frame so the helmet and camera cannot cross
+the roof. This is an obstruction guard, not a global change to timing.

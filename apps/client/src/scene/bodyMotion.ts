@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {breastStroke,swimCadence} from './swimPose.js'
-import {diveAngle,ground,terrainHeight,guns,needsCycle,surfaceSidearm,leanPose,type MapId,type Player} from '@rift/game'
+import {diveAngle,ground,terrainHeight,guns,needsCycle,surfaceSidearm,leanPose,stanceBlend,clearanceStance,type MapId,type Player} from '@rift/game'
 import * as suit from './flightSuit.js'
 import {fitHead} from './headClearance.js'
 import type {State} from '@rift/game'
@@ -86,15 +86,20 @@ class Leg extends Chain {
     const stride=(t<contact ? contact/2-t : swingStride)*pace*walk
     // Settle onto the trailing knee only at rest. Release before gait contact
     // locks so the stride never drags the heel behind the pilot.
-    const kneel=crouch*(1-smoothstep(walk,0,.52))*(1-jump)*(1-prone)
-    const trailing=s>0?kneel:0
-    const offset=s*(.143+.043*crouch-.027*kneel+.099*abs(side)*walk)
+    // Keep the original planted stance until each leg takes its turn to
+    // stretch back. The same path runs in reverse when getting up.
+    const bend=prone<1?min(1,crouch/(1-prone)):0
+    const kneel=bend*(1-smoothstep(walk,0,.52))*(1-jump)
+    const step=s>0?smoothstep(kneel,.38,1):smoothstep(kneel,0,.55)
+    const extend=prone+s*.16*sin(PI*prone)
+    const trailing=s>0?step:0
+    const offset=s*(.143+.043*(bend-kneel)+.016*step+.099*abs(side)*walk)
     const roll=front*walk*(.17*(1-smoothstep(t,0,contact*.2))
       -.28*smoothstep(t,contact*.73,contact)+swing*.45)
     const toe=roll-lift*(.36+.42*run)*sin(PI*swing+.61)-.65*trailing
     const rise=lift*(.093+.095*run+.104*sprint)*(1+.34*cos(PI*swing))
-    const foot=new V(offset+side*stride,.106+rise+max(-.175*toe,.076*toe)-.017*trailing,
-      .111*s*(1-.9*walk)+(s>0?.22:-.17)*kneel-front*stride)
+    const foot=new V(offset+side*stride,.106+rise+max(-.175*toe,.076*toe)-.017*trailing+.035*sin(PI*step),
+      .111*s*(1-.9*walk)+(s>0?.22:-.17)*step-front*stride)
     foot.x=s*max(.09,s*foot.x)
 
     // Pin contacts in world-space, including during turns. Re-acquire an
@@ -129,7 +134,8 @@ class Leg extends Chain {
     foot.lerp(new V(.23*s,.09+.15*(1+s),-.25*s),mantle)
     const pendulum=p.wing?.swing??0
     foot.lerp(new V(.15*s-.22*pendulum,.282+.054*s+.06*s*pendulum,-.143-.081*s+.245*(p.wing?.trim??0)),chute)
-    foot.lerp(new V(.21*s,.156+.049*walk*cycle,.97+.097*walk*cycle),prone)
+    foot.lerp(new V(.21*s,.21+.049*walk*cycle,.97+.097*walk*cycle),extend)
+    foot.y+=.055*sin(PI*extend)
     if(swimming){
       const {tuck,recovery}=breastStroke(phase*PI*2)
       const kick=new V((.12+.18*recovery+.07*tuck)*s,1.1+.18*tuck,1.03-.31*tuck)
@@ -139,8 +145,10 @@ class Leg extends Chain {
     const tuck=Math.max(0,body.dive)
     foot.lerp(new V((.42-.29*tuck)*s,.98+.08*cycle+.74*body.dive,.77-.58*tuck*tuck),falling)
     const hipJoint=hip.clone().add(new V(.094*s,0,0))
-    const pole=new V(s*(.222+.22*crouch-.26*kneel)+.42*side*walk,.03*run,-1)
-    pole.lerp(new V(1.89*s,-.79,-.11),prone)
+    const pole=new V(s*(.222+.22*bend-.26*kneel)+.42*side*walk,.03*run,-1)
+    pole.lerp(new V(1.89*s,-.69,-.11),extend)
+    // Keep the knee outside its ankle as the foot passes under the hip.
+    pole.x+=s*.65*sin(PI*extend)
     pole.lerp(new V(s*(.08+.6*swimming*(1-body.crawl)),-1,.01),swimming+falling)
     const kick=s>0&&body.gesture?.id==='kick'?body.gesture:undefined
     if(kick){
@@ -152,8 +160,8 @@ class Leg extends Chain {
       // Blend the trailing leg back to its plant as the jump settles.
       foot.lerp(hipJoint.clone().add(new V(-.08,-.46,.27)),body.gesture.weight*jump)
     }
-    this.solve(hipJoint,foot,pole,trailing*(1-(kick?.weight??0)))
-    this.tip.rotation.set(slope+toe+(kick?kick.weight*(.25+.9*kick.press):0)-.38*jump-.31*chute-1.33*prone-1.14*(swimming+falling)-body.dive*1.45,
+    this.solve(hipJoint,foot,pole,trailing*(1-extend)**2*(1-(kick?.weight??0)))
+    this.tip.rotation.set(slope+lerp(toe,-1.33,extend)+(kick?kick.weight*(.25+.9*kick.press):0)-.38*jump-.31*chute-1.14*(swimming+falling)-body.dive*1.45,
       -.13*s-.36*side*walk,.11*s*prone)
   }
 }
@@ -302,6 +310,7 @@ export class BodyMotion {
   shoulder=0
   landing=0
   private previousTime=-99
+  private sampledStance=false
   private wasInAir=false
   private previousSpeed=0
   private legs:Leg[]
@@ -321,7 +330,8 @@ export class BodyMotion {
     const {motion,task}=p
     this.gesture=meleePose(p)
     const speed=hypot(p.vx,p.vz)
-    const skip=abs(time-this.previousTime)>.42
+    const gap=abs(time-this.previousTime)
+    const skip=gap>.42
     const dt=time===this.previousTime?0:elapsed
     this.previousTime=time
     const blend=(value:number,target:boolean|number,rate=13)=>skip?Number(target):damp(value,Number(target),rate,dt)
@@ -346,10 +356,20 @@ export class BodyMotion {
       this.front=blend(this.front,(p.vx*sn-p.vz*c)/speed,21)
     }
     this.pickup=pickupPose(p,time)
-    this.lean=p.lean
-    const lean=leanPose(p.lean)
-    this.crouch=blend(this.crouch,(p.stance==='crouch'||task?.kind==='revive')&&onFoot)
-    this.prone=blend(this.prone,prone&&onFoot,10)
+    // Local and remote frames already contain eased weights. Sample them
+    // directly, including the first settled frame after a transition ends.
+    const sample=!!(p.stanceTransition||p.stanceVisual)
+    if(stepping&&!p.down&&task?.kind!=='revive'&&(sample||this.sampledStance||gap>.18)){
+      const pose=state?clearanceStance(state,p):stanceBlend(p)
+      this.crouch=pose.crouch
+      this.prone=pose.prone
+    }else{
+      this.crouch=blend(this.crouch,!prone&&(p.stance==='crouch'||task?.kind==='revive')&&onFoot)
+      this.prone=blend(this.prone,prone&&onFoot,10)
+    }
+    this.sampledStance=sample
+    this.lean=p.lean*(1-this.prone)
+    const lean=leanPose(this.lean)
     this.jump=blend(this.jump,motion==='air',9)
     this.swimming=blend(this.swimming,motion==='swim')
     this.crawl=blend(this.crawl,motion==='swim'&&p.sprint,10)
@@ -370,10 +390,10 @@ export class BodyMotion {
     const sway=sin(gait-.4)*this.walk
     const strafe=this.walk*this.side
     // Keep the leg kick while the upper body rises to tread water.
-    const proneBody=this.falling+this.swimming*(1-.8*this.armed)+this.prone
+    const proneBody=min(1,this.falling+this.swimming*(1-.8*this.armed)+this.prone)
     const bounce=cos(gait*2-.49)*this.walk*(.02+.023*this.run+.016*this.sprint)*(1-.39*this.crouch)
-    let height=.928-.429*this.crouch-.174*this.landing+.009*sin(time*2.1)-bounce-.038*this.sprint-.069*this.walk*(1-this.crouch)
-    height=lerp(height,.173,this.prone)
+    let height=.928-.174*this.landing+.009*sin(time*2.1)-bounce-.038*this.sprint-.069*this.walk*(1-this.crouch)
+    height=lerp(height,.173,this.prone)-.429*min(this.crouch,1-this.prone)
     height=lerp(height,1.096+.036*sin(gait*2),this.swimming)
     height=lerp(height,.92,this.falling)
     height=lerp(height,.566,this.mantle)
@@ -383,9 +403,9 @@ export class BodyMotion {
     const twist=.13*this.armed-.05*this.shoulder-.18*strafe
       +this.swing*this.front*(.09+.079*this.run+.12*this.sprint)*(1-.73*this.shoulder)
     const travelTilt=this.front*(.104*this.run+.187*this.sprint)
-    const tilt=-.082-travelTilt-.34*this.crouch-.23*this.landing-.42*this.mantle-.13*this.healing
+    const tilt=-.082-travelTilt-.23*this.landing-.42*this.mantle-.13*this.healing
       +.14*clamp(p.pitch,-1,1)+.55*this.launched*this.front
-    const pitch=lerp(tilt,-1.207+.022*cos(gait),proneBody)-1.59*this.dive-.35*(p.wing?.trim??0)*this.chute
+    const pitch=lerp(tilt,-1.207+.022*cos(gait),proneBody)-.34*min(this.crouch,1-proneBody)-1.59*this.dive-.35*(p.wing?.trim??0)*this.chute
     const bank=(p.wing?.swing??0)*this.chute
     const roll=lean.roll+.045*sway*(1-.75*tuck)-.22*bank-.065*strafe*(1-abs(this.lean))+.58*this.launched*this.side
       +.145*this.crawl*sin(gait)
@@ -396,7 +416,7 @@ export class BodyMotion {
       // Keep the legs on their normal gait and the eyes on the shared pose.
       const local=transformPoint(chest,0,.731,-.034)
       local.x=lerp(local.x,lean.head,smoothstep(abs(this.lean),0,.45))
-      local.y=lerp(local.y,1.66-.56*this.crouch-lean.lower,abs(this.lean))
+      local.y=lerp(local.y,1.66-.56*this.crouch-1.17*this.prone-lean.lower,abs(this.lean))
       if(tuck){
         const collar=transformPoint(chest,0,.535,0)
         const span=collar.distanceTo(local)
@@ -404,7 +424,7 @@ export class BodyMotion {
       }
       head.position.copy(local.sub(chest.position).applyQuaternion(chest.quaternion.clone().invert()))
     }
-    if(state&&motion==='ground'&&!prone&&this.prone<.15)fitHead(state,p,chest,head,lean.head)
+    if(state&&stepping)fitHead(state,p,chest,head,lean.head)
     head.rotation.set(.066+p.pitch*.81+.16*this.crouch+.69*travelTilt+.94*proneBody-.21*this.healing+.51*this.dive,-twist,-roll*.48)
     if(!this.neck.parent)chest.add(this.neck)
     const axis=this.neckAxis.set(0,-.052,.014).applyQuaternion(head.quaternion).add(head.position).sub(this.neck.position)

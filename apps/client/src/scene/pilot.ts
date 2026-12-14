@@ -13,7 +13,7 @@ import {handProp} from './handProps.js'
 import type {State} from '@rift/game'
 import {throwPose,foregroundGrip} from './throwVisual.js'
 import {meleePose} from './meleePose.js'
-import {handPose,panCover} from '@rift/game'
+import {handPose,panCover,stanceBlend,clearanceStance} from '@rift/game'
 import {foregroundPan} from './panView.js'
 import {FreeArms} from './freeArms.js'
 import {PilotGroup} from './pilotVisibility.js'
@@ -388,7 +388,8 @@ export class ViewModel {
     this.turn=settle(this.turn,T.MathUtils.clamp(turn,-.07,.07),14)
     this.heading=p.yaw
     const side=(p.vx*cos(p.yaw)+p.vz*sin(p.yaw))/Math.max(.01,speed)
-    const pace=strideLength(speed,side,Number(p.stance==='crouch'))
+    const {crouch,prone}=state?clearanceStance(state,p):stanceBlend(p)
+    const pace=strideLength(speed,side,crouch)
     this.gait+=dt*(swim?2*PI*swimCadence(p):stepping?2*PI*speed/pace:0)
     const sway=this.grip.sway
     const walk=this.step*(1-ads*.89)*sin(this.gait)
@@ -426,9 +427,12 @@ export class ViewModel {
     // Use the lower-right corner in landscape; keep the narrow-screen
     // silhouette and the centered ADS endpoint independent of this offset.
     const corner=framedWeight*(1-this.shoulder)*(1-reload)*T.MathUtils.smoothstep(aspect,1,1.65)
-    const restX=lerp(.213,.168,framedWeight)-.045*shoulder+.022*corner
-    const restY=lerp(-.189,-.247-.02*(1-width),framedWeight)+.043*shoulder+.022*corner
-    const restZ=z-.025*framedWeight+.05*shoulder+.04*corner
+    // Keep the lower horizon readable as the body folds towards the ground.
+    // Use the shared pose, not elapsed render frames or the final stance.
+    const low=stepping?(.39*crouch+prone)*framedWeight*(1-reload):0
+    const restX=lerp(.213,.168,framedWeight)-.045*shoulder+.022*corner+.022*low
+    const restY=lerp(-.189,-.247-.02*(1-width),framedWeight)+.043*shoulder+.022*corner-.027*low
+    const restZ=z-.025*framedWeight+.05*shoulder+.04*corner-.013*low
     model.position.set(((restX+(.016*walk-this.turn*.64)*sway+.049*throwWind-.073*toss)*lateral)*(1-ads)+lift*(.067-.047*width),
       lerp(restY,centerY,ads)-.49*use-(bob+.09*landing+air)*(1-ads)+.083*reload+.128*toss+.11*throwWind-.172*swap+.003*pulse,
       lerp(restZ,z+.046,ads)+.066*use-.23*toss+.13*throwWind+.018*walk*sway+kickBack)

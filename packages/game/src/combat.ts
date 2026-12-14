@@ -97,6 +97,7 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
   if (!(item==='zone' && (p.task?.kind==='heal'||p.task?.kind==='boost')) && ['heal','boost','revive','refuel','repair'].includes(p.task?.kind || '')) p.task=null
   p.hp-=taken
   if (p.hp>0) return
+  delete p.stanceTransition
   if (p.task?.kind==='cook') release(s,p,true)
   p.task=null
   p.car=''

@@ -1,3 +1,4 @@
+import {advanceStance,changeStance} from './stance.js'
 import {mapId,type State,type Player,type Input,type Car,type Box,type Vec} from './types.js'
 import { world, roadDistance, standingSill, windowOpening } from './world.js'
 import {terrainHeight,terrainRoadHeight} from './terrain.js'
@@ -100,6 +101,7 @@ export function ride(s:State,p:Player,c:Car,seat:number) {
   }
   p.motion='drive'
   delete p.stanceShift
+  delete p.stanceTransition
   p.task=null
   p.car=c.id
   p.seat=seat
@@ -206,6 +208,7 @@ function contact(s:State,c:Car,driver:Player|undefined,predicted:boolean){
       p.impactCar=c.id
       delete p.jumping
       delete p.stanceShift
+      delete p.stanceTransition
       p.motion='air'
       p.task=null
       p.mantle=undefined
@@ -469,6 +472,7 @@ export function previewMotion(s:State,p:Player,input:Input,dt:number,car?:Car){
 
 export function move(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   stepMotion(s,p,i,dt,predicted)
+  advanceStance(p,dt)
   if(p.motion!=='air'||p.launched||p.chuteReleased)delete p.jumping
   if(p.sprint||p.down||p.stance==='prone'||p.motion!=='ground'){
     p.lean=0
@@ -517,7 +521,7 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   if (!glide && !swim && !p.down) {
     const stance=i.prone?'prone':i.crouch?'crouch':'stand'
     if (p.stance!==stance && clear(s,p.x,p.y,p.z,stance==='stand'?1.82:stance==='crouch'?1.26:.65))
-      p.stance=stance
+      changeStance(p,stance)
   }
   const consuming=p.task?.kind==='heal'||p.task?.kind==='boost'
   // In sight view the sprint key is reserved for focus, including while

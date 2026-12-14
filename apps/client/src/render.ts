@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {PilotVisibility} from './scene/pilotVisibility.js'
 import {mapId,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
-import {focusSway} from '@rift/game'
+import {focusSway,clearanceStance} from '@rift/game'
 import {focusZoom} from './focusZoom.js'
 import {Landscape} from './scene/landscape.js'
-import {cameraEye,cameraReach,compressedView,coverContact,coverMarker,followArm,leftShoulderWeight,pivotHeight} from './camera.js'
+import {cameraEye,cameraReach,compressedView,coverContact,coverMarker,followArm,leftShoulderWeight,fitPivot} from './camera.js'
 import {graphicsInfo} from './diagnostics.js'
 import {Sites} from './scene/sites.js'
 import {Rides,cabinView,cabinLook,clipsBuggy} from './scene/rides.js'
@@ -201,10 +201,14 @@ export class Renderer {
     const falling=p.motion==='fall'||p.motion==='chute'
     const inflation=p.motion==='chute'?p.deploy??1:0
     const orbit=plane||vehicle||falling
-    const lean=leanPose(p.lean)
     const origin=cameraEye(p)
-    const viewHeight=origin.y-p.y+lean.lower
-    const left=leftShoulderWeight(v.cameraSide??'follow',p.lean)
+    // The eye for collision switches immediately. Only the rendered pivot
+    // follows the same presentation clock as the body and foreground.
+    const pose=p.motion==='ground'&&!p.down&&p.task?.kind!=='revive'?clearanceStance(s,p):undefined
+    const tilt=p.lean*(1-(pose?.prone??0))
+    const lean=leanPose(tilt)
+    const viewHeight=pose?1.66*pose.stand+1.10*pose.crouch+.49*pose.prone:origin.y-p.y+lean.lower
+    const left=leftShoulderWeight(v.cameraSide??'follow',tilt)
     const held=p.slots[p.slot]
     // -1 relaxed, 0 equipped, 1 active hip. Bridge short gaps between
     // individual taps so the camera never pulses on each shot.
@@ -233,11 +237,12 @@ export class Renderer {
     this.offset=damp(this.offset,+(orbit||(!v.fpp&&!ads)),18*focus,dt)
     this.gliding=damp(this.gliding,+falling,10,dt)
     this.spread=falling?inflation:damp(this.spread,0,8,dt)
-    this.height=damp(this.height,viewHeight,18,dt)
+    this.height=pose?viewHeight:damp(this.height,viewHeight,18,dt)
     const speed=Math.min(1,Math.hypot(p.vx,p.vz)*.21)
     this.runOut=damp(this.runOut,p.sprint?speed:0,9,dt)
     this.stride+=dt*speed*13
-    const step=p.motion==='ground'&&!(v.fpp&&held?.id==='orb')? Math.sin(this.stride*2)*.014*speed*(1-this.ads*.78) : 0
+    const bounce=pose?1-.37*pose.crouch-.72*pose.prone:1
+    const step=p.motion==='ground'&&!(v.fpp&&held?.id==='orb')?Math.sin(this.stride*2)*.014*speed*bounce*(1-this.ads*.78):0
     const sway=focusSway(p,mods?.sway)
     const aerial=lerp(-.48+v.pitch*.71,-.31+v.pitch*.46,this.spread)
     const pitch=plane?-.46+v.pitch*.7:vehicle?T.MathUtils.clamp(v.pitch-.21,-1.46,.83):
@@ -255,10 +260,10 @@ export class Renderer {
       center.y+=(car?.kind==='bike'?1.48:car?.kind==='motorcycle'?1.72:vehicle?2.2:lerp(this.height-lean.lower,1.08,this.gliding)+1.82*this.spread)+step
       if(p.chain&&held&&mods)center.y+=viewPulse(held.id,p.sinceShot)*mods.shake
     }
-    if(p.motion==='ground')center.y=pivotHeight(s,origin,center.y)
+    if(p.motion==='ground')fitPivot(s,origin,center)
     const aerialBack=lerp(4.1,Math.max(8.4,7.65/cam.aspect)+Math.abs(pitch)*1.35,this.spread)
     const displacement=orbit?new T.Vector3(0,0,plane?Math.max(28,24/cam.aspect):car?.kind==='bike'?Math.max(3.8,2.55/cam.aspect):car?.kind==='motorcycle'?Math.max(4.65,2.65/cam.aspect):vehicle?7:lerp(2.55,aerialBack,this.gliding)):
-      followArm(cam.aspect,v.fov,pitch,this.height,this.shoulder,this.leftShoulder,this.runOut,this.carry,p.lean)
+      followArm(cam.aspect,v.fov,pitch,this.height,this.shoulder,this.leftShoulder,this.runOut,this.carry,tilt,pose)
     if(!orbit)displacement.z=lerp(displacement.z,aerialBack,this.gliding)
     displacement.multiplyScalar(this.offset).applyQuaternion(cam.quaternion)
     let distance=displacement.length()

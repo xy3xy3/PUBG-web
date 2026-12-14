@@ -347,6 +347,7 @@ function respawn(s:State,p:Player) {
   delete p.launched
   delete p.jumping
   delete p.stanceShift
+  delete p.stanceTransition
   delete p.pickupAt
   delete p.burn
   delete p.burnOwner

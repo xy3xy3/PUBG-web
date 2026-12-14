@@ -33,6 +33,7 @@ export function travelTraining(s:State,p:Player,i:Input){
       motion:drop?'fall':'ground',lean:0,aim:'hip',trigger:false,burst:0})
     delete p.wallPose
     delete p.focus
+    delete p.stanceTransition
     delete p.jumping
     delete p.wing
     delete p.deploy

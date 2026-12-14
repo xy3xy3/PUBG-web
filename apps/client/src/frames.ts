@@ -1,9 +1,9 @@
-import {NETWORK_HZ, type State, type Player, type Vec, type Car} from '@rift/game'
+import {NETWORK_HZ, blendStance, type State, type Player, type Vec, type Car} from '@rift/game'
 
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 const turn=(a:number,b:number,t:number)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t
 const position=(a:Vec,b:Vec,t:number)=>({x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),z:mix(a.z,b.z,t)})
-type Pose=Pick<Player,'id'|'x'|'y'|'z'|'yaw'|'pitch'|'lean'|'alive'|'deaths'|'car'|'seat'|'motion'|'wing'|'deploy'>
+type Pose=Pick<Player,'id'|'x'|'y'|'z'|'yaw'|'pitch'|'lean'|'alive'|'deaths'|'car'|'seat'|'motion'|'wing'|'deploy'|'stance'|'stanceTransition'>
 
 // Deploying or folding a vehicle changes array indices. Keep the common
 // stable-order path constant-time, but match identities on both sides of a splice.
@@ -25,8 +25,8 @@ export function blendWing(a:Pose,b:Pose,t:number){
 export class LocalFrames {
   private previous?:{time:number;players:Pose[];cars:Car[];plane:Vec}
   capture(s:State){
-    const players=s.players.map(({id,x,y,z,yaw,pitch,lean,alive,deaths,car,seat,motion,wing,deploy})=>
-      ({id,x,y,z,yaw,pitch,lean,alive,deaths,car,seat,motion,wing:wing&&{...wing},deploy}))
+    const players=s.players.map(({id,x,y,z,yaw,pitch,lean,alive,deaths,car,seat,motion,wing,deploy,stance,stanceTransition})=>
+      ({id,x,y,z,yaw,pitch,lean,alive,deaths,car,seat,motion,wing:wing&&{...wing},deploy,stance,stanceTransition}))
     this.previous={time:s.time,players,cars:s.cars.map(c=>({...c})),plane:{...s.plane}}
   }
   sample(s:State,remainder:number,local:string):State{
@@ -41,7 +41,7 @@ export class LocalFrames {
       const k=p.id===local||from.wing&&!p.wing?1:t
       // Large changes are clearance corrections, so honor them immediately.
       const lean=Math.abs(p.lean-from.lean)>.5?p.lean:mix(from.lean,p.lean,t)
-      return {...p,...position(from,p,t),...blendWing(from,p,t),lean,yaw:turn(from.yaw,p.yaw,k),pitch:mix(from.pitch,p.pitch,k)}
+      return {...p,...position(from,p,t),...blendWing(from,p,t),...blendStance(from,p,t),lean,yaw:turn(from.yaw,p.yaw,k),pitch:mix(from.pitch,p.pitch,k)}
     })
     const cars=s.cars.map((car,i)=>{
       const from=vehicleSample(before.cars,car,i)

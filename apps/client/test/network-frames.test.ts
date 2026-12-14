@@ -122,3 +122,30 @@ test('network preview keeps the rear buggy passenger on the moving centreline',(
     assert.ok(dz*Math.cos(v.yaw)-dx*Math.sin(v.yaw)>.6)
   }
 })
+
+test('a fresh snapshot cannot leak a remote crouch ahead of the delayed body pose',t=>{
+  let now=1000
+  t.mock.method(performance,'now',()=>now)
+  const {net,state,deliver}=fixture()
+  for(let i=0;i<4;i++){
+    now+=tick*2000
+    state.time+=tick*2
+    deliver(0)
+    net.sample(0,now,neutral())
+  }
+  const remote=state.players[1]
+  remote.stance='crouch'
+  remote.stanceTransition={crouch:0,prone:0,elapsed:.06,duration:.24}
+  now+=tick*2000
+  state.time+=tick*2
+  deliver(0)
+  const first=net.sample(0,now,neutral())!.players[1]
+  assert.equal(first.stance,'crouch','authoritative pose arrived in the fresh snapshot')
+  assert.deepEqual(first.stanceVisual,{crouch:0,prone:0},'presentation has not reached the new pose')
+  now+=tick*2000
+  state.time+=tick*2
+  remote.stanceTransition={...remote.stanceTransition,elapsed:.126}
+  deliver(0)
+  const later=net.sample(0,now,neutral())!.players[1]
+  assert.ok((later.stanceVisual?.crouch??0)>0)
+})

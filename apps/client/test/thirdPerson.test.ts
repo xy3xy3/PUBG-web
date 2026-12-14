@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,MeshBasicMaterial,PerspectiveCamera,Vector3} from 'three'
-import {createGame,eye,trace,type Player,type State} from '@rift/game'
+import {createGame,eye,neutral,stanceBlend,step,trace,type Player,type State} from '@rift/game'
+import {LocalFrames} from '../src/frames.js'
 import {cameraReach,compressedView,coverMarker,followArm,type coverContact} from '../src/camera.js'
 import {Renderer,type View} from '../src/render.js'
 import {Models,Pilot} from '../src/scene/pilot.js'
@@ -22,7 +23,7 @@ function scene(width:number,height:number,overrides:Partial<Player>={},settings:
   }
   const p={...state.players[0],yaw:0,pitch:0,...overrides}
   const v:View={fov:69,fpp:false,yaw:p.yaw,pitch:p.pitch,zoom:1,quality:'low',shadows:false,distance:200,scale:1,aa:false,post:false,...settings}
-  const frame=()=>rig.frame(state,p,v,1/60)
+  const frame=(actor=p,dt=1/60)=>rig.frame(state,actor,v,dt)
   const initial=frame()
   const pilot=new Pilot(models)
   pilot.update(p,1/60,1,2,state)
@@ -118,13 +119,63 @@ test('the walking view keeps the hood below the horizon and the waist in frame',
   }
 })
 
+test('first-person follows the interpolated body pose on a 30 Hz simulation at all refresh rates',()=>{
+  for(const hz of [30,60,120]){
+    const s=structuredClone(state),frames=new LocalFrames(),player=s.players[0]
+    const {camera,frame}=scene(1600,900,{}, {fpp:true})
+    const height=(p:Player)=>{
+      const b=stanceBlend(p)
+      return p.y+1.66*b.stand+1.1*b.crouch+.49*b.prone
+    }
+    for(const to of ['crouch','prone','stand']){
+      const input={...neutral(),crouch:to==='crouch',prone:to==='prone'}
+      for(let n=0;n<30;n++){
+        frames.capture(s)
+        const start=height(player)
+        step(s,{p:input},1/30)
+        const end=height(player)
+        for(let i=1;i<=hz/30;i++){
+          const actor=frames.sample(s,i/hz,player.id).players[0]
+          assert.ok(frame(actor,1/hz).first)
+          const expected=start+(end-start)*i*30/hz
+          assert.ok(Math.abs(camera.position.y-expected)<1e-5,hz+' Hz '+to+' @ '+n)
+        }
+        assert.equal(player.stanceVisual,undefined)
+      }
+      assert.ok(Math.abs(camera.position.y-eye(player).y)<1e-5)
+    }
+  }
+})
+
+test('a lower third-person stance frames the crouch more closely and pulls back for prone',()=>{
+  const [standing,crouched,prone]=(['stand','crouch','prone'] as const).map(stance=>
+    scene(1600,900,{stance}).camera.position)
+  assert.ok(standing.y>crouched.y&&crouched.y>prone.y)
+  assert.ok(crouched.z<standing.z&&standing.z<prone.z)
+})
+
+test('the visual eye stays under low ceilings during the first frames of a stance change',()=>{
+  for(const [stance,z,ceiling] of [['crouch',5,1.47],['prone',-7,.88]] as const){
+    for(const fpp of [true,false]){
+      const {camera,p}=scene(1600,900,{x:-52,z,stance,
+        stanceTransition:{crouch:0,prone:0,elapsed:.01,duration:.5}},{fpp})
+      assert.ok(camera.position.y<=p.y+ceiling-.1)
+      assert.ok(camera.position.y>p.y)
+    }
+  }
+})
+
 test('portrait and landscape retain the whole hood on both shoulders, including custom FOV',()=>{
   for(const [w,h] of [[1600,900],[844,390],[390,844],[320,844]])for(const fov of [50,69,100]){
-    for(const side of ['left','right'] as const)for(const pitch of [-.55,0,.35]){
-      const shot=scene(w,h,{aim:'shoulder',pitch,helmet:{level:3,hp:100}},{cameraSide:side,fov})
-      assert.equal(shot.initial.first,false)
-      assert.ok(shot.minX>.01&&shot.maxX<.99,[w,h,fov,side,pitch,shot.minX,shot.maxX].join('/'))
-      assert.ok(side==='left'?shot.x>.5:shot.x<.5)
+    for(const stance of ['stand','crouch','prone'] as const){
+      for(const side of ['left','right'] as const)for(const pitch of [-.55,0,.35]){
+        const shot=scene(w,h,{aim:'shoulder',stance,pitch,helmet:{level:3,hp:100}},{cameraSide:side,fov})
+        const view=[w,h,fov,stance,side,pitch,shot.minX,shot.maxX].join('/')
+        assert.equal(shot.initial.first,false)
+        assert.ok(shot.minX>.01&&shot.maxX<.99,view)
+        assert.ok(shot.minX>.5||shot.maxX<.5||shot.top>.5,view)
+        assert.ok(side==='left'?shot.x>.5:shot.x<.5)
+      }
     }
   }
 })

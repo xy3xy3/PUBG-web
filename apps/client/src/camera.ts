@@ -1,4 +1,4 @@
-import {eye,solids,trace,type Player,type State,type Vec} from '@rift/game'
+import {eye,solids,trace,type Player,type State,type Vec,type StanceWeights} from '@rift/game'
 import type {CameraSide} from './controls.js'
 import {Box3,MathUtils,Matrix4,Mesh,Vector3,type PerspectiveCamera} from 'three'
 
@@ -13,10 +13,19 @@ export function cameraEye(p:Player){
 
 // Test from the actual eye, not the smoothed pivot: during a drop the pivot
 // can still be above a thin ceiling, leaving even a retracted camera outside.
+export function fitPivot(s:State,origin:Vec,pivot:Vector3){
+  // The rendered eye can also be below the physical eye or partway into
+  // a lean. Sweep the full segment, including terrain and overhead steps.
+  const distance=pivot.distanceTo(origin)
+  if(distance<1e-6)return
+  const free=trace(s,origin,pivot,pad)
+  if(free<distance)pivot.lerp(origin,1-Math.max(0,free-.01)/distance)
+}
+
 export function pivotHeight(s:State,origin:Vec,y:number){
-  if(y<=origin.y+.025)return y
-  const free=trace(s,origin,{x:origin.x,y,z:origin.z},pad)
-  return free<y-origin.y?origin.y+Math.max(0,free-.01):y
+  const pivot=new Vector3(origin.x,y,origin.z)
+  fitPivot(s,origin,pivot)
+  return pivot.y
 }
 
 export function leftShoulderWeight(side:CameraSide,lean:number){
@@ -28,27 +37,37 @@ export function leftShoulderWeight(side:CameraSide,lean:number){
 // Narrow windows need both less lateral displacement and more depth: simply
 // shrinking X leaves the near shoulder and hood outside the portrait frame.
 export function followArm(aspect:number,fov:number,pitch:number,eyeHeight:number,
-  shoulder:number,left:number,pace:number,carry=0,lean=0){
+  shoulder:number,left:number,pace:number,carry=0,lean=0,pose?:StanceWeights){
   const {lerp,smoothstep,degToRad}=MathUtils
   const halfWidth=Math.max(.01,aspect*Math.tan(degToRad(fov)*.5))
   const narrow=1-smoothstep(halfWidth,.25,.85)
-  const crouch=1-smoothstep(eyeHeight,1.1,1.66)
+  const prone=pose?.prone??1-smoothstep(eyeHeight,.49,1.1)
+  const crouch=pose?.crouch??1-smoothstep(eyeHeight,1.1,1.66)-prone
   const down=smoothstep(-pitch,.25,1.16)
   // The hip pose moves between the relaxed carry and the shoulder close-up
   // without changing the lens. The eye pivot already follows the head;
   // use only the magnitude of the lean to tighten the composition.
   const tuck=Math.abs(lean)
-  const walk=2.07+.14*pace+.07*crouch-.15*carry-.14*tuck
-  const rear=lerp(walk,1.22-.06*tuck,shoulder)+narrow*(.27+.2*shoulder)+.15*down
+  // Move closer to the folded knees, but keep the camera behind the
+  // extended legs when prone, including while changing shoulders.
+  const walk=2.07+.14*pace-.19*crouch+.31*prone-.15*carry-.14*tuck
+  const close=1.22-.06*tuck-.04*crouch+.32*prone
+  const rear=lerp(walk,close,shoulder)+narrow*(.27+.2*shoulder)+.15*down
   const back=Math.max(rear,Math.min(4.65,lerp(.82,.90,shoulder)/halfWidth))
-  const lateral=lerp(.315+.073*carry+.06*tuck,.54,shoulder)
+  const lateral=lerp(.315+.073*carry+.06*tuck+.047*crouch+.123*prone,.54,shoulder)
   const margin=lerp(.30,.44-.075*narrow,shoulder)
   const side=Math.min(lateral,margin*(back-.09)*halfWidth)
   const shift=1-2*left
   // Pass over, not through, the hood when changing shoulders.
-  const lift=lerp(.335+.055*crouch+.04*pace-.052*carry-.035*tuck,.016-.012*tuck,shoulder)
+  const upright=.335+.02*crouch+.04*pace-.052*carry-.035*tuck
+  const lift=lerp(lerp(upright,.305,prone),.016-.012*tuck+.045*crouch+.135*prone,shoulder)
     +.05*narrow+.09*down+.30*(1-shift*shift)*shoulder
-  return new Vector3(side*shift,lift,back)
+  // Looking up rotates the boom down. On narrow screens a long arm can
+  // hit the floor and pull the camera into the prone avatar. Bias it just
+  // above a flat floor; the actual terrain and cover sweep still runs next.
+  const up=MathUtils.clamp(pitch,0,.4)
+  const floor=(back*Math.sin(up)+.18-eyeHeight)/Math.cos(up)
+  return new Vector3(side*shift,Math.max(lift,floor*(crouch+prone)),back)
 }
 
 // Do not toggle between body and first-person every other frame at a wall.

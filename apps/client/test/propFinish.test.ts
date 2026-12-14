@@ -61,3 +61,53 @@ test('six medicines have distinct silhouettes, compact ground meshes and stable 
   assert.equal(shapes.size,MEDICINE_IDS.length+5)
   finish.dispose()
 })
+
+test('a single cached prop separates dull shells from polished accents without splitting the draw',()=>{
+  const finish=new PropFinish(),batch=kitModel('pulse',[],false)
+  const prop=finish.mesh(batch),lining=finish.mesh(batch,true)
+  const mask=prop.geometry.attributes.kitFinish
+  const cloth=lining.geometry.attributes.kitFinish
+  assert.equal(mask.count,prop.geometry.attributes.position.count)
+  assert.equal(mask.normalized,true)
+  const tint=prop.geometry.attributes.color
+  assert.equal(tint.normalized,true)
+  assert.ok(tint.array.byteLength+mask.array.byteLength<=12*mask.count)
+  assert.equal(prop.geometry.groups.length,0)
+  let matte=0,polished=0,paint=0
+  for(let i=0;i<mask.count;i++){
+    const rough=mask.getX(i),metal=mask.getY(i)
+    if(rough>.7&&metal<.05)matte++
+    if(rough<.4&&metal>.65)polished++
+    if(mask.getZ(i)===1&&metal>.1&&metal<.5)paint++
+    assert.equal(mask.getW(i),0)
+    assert.equal(cloth.getW(i),1)
+    assert.equal(cloth.getY(i),0)
+    assert.ok(cloth.getX(i)>.8)
+  }
+  assert.ok(matte>0&&polished>0&&paint>0)
+  assert.equal(prop.clone().geometry.attributes.kitFinish,mask)
+  assert.equal(prop.material.customProgramCacheKey(),lining.material.customProgramCacheKey())
+  assert.equal(prop.material.map,lining.material.map)
+  prop.geometry.dispose()
+  lining.geometry.dispose()
+  finish.dispose()
+})
+
+test('patina uses the spare alpha channel for runoff, not for cutouts or a second texture pass',()=>{
+  const finish=new PropFinish(),mesh=finish.mesh(gearModel('helmet2'))
+  const mat=mesh.material,map=mat.map as T.DataTexture
+  const drops=map.image.data as Uint8Array
+  assert.ok(drops.some((v,i)=>i%4===3&&v>140))
+  assert.ok(drops.some((v,i)=>i%4===3&&v===0))
+  assert.equal(mat.transparent,false)
+  assert.equal(mat.alphaTest,0)
+  const shader={...T.ShaderLib.standard}
+  mat.onBeforeCompile(shader as Parameters<typeof mat.onBeforeCompile>[0],{} as T.WebGLRenderer)
+  assert.match(shader.vertexShader,/vKitFinish=kitFinish/)
+  assert.doesNotMatch(shader.fragmentShader,/#include <map_fragment>/)
+  assert.equal(shader.fragmentShader.match(/texture2D\(map,/g)?.length,1)
+  assert.match(shader.fragmentShader,/float roughnessFactor=/)
+  assert.match(shader.fragmentShader,/float metalnessFactor=/)
+  mesh.geometry.dispose()
+  finish.dispose()
+})

@@ -329,6 +329,12 @@ export class Renderer {
         const travel=Math.max(0,gap-.14)
         displacement.y=T.MathUtils.clamp(displacement.y,-travel,travel)
       }else displacement.y*=T.MathUtils.smoothstep(gap,0,.4)
+      // At steep pitch the vertical clamp can collapse or even reverse
+      // the arm. Preserve rear reach along yaw, fading it out for FPP.
+      const x=-Math.sin(yaw),z=Math.cos(yaw)
+      const push=Math.max(0,.9*this.offset-(x*displacement.x+z*displacement.z))
+      displacement.x+=x*push
+      displacement.z+=z*push
     }
     let distance=displacement.length()
     if(!orbit&&distance>.01){

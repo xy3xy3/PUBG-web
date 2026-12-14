@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,PerspectiveCamera,Vector3} from 'three'
-import {createGame} from '@rift/game'
+import {createGame,eye} from '@rift/game'
 import {Pilot,type Models} from '../src/scene/pilot.js'
 
 // Use the world pilot, not the local camera's foreground arms.
@@ -63,6 +63,36 @@ test('a continuous lean reversal does not flip either elbow across the torso',()
       p.lean=-1+i/40
       frame(12)
       for(const side of [0,1])assert.ok(parts.arm[side].position.distanceTo(before[side])<.035)
+    }
+  }
+})
+
+test('ground lean hinges the jacket from a planted pelvis to the shared eye at either LOD',()=>{
+  for(const stance of ['stand','crouch'] as const)for(const distance of [3,42]){
+    const {p,parts,frame}=remote()
+    Object.assign(p,{stance,x:0,y:0,z:0,yaw:0,pitch:0,lean:0})
+    frame(distance)
+    const feet=parts.boot.map(m=>m.position.clone())
+    for(const side of [-1,1]){
+      let previous=0
+      for(let i=1;i<=24;i++){
+        p.lean=side*i/24
+        const before=eye(p)
+        frame(distance)
+        const hips=parts.thigh[0].position.clone().lerp(parts.thigh[1].position,.5)
+        const collar=parts.jacket[0].localToWorld(new Vector3(0,.535,0))
+        const head=parts.hood[0].getWorldPosition(new Vector3())
+        assert.ok(Math.abs(hips.x)<.026)
+        assert.ok(side*(collar.x-hips.x)>previous)
+        previous=side*(collar.x-hips.x)
+        feet.forEach((foot,index)=>assert.ok(parts.boot[index].position.distanceTo(foot)<1e-6))
+        assert.deepEqual(eye(p),before)
+        if(i===24){
+          const line=collar.sub(hips),span=head.clone().sub(hips)
+          assert.ok(Math.abs(line.x*span.y-line.y*span.x)<.001)
+          assert.ok(Math.abs(head.x-before.x)<1e-6&&Math.abs(head.y-before.y)<1e-6)
+        }
+      }
     }
   }
 })

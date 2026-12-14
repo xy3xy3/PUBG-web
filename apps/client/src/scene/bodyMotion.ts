@@ -486,7 +486,11 @@ export class BodyMotion {
     height=lerp(height,.92,this.falling)
     height=lerp(height,.566,this.mantle)
     const tuck=max(0,-this.lean)
-    this.hip.set(-.032*sway*(1-.75*tuck)+lean.hip-.044*this.slide,height,.083*this.crouch+.18*proneBody)
+    // Keep the belt between the planted boots. Moving the whole pelvis to
+    // one side makes a lean read as a sidestep, especially when crouching.
+    const hinge=stepping&&!legsOnly&&!p.down&&this.lean?(1-this.prone)*(1-this.landing):0
+    const hipShift=lean.hip*(1-.8*hinge)
+    this.hip.set(-.032*sway*(1-.75*tuck)+hipShift-.044*this.slide,height,.083*this.crouch+.18*proneBody)
     chest.position.copy(this.hip)
     const twist=.13*this.armed-.05*this.shoulder-.18*strafe-.44*this.slide
       +this.swing*this.front*(.09+.079*this.run+.12*this.sprint)*(1-.73*this.shoulder)
@@ -496,7 +500,11 @@ export class BodyMotion {
     const normal=lerp(tilt,-1.207+.022*cos(gait),lowBody)-.34*min(this.crouch,1-proneBody)
     const freefall=-1.337-.38*min(0,this.dive)-1.38*max(0,this.dive)+.012*this.wind
     const pitch=lerp(normal,freefall,this.falling)-.35*(p.wing?.trim??0)*this.chute
-    const roll=lean.roll+.045*sway*(1-.75*tuck)-.065*strafe*(1-abs(this.lean))+.58*this.launched*this.side
+    // Turn the jacket, shoulders, and pack along the hip-to-eye line in
+    // the actor's frontal plane. The eye and window clearance stay shared.
+    const eyeY=1.66-.56*this.crouch-1.17*this.prone-lean.lower
+    const bend=hinge?lerp(lean.roll,Math.atan2(hipShift-lean.head,max(.2,eyeY-height)),hinge):lean.roll
+    const roll=bend+.045*sway*(1-.75*tuck)-.065*strafe*(1-abs(this.lean))+.58*this.launched*this.side
       +.145*this.crawl*sin(gait)-.38*this.slide
     // Bank about the spine, then steer about the pilot's vertical axis.
     // Only the mesh turns: neither the camera nor flight heading is changed.
@@ -510,7 +518,7 @@ export class BodyMotion {
       // Keep the legs on their normal gait and the eyes on the shared pose.
       const local=transformPoint(chest,0,.731,-.034)
       local.x=lerp(local.x,lean.head,smoothstep(abs(this.lean),0,.45))
-      local.y=lerp(local.y,1.66-.56*this.crouch-1.17*this.prone-lean.lower,abs(this.lean))
+      local.y=lerp(local.y,eyeY,abs(this.lean))
       if(tuck){
         const collar=transformPoint(chest,0,.535,0)
         const span=collar.distanceTo(local)

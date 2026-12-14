@@ -135,6 +135,7 @@ class MatchScene {
     this.landscape.dispose()
     this.lib.dispose()
     const released=new Set<T.Material>()
+    const textures=new Set<T.Texture>()
     const geometries=new Set<T.BufferGeometry>()
     const release=(node:T.Object3D)=>{
       const m=node as T.Mesh<T.BufferGeometry,T.Material>
@@ -147,7 +148,10 @@ class MatchScene {
       if(released.has(m.material))return
       released.add(m.material)
       const props=[...Object.values(m.material),...Object.values(m.material.userData)]
-      for(const prop of props) if(prop instanceof T.Texture) prop.dispose()
+      for(const prop of props)if(prop instanceof T.Texture&&!textures.has(prop)){
+        textures.add(prop)
+        prop.dispose()
+      }
       m.material.dispose()
     }
     this.scene.traverse(release)

@@ -5,6 +5,8 @@ import {vehicleContact} from '../../../packages/game/src/tires.js'
 import {carPoint,createGame,fleet,seatMount,seatPose,vehicleTypes,type VehicleType} from '@rift/game'
 import {cabinView,cabin,cabinLook,clipsBuggy} from '../src/scene/rides.js'
 import {variantFrame,variantGlass,variantDistant,variantLights} from '../src/scene/vehicleBodies.js'
+import {finishVehicle} from '../src/scene/fleet.js'
+import {roadWheel} from '../src/scene/roadWheel.js'
 import {roverFrame,roverGlass,roverDistant,roverLights} from '../src/scene/utilityBody.js'
 
 const material=new T.MeshBasicMaterial({side:T.DoubleSide})
@@ -136,5 +138,34 @@ test('cabin contacts agree with rendered glass, opaque posts and rear panels und
       const contact=vehicleContact(state,c,through(0,y,-.45),2)
       assert.ok(contact&&contact.distance>.2&&contact.distance<.4)
     }
+  }
+})
+
+test('opaque fleet batches pack finishes without changing model shape or individual wheel draws',()=>{
+  for(const kind of vehicleTypes){
+    const prepared=(mesh:T.Mesh,key:string)=>{
+      const g=mesh.geometry,{position,normal,color}=g.attributes,index=g.index
+      finishVehicle(g,key)
+      assert.equal(g.index,index)
+      assert.equal(g.attributes.position,position)
+      assert.equal(g.attributes.normal,normal)
+      assert.equal(g.groups.length,0)
+      const packed=g.attributes.color
+      assert.equal(packed.itemSize,4)
+      assert.equal(packed.count,position.count)
+      assert.ok(packed.normalized&&packed.array.byteLength<color.array.byteLength)
+      return Array.from({length:packed.count},(_,i)=>packed.getW(i))
+    }
+    for(const [body,key] of [[frame(kind),'frame:'],[distant(kind),'lod:']] as const){
+      const mask=prepared(body,key+kind)
+      assert.ok(mask.some(a=>a<.2),kind+' matte trim')
+      assert.ok(mask.some(a=>a>.32&&a<.6),kind+' painted body')
+    }
+    for(const coarse of [true,false]){
+      const mask=prepared(roadWheel(kind,coarse).mesh(material),(coarse?'rolling:':'tire:')+kind)
+      assert.ok(mask.includes(0)&&mask.includes(1),kind+' matte tyre and polished rim')
+    }
+    const seats=prepared(cabin(kind).mesh(material),'cabin:'+kind)
+    assert.ok(seats.every(a=>a===0),kind+' upholstery remains matte')
   }
 })

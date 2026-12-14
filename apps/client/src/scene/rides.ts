@@ -389,7 +389,7 @@ export class Rides {
       this.plane??=new Transport(this.scene,this.fleet)
       this.plane.update(s)
     }
-    this.fleet.weather(forecast(mapId(s.config),s.config.seed,s.time).wet)
+    this.fleet.weather(forecast(mapId(s.config),s.config.seed,s.time).wet,!!this.scene.environment)
     const elapsed=s.time===this.time?0:dt
     this.time=s.time
     for(const c of s.cars) {

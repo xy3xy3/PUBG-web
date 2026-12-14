@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {slideCarry} from './slideStep.js'
 import {AerialCamera,aerialArm,aerialPitch} from './aerialCamera.js'
+import type {DrillTarget} from './rangeDrill.js'
+import {DrillBeacon} from './scene/drillBeacon.js'
 import {PilotVisibility} from './scene/pilotVisibility.js'
 import {CROUCH_CARRY_SECONDS,mapId,landingHeight,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {focusSway,clearanceStance} from '@rift/game'
@@ -25,7 +27,7 @@ import {FXAAShader} from 'three/addons/shaders/FXAAShader.js'
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 export type View={fpp:boolean; yaw:number; pitch:number; fov:number; zoom:number; quality:'low'|'medium'|'high'
-  cameraSide?:CameraSide; aerialLookPitch?:number; aerialTurn?:number; shadows:boolean; shadowLevel?:ShadowLevel; distance:number; scale:number; aa:boolean; post:boolean}
+  drillTarget?:DrillTarget; cameraSide?:CameraSide; aerialLookPitch?:number; aerialTurn?:number; shadows:boolean; shadowLevel?:ShadowLevel; distance:number; scale:number; aa:boolean; post:boolean}
 
 const {damp,lerp}=T.MathUtils
 const vec=(p:Vec)=>new T.Vector3(p.x,p.y,p.z)
@@ -74,6 +76,7 @@ class MatchScene {
   sites:Sites
   rides:Rides
   effects:Effects
+  private beacon?:DrillBeacon
   people=new Map<string,Pilot>()
   private pilotVisibility=new PilotVisibility()
   lib=new Models()
@@ -91,6 +94,10 @@ class MatchScene {
     this.sites.animate(s,camera.position,dt,v.distance,groundAnchor)
     this.rides.update(s,camera,dt,p.id,first)
     this.effects.update(s,camera,p)
+    if(this.mode==='training'&&v.drillTarget){
+      if(!this.beacon)this.scene.add(this.beacon=new DrillBeacon())
+      this.beacon.show(v.drillTarget)
+    }else if(this.beacon)this.beacon.visible=false
     const perspective=Math.tan(camera.fov*Math.PI/360)/.68
     this.pilotVisibility.begin(camera,this.landscape.sun,reflecting)
     // A snapshot can lose a player without replacing the whole scene.

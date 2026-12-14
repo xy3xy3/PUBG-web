@@ -11,6 +11,8 @@ import './fieldHud.css'
 import './touchHud.css'
 import {lobby,profile,config,matchConfig,options,connection} from './lobby.js'
 import {armory} from './armory.js'
+import {RangeDrill,type DrillMode} from './rangeDrill.js'
+import {drillMenu,drillHud,finishDrill} from './drillPanel.js'
 import {matchKit,saveStartingKit,tdmKit} from './presets.js'
 import {rooms,listings,party,copyInvite,inviteCode,peerInviteCode,peerConnecting,management,clearRoomUI} from './rooms.js'
 import {el,modal,hide,icon,toast,esc,modes} from './ui.js'
@@ -18,7 +20,7 @@ import {preferredLanguage,setLanguage,t} from './i18n.js'
 import {Network} from './network.js'
 import {capture,controls,settingsAction,settings} from './settings.js'
 import {chord,type InputMode} from './controls.js'
-import {canPractice,createGame,step,nearby,isArena,mapId,mapNames,NETWORK_HZ,type Config,type State,type Player} from '@rift/game'
+import {canPractice,canTravelTraining,createGame,step,nearby,isArena,mapId,mapNames,NETWORK_HZ,type Config,type State,type Player} from '@rift/game'
 import {FrameLimiter} from './frameLimit.js'
 import {AdaptiveResolution} from './adaptiveResolution.js'
 import {LocalFrames} from './frames.js'
@@ -94,6 +96,27 @@ function pause(){
     <button data-do="scores">${icon('Trophy')}${t('Scoreboard')}</button><button data-do="leave">${icon('LogOut')}${t('Leave match')}</button>
     </div>${state&&isArena(state.config.mode)?loadouts(me()):''}`,false,fullscreenTool())
 }
+let drill:RangeDrill|undefined
+function clearDrill(){
+  drill=undefined
+  el('drillStats')?.remove()
+}
+function chooseDrill(mode?:DrillMode){
+  if(!state||online||state.config.mode!=='training'||view!=='bench')return
+  if(mode){
+    const p=me()
+    const next=new RangeDrill(mode,state,p.id)
+    const travel=canTravelTraining(p)
+    // Retry can coincide with a pending action frozen by the result screen.
+    // Let it finish in place instead of trying an invalid fast travel.
+    if(!canPractice(p)||(!travel&&!next.inRange(p))){toast('Range unavailable');return}
+    controls.clear()
+    controls.yaw=controls.pitch=0
+    if(travel)controls.commands.push({op:'practice',id:'station:range'})
+    drill=next
+  }else clearDrill()
+  resume()
+}
 function rangeBench(){
   if(state?.config.mode!=='training'||observing)return
   if(view==='bench'){resume();return}
@@ -104,8 +127,10 @@ function rangeBench(){
     controls.commands.push({op:'practice',id})
     resume()
   }})
+  if(!online)drillMenu(!!drill,chooseDrill)
 }
 function leave(){
+  clearDrill()
   cancelAnimationFrame(animation)
   panel('home')
   clearRoomUI()
@@ -212,6 +237,18 @@ function frame(now:number){
       const underCanopy=me()?.motion==='chute'
       if(carry<tick)frames.capture(state)
       step(state,{[playerId]:input},tick)
+      if(drill){
+        const status=drill.update(state)
+        if(status!=='active'){
+          const run=drill
+          clearDrill()
+          if(status==='complete'){
+            carry=0
+            panel('bench')
+            finishDrill(run,()=>chooseDrill(run.mode))
+          }else toast('Challenge ended')
+        }
+      }
       if(state.config.mode==='br'){
         const pilot=me()
         // The final grounded tick can still contain a valid steering pulse.
@@ -246,6 +283,7 @@ function frame(now:number){
     const scale=resolution.sample(renderDt,p.frameLimit,p.values.scale/100,p.adaptiveResolution,inGame()&&!document.hidden)
     const observed=botView.sample(target,observing&&target!==viewer,renderDt)
     renderer.render(displayed,target,{
+      drillTarget:drill?.target(state.time),
       fpp:controls.fpp,yaw:target===viewer?controls.yaw+controls.offsetX:observed.yaw,
       pitch:target===viewer?controls.pitch+controls.offsetY:observed.pitch,
       cameraSide:p.cameraSide,aerialLookPitch:target===viewer?controls.offsetY:0,
@@ -258,6 +296,7 @@ function frame(now:number){
       ' · '+(transport==='direct'?'P2P':t('Relay')):''
     const latency=!online?'Local match':!net.connected?'Reconnecting':(net.ping||'--')+' ms'+path
     hud(displayed,target,viewer,latency,v=>renderer!.project(v),renderer.bearing,renderer.focalLength,now,renderer.coverDot)
+    if(drill)drillHud(drill,state.time)
     spectatorBar(displayed,viewer,target)
   }
   sound.update(state,target,profile.muted||paused||view==='result'?0:p.values.volume/100,renderer.bearing,p.values.effectsVolume/100,p.values.ambientVolume/100)

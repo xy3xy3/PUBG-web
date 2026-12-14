@@ -1,0 +1,15 @@
+.drillMenu{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#0619228a;border-left:3px solid #75dfcd;padding:10px}
+.drillMenu>div{flex:1 1 230px}
+.drillMenu strong,.drillResult p{display:flex;align-items:center;gap:6px}
+.drillMenu button{display:grid;gap:2px;font-size:16px;min-height:44px;padding:6px 14px}
+.drillMenu small{display:block;margin-top:3px;font:600 13px var(--fit);color:var(--faded);text-transform:none}
+.drillMenu button small{color:#9ce5d8}
+#drillStats{position:absolute;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));width:max-content;max-width:50vw;background:#07151ee8;border-bottom:2px solid #75dfcd;padding:6px 12px;text-align:center;color:white;font:700 clamp(13px,1.3vw,19px)/1.3 var(--fit);font-variant-numeric:tabular-nums;pointer-events:none}
+#hud:has(#drillStats) #compass{visibility:hidden}
+.drillResult strong{font:700 32px var(--fit);color:#9ce5d8}
+.drillResult button{width:100%;margin-top:8px}
+@media(max-width:680px){
+  .drillMenu>div{flex-basis:100%}
+  .drillMenu button{flex:1;padding:5px}
+  #drillStats{max-width:47vw;padding:4px 7px}
+}

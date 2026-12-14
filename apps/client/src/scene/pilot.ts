@@ -291,7 +291,7 @@ export class Pilot {
     }
     this.body.reach(p,this.chest,tool,aid,loaded,reload,slot,swap,pan?.held?1:cast?.weight)
     if(fly&&!this.canopy){
-      this.canopy=new Parafoil(this.lib)
+      this.canopy=new Parafoil(this.lib,body.risers)
       this.upper.add(this.canopy.root)
     }
     this.canopy?.update(p)

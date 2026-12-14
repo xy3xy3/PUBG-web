@@ -136,8 +136,7 @@ class Leg extends Chain {
       .075+.05*fold-(.085+.21*liftOff)*s),jump)
     foot.lerp(new V(.28*s-side*.29,.48+.17*s,.08+front*.41-.21*s),launched)
     foot.lerp(new V(.23*s,.09+.15*(1+s),-.25*s),mantle)
-    const pendulum=p.wing?.swing??0
-    foot.lerp(new V(.15*s-.22*pendulum,.282+.054*s+.06*s*pendulum,-.143-.081*s+.245*(p.wing?.trim??0)),chute)
+    foot.lerp(new V(.15*s,.282+.054*s,-.143-.081*s+.245*(p.wing?.trim??0)),chute)
     foot.lerp(new V(.21*s,.21+.049*walk*cycle,.97+.097*walk*cycle),extend)
     foot.y+=.055*sin(PI*extend)
     if(swimming){
@@ -209,8 +208,7 @@ class Arm extends Chain {
       const travel=(m.to.x-p.x)*sin(p.yaw)-(m.to.z-p.z)*cos(p.yaw)
       reach.lerp(new V(.267*s,m.top-p.y+.063,-travel+.78),mantle)
     }
-    const pull=max(0,s*(p.wing?.bank??0))
-    reach.lerp(new V(.332*s,1.857-.37*pull,-.179),chute)
+    reach.lerp(new V(.332*s,1.857,-.179),chute)
     const tuck=max(0,body.dive)
     reach.lerp(new V((.812-.48*tuck)*s,1.152-.17*tuck,-.15+.39*tuck),falling)
     if(swimming){
@@ -334,6 +332,8 @@ export class BodyMotion {
     for(const limb of this.legs)root.add(limb.upper,limb.lower,limb.tip)
     for(const limb of this.arms)upper.add(limb.upper,limb.lower,limb.tip)
   }
+  // The canopy reads the solved wrists in pilot space, including the opening blend.
+  get risers(){return [this.arms[0].tip.position,this.arms[1].tip.position] as const}
   update(p:Player,elapsed:number,time:number,chest:T.Mesh,head:T.Mesh,loaded:boolean,state?:State,legsOnly=false) {
     const {motion,task}=p
     this.gesture=meleePose(p)
@@ -414,8 +414,7 @@ export class BodyMotion {
     const tilt=-.082-travelTilt-.23*this.landing-.42*this.mantle-.13*this.healing
       +.14*clamp(p.pitch,-1,1)+.55*this.launched*this.front
     const pitch=lerp(tilt,-1.207+.022*cos(gait),proneBody)-.34*min(this.crouch,1-proneBody)-1.59*this.dive-.35*(p.wing?.trim??0)*this.chute
-    const bank=(p.wing?.swing??0)*this.chute
-    const roll=lean.roll+.045*sway*(1-.75*tuck)-.22*bank-.065*strafe*(1-abs(this.lean))+.58*this.launched*this.side
+    const roll=lean.roll+.045*sway*(1-.75*tuck)-.065*strafe*(1-abs(this.lean))+.58*this.launched*this.side
       +.145*this.crawl*sin(gait)
     chest.rotation.set(pitch,twist,roll,'ZXY')
     head.position.set(0,.731,-.034)

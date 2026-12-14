@@ -59,15 +59,15 @@ export function fabric(){
 export class Parafoil {
   root=new T.Group()
   private sail:T.Mesh
-  private anchors:{at:T.Vector3;side:number}[]=[]
+  private anchors:{at:T.Vector3;grip:T.Vector3}[]=[]
   private points:T.BufferAttribute
   private lines:T.LineSegments
   private point=new T.Vector3()
-  constructor(lib:Models){
+  constructor(lib:Models,grips:readonly [T.Vector3,T.Vector3]){
     this.sail=lib.wing()
     for(const side of sides){
       for(let i=0;i<=6;i++)for(const v of [.12,.81]){
-        this.anchors.push({at:surface(side<0?i:cells-i,v,false),side})
+        this.anchors.push({at:surface(side<0?i:cells-i,v,false),grip:grips[side<0?0:1]})
       }
     }
     const g=new T.BufferGeometry()
@@ -79,23 +79,21 @@ export class Parafoil {
   }
   update(p:Player){
     const open=p.deploy??1
-    const wing=p.wing
-    const bank=wing?.bank??0,swing=wing?.swing??0,trim=wing?.trim??0
+    const trim=p.wing?.trim??0
     const spread=smoothstep(open,.07,1),rise=smoothstep(open,0,.7)
     this.root.visible=p.motion==='chute'&&open>.035
     if(!this.root.visible)return
     const sail=this.sail
-    // Swing around the harness as the wing pitches, keeping the lines taut.
+    // Steering turns the whole pilot; only fore/aft trim moves the canopy locally.
     const pitch=.37*trim*rise
-    sail.position.set(.89*swing,1.64+3.84*rise*Math.cos(pitch)-.24*swing*swing,.26-3.84*sin(pitch))
+    sail.position.set(0,1.64+3.84*rise*Math.cos(pitch),.26-3.84*sin(pitch))
     sail.scale.set(.04+.96*spread,.06+.94*spread,.14+.86*rise)
-    sail.rotation.set(-pitch,.09*(bank-swing),-.34*bank-.068*swing,'YXZ')
+    sail.rotation.set(-pitch,0,0,'YXZ')
     sail.updateMatrix()
     this.lines.visible=open>.14
-    for(const [i,{at,side}] of this.anchors.entries()){
+    for(const [i,{at,grip}] of this.anchors.entries()){
       const end=this.point.copy(at).applyMatrix4(sail.matrix)
-      const pull=Math.max(0,side*bank)
-      this.points.setXYZ(i*2,.332*side,1.43+rise*.427-.37*pull,-.179)
+      this.points.setXYZ(i*2,grip.x,grip.y,grip.z)
       this.points.setXYZ(i*2+1,end.x,end.y,end.z)
     }
     this.points.needsUpdate=true

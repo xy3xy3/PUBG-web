@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {AerialCamera} from './aerialCamera.js'
 import {PilotVisibility} from './scene/pilotVisibility.js'
 import {mapId,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {focusSway,clearanceStance} from '@rift/game'
@@ -146,6 +147,7 @@ export class Renderer {
   coverDot:{x:number;z:number}|null=null
   private gliding=0
   private spread=0
+  private aerialCamera=new AerialCamera()
   private height=1.66
   private stride=0
   private angle=0
@@ -212,7 +214,8 @@ export class Renderer {
     const passengerAim=!!car&&p.seat>0&&p.aim!=='hip'&&!car.flip
     const interior=car&&v.fpp&&!car.flip
     const falling=p.motion==='fall'||p.motion==='chute'
-    const inflation=p.motion==='chute'?p.deploy??1:0
+    const chute=p.motion==='chute'
+    const aerialView=this.aerialCamera.sample(chute,p.wing?.turn??0,p.wing?.bank??0,p.deploy??1,dt,this.observer!==p.id)
     const orbit=plane||vehicle||falling
     const origin=cameraEye(p)
     // The eye for collision switches immediately. Only the rendered pivot
@@ -239,7 +242,7 @@ export class Renderer {
       this.offset=+(orbit||(!v.fpp&&!ads))
       this.height=viewHeight
       this.gliding=+falling
-      this.spread=inflation
+      this.spread=aerialView.opening
     }
     const mods=held?tuning(held):null
     const focus=ads?mods?.ads??1:1
@@ -249,7 +252,7 @@ export class Renderer {
     this.leftShoulder=damp(this.leftShoulder,left,24,dt)
     this.offset=damp(this.offset,+(orbit||(!v.fpp&&!ads)),18*focus,dt)
     this.gliding=damp(this.gliding,+falling,10,dt)
-    this.spread=falling?inflation:damp(this.spread,0,8,dt)
+    this.spread=aerialView.opening
     this.height=pose?viewHeight:damp(this.height,viewHeight,18,dt)
     const speed=Math.min(1,Math.hypot(p.vx,p.vz)*.21)
     this.runOut=damp(this.runOut,p.sprint?speed:0,9,dt)
@@ -260,8 +263,8 @@ export class Renderer {
     const aerial=lerp(-.48+v.pitch*.71,-.31+v.pitch*.46,this.spread)
     const pitch=plane?-.46+v.pitch*.7:vehicle?T.MathUtils.clamp(v.pitch-.21,-1.46,.83):
       lerp(v.pitch+p.recoil+sway.pitch,T.MathUtils.clamp(aerial,-1.49,.76),this.gliding)
-    const yaw=plane ? v.yaw+.46 : v.yaw+(p.wing?.turn??0)+p.drift+sway.yaw
-    cam.rotation.set(pitch,-yaw,-.046*(p.wing?.bank??0),'YXZ')
+    const yaw=plane ? v.yaw+.46 : v.yaw+aerialView.turn+p.drift+sway.yaw
+    cam.rotation.set(pitch,-yaw,aerialView.roll,'YXZ')
     if(p.shock){
       cam.rotateZ(p.shock*.041*Math.sin(s.time*67))
       cam.rotateX(p.shock*.028*Math.cos(s.time*87))

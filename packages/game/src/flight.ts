@@ -26,10 +26,14 @@ export function diveAngle(pitch:number,pressed=false){
 }
 
 function flyCanopy(p:Player,i:Input,altitude:number,dt:number){
+  const starting=p.deploy===0
   const u=p.deploy=Math.min(1,(p.deploy??1)+dt/.8)
   const open=u*u*(3-2*u)
   const flare=clamp(1-altitude/(p.sprint?6:3.5),0,1)
   const wing=p.wing??={turn:0,bank:0,swing:0,rate:0,trim:0}
+  // Capture the initial room for a high opening rather than continuously
+  // changing branches as the pilot descends through that same altitude.
+  if(starting&&p.vy< -20&&altitude>=Math.max(115,-p.vy*1.85+12))wing.load=0
   const axis=clamp(i.moveX,-1,1)
   const steer=axis*open*(1-.67*flare)
   const pitch=diveAngle(p.pitch,p.sprint)
@@ -65,14 +69,19 @@ function flyCanopy(p:Player,i:Input,altitude:number,dt:number){
     (p.sprint?.55:1.22)*wing.bank**2
   const target=sink*(1-flare)+Math.min(2.3,sink)*flare
   const fullDrag=.55+10*open
-  // High openings have room for the two-stage slowdown seen in the
-  // reference: the lines first take load, then the spread wing brakes.
-  // Keep the faster response in the low automatic-opening corridor.
-  const room=clamp((altitude-105)/45,0,1)
-  const highOpening=p.vy<-target-2?room*room*(3-2*room):0
-  const shoulder=clamp((u-.9)/.1,0,1)
-  const earlyDrag=.27+.73*open+.85*shoulder*shoulder*(3-2*shoulder)
-  const drag=fullDrag+(earlyDrag-fullDrag)*highOpening
+  let drag=fullDrag
+  if(wing.load!==undefined){
+    wing.load+=dt
+    const age=wing.load
+    // Reserve enough height for the low-altitude braking path if a roof,
+    // ridge or deck arrives underneath a high opening.
+    const clearance=clamp((altitude-25)/26,0,1)
+    const room=clearance*clearance*(3-2*clearance)
+    const progress=clamp((age-1.64)/.4,0,1)
+    const loaded=.52+5.55*progress*progress*(3-2*progress)
+    if(age>2.4||room<.01||p.vy>=-target-2)delete wing.load
+    else drag=fullDrag+room*(loaded-fullDrag)
+  }
   p.vy+=(-target-p.vy)*(1-Math.exp(-dt*drag))
   // A newly encountered roof edge may leave less room than a full deployment.
   p.vy=Math.max(p.vy,-5-3*Math.max(0,altitude))

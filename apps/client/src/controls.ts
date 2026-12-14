@@ -131,7 +131,10 @@ export function parsePrefs(raw:string,local=false){
     const allowed=p.bind[k].continuous?['toggle','hold','tap','double']:['tap','double']
     if(allowed.includes(rule.behavior))p.bind[k].behavior=rule.behavior
     const oldStockParking=local&&!data.bind.engine&&k==='handbrake'&&rule.keys[0]==='KeyZ'&&!rule.keys[1]&&rule.behavior==='tap'
-    ;(oldStockParking?['KeyJ','']:rule.keys).forEach((s:string,i:number)=>assign(p,k,i,s))
+    const parkingKey=oldStockParking&&keys.some(other=>other!==k&&!share(k,other)&&
+      Array.isArray(data.bind[other]?.keys)&&data.bind[other].keys.includes('KeyJ'))?'':'KeyJ'
+    const codes=oldStockParking?[parkingKey,'']:rule.keys
+    codes.forEach((s:string,i:number)=>assign(p,k,i,s))
   }
   // Only migrate the original local default; leave imports and remaps intact.
   const {dive,walk}=p.bind

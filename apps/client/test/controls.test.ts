@@ -515,4 +515,10 @@ test('legacy local parking presets migrate Z to ignition without taking custom b
   const remapped=parsePrefs(JSON.stringify({...legacy,bind:old}),true)
   assert.equal(remapped.bind.handbrake.keys[0],'KeyO')
   assert.equal(remapped.bind.engine.keys[0],'KeyZ')
+  old.handbrake={keys:['KeyZ',''],behavior:'tap'}
+  old.interact={keys:['KeyJ',''],behavior:'tap'}
+  const occupied=parsePrefs(JSON.stringify({...legacy,bind:old}),true)
+  assert.equal(occupied.bind.interact.keys[0],'KeyJ')
+  assert.equal(occupied.bind.engine.keys[0],'KeyZ')
+  assert.equal(occupied.bind.handbrake.keys[0],'')
 })

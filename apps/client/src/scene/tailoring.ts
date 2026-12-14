@@ -176,11 +176,11 @@ export class Tailor extends Batch {
     mesh.geometry.setAttribute('finish',new T.Float32BufferAttribute(this.finish,2))
     return mesh
   }
-  panel(tint:number,rows:Ring[],options:Finish={},x=0,y=0,z=0) {
+  panel(tint:number,rows:Ring[],options:Finish={},x=0,y=0,z=0,roll=0) {
     const {g,shade}=loft(rows,options)
     this.shade=shade
     this.fiber=options.fiber??.93
-    this.part(g,tint,x,y,z)
+    this.part(g,tint,x,y,z,1,1,1,0,0,roll)
     this.shade=undefined
     this.fiber=.43
     return this

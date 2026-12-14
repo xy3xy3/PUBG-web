@@ -1,4 +1,5 @@
 import type {MonsoonLayout} from './monsoonLayout.js'
+import {buildWildFarm,wildFarm} from './monsoonWildFarm.js'
 import {buildWildEast,wildEast} from './monsoonWildEast.js'
 import {buildWildNorth,wildNorth} from './monsoonWildNorth.js'
 import {buildWildSouth,wildSouth} from './monsoonWildSouth.js'
@@ -11,7 +12,7 @@ export type WildCompound=Readonly<{
   id:string; x:number; z:number; y:number
   halfX:number; halfZ:number; fromX:number; fromZ:number
 }>
-export const wildCompounds:readonly WildCompound[]=[...wildEast,...wildNorth,...wildSouth,...wildRiver,...wildResort,...wildFork,...wildQuarryWest]
+export const wildCompounds:readonly WildCompound[]=[...wildEast,...wildNorth,...wildSouth,...wildRiver,...wildResort,...wildFork,...wildQuarryWest,...wildFarm]
 const smooth=(t:number)=>t*t*(3-2*t)
 const feather=12
 
@@ -56,4 +57,5 @@ export function buildMonsoonWild(a:MonsoonLayout){
   buildWildResort(a)
   buildWildFork(a)
   buildWildQuarryWest(a)
+  buildWildFarm(a)
 }

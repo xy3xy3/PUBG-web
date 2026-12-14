@@ -114,7 +114,30 @@ pass does not infer building dimensions from perspective video, change world
 scale or circle authority, or include original game assets.
 
 - **Bootcamp:** [WackyJacky101's 2019 approach](https://www.youtube.com/watch?v=OlZQPWf_2TY)
-  and the [classic PC before/after aerial](https://pubg.com/en/news/1715) provide
-  separate views of the compound. The existing split stair routes and roof
-  landing stay open; the center courtyard now has the classic lattice mast,
-  grouped crates, and roof equipment on top of a pale lower/red upper facade.
+  and [chocoTaco’s pre-33.1 arrival](https://youtu.be/ic_qCVwV59w?t=76)
+  give two approach views; the [classic PC aerial](https://pubg.com/en/news/1715)
+  confirms the mast and split-color facade. The stairs and roof landing stay
+  open; the compound adds the lattice mast, grouped crates, and roof fixtures.
+- **Camp Alpha:** the [2019 mountain footage](https://www.youtube.com/watch?v=cyRl7xq_ZJQ) and
+  the [camp plan](https://pubg.innerpulse.net/maps/sanhok/camp-alpha/) separate the
+  eastern rocky rise from the flat camp yard. The new gate and small climbable
+  rock spine express that transition without moving the camp or its road.
+- **Docks:** [Shosu’s overflight](https://youtu.be/Ay8IbDtseBw?t=0), [루오피스’s
+  ship deck](https://youtu.be/KVASOHdPHiI?t=54), and [Rabbit Season’s side
+  view](https://youtu.be/UZ5hP97JCps?t=24) show different parts of the classic
+  freight harbour. An original moored vessel adds a gangway, walk-through
+  cabin and upper gallery without closing the existing small-boat lanes.
+- **Quarry:** [Merriam’s 2019 walkthrough](https://youtu.be/QP48i0_-lho?t=79)
+  and the [17.1 comparison](https://pubg.com/en/news/1715) show rim warehouses
+  distinct from the flooded terraces. Two sheds and a loading lane represent
+  that missing detail; their placement and rooftop spacing are adapted to the
+  smaller game map, not measured from the camera.
+- **Ha Tinh:** clips from [chocoTaco (2019)](https://youtu.be/k5tDox8epP4?t=20)
+  and [하현](https://youtu.be/NSTohMRE1g8?t=18) show open-sided sheet-metal
+  storage roofs and cargo, distinct from the houses and the raised market.
+  The new yard is walkable; the existing market and bridge route stay in place.
+- **Checked without moving major features:** the [Ruins 2018
+  launch-era drop](https://youtu.be/c6BNqXVDrKk?t=15) supports the existing
+  stepped main terrace; the [Pai Nan opening](https://youtu.be/t11sYEAzN4I?t=20)
+  and [2019 Paradise Resort landing](https://youtu.be/jmz7LOyQJxM?t=83)
+  were checked as references. Footprints are not inferred from excerpts.

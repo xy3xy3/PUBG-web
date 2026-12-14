@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
 export const Tau=Math.PI*2
@@ -17,8 +18,11 @@ export function painted(w:number,h:number,draw:(ctx:CanvasRenderingContext2D)=>v
 }
 
 export const cube=new T.BoxGeometry()
-export const soft=new RoundedBoxGeometry(1,1,1,1,.16)
-export const padded=new RoundedBoxGeometry(1,1,1,1,.34)
+// RoundedBoxGeometry expands its faces to triangle soup. Index the two
+// prototypes once, before Batch duplicates them across the entire scene.
+// Keep split normals and UV seams; no per-instance or per-frame welding.
+export const soft=mergeVertices(new RoundedBoxGeometry(1,1,1,1,.16),1e-6)
+export const padded=mergeVertices(new RoundedBoxGeometry(1,1,1,1,.34),1e-6)
 export const oval=new T.SphereGeometry(.5,16,12)
 export const tube=new T.CylinderGeometry(.5,.5,1,12)
 export const hoop=new T.TorusGeometry(.43,.07,6,20)

@@ -52,7 +52,7 @@ export const ranges={
   effectsVolume:['Sound effects',0,100,100],ambientVolume:['Environment',0,100,100]
 } as const
 export type Range=keyof typeof ranges
-export const cameraSides=['follow','right','left'] as const
+export const cameraSides=['follow','right','left','lastPeek','lastAim'] as const
 export type CameraSide=typeof cameraSides[number]
 export const aimStyles=['separate','tapADS','tapShoulder'] as const
 export type AimStyle=typeof aimStyles[number]

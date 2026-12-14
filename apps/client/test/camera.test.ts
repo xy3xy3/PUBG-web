@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {BoxGeometry,Mesh,PerspectiveCamera,Vector3} from 'three'
 import {createGame,eye,ground,trace,world,type Player} from '@rift/game'
 import {cameraSides,parsePrefs,preferences} from '../src/controls.js'
-import {cameraEye,cameraReach,coverContact,coverMarker,leftShoulderWeight,pivotHeight} from '../src/camera.js'
+import {cameraEye,cameraReach,coverContact,coverMarker,leftShoulderWeight,pivotHeight,rememberShoulder,type ShoulderHistory} from '../src/camera.js'
 
 const s=createGame({mode:'training',seed:1,bots:false,difficulty:'normal',teamSize:1},[{id:'me',name:'Player',team:0}])
 
@@ -132,4 +132,23 @@ test('third-person shoulder preference survives export and legacy settings follo
     assert.equal(leftShoulderWeight('left',lean),1)
     assert.equal(leftShoulderWeight('follow',lean),lean<0?-lean:0)
   }
+})
+
+
+test('third-person shoulder history preserves the selected side across neutral, scope and FPP',()=>{
+  let history:ShoulderHistory={peek:0,aim:0}
+  history=rememberShoulder(history,-1,true,'hip')
+  assert.deepEqual(history,{peek:1,aim:0})
+  assert.equal(leftShoulderWeight('lastPeek',0,history),1)
+  assert.equal(leftShoulderWeight('lastAim',0,history),0)
+  history=rememberShoulder(history,-.9,true,'shoulder')
+  assert.deepEqual(history,{peek:1,aim:1})
+  for(const untouched of [[0,true,'hip'],[.03,true,'shoulder'],[1,true,'ads'],[1,false,'shoulder']] as const){
+    assert.equal(rememberShoulder(history,...untouched),history)
+  }
+  history=rememberShoulder(history,1,true,'hip')
+  assert.equal(leftShoulderWeight('lastPeek',0,history),0)
+  assert.equal(leftShoulderWeight('lastAim',0,history),1)
+  history=rememberShoulder(history,.8,true,'shoulder')
+  assert.equal(leftShoulderWeight('lastAim',0,history),0)
 })

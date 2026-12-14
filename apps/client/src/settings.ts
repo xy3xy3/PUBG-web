@@ -123,7 +123,7 @@ export function settings(){
       title('Quality preset')+choices('quality',p.quality,['low','medium','high'])+
       `<label>${t('Shadow quality')}</label>`+choices('shadow',p.shadows,[...shadowLevels])+slider('scale')+slider('distance')+
       title('Field of view')+slider('fpp')+slider('tpp')+
-      title('Third-person camera')+choices('cameraSide',p.cameraSide,[...cameraSides],['Follow lean','Right shoulder','Left shoulder'])+
+      title('Third-person camera')+choices('cameraSide',p.cameraSide,[...cameraSides],['Follow lean','Right shoulder','Left shoulder','Last peek shoulder','Last aim shoulder'])+
       title('Effects')+toggle('aa','Anti-aliasing')+toggle('post','Post-processing'):
     page==='Gameplay'?title('Items')+toggle('autoPickup','Auto pickup')+
       title('Interface')+

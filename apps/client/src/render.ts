@@ -6,7 +6,7 @@ import {CROUCH_CARRY_SECONDS,mapId,landingHeight,trace,eye,leanPose,tuning,viewP
 import {focusSway,clearanceStance} from '@rift/game'
 import {focusZoom} from './focusZoom.js'
 import {Landscape} from './scene/landscape.js'
-import {cameraEye,cameraReach,compressedView,coverContact,coverMarker,followArm,leftShoulderWeight,fitPivot} from './camera.js'
+import {cameraEye,cameraReach,compressedView,coverContact,coverMarker,followArm,leftShoulderWeight,fitPivot,rememberShoulder,type ShoulderHistory} from './camera.js'
 import {graphicsInfo} from './diagnostics.js'
 import {Sites} from './scene/sites.js'
 import {Rides,cabinView,cabinLook,clipsBuggy} from './scene/rides.js'
@@ -143,6 +143,7 @@ export class Renderer {
   private shoulder=0
   private carry=0
   private leftShoulder=0
+  private shoulderHistory:ShoulderHistory={peek:0,aim:0}
   private compressed=false
   private runOut=0
   private stepLead=0
@@ -229,7 +230,9 @@ export class Renderer {
     const tilt=p.lean*(1-(pose?.prone??0))
     const lean=leanPose(tilt)
     const viewHeight=pose?1.66*pose.stand+1.10*pose.crouch+.49*pose.prone:origin.y-p.y+lean.lower
-    const left=leftShoulderWeight(v.cameraSide??'follow',tilt)
+    if(this.observer!==p.id)this.shoulderHistory={peek:0,aim:0}
+    this.shoulderHistory=rememberShoulder(this.shoulderHistory,tilt,!v.fpp&&!orbit&&p.motion==='ground'&&!p.down,p.aim)
+    const left=leftShoulderWeight(v.cameraSide??'follow',tilt,this.shoulderHistory)
     const held=p.slots[p.slot]
     // -1 relaxed, 0 equipped, 1 active hip. Bridge short gaps between
     // individual taps so the camera never pulses on each shot.

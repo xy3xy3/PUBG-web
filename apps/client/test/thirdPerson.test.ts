@@ -351,3 +351,26 @@ test('chase-camera lead cannot lower a first-person eye or transfer to another p
     assert.ok(shot.camera.position.distanceTo(control.camera.position)<1e-5)
   }
 })
+
+test('remembered shoulder changes render framing without inheriting another character’s preference',()=>{
+  const view=scene(1280,720,{aim:'shoulder'},{cameraSide:'lastAim'})
+  const {p,v,camera,frame}=view
+  const settle=(actor=p)=>{for(let n=0;n<45;n++)frame(actor)}
+  const baseRight=camera.position.x-p.x
+  assert.ok(baseRight>.2)
+  p.lean=-1
+  settle()
+  p.lean=0
+  settle()
+  assert.ok(camera.position.x-p.x<-.2)
+  v.fpp=true
+  p.lean=1
+  settle()
+  assert.ok(camera.position.distanceTo(eye(p))<.001)
+  v.fpp=false
+  p.lean=0
+  settle()
+  assert.ok(camera.position.x-p.x<-.2)
+  settle({...p,id:'another-observer'})
+  assert.ok(camera.position.x-p.x>.2)
+})

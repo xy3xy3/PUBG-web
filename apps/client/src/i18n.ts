@@ -101,7 +101,7 @@ const chinese:Record<string,string>={
   'Choose a key or mouse button to hold':'请选择可以按住的按键或鼠标键',
   'Press a key or mouse button':'按下键盘键或鼠标键','Clear binding':'清除绑定',
   'Driver seat':'驾驶座','Front passenger':'副驾驶座','Rear left seat':'后排左座','Rear right seat':'后排右座',
-  'Third-person camera':'第三人称镜头','Follow lean':'跟随探身','Right shoulder':'固定右肩','Left shoulder':'固定左肩',
+  'Third-person camera':'第三人称镜头','Follow lean':'跟随探身','Right shoulder':'固定右肩','Left shoulder':'固定左肩','Last peek shoulder':'记住最近探身侧','Last aim shoulder':'记住最近肩视侧',
   'Quality preset':'画面预设','Field of view':'视野',Effects:'画面效果',Mouse:'鼠标',Optics:'瞄具',
   'Browser-hosted room':'房主托管房间','Host a WebRTC room':'创建 WebRTC 私房','Connecting to browser host':'正在连接房主','Starting browser host':'正在创建房主私房',
   'Friends only. Trying a direct connection may reveal your IP to the other peer.':'仅好友可加入。尝试直连时，对方可能看到你的 IP 地址。',

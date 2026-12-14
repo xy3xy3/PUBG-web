@@ -28,7 +28,17 @@ export function pivotHeight(s:State,origin:Vec,y:number){
   return pivot.y
 }
 
-export function leftShoulderWeight(side:CameraSide,lean:number){
+export type ShoulderHistory={peek:0|1;aim:0|1}
+export function rememberShoulder(history:ShoulderHistory,lean:number,thirdPerson:boolean,aim:Player['aim']):ShoulderHistory{
+  if(!thirdPerson||aim==='ads'||Math.abs(lean)<.08)return history
+  const side=lean<0?1:0
+  if(history.peek===side&&(aim!=='shoulder'||history.aim===side))return history
+  return {peek:side,aim:aim==='shoulder'?side:history.aim}
+}
+
+export function leftShoulderWeight(side:CameraSide,lean:number,history?:ShoulderHistory){
+  if(side==='lastPeek')return history?.peek??0
+  if(side==='lastAim')return history?.aim??0
   return side==='left'?1:side==='right'?0:MathUtils.clamp(-lean,0,1)
 }
 

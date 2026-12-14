@@ -8,8 +8,9 @@ import {tmpdir} from 'node:os'
 
 const out=resolve(process.argv[2]??tmpdir()+'/riftfall-descent')
 const desired=process.argv.slice(3)
-const mobile=process.env.RIFT_MOBILE==='1'
-const viewport=mobile?{width:844,height:390}:{width:1134,height:638}
+const mobile=Boolean(process.env.RIFT_MOBILE)
+const viewport=process.env.RIFT_MOBILE==='portrait'?{width:390,height:844}:
+  mobile?{width:844,height:390}:{width:1134,height:638}
 const vite=await createServer({root:'apps/client',server:{host:'127.0.0.1',port:0,hmr:false}})
 let browser
 try{

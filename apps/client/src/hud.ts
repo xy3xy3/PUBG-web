@@ -5,6 +5,7 @@ import {PersonalNotices} from './combatNotice.js'
 import {icon,el,esc,modes} from './ui.js'
 import {t,promptLabel} from './i18n.js'
 import {controls} from './settings.js'
+import {flightLookAvailable} from './aerialCamera.js'
 import {flightReadout,showFlightHud} from './flightHud.js'
 import {FrameRate} from './diagnostics.js'
 import {repairHint} from './repairHud.js'
@@ -362,6 +363,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   }).join(''))
   const descent=flightReadout(s,p)
   showFlightHud(el('flightHud'),descent)
+  el('hud').classList.toggle('airborneLook',p===me&&p.alive&&flightLookAvailable(p.motion))
   const car=s.cars.find(c=>c.id===p.car)
   el('hud').classList.toggle('inCar',!!car)
   el('hud').classList.toggle('atWheel',!!car&&!p.seat)

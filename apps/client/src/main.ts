@@ -1,3 +1,4 @@
+import {flightLookAvailable,returnLookYaw} from './aerialCamera.js'
 import '@fontsource/anton/latin-400.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import '@fontsource/barlow/latin-600.css'
@@ -212,14 +213,15 @@ function frame(now:number){
   const target=observer.follow(displayed,viewer)
   const p=controls.prefs
   if(target===viewer)controls.follow(self.motion==='drive'?displayed.cars.find(c=>c.id===self.car):undefined,dt,self.seat)
+  if(!flightLookAvailable(self.motion)||!self.alive||observing)controls.touchFreeLook=false
   if(!controls.on('free')){
-    controls.offsetX*=Math.exp(-dt*16)
+    controls.offsetX=returnLookYaw(controls.offsetX,dt)
     controls.offsetY*=Math.exp(-dt*16)
   }
   renderer.render(displayed,target,{
     fpp:controls.fpp,yaw:target===viewer?controls.yaw+controls.offsetX:target.yaw,
     pitch:target===viewer?controls.pitch+controls.offsetY:target.pitch,
-    cameraSide:p.cameraSide,
+    cameraSide:p.cameraSide,aerialLookPitch:target===viewer?controls.offsetY:0,
     zoom:target.zoom,fov:controls.fpp?p.values.fpp:p.values.tpp,quality:p.quality,shadows:p.shadows!=='off',shadowLevel:p.shadows,
     distance:p.values.distance,scale:p.values.scale/100,post:p.post,aa:p.aa
   },paused?0:dt)

@@ -143,6 +143,7 @@ export class Controls{
   yaw=0;pitch=0;offsetX=0;offsetY=0;fpp=false
   stick={x:0,z:0}
   active=new Set<Key>()
+  touchFreeLook=false
   private held=new Set<string>()
   private impulses=new Set<Key>()
   private last=new Map<Key,number>()
@@ -193,6 +194,7 @@ export class Controls{
     this.downAt.delete(k)
   }
   clear(preserveStance=false,keepMovement:boolean|'map'=false){
+    this.touchFreeLook=false
     const keep=keepMovement==='map'?mapMovement:inventoryMovement
     if(!preserveStance)this.tactical=undefined
     const stance=this.active.has('prone')?'prone':this.active.has('crouch')?'crouch':null
@@ -405,7 +407,7 @@ export class Controls{
       }
     }
   }
-  on(k:Key){return this.active.has(k)||this.impulses.has(k)}
+  on(k:Key){return (k==='free'&&this.touchFreeLook)||this.active.has(k)||this.impulses.has(k)}
   followWing(p:Player){
     // The turn is relative to mouse heading in flight. Hand it back to the
     // mouse once at touchdown, before sampling any further ground inputs.

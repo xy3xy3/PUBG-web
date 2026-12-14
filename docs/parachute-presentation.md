@@ -9,8 +9,8 @@ The
 a useful silhouette reference, not a source of camera angles or animation
 timings. No PUBG assets or numerical animation curves are imported.
 
-Riftfall keeps its existing flight inputs, trajectory, collision, deployment
-thresholds, and landing rules. This change only updates presentation:
+Riftfall keeps its existing deployment, collision and landing rules.
+Presentation and steering are separate:
 
 - Freefall blends an open, face-down glide toward a more compact dive.
 - After opening, the pilot, lines and canopy turn together. Steering does
@@ -18,3 +18,18 @@ thresholds, and landing rules. This change only updates presentation:
 - The chase camera eases into the steering arc and the wider deployed
   framing. Mouse and touch look do not go through this steering filter.
   Touchdown transfers the actual flight heading as before.
+
+
+## Steering and observation
+
+- With the canopy fully open and away from the ground, sustained A/D steering
+  reaches 120°/s in Riftfall (previously about 75°/s). The slow glide mode
+  retains a gentler turn. Releasing the input reduces steering overrun;
+  unlike free look, steering changes the actual horizontal trajectory.
+- Hold Alt and look around, or drag the eye button on touch screens during
+  the drop. The view can tilt up to see the canopy, and letting go returns
+  by the shortest horizontal arc. Looking around does not change pitch or
+  yaw sent to the simulation.
+- [PC footage](https://www.youtube.com/watch?v=giCBu7Yr09k&t=162s) shows
+  A/D steering on the open canopy. It is not the source of the numerical
+  turn rates above.

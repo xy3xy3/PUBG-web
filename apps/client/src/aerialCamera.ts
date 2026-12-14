@@ -33,3 +33,22 @@ export class AerialCamera {
     return {turn:turn+this.correction,roll:this.roll,opening:this.opening}
   }
 }
+
+/** Keep the initial downward composition without attenuating free look.
+ * The offset belongs to the camera only; it is not part of flight input. */
+export function aerialPitch(pitch:number,opening:number,freeLookPitch=0){
+  const flightPitch=pitch-freeLookPitch
+  return MathUtils.clamp(
+    MathUtils.lerp(-.48+.71*flightPitch,-.24+.72*flightPitch,opening)+freeLookPitch,
+    -1.49,1.18)
+}
+
+/** A camera that has made a full orbit is already back at its heading. */
+export function returnLookYaw(offset:number,elapsed:number){
+  if(Math.abs(offset)>Math.PI)offset=MathUtils.euclideanModulo(offset+Math.PI,2*Math.PI)-Math.PI
+  return offset*Math.exp(-Math.max(0,elapsed)*16)
+}
+
+export function flightLookAvailable(motion:string){
+  return motion==='plane'||motion==='fall'||motion==='chute'
+}

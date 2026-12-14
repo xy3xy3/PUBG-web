@@ -1,4 +1,5 @@
 import './touch.css'
+import {flightLookAvailable} from './aerialCamera.js'
 import {el,icon,type Icon} from './ui.js'
 import {t} from './i18n.js'
 import {controls} from './settings.js'
@@ -26,7 +27,7 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
       <div id="touchMenu">${button('pause','CirclePause')}${fullscreenTool()}${button('map','MapPin')}</div>
       <div id="stick" aria-label="${t('Move')}"><span>${icon('ChevronsRight')}</span><i></i></div>
       <div id="touchAction">
-        ${button('fire','fire')}${button('ads','Crosshair')}${button('interact','Check')}
+        ${button('fire','fire')}${button('ads','Crosshair')}${button('free','Eye')}${button('interact','Check')}
         ${button('jump','jump')}${button('crouch','crouch')}${button('prone','prone')}
         ${button('reload','RotateCcw')}${button('dive','ChevronDown')}
         ${button('sprint','Plus','Increase throttle')}${button('walk','Minus','Decrease throttle')}
@@ -132,6 +133,15 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
     const send=(down:boolean)=>{
       controls.route('touch:'+k,down)
       if(k==='jump')controls.route('touch:vault',down)
+    }
+    if(k==='free'){
+      const available=()=>{const p=player();return !!p?.alive&&flightLookAvailable(p.motion)}
+      track(b,{
+        start:()=>{controls.touchFreeLook=available()},
+        move:(_,dx,dy)=>{if(available()&&controls.touchFreeLook)look(dx,dy)},
+        end:()=>{controls.touchFreeLook=false}
+      })
+      continue
     }
     if(k==='fire'){
       track(b,{

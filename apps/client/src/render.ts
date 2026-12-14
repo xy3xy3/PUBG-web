@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {AerialCamera} from './aerialCamera.js'
+import {AerialCamera,aerialPitch} from './aerialCamera.js'
 import {PilotVisibility} from './scene/pilotVisibility.js'
 import {mapId,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {focusSway,clearanceStance} from '@rift/game'
@@ -24,7 +24,7 @@ import {FXAAShader} from 'three/addons/shaders/FXAAShader.js'
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 export type View={fpp:boolean; yaw:number; pitch:number; fov:number; zoom:number; quality:'low'|'medium'|'high'
-  cameraSide?:CameraSide; shadows:boolean; shadowLevel?:ShadowLevel; distance:number; scale:number; aa:boolean; post:boolean}
+  cameraSide?:CameraSide; aerialLookPitch?:number; shadows:boolean; shadowLevel?:ShadowLevel; distance:number; scale:number; aa:boolean; post:boolean}
 
 const {damp,lerp}=T.MathUtils
 const vec=(p:Vec)=>new T.Vector3(p.x,p.y,p.z)
@@ -260,9 +260,9 @@ export class Renderer {
     const bounce=pose?1-.37*pose.crouch-.72*pose.prone:1
     const step=p.motion==='ground'&&!(v.fpp&&held?.id==='orb')?Math.sin(this.stride*2)*.014*speed*bounce*(1-this.ads*.78):0
     const sway=focusSway(p,mods?.sway)
-    const aerial=lerp(-.48+v.pitch*.71,-.31+v.pitch*.46,this.spread)
+    const aerial=aerialPitch(v.pitch,this.spread,v.aerialLookPitch)
     const pitch=plane?-.46+v.pitch*.7:vehicle?T.MathUtils.clamp(v.pitch-.21,-1.46,.83):
-      lerp(v.pitch+p.recoil+sway.pitch,T.MathUtils.clamp(aerial,-1.49,.76),this.gliding)
+      lerp(v.pitch+p.recoil+sway.pitch,aerial,this.gliding)
     const yaw=plane ? v.yaw+.46 : v.yaw+aerialView.turn+p.drift+sway.yaw
     cam.rotation.set(pitch,-yaw,aerialView.roll,'YXZ')
     if(p.shock){

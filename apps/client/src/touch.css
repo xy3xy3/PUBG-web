@@ -56,7 +56,9 @@
   grid-area:press;width:var(--primary);height:var(--primary);border-color:#fff;
   background-image:radial-gradient(closest-side,transparent 82%,#f6ffff26 83%,transparent 88%)
 }
-#touchAction [data-touch=ads]{grid-area:aim}
+#touchAction :is([data-touch=ads],[data-touch=free]){grid-area:aim}
+#hud:not(.airborneLook) #touchAction [data-touch=free],
+#hud.airborneLook #touchAction [data-touch=ads]{display:none}
 #touchAction [data-touch=sprint]{grid-area:aim}
 #touchAction [data-touch=walk]{grid-area:prone}
 #hud:not(.piloting) #touchPad :is([data-touch=walk],[data-touch=sprint]){display:none}

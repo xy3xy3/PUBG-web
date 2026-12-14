@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,MeshBasicMaterial,PerspectiveCamera,Vector3} from 'three'
-import {createGame,eye,neutral,stanceBlend,step,trace,type Player,type State} from '@rift/game'
+import {createGame,eye,neutral,stanceBlend,step,terrainHeight,trace,type Player,type State} from '@rift/game'
 import {LocalFrames} from '../src/frames.js'
 import {cameraReach,compressedView,coverMarker,followArm,type coverContact} from '../src/camera.js'
 import {AerialCamera} from '../src/aerialCamera.js'
@@ -13,7 +13,7 @@ const material=new MeshBasicMaterial()
 // Real animated clothing and head meshes, but no GL textures or auxiliary props.
 const models={meshes:new Map(),material,textile:material,near:material,
   get:Models.prototype.get,gear:Models.prototype.gear,tailor:Models.prototype.tailor,
-  tool:()=>new Mesh(),cell:()=>null} as unknown as Models
+  tool:()=>new Mesh(),wing:()=>new Mesh(),cell:()=>null} as unknown as Models
 
 function scene(width:number,height:number,overrides:Partial<Player>={},settings:Partial<View>={}){
   const camera=new PerspectiveCamera(65,width/height,.043,2800)
@@ -219,4 +219,15 @@ test('new boom geometry clears a container and cannot chatter at the body transi
     assert.ok(shortest<offset.length()-.15)
     assert.ok(reach>offset.length()-.13)
   }
+})
+
+
+test('a pilot can look up under the canopy close to landing without sinking the camera into terrain',()=>{
+  const x=0,z=21
+  const y=terrainHeight(state,x,z)+1
+  const {p,camera}=scene(1440,900,{x,y,z,motion:'chute',deploy:1,pitch:0},
+    {pitch:1.4,aerialLookPitch:1.4})
+  assert.equal(p.pitch,0)
+  assert.ok(camera.rotation.x>1)
+  assert.ok(camera.position.y>terrainHeight(state,camera.position.x,camera.position.z)+.04)
 })

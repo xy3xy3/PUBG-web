@@ -388,3 +388,30 @@ test('buggy seat switches recenter just once and preserve a passenger head turn 
   assert.equal(c.yaw,car.yaw)
   assert.equal(c.pitch,0)
 })
+
+
+test('touch free-look drag never changes steering pitch or yaw, and never owns keyboard Alt',()=>{
+  const c=new Controls(preferences())
+  const p=createGame({mode:'br',seed:1,bots:false,difficulty:'normal',teamSize:1},
+    [{id:'pilot',name:'Pilot',team:0}]).players[0]
+  p.motion='chute'
+  c.player=()=>p
+  c.yaw=.8
+  c.pitch=-.3
+  c.stick={x:.7,z:.6}
+  c.touchFreeLook=true
+  c.look(200,-200,1)
+  const flight=c.movement()
+  assert.equal(flight.yaw,.8)
+  assert.equal(flight.pitch,-.3)
+  assert.equal(flight.moveX,.7)
+  assert.ok(c.offsetX>0&&c.offsetY>0)
+  c.route('AltLeft',true)
+  c.touchFreeLook=false
+  assert.ok(c.on('free'))
+  c.route('AltLeft',false)
+  assert.ok(!c.on('free'))
+  c.touchFreeLook=true
+  c.clear()
+  assert.ok(!c.on('free'))
+})

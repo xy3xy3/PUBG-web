@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame, step, neutral, predict, promptFor, landingHeight, world, inletBridge, makeDelta, applyDelta, type Input, type Player} from '../src/index.js'
+import {createGame, step, neutral, predict, previewMotion, promptFor, landingHeight, world, inletBridge, makeDelta, applyDelta, type Input, type Player} from '../src/index.js'
 
 const dt=1/30
 function flight() {
@@ -125,6 +125,58 @@ test('a full steep dive transitions into a flare and releases the aerial sprint 
   assert.ok(beforeLanding<4)
   assert.equal(p.sprint,false)
   assert.equal(p.wing,undefined)
+})
+
+test('canopy steering crosses a full turn in both directions and coasts only a few degrees',()=>{
+  for(const side of [-1,1])for(const walk of [false,true]){
+    const {s,p,tick}=flight()
+    Object.assign(p,{motion:'chute',deploy:1,vy:-4.9})
+    const q=structuredClone(p)
+    const heading=()=>side*(p.wing?.turn??0)*180/Math.PI
+    const ticks=walk?150:90
+    for(let frame=1;frame<=ticks+30;frame++){
+      const i={...neutral(),walk,moveX:side,moveZ:1,yaw:Math.sin(frame/20)}
+      const before=heading()
+      const preview=previewMotion(s,q,i,dt).actor
+      predict(s,q,i,dt)
+      tick(i)
+      for(const other of [q,preview]){
+        assert.deepEqual(other.wing,p.wing)
+        assert.deepEqual([other.x,other.y,other.z],[p.x,p.y,p.z])
+      }
+      assert.equal(p.yaw,i.yaw)
+      const change=heading()-before
+      assert.ok(change>0&&change<=(walk?72:120)*dt+1e-6)
+      if(frame===ticks/2)assert.ok(heading()>172&&heading()<180)
+      if(frame===ticks/2+3)assert.ok(heading()>180)
+      if(frame===ticks)assert.ok(heading()>352&&heading()<360)
+      if(frame===ticks+3)assert.ok(heading()>360)
+    }
+    const held=heading()
+    for(let frame=0;frame<45;frame++)tick({walk})
+    assert.ok(heading()>held&&heading()-held<(walk?4:7))
+    const steady=heading()
+    tick({moveX:-side,walk})
+    assert.ok(heading()<steady)
+  }
+})
+
+test('the canopy follows mouse heading with W and retains reduced steering during inflation and flare',()=>{
+  const {p,tick}=flight()
+  Object.assign(p,{motion:'chute',deploy:1,vy:-4.9})
+  for(let n=0;n<45;n++)tick({moveZ:1,yaw:Math.PI/2})
+  assert.equal(p.wing!.turn,0)
+  assert.ok(p.vx>9&&Math.abs(p.vz)<.1)
+  const firstTurn=(deploy:number,altitude:number)=>{
+    const {p,s,tick}=flight()
+    Object.assign(p,{motion:'chute',deploy,vy:-2,y:landingHeight(s,p.x,p.z)+altitude})
+    tick({moveX:1})
+    return p.wing!.turn
+  }
+  const high=firstTurn(1,90)
+  assert.ok(firstTurn(0,90)<high*.01)
+  const flare=firstTurn(1,.5)
+  assert.ok(flare>0&&flare<high*.5)
 })
 
 test('alternating canopy pulls turn the flight path, rebound and damp out deterministically',()=>{

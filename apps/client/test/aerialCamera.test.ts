@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {AerialCamera} from '../src/aerialCamera.js'
+import {AerialCamera,aerialPitch,returnLookYaw} from '../src/aerialCamera.js'
 
 test('the first turn accelerates smoothly and the chase camera banks subtly',()=>{
   const rig=new AerialCamera()
@@ -54,4 +54,28 @@ test('turn reversal stays close to the wing and smoothly settles without a secon
     }
     assert.ok(Math.abs(prev-turn)<1e-6)
   }
+})
+
+test('canopy view looks up toward the sail, and free look is not damped into flight pitch',()=>{
+  const neutral=aerialPitch(0,1)
+  const up=aerialPitch(1.4,1,1.4)
+  assert.ok(up>1&&aerialPitch(-1.4,1,-1.4)<-1.46)
+  assert.ok(Math.abs(aerialPitch(.62,1,.62)-neutral-.62)<1e-12)
+  assert.ok(aerialPitch(1.49,1)>.8)
+  assert.equal(aerialPitch(0,0),-.48)
+  for(const opening of [0,.5,1])for(const offset of [-1.4,0,1.4]){
+    const pitch=aerialPitch(-.15+offset,opening,offset)
+    assert.ok(pitch>=-1.49&&pitch<=1.18)
+  }
+})
+
+
+test('releasing after a full orbit never unwinds an extra revolution',()=>{
+  const circle=2*Math.PI,elapsed=1/60
+  for(const turn of [circle,-circle,2*circle,-2*circle])
+    assert.ok(Math.abs(returnLookYaw(turn,elapsed))<1e-12)
+  const d=Math.PI/180
+  assert.ok(returnLookYaw(179*d,elapsed)>0)
+  assert.ok(returnLookYaw(181*d,elapsed)<0)
+  assert.ok(returnLookYaw(-181*d,elapsed)>0)
 })

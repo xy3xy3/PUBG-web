@@ -41,7 +41,11 @@ function flyCanopy(p:Player,i:Input,altitude:number,dt:number){
   // centre once on release. Carry that momentum into the actual trajectory.
   wing.rate+=(31*(wing.bank-wing.swing)-4.25*wing.rate)*dt
   wing.swing+=wing.rate*dt
-  wing.turn+=wing.bank*(i.walk?.85:1.31)*dt
+  // Let the heading lead lateral momentum. A deliberate full turn reaches
+  // 120°/s (72°/s in glide); only the banked fraction coasts after release.
+  // Keep this offset unwrapped and separate from the player's mouse yaw.
+  const rudder=.68*steer+.32*wing.bank
+  wing.turn+=rudder*(i.walk?72:120)*(Math.PI/180)*dt
   const yaw=p.yaw+wing.turn
   const sn=Math.sin(yaw),cs=Math.cos(yaw)
   const side=(wing.bank*3.4+wing.rate*.62)*(i.walk?.45:1)

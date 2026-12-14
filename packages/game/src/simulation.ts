@@ -1,3 +1,5 @@
+import {beginSandbox,isSandboxSession,removeSandboxPlayer,sandboxPlayer} from './sandbox.js'
+import {tickSandboxFlight} from './sandboxFlight.js'
 import {resetStride} from './sprintCarry.js'
 import {tickTrainingTour} from './trainingTour.js'
 import {newTires} from './tires.js'
@@ -68,7 +70,7 @@ export function arenaRanks(s:State){
     b.kills-a.kills||a.deaths-b.deaths||b.damage-a.damage||a.team-b.team)
 }
 
-function spawn(s:State,team:number,order:number,id:string,name:string,bot:boolean,kit:string,loadoutMods?:string[],gear?:StartingGear):Player {
+export function spawn(s:State,team:number,order:number,id:string,name:string,bot:boolean,kit:string,loadoutMods?:string[],gear?:StartingGear):Player {
   const {mode}=s.config
   const layout=mapId(s.config)
   const {spawns}=world(layout)
@@ -124,6 +126,20 @@ function spawn(s:State,team:number,order:number,id:string,name:string,bot:boolea
 }
 
 type Human={id:string;name:string;team:number;kit?:MatchKit}
+// The local lobby and private room authority explicitly select this factory.
+// Never infer creative mode from a room's bot count or team size.
+export function createSandboxGame(config:Config,human:Human|Human[]):State {
+  const humans=Array.isArray(human)?human:[human]
+  if(!humans.length||humans.length>4||new Set(humans.map(h=>h.id)).size!==humans.length)
+    throw new Error('Sandbox needs 1–4 distinct players')
+  const {difficulty,seed}=config
+  const brMap=config.brMap==='sanhok'?'sanhok':'br'
+  const teamSize=Array.isArray(human)?4:1
+  const roster=humans.map(h=>({...h,team:0}))
+  const state=createGame({mode:'br',brMap,difficulty,seed,bots:false,teamSize},roster)
+  return beginSandbox(state)
+}
+
 export function createGame(config:Config,humans:Human[]):State {
   const {mode,bots,teamSize}=config
   const layout=mapId(config)
@@ -312,6 +328,10 @@ function checkEnd(s:State) {
 // Called on explicit leave or expired reconnect grace, never on a transient disconnect.
 export function forfeit(s:State,p:Player) {
   if(s.phase==='over'||p.respawn===-1) return
+  if(isSandboxSession(s)){
+    if(sandboxPlayer(s,p.id)===p)removeSandboxPlayer(s,p.id)
+    return
+  }
   eliminatePlayer(s,p,p.knockedBy || '','forfeit')
   p.respawn=-1
   updateTactics(s,{})
@@ -402,8 +422,9 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
     s.phase='playing'
   }
   const { mode }=s.config
-  s.remaining=Math.max(0,timeLimit(mode)-s.time)
-  const blueDps=mode==='br'?island(s,dt):0
+  const sandbox=isSandboxSession(s)
+  s.remaining=sandbox?0:Math.max(0,timeLimit(mode)-s.time)
+  const blueDps=mode==='br'&&!sandbox?island(s,dt):0
   remember(s)
   const trainingTeam=mode==='training'?s.players.filter(p=>p.team===1):[]
   const vehicleMedicines:Parameters<typeof tickVehicleMedicine>[]=[]
@@ -434,6 +455,7 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
       continue
     }
     const i=p.bot?botInput(s,p,dt):input || {...neutral(),yaw:p.yaw,pitch:p.pitch}
+    if(sandbox&&!p.bot&&tickSandboxFlight(s,p,i,dt))continue
     const car=control(s,p,i,dt)
     if(car&&vehicleMedicinePending(p,i))vehicleMedicines.push([s,p,car,i,dt])
   }
@@ -448,5 +470,5 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
   updateTactics(s,inputs)
   for(const c of s.cars)if(c.hp<=0&&c.trunk)delete c.trunk
   if (s.events.length>96) s.events.splice(0,s.events.length-96)
-  checkEnd(s)
+  if(!sandbox)checkEnd(s)
 }

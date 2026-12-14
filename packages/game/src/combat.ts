@@ -1,3 +1,4 @@
+import {isSandboxSession,sandboxPlayer} from './sandbox.js'
 import {canSprintFire,resetStride} from './sprintCarry.js'
 import {fragRadius,fragDamage,zoneSeconds,throwableZoneRadius,fireSeconds,fireStartRadius,flameRadius} from './throwableArea.js'
 import { Ray,Vector3 } from 'three'
@@ -19,7 +20,7 @@ import {focusSway} from './focus.js'
 import {castBloom,advanceBloom} from './riftBloom.js'
 import {advanceMist,updateMistCloud} from './mistCloud.js'
 
-type Pose=Vec & { h:number; yaw:number;lean:number; alive:boolean; deaths:number; pan?:PanCover }
+type Pose=Vec & { id:string; h:number; yaw:number;lean:number; alive:boolean; deaths:number; pan?:PanCover }
 type Frame={time:number; poses:Pose[]}
 const histories=new WeakMap<State, Frame[]>()
 export function panCover(p:Player,s?:State){
@@ -28,7 +29,7 @@ export function panCover(p:Player,s?:State){
   return panMount(p,ready?throwOrigin(s,p):undefined)
 }
 function pose(p:Player,s?:State):Pose {
-  return {...point(p),h:height(p),yaw:p.yaw,lean:p.lean,alive:p.alive,deaths:p.deaths,pan:s&&panCover(p,s)}
+  return {...point(p),id:p.id,h:height(p),yaw:p.yaw,lean:p.lean,alive:p.alive,deaths:p.deaths,pan:s&&panCover(p,s)}
 }
 export function remember(s:State) {
   const frames=histories.get(s) ?? []
@@ -64,9 +65,9 @@ function eliminate(s:State,p:Player,killer:string,item:string) {
 
 // Resolve a knockout, bleed-out or forfeit through the same team elimination path.
 export function eliminatePlayer(s:State,p:Player,killer:string,item:string) {
-  if(!p.alive) return
+  if(!p.alive||p===sandboxPlayer(s,p.id)) return
   eliminate(s,p,killer,item)
-  if(s.config.mode!=='br') return
+  if(s.config.mode!=='br'||isSandboxSession(s)) return
   const team=s.players.filter(v=>v.team===p.team)
   if(team.some(v=>v.alive && !v.down)) return
   for(const ally of team) if(ally.alive) eliminate(s,ally,ally.knockedBy || killer,'bleed')
@@ -75,7 +76,7 @@ export function eliminatePlayer(s:State,p:Player,killer:string,item:string) {
 }
 
 export function damage(s:State,p:Player,amount:number,owner:string,item:string,zone:HitZone='chest',travel=0) {
-  if (!p.alive || p.protection>0 || amount<=0) return
+  if (!p.alive || p.protection>0 || amount<=0 || p===sandboxPlayer(s,p.id)) return
   const k=s.players.find(v=>v.id===owner)
   if (k && k!==p && k.team===p.team) return
   const direct=guns[item]&&item!=='orb'
@@ -288,7 +289,9 @@ function scanContact(s:State,q:Projectile,to:Vec) {
   for (let i=0;i<s.players.length;i++) {
     const p=s.players[i]
     if (!p.alive || p.id===q.owner || p.motion==='plane') continue
-    const historical=frame?.poses[i]
+    // A private sandbox can remove members and change NPCs during a tick.
+    // Never apply a departed occupant's old pose to a new roster entry.
+    const historical=frame?.poses[i]?.id===p.id?frame.poses[i]:undefined
     const location=historical??p
     if(Math.abs(q.x-location.x)>range+1.4||Math.abs(q.z-location.z)>range+1.4)continue
     const b=historical??pose(p,g.speed?s:undefined)

@@ -117,11 +117,20 @@ export function obstructed(s:State,c:Car) {
   }
   return false
 }
+const actorHalfWidth=.31
 export function touchesCar(c:Car,p:Player){
   if(p.car||!atCar(c,p.x,p.z,.48))return false
-  bounds.min.set(p.x-.31,p.y,p.z-.31)
-  bounds.max.set(p.x+.31,p.y+height(p),p.z+.31)
+  bounds.min.set(p.x-actorHalfWidth,p.y,p.z-actorHalfWidth)
+  bounds.max.set(p.x+actorHalfWidth,p.y+height(p),p.z+actorHalfWidth)
   return carBox(c).intersectsBox3(bounds)
+}
+
+// Contact quality in the moving hull's local frame. The center of the
+// leading face counts fully; a clipped corner or side brush does not.
+export function roadContactWeight(c:Car,right:number,leading:number){
+  const {halfWidth,halfLength}=dimensions(c)
+  const overlap=clamp((halfWidth+actorHalfWidth-Math.abs(right))/(halfWidth*.4+actorHalfWidth),0,1)
+  return .2+.8*overlap*clamp(leading/halfLength,0,1)
 }
 export const height=(p:Player)=>p.down || p.stance==='prone' ? .65 : p.stance==='crouch' ? 1.26 : 1.82
 export function eye(p:Player):Vec {

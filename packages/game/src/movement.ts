@@ -13,7 +13,7 @@ import {advanceBoat} from './motorboat.js'
 import {floodedAt,sink} from './waterVehicles.js'
 import {tireGrip} from './tires.js'
 import {fuelLevel,spendFuel} from './fuel.js'
-import { beam, hitBox, clear, clearLean, floor, height, solids, obstructed, trace, touchesCar, carPoint, seatPose } from './collision.js'
+import { beam, hitBox, clear, clearLean, floor, height, solids, obstructed, trace, touchesCar, roadContactWeight, carPoint, seatPose } from './collision.js'
 import { clamp, task, point, effect, distance } from './events.js'
 import { damage, release } from './combat.js'
 import { canCutChute,endFlight,steerFlight } from './flight.js'
@@ -191,20 +191,25 @@ function rollover(c:Car,direction:number){
 
 // A pedestrian contact is resolved once per overlap, even when a high-speed
 // frame has to be split into many short collision sweeps.
-function contact(s:State,c:Car,driver:Player|undefined,predicted:boolean){
+function contact(s:State,c:Car,driver:Player|undefined,predicted:boolean,actors:Player[]){
   const speed=Math.abs(c.speed)
-  const players=s.players.filter(p=>p.alive&&p.id!==driver?.id&&touchesCar(c,p))
+  const players=actors.filter(p=>touchesCar(c,p))
   if(!players.length){if(c.contacts?.length)c.contacts=[];return true}
-  if(speed<2.5)return false
+  if(speed<2.5)return players.every(p=>p.launched||c.contacts?.includes(p.id))
   const sn=Math.sin(c.yaw),cs=Math.cos(c.yaw)
   for(const p of players){
-    if(c.contacts?.includes(p.id)||p.launched||p.protection>0)continue
+    if(!p.alive||c.contacts?.includes(p.id)||p.launched||p.protection>0)continue
     if(driver&&driver.team===p.team)return false
     if(!predicted){
-      const side=Math.sign((p.x-c.x)*cs+(p.z-c.z)*sn)||1
+      const dx=p.x-c.x,dz=p.z-c.z
+      const right=dx*cs+dz*sn,leading=(dx*sn-dz*cs)*Math.sign(c.speed)
+      const side=Math.sign(right)||1
       const push=Math.min(10,2.5+.28*speed)*side
       const velocity=c.speed*1.1
-      damage(s,p,(speed-2.5)*3.8+(speed-2.5)**2*.074,driver?.id??'','vehicle')
+      // Arcade HP ramp from the existing 9 km/h overlap gate to a full
+      // 100 HP at 24 on the game HUD. Cap before weighting edge contact.
+      const hp=100*clamp((speed*3.6-9)/15,0,1)*roadContactWeight(c,right,leading)
+      damage(s,p,hp,driver?.id??'','vehicle')
       if(p.task?.kind==='cook')release(s,p,true)
       effect(s,'bodyContact',driver?.id??'',p,{target:p.id,item:'vehicle',value:speed})
       p.impactCar=c.id
@@ -311,6 +316,9 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   }
   const travel=c.speed*dt
   const steps=Math.ceil(Math.abs(travel)/.24)
+  // Use one roster across substeps: preview never mutates HP. An avatar
+  // eliminated mid-sweep remains tagged only until the next tick.
+  const actors=s.players.filter(p=>p.alive&&!p.car&&p.id!==driver?.id)
   for (let n=0;n<steps;n++) {
     const turn=travel/steps/wheelbase*Math.tan(c.steer)
     const dist=travel/steps*Math.cos(c.pitch||0)
@@ -343,7 +351,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
       }
       break
     }
-    if(!contact(s,test,driver,predicted)){c.speed=0;break}
+    if(!contact(s,test,driver,predicted,actors)){c.speed=0;break}
     Object.assign(c,test)
     if(floodedAt(s,c)){sink(s,c,0);break}
   }

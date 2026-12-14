@@ -41,3 +41,11 @@ initial acceleration, speed caps and surface grip separately. The official
 [Motor Glider notes](https://store.steampowered.com/news/posts/?appids=578080&enddate=1579076036&feed=steam_community_announcements)
 describe banking and throttle controls. They are behavior references, not
 sources for this project's specific acceleration and steering curves.
+
+## In-game contact
+
+The road contact score scales along a custom arcade ramp: a centered hit
+takes about 70 of 100 HP near 20 km/h and can use the whole bar around
+25 km/h. At the outside edge the same contact spends far less HP.
+Team and spawn protection still apply, and a single overlap cannot apply
+damage twice. This is Riftfall scoring, not an official PUBG threshold.

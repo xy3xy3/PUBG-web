@@ -57,7 +57,12 @@ function flyCanopy(p:Player,i:Input,altitude:number,dt:number){
   const ease=1-Math.exp(-dt*(i.walk||i.moveZ<0?5.4:i.moveZ===0?1.55:3.4))
   p.vx+=((sn*speed+cs*side)*scale-p.vx)*ease
   p.vz+=((-cs*speed+sn*side)*scale-p.vz)*ease
-  const sink=(i.walk?1.65+.68*pitch:p.sprint?6.8+5.4*pitch:4.9+1.8*pitch)+1.22*wing.bank**2
+  // The reference tape measures vertical speed, not ground speed. Separate
+  // an open coasting wing (~23 km/h), W glide (~33 km/h), and a full
+  // Shift dive (~51 km/h). Keep the opening clock and landing flare.
+  const forwardSink=2.75*Math.max(0,i.moveZ)
+  const sink=(i.walk?1.65+.68*pitch:p.sprint?10.4+3.84*pitch:6.4+forwardSink+1.25*pitch)+
+    (p.sprint?.55:1.22)*wing.bank**2
   const target=sink*(1-flare)+Math.min(2.3,sink)*flare
   p.vy+=(-target-p.vy)*(1-Math.exp(-dt*(.55+10*open)))
   // A newly encountered roof edge may leave less room than a full deployment.
@@ -92,7 +97,7 @@ export function steerFlight(s:State,p:Player,i:Input,dt:number,manual:boolean) {
   const sn=Math.sin(i.yaw),cs=Math.cos(i.yaw)
   p.vx+=((sn*i.moveZ+cs*i.moveX)*scale-p.vx)*ease
   p.vz+=((sn*i.moveX-cs*i.moveZ)*scale-p.vz)*ease
-  const terminal=i.walk?22:p.sprint?39+25*dive-19*lift:32+18*dive-19*lift
+  const terminal=i.walk?22:p.sprint?39+26*dive-19*lift:32+18*dive-19*lift
   const accel=i.walk?16:p.sprint?24+11*dive:20+12*dive
   p.vy+=clamp(-terminal-p.vy,-accel*dt,38*dt)
 }

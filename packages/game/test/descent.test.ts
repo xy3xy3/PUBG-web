@@ -35,7 +35,7 @@ test('flight: manual opening preserves momentum and authoritative and predicted 
     }
     if(frame===75){
       assert.equal(p.deploy,1)
-      assert.ok(Math.abs(p.vy+4.9)<.4)
+      assert.ok(Math.abs(p.vy+9.15)<.4)
       assert.ok(p.vx>9)
     }
     if(frame===141){
@@ -364,4 +364,27 @@ test('a released pilot enters deep water once and clears all wing state',()=>{
   assert.equal(p.chuteReleased,undefined)
   assert.equal(applyDelta(mid,JSON.parse(JSON.stringify(makeDelta(mid,s)))).players[0].chuteReleased,undefined)
   assert.equal(s.events.filter(e=>e.kind==='land'&&e.item==='water'&&e.owner===p.id).length,1)
+})
+
+
+test('descending speed follows captured coast, glide and steep-dive regimes without altering horizontal control',()=>{
+  function pace(motion:Player['motion'],input:Partial<Input>){
+    const {p,tick}=flight()
+    Object.assign(p,{motion,y:220,deploy:motion==='chute'?1:undefined})
+    for(let frame=0;frame<52;frame++)tick(input)
+    assert.equal(p.motion,motion)
+    return {vertical:-p.vy*3.6,horizontal:Math.hypot(p.vx,p.vz)*3.6}
+  }
+  const glide=pace('fall',{pitch:-.325,moveZ:1,sprint:true})
+  const dive=pace('fall',{pitch:-1.49,moveZ:1,sprint:true})
+  const coast=pace('chute',{})
+  const forward=pace('chute',{moveZ:1})
+  const fast=pace('chute',{pitch:-1.49,moveZ:1,sprint:true})
+  for(const [actual,lo,hi] of [[glide.vertical,177,194],[dive.vertical,218,235],
+    [coast.vertical,22,24],[forward.vertical,32,34],[fast.vertical,50,52]]){
+    assert.ok(actual>=lo&&actual<=hi,`${actual.toFixed(2)} not in [${lo},${hi}]`)
+  }
+  assert.ok(dive.horizontal<glide.horizontal)
+  assert.ok(fast.horizontal<forward.horizontal)
+  assert.equal(coast.horizontal,0)
 })

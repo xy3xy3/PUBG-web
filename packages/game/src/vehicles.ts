@@ -9,13 +9,15 @@ export type VehicleType=RoadVehicleType|'boat'|'glider'|'raft'|'bike'|'motorcycl
 export const hasMotor=(car:Pick<Car,'kind'>)=>car.kind!=='raft'&&car.kind!=='bike'
 export const watercraft=(car:Pick<Car,'kind'>)=>car.kind==='boat'||car.kind==='raft'
 export const hasRoadTires=(car:Pick<Car,'kind'>)=>hasMotor(car)&&!watercraft(car)&&car.kind!=='glider'&&car.kind!=='motorcycle'
+// Riftfall road speed caps, not a single reference build's measurements.
+// Convert normal / boost km/h here; drive and boost remain accelerations.
+const roadLimits=(normalKmh:number,boostKmh:number)=>({cruise:normalKmh/3.6,max:boostKmh/3.6})
 export const fleet={
-  // Arcade tuning; the two-wheeler is just faster than the sport coupe.
-  motorcycle:{name:'Motorcycle',seats:2,hp:245,drive:16,boost:24,cruise:122/3.6,max:155/3.6,steer:.61,offroad:.8,tip:52},
-  rover:{name:'Jeep',         seats:4,hp:420,drive:11,boost:17,cruise:28,max:120/3.6,steer:.64,offroad:1,  tip:33},
-  coupe:{name:'Sports coupe', seats:2,hp:315,drive:14,boost:21,cruise:34,max:150/3.6,steer:.59,offroad:.51,tip:39},
-  sedan:{name:'Sedan',        seats:4,hp:375,drive:12,boost:18,cruise:31,max:135/3.6,steer:.6, offroad:.74,tip:36},
-  buggy:{name:'Buggy',        seats:2,hp:275,drive:13,boost:18,cruise:100/3.6,max:125/3.6,steer:.71,offroad:1,  tip:41},
+  motorcycle:{name:'Motorcycle',seats:2,hp:245,drive:16,boost:24,...roadLimits(115,141),steer:.61,offroad:.8,tip:52},
+  rover:{name:'Jeep',         seats:4,hp:420,drive:11,boost:17,...roadLimits(95,107),steer:.64,offroad:1,  tip:33},
+  coupe:{name:'Sports coupe', seats:2,hp:315,drive:14,boost:21,...roadLimits(120,150),steer:.59,offroad:.51,tip:39},
+  sedan:{name:'Sedan',        seats:4,hp:375,drive:12,boost:18,...roadLimits(105,130),steer:.6, offroad:.74,tip:36},
+  buggy:{name:'Buggy',        seats:2,hp:275,drive:13,boost:18,...roadLimits(90,110),steer:.71,offroad:1,  tip:41},
   boat:{name:'Motorboat',     seats:4,hp:360,drive:8,boost:11,cruise:20,max:25,steer:.62,offroad:0,tip:0},
   raft:{name:'Inflatable boat',seats:4,hp:500,drive:3.5,boost:5,cruise:25/3.6,max:60/3.6,steer:1.06,offroad:0,tip:0},
   bike:{name:'Mountain bike',seats:1,hp:100,drive:3.3,boost:4.4,cruise:12,max:62/3.6,steer:1.4,offroad:1,tip:0},

@@ -8,7 +8,8 @@ import {ride} from '../src/movement.js'
 const dt=1/30
 const game=(mode:'training'|'br'='training')=>createGame(
   {mode,seed:3,bots:false,difficulty:'normal',teamSize:1},[{id:'p',name:'Pilot',team:0}])
-const expected={rover:[4,120],coupe:[2,150],sedan:[4,135],buggy:[2,125]}
+// Seats, normal and boosted road speed (km/h).
+const expected={rover:[4,95,107],coupe:[2,120,150],sedan:[4,105,130],buggy:[2,90,110],motorcycle:[2,115,141]}
 
 test('every class spawns clear of scenery in the range and island; old snapshots are Jeeps',()=>{
   assert.equal(vehicleSpec({}),fleet.rover)
@@ -57,8 +58,8 @@ test('boarding, cycling, direct seat selection and full cars honor actual capaci
   }
 })
 
-test('from rest, each car reaches both speed limits on the bridge approach and replicates its state',()=>{
-  for(const kind of vehicleTypes)for(const sprint of [false,true]){
+test('from rest, each road motor vehicle reaches both speed limits on the bridge approach and replicates its state',()=>{
+  for(const kind of [...vehicleTypes,'motorcycle'] as const)for(const sprint of [false,true]){
     const s=createGame({mode:'br',teamSize:1,bots:false,seed:3,difficulty:'normal'},[
       {id:'p',name:'Pilot',team:0},{id:'v',name:'Rival',team:1}
     ])
@@ -69,13 +70,22 @@ test('from rest, each car reaches both speed limits on the bridge approach and r
     assert.ok(ride(s,p,c,0))
     const input={...neutral(),moveZ:1,sprint,yaw:c.yaw}
     const snapshot=structuredClone(s),local=structuredClone(p)
-    const cap=sprint?expected[kind][1]/3.6:fleet[kind].cruise
+    const cap=expected[kind][sprint?2:1]/3.6
+    assert.equal(sprint?fleet[kind].max:fleet[kind].cruise,cap)
     for(let i=0;i<180&&c.speed<cap;i++){
       const predicted=predict(s,local,input,dt)
       step(s,{p:input},dt)
       assert.deepEqual(c,predicted)
     }
-    assert.equal(c.speed,cap)
+    assert.equal(c.speed,cap,kind)
+    for(let i=0;i<3;i++){
+      step(s,{p:input},dt)
+      assert.equal(c.speed,cap,kind)
+    }
+    if(sprint){
+      step(s,{p:{...input,sprint:false}},dt)
+      assert.ok(c.speed<cap&&c.speed>fleet[kind].cruise,kind+' should ease off boost')
+    }
     assert.equal(c.hp,fleet[kind].hp)
     const decoded=applyDelta(snapshot,JSON.parse(JSON.stringify(makeDelta(snapshot,s))))
     assert.deepEqual(decoded.cars,JSON.parse(JSON.stringify(s.cars)))

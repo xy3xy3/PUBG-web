@@ -1,10 +1,26 @@
 # Land and glider response
 
-The default road fleet builds drive progressively at low speed and retains
-the existing cruising and boost caps. The available surplus drive ramps up;
-the underlying effort needed to overcome road grade and flat-tire resistance
-is not removed. If a slope or a damaged setup did not have enough drive
-before, the softer throttle does not add a hill-climb assist.
+Powered road speeds on flat pavement (km/h):
+
+| Riftfall vehicle | Normal | Boost |
+| --- | ---: | ---: |
+| Jeep | 95 | 107 |
+| Sedan | 105 | 130 |
+| Sports coupe | 120 | 150 |
+| Motorcycle | 115 | 141 |
+| Buggy | 90 | 110 |
+
+These are Riftfall balance targets, not measurements from a single version
+of another game. The [land vehicle guide](https://pubg.com/en/game-info/vehicles/land)
+does not give separate normal and boost speeds. The buggy has a lower
+custom cap for these roads. Release boost to ease back to cruising speed;
+an unattended vehicle can still coast downhill.
+
+The road fleet builds drive progressively at low speed. The available
+surplus drive ramps up; the underlying effort needed to overcome road
+grade and flat-tire resistance is not removed. If a slope or a damaged
+setup did not have enough drive before, the softer throttle does not add
+a hill-climb assist.
 
 At speed the road wheels have less steering authority. Steering builds up,
 takes time to reverse, and eases toward neutral on release. The limit and

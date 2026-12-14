@@ -27,7 +27,7 @@ export function duelPaint(){
     return tile
   }
   for(const side of [-1,1]){
-    const color=side<0?a:b
+    const color=new T.Color(side<0?a:b)
     const marker=section(side<0?0:128,128,128,128)
     batch.part(marker,0xffffff,166+side*10.64,deck+1.52,0,1.38,1.38,1,0,-side*Math.PI/2)
     batch.part(marker,0xffffff,166+side*13.36,deck+1.52,0,1.38,1.38,1,0,side*Math.PI/2)

@@ -495,6 +495,8 @@ document.addEventListener('click',e=>{
       if(peer){openHosted(peer);break}
       const code=inviteCode(raw)
       if(!code){toast('Invalid room code');el<HTMLInputElement>('code').focus();break}
+      // Gallery seats have no Ready button to unlock browser audio.
+      sound.start()
       net.join(profile.name,code)
       break
     }

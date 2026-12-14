@@ -24,3 +24,10 @@ for behavior and framing, not for assets or exact measurements.
   [official parachute guide](https://support.pubg.com/hc/en-us/articles/115004171393-Parachute-System)
   distinguishes a freefall sprint dive from faster descent under canopy,
   and distinguishes slower landings from roll recovery at faster speeds.
+
+[2026 PC gameplay reference](https://www.youtube.com/watch?v=giCBu7Yr09k&t=146s):
+2:26–2:34 provides a more recent sprint-dive example, and 2:42–2:48 shows
+small canopy corrections followed by a rooftop landing. The upload's
+description corrects the peak readout to 234 km/h. That is a comparison
+point for a speed readout, not a source for the island's descent height,
+acceleration, steering or roll timings.

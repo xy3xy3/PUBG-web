@@ -45,6 +45,68 @@ function scene(width:number,height:number,overrides:Partial<Player>={},settings:
   return {head,top,minX,maxX,x:.5+center.x*.5,hip:.5-waist.y*.5,initial,frame,camera,v,p}
 }
 
+test('first-person stays at the eye and keeps the same look direction through both leans',()=>{
+  const yaw=.71,pitch=-.26
+  const forward=new Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch))
+  for(const lean of [-1,0,1])for(const aim of ['hip','shoulder'] as const){
+    const {camera,initial,p}=scene(1600,900,{yaw,pitch,lean,aim},{fpp:true})
+    assert.ok(initial.first&&!initial.contact)
+    assert.ok(camera.position.distanceTo(eye(p))<1e-6)
+    assert.ok(camera.getWorldDirection(new Vector3()).distanceTo(forward)<1e-6)
+  }
+})
+
+test('wide, ready, active hip and shoulder views progressively tighten the composition',()=>{
+  const wide=scene(1600,900,{slot:0})
+  const ready=scene(1600,900)
+  const active=scene(1600,900,{trigger:true})
+  const shoulder=scene(1600,900,{aim:'shoulder'})
+  const shots=[wide,ready,active,shoulder]
+  for(const [i,shot] of shots.entries()){
+    assert.ok(!shot.initial.first&&shot.minX>0&&shot.maxX<.5)
+    if(!i)continue
+    const previous=shots[i-1]
+    assert.ok(shot.camera.position.z<previous.camera.position.z-.03)
+    assert.ok(shot.x<previous.x-.005)
+    assert.ok(shot.maxX-shot.minX>previous.maxX-previous.minX)
+  }
+  active.p.trigger=false
+  for(let i=0;i<60;i++)active.frame()
+  assert.ok(active.camera.position.distanceTo(ready.camera.position)<.001)
+  assert.ok(Math.abs(active.camera.fov-ready.camera.fov)<.01)
+})
+
+test('follow mirrors Q/E from the posed eye, with and without shoulder, even in portrait',()=>{
+  for(const [w,h] of [[1600,900],[844,390],[390,844],[320,844]]){
+    for(const aim of ['hip','shoulder'] as const){
+      const left=scene(w,h,{lean:-1,aim}),right=scene(w,h,{lean:1,aim})
+      assert.ok(left.minX>.5&&left.maxX<.99&&right.minX>.01&&right.maxX<.5)
+      assert.ok(Math.abs(left.x+right.x-1)<.01)
+      // The physical lean is asymmetric, so only compare the local camera arms.
+      const a=left.camera.position.clone().sub(eye(left.p))
+      const b=right.camera.position.clone().sub(eye(right.p))
+      a.x*=-1
+      assert.ok(a.x>0&&a.distanceTo(b)<.01)
+      assert.ok(!left.initial.first&&!right.initial.first)
+    }
+  }
+})
+
+test('hip and both lean views retract immediately against cover and recover in open space',()=>{
+  for(const lean of [-1,0,1])for(const aim of ['hip','shoulder'] as const){
+    const {camera,frame,p}=scene(390,844,{x:-13,z:-22,lean,aim,trigger:true})
+    const clear=camera.position.clone()
+    p.z=-16.5
+    const blocked=frame(),origin=eye(p)
+    assert.ok(blocked.first&&!blocked.contact)
+    assert.ok(camera.position.distanceTo(origin)<=trace(state,origin,camera.position,.11)+1e-6)
+    p.z=-22
+    for(let i=0;i<60;i++)frame()
+    assert.ok(!frame().first)
+    assert.ok(camera.position.distanceTo(clear)<.001)
+  }
+})
+
 test('the walking view keeps the hood below the horizon and the waist in frame',()=>{
   for(const pose of [{},{stance:'crouch'},{sprint:true,vz:-6}] as const){
     const shot=scene(1600,900,pose)

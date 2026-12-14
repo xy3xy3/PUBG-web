@@ -28,19 +28,26 @@ export function leftShoulderWeight(side:CameraSide,lean:number){
 // Narrow windows need both less lateral displacement and more depth: simply
 // shrinking X leaves the near shoulder and hood outside the portrait frame.
 export function followArm(aspect:number,fov:number,pitch:number,eyeHeight:number,
-  shoulder:number,left:number,pace:number){
+  shoulder:number,left:number,pace:number,carry=0,lean=0){
   const {lerp,smoothstep,degToRad}=MathUtils
   const halfWidth=Math.max(.01,aspect*Math.tan(degToRad(fov)*.5))
   const narrow=1-smoothstep(halfWidth,.25,.85)
   const crouch=1-smoothstep(eyeHeight,1.1,1.66)
   const down=smoothstep(-pitch,.25,1.16)
-  const rear=lerp(2.08+.14*pace+.07*crouch,1.73,shoulder)+narrow*(.27+.13*shoulder)+.15*down
+  // The hip pose moves between the relaxed carry and the shoulder close-up
+  // without changing the lens. The eye pivot already follows the head;
+  // use only the magnitude of the lean to tighten the composition.
+  const tuck=Math.abs(lean)
+  const walk=2.07+.14*pace+.07*crouch-.15*carry-.14*tuck
+  const rear=lerp(walk,1.22-.06*tuck,shoulder)+narrow*(.27+.2*shoulder)+.15*down
   const back=Math.max(rear,Math.min(4.65,lerp(.82,.90,shoulder)/halfWidth))
-  const side=Math.min(lerp(.34,.54,shoulder),lerp(.30,.365,shoulder)*(back-.09)*halfWidth)
+  const lateral=lerp(.315+.073*carry+.06*tuck,.54,shoulder)
+  const margin=lerp(.30,.44-.075*narrow,shoulder)
+  const side=Math.min(lateral,margin*(back-.09)*halfWidth)
   const shift=1-2*left
   // Pass over, not through, the hood when changing shoulders.
-  const lift=lerp(.32+.055*crouch+.04*pace,.094,shoulder)+.05*narrow+.09*down
-    +.23*(1-shift*shift)*shoulder
+  const lift=lerp(.335+.055*crouch+.04*pace-.052*carry-.035*tuck,.016-.012*tuck,shoulder)
+    +.05*narrow+.09*down+.30*(1-shift*shift)*shoulder
   return new Vector3(side*shift,lift,back)
 }
 

@@ -127,6 +127,7 @@ export class Renderer {
   private offset=1
   private ads=0
   private shoulder=0
+  private carry=0
   private leftShoulder=0
   private compressed=false
   private runOut=0
@@ -204,11 +205,17 @@ export class Renderer {
     const origin=cameraEye(p)
     const viewHeight=origin.y-p.y+lean.lower
     const left=leftShoulderWeight(v.cameraSide??'follow',p.lean)
+    const held=p.slots[p.slot]
+    // -1 relaxed, 0 equipped, 1 active hip. Bridge short gaps between
+    // individual taps so the camera never pulses on each shot.
+    const carry=p.aim!=='hip'||p.motion!=='ground'||p.down?0:
+      !held||p.slot>3?-1:!p.task&&!p.sprint&&(p.trigger||p.chain>0&&p.sinceShot<.16)?1:0
     if(this.observer!==p.id){
       this.observer=p.id
       this.reach=Infinity
       this.ads=+ads
       this.shoulder=+(p.aim==='shoulder')
+      this.carry=carry
       this.leftShoulder=left
       this.compressed=false
       this.runOut=+p.sprint
@@ -217,11 +224,11 @@ export class Renderer {
       this.gliding=+falling
       this.spread=inflation
     }
-    const held=p.slots[p.slot]
     const mods=held?tuning(held):null
     const focus=ads?mods?.ads??1:1
     this.ads=damp(this.ads,+ads,21*focus,dt)
     this.shoulder=damp(this.shoulder,+(p.aim==='shoulder'),16,dt)
+    this.carry=damp(this.carry,carry,carry===1?14:9,dt)
     this.leftShoulder=damp(this.leftShoulder,left,24,dt)
     this.offset=damp(this.offset,+(orbit||(!v.fpp&&!ads)),18*focus,dt)
     this.gliding=damp(this.gliding,+falling,10,dt)
@@ -251,7 +258,7 @@ export class Renderer {
     if(p.motion==='ground')center.y=pivotHeight(s,origin,center.y)
     const aerialBack=lerp(4.1,Math.max(8.4,7.65/cam.aspect)+Math.abs(pitch)*1.35,this.spread)
     const displacement=orbit?new T.Vector3(0,0,plane?Math.max(28,24/cam.aspect):car?.kind==='bike'?Math.max(3.8,2.55/cam.aspect):car?.kind==='motorcycle'?Math.max(4.65,2.65/cam.aspect):vehicle?7:lerp(2.55,aerialBack,this.gliding)):
-      followArm(cam.aspect,v.fov,pitch,this.height,this.shoulder,this.leftShoulder,this.runOut)
+      followArm(cam.aspect,v.fov,pitch,this.height,this.shoulder,this.leftShoulder,this.runOut,this.carry,p.lean)
     if(!orbit)displacement.z=lerp(displacement.z,aerialBack,this.gliding)
     displacement.multiplyScalar(this.offset).applyQuaternion(cam.quaternion)
     let distance=displacement.length()
@@ -287,6 +294,9 @@ export class Renderer {
       cam.rotateY(-look.yaw)
       cam.rotateX(look.pitch)
     }
+    // A small head tilt about the viewing axis only. Keep the horizon level
+    // in third person and never move the eye point to create the tilt.
+    if(v.fpp&&p.motion==='ground'&&p.lean)cam.rotateZ(lean.roll*.115*(1-this.ads)*(1-this.offset))
     const zoom=vehicle&&!passengerAim?1:lerp(1,Math.max(1.2,focusZoom(p,v.zoom)),this.ads)+this.shoulder*.22
     const target=inside?v.fov:(orbit?66:v.fov)+(p.sprint?4:0)+Math.min(5,Math.abs(car?.speed??0)*.3)
     this.angle=this.angle?damp(this.angle,target,13,dt):target

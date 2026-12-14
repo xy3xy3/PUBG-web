@@ -423,9 +423,12 @@ export class ViewModel {
     const lateral=framed?width:narrow
     // The lifted pose stays to the right of the central HUD mark even in portrait.
     const lift=framedWeight*reload
-    const restX=lerp(.213,.168,framedWeight)-.045*shoulder
-    const restY=lerp(-.189,-.247-.02*(1-width),framedWeight)+.043*shoulder
-    const restZ=z-.025*framedWeight+.05*shoulder
+    // Use the lower-right corner in landscape; keep the narrow-screen
+    // silhouette and the centered ADS endpoint independent of this offset.
+    const corner=framedWeight*(1-this.shoulder)*(1-reload)*T.MathUtils.smoothstep(aspect,1,1.65)
+    const restX=lerp(.213,.168,framedWeight)-.045*shoulder+.022*corner
+    const restY=lerp(-.189,-.247-.02*(1-width),framedWeight)+.043*shoulder+.022*corner
+    const restZ=z-.025*framedWeight+.05*shoulder+.04*corner
     model.position.set(((restX+(.016*walk-this.turn*.64)*sway+.049*throwWind-.073*toss)*lateral)*(1-ads)+lift*(.067-.047*width),
       lerp(restY,centerY,ads)-.49*use-(bob+.09*landing+air)*(1-ads)+.083*reload+.128*toss+.11*throwWind-.172*swap+.003*pulse,
       lerp(restZ,z+.046,ads)+.066*use-.23*toss+.13*throwWind+.018*walk*sway+kickBack)

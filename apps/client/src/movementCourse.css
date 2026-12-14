@@ -1,0 +1,10 @@
+#movementLesson {
+  top:max(14%,72px);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:62%;padding:4px 11px;
+  font:700 clamp(12px,1.5vw,16px) var(--fit);font-variant-numeric:tabular-nums;
+  color:#e9fffc;background:#0e222ede;border-left:3px solid #60e3ed;
+  text-align:center;text-transform:none;pointer-events:none
+}
+@media(max-height:500px) {
+  #movementLesson {top:58px;max-width:48%;font-size:12px}
+}

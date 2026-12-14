@@ -1,3 +1,4 @@
+import {updateMovementCourse} from './movementCourseHud.js'
 import {allyColors,drawSignals,teamSignals} from './mapSignals.js'
 import {boostPerks,canSprintFire,sprintCarry,medicineOutcome} from '@rift/game'
 import {mapId,ground,roadHeight,terrainRoadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,zoneMultiplier,type MapId,type State,type Player,type Vec} from '@rift/game'
@@ -299,6 +300,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   // Read geometry before the compass and other HUD writes in this frame.
   const miniWidth=paintMini?(mini.clientWidth||mini.width):0,fullWidth=full?.clientWidth
   updateFps(now)
+  updateMovementCourse(s,me)
   el('compass').hidden=!controls.prefs.showCompass
   el('feed').hidden=!controls.prefs.showFeed
   mini.hidden=!showMap

@@ -1,3 +1,4 @@
+import {listeningPad,practiceFootstep} from './movementCourse.js'
 import {mapId, submerged, eye, trace, type Effect, type Player, type State, type Vec } from '@rift/game'
 import {fakePinCues,footMaterial,hitCues,reloadCues,stepCues,toolDrawCues,type Burst} from './fieldAudio.js'
 import {stepLayer,stepTransmission,type StepLayer} from './spatialSteps.js'
@@ -115,6 +116,7 @@ class Mixer extends Foley {
   private lastTool=''
   private lastMotion:Player['motion']|null=null
   private lastTime=-Infinity
+  private lessonBeat=-1
 
   constructor() {
     super()
@@ -319,6 +321,13 @@ class Mixer extends Foley {
   }
 
   private footfalls(s:State,p:Player) {
+    const pad=listeningPad(s,p)
+    const beat=Math.floor(s.time/.43)
+    if(pad&&beat!==this.lessonBeat){
+      this.lessonBeat=beat
+      const v=practiceFootstep(p,pad,beat)
+      this.footstep(this.spatial(v,2),this.c.currentTime,stepLayer(s,p,v),stepCues[footMaterial(s,v)],1,distance(eye(p),v))
+    }
     for (const v of s.players) {
       if (!v.alive || distance(p,v)>24 || (v.motion!=='ground' && v.motion!=='swim')) continue
       const speed=Math.hypot(v.vx,v.vz)

@@ -1,3 +1,4 @@
+import {onMovementTrail} from './movementPaint.js'
 import {mownPracticeAreas} from './trainingPaint.js'
 import * as T from 'three'
 import {ground,inletBridge,roadDistance,world,type MapId,type Box,type State} from '@rift/game'
@@ -383,7 +384,7 @@ export function plantField(cover:Cover,cx:number,cz:number,high:boolean,cuts:Ret
     const rng=random(Math.imul(i+cx*1.5,12809711)^Math.imul(j+cz*1.5,5299499))
     const x=cx+(i+rng())/1.5,z=cz+(j+rng())/1.5
     if(mode==='foundry'&&Math.max(Math.abs(x),Math.abs(z))<46)continue
-    if(mown?.(x,z))continue
+    if(mown?.(x,z)||mode==='training'&&onMovementTrail(x,z))continue
     // Interleaved swathes rather than raising every lawn uniformly. Mown
     // gaps sit below a prone eye; a dense stand can break that sightline.
     const growth=meadow?T.MathUtils.clamp(.49+.24*Math.sin(x*.61+z*.23)

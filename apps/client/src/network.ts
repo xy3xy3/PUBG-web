@@ -3,6 +3,7 @@ import {
   type Car, type ClientPacket, type Config, type Input, type InputFrame, type Player,
   type Room, type ServerPacket, type State, type Vec, type StartingKit
 } from '@rift/game'
+import {blendSlide} from './slideStep.js'
 import {blendWing,vehicleSample} from './frames.js'
 import type {HostedRoom,HostedRequest,HostedStatus} from './hostedRooms.js'
 
@@ -325,14 +326,14 @@ export class Network {
           }
         }
         const q=preview?.actor??local
-        return {...local,...blendWing(local,q,alpha),...blendStance(local,q,alpha),
+        return {...local,...blendWing(local,q,alpha),...blendStance(local,q,alpha),...blendSlide(local,q,alpha),
           x:mix(local.x,q.x,alpha)+this.correction.x,y:mix(local.y,q.y,alpha)+this.correction.y,
           z:mix(local.z,q.z,alpha)+this.correction.z,lean:mix(local.lean,q.lean,alpha)}
       }
       const a = prev.players[i], b = next.players[i]
       if (a.alive !== p.alive || a.deaths !== p.deaths || a.car!==p.car || a.seat!==p.seat || offset(a, b) > 6) return p
       if(a.motion!==p.motion&&(a.wing||p.wing))return p
-      return { ...p, ...blend(a,b,t), ...blendWing(a,b,t),...blendStance(a,b,t,p),yaw:turn(a.yaw,b.yaw,t), pitch:mix(a.pitch,b.pitch,t), lean:mix(a.lean,b.lean,t) }
+      return { ...p, ...blend(a,b,t), ...blendWing(a,b,t),...blendStance(a,b,t,p),...blendSlide(a,b,t,p),yaw:turn(a.yaw,b.yaw,t), pitch:mix(a.pitch,b.pitch,t), lean:mix(a.lean,b.lean,t) }
     })
     return { ...state, time:this.renderTime, players, cars, plane }
   }

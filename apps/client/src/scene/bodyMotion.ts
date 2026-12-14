@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {slideStep} from '../slideStep.js'
 import {GlideHand,glideGlove} from './glideHands.js'
 import {breastStroke,swimCadence} from './swimPose.js'
 import {diveAngle,ground,terrainHeight,guns,needsCycle,surfaceSidearm,leanPose,stanceBlend,clearanceStance,type MapId,type Player} from '@rift/game'
@@ -102,7 +103,7 @@ class Leg extends Chain {
     const roll=front*walk*(.17*(1-smoothstep(t,0,contact*.2))
       -.28*smoothstep(t,contact*.73,contact)+swing*.45)
     const toe=roll-lift*(.36+.42*run)*sin(PI*swing+.61)-.65*trailing
-    const rise=lift*(.093+.095*run+.104*sprint)*(1+.34*cos(PI*swing))
+    const rise=lift*(1-.66*body.slide)*(.093+.095*run+.104*sprint)*(1+.34*cos(PI*swing))
     const foot=new V(offset+side*stride,.106+rise+max(-.175*toe,.076*toe)-.017*trailing+.035*sin(PI*step),
       .111*s*(1-.9*walk)*(1-.84*neutralStance)+(s>0?.22:-.17)*step-front*stride)
     foot.x=s*max(.09,s*foot.x)
@@ -154,6 +155,7 @@ class Leg extends Chain {
     if(falling)hipJoint.applyQuaternion(body.fallFrame)
     hipJoint.add(hip)
     const pole=new V(s*(.222-.10*neutralStance+.22*bend-.26*kneel)+.42*side*walk,.03*run,-1)
+    if(s>0)pole.x+=.77*body.slide
     pole.lerp(new V(1.89*s,-.69,-.11),extend)
     // Keep the knee outside its ankle as the foot passes under the hip.
     pole.x+=s*.65*sin(PI*extend)
@@ -340,6 +342,7 @@ export class BodyMotion {
   phase=0
   pace=1.65
   crouch=0
+  slide=0
   prone=0
   jump=0
   swimming=0
@@ -426,6 +429,13 @@ export class BodyMotion {
       this.prone=blend(this.prone,prone&&onFoot,10)
     }
     this.sampledStance=sample
+    // A low, asymmetric push off the right knee, then settle back into the
+    // ongoing stride. Do not double a full crouch or force a first-person leg.
+    const dip=legsOnly?0:slideStep(p)
+    this.slide=stepping&&!p.down&&p.stance!=='prone'&&!legsOnly?
+      blend(this.slide,dip,dip>this.slide?26:11):0
+    if(this.slide<.001)this.slide=0
+    this.crouch=max(this.crouch,this.slide)
     this.lean=p.lean*(1-this.prone)
     const lean=leanPose(this.lean)
     this.jump=blend(this.jump,motion==='air',9)
@@ -473,9 +483,9 @@ export class BodyMotion {
     height=lerp(height,.92,this.falling)
     height=lerp(height,.566,this.mantle)
     const tuck=max(0,-this.lean)
-    this.hip.set(-.032*sway*(1-.75*tuck)+lean.hip,height,.083*this.crouch+.18*proneBody)
+    this.hip.set(-.032*sway*(1-.75*tuck)+lean.hip-.044*this.slide,height,.083*this.crouch+.18*proneBody)
     chest.position.copy(this.hip)
-    const twist=.13*this.armed-.05*this.shoulder-.18*strafe
+    const twist=.13*this.armed-.05*this.shoulder-.18*strafe-.44*this.slide
       +this.swing*this.front*(.09+.079*this.run+.12*this.sprint)*(1-.73*this.shoulder)
     const travelTilt=this.front*(.104*this.run+.187*this.sprint)
     const tilt=-.082-travelTilt-.23*this.landing-.42*this.mantle-.13*this.healing
@@ -484,7 +494,7 @@ export class BodyMotion {
     const freefall=-1.337-.38*min(0,this.dive)-1.38*max(0,this.dive)+.012*this.wind
     const pitch=lerp(normal,freefall,this.falling)-.35*(p.wing?.trim??0)*this.chute
     const roll=lean.roll+.045*sway*(1-.75*tuck)-.065*strafe*(1-abs(this.lean))+.58*this.launched*this.side
-      +.145*this.crawl*sin(gait)
+      +.145*this.crawl*sin(gait)-.38*this.slide
     // Bank about the spine, then steer about the pilot's vertical axis.
     // Only the mesh turns: neither the camera nor flight heading is changed.
     const bank=this.slip*this.falling

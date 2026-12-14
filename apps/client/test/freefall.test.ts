@@ -52,7 +52,7 @@ test('spread freefall keeps a symmetric silhouette and deep dive tucks both legs
   }
 })
 
-test('sprint stays belly down at shallow pitch and folds progressively into the dive',()=>{
+test('shallow sprint closes the arms without forcing the belly into a deep dive',()=>{
   const {p,chest,parts,tick}=flyer()
   const spread=(key:string)=>{
     const [a,b]=parts.get(key)!
@@ -62,7 +62,7 @@ test('sprint stays belly down at shallow pitch and folds progressively into the 
   tick(0)
   const nose=()=>new Vector3(0,1,0).applyQuaternion(chest.quaternion)
   assert.ok(Math.abs(nose().y)<.1&&nose().z<-.98)
-  assert.ok(spread('glove')>1.24&&spread('boot')>.6)
+  assert.ok(spread('glove')<.93&&spread('boot')>.6)
   p.pitch=-1.45
   p.vy=-64
   for(let i=1;i<=60;i++){
@@ -100,4 +100,24 @@ test('a diagonal dive banks toward local drift, carrying the hips and soles thro
   p.vz=-.12
   for(let i=61;i<=120;i++)tick(i/60)
   assert.ok(Math.abs(axis().x)<.001)
+})
+
+test('Shift separates arm poses at the same pitch and the hands reopen smoothly',()=>{
+  const {p,parts,tick}=flyer()
+  p.pitch=-.32
+  tick(0)
+  const span=()=>parts.get('glove')![0].position.distanceTo(parts.get('glove')![1].position)
+  const open=span()
+  assert.ok(open>1.23)
+  p.sprint=true
+  tick(1/60)
+  assert.ok(span()>1.12) // a held sprint is a transition, not a hard snap
+  for(let n=2;n<=22;n++)tick(n/60)
+  const closed=span()
+  assert.ok(closed<open*.68,closed.toFixed(3))
+  p.sprint=false
+  tick(23/60)
+  assert.ok(span()<open*.91&&span()-closed<.28,JSON.stringify({open,closed,released:span()}))
+  for(let n=24;n<=55;n++)tick(n/60)
+  assert.ok(span()>open*.97)
 })

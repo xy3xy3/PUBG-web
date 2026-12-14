@@ -229,12 +229,12 @@ class Arm extends Chain {
     const harness=min(1,chute/max(1e-6,1-falling))
     reach.lerp(new V(.332*s,1.857,-.179),harness)
     const recover=smoothstep(chute,0,.67)
-    const tuck=max(0,body.dive)*(1-recover)
+    const tuck=body.fallArmTuck*(1-recover)
     if(falling){
       // Sweep both hands in an arc: a straight blend from outspread to
       // tucked would pull the wrists through the ribs halfway through.
       const glide=(1-recover)*(1-tuck)
-      const sweep=.43-1.84*tuck+.43*recover+.025*body.wind+(.145-.013*body.wind)*glide
+      const sweep=.45-1.91*tuck+.43*recover+.025*body.wind+(.125-.013*body.wind)*glide
       const span=.55+.064*tuck-.042*glide
       reach.lerp(new V(s*span*cos(sweep),span*sin(sweep),.042+.036*tuck)
         .applyQuaternion(chest.quaternion).add(shoulder),falling)
@@ -346,6 +346,7 @@ export class BodyMotion {
   crawl=0
   falling=0
   dive=0
+  fallArmTuck=0
   readonly fallFrame=new T.Quaternion()
   private slip=0
   wind=0
@@ -435,11 +436,15 @@ export class BodyMotion {
     // Separate orientation from its blend weight so opening the canopy
     // does not apply the dive twice or carry a head-down tilt into the glide.
     if(this.falling<1e-5&&motion!=='fall'&&(motion!=='chute'||open===1))this.falling=0
-    // A level sprint already has some dive input. Keep the arms open through
-    // a shallow glide and fold into a steep dive in the last part of the arc.
+    // Pitch controls the body and boots. Arm closure also responds to
+    // Shift directly: sprinting shallow and gliding at the same pitch
+    // must not give the same silhouette.
     const input=this.falling?diveAngle(p.pitch,p.sprint):0
     const fold=input<=0?input:lerp(input,smoothstep(input,.4,1),.82)
     this.dive=this.falling?blend(this.dive,fold,9):0
+    const armTarget=motion==='fall'?(p.sprint?lerp(.86,1,max(0,fold)):.68*max(0,fold)):0
+    this.fallArmTuck=this.falling?blend(this.fallArmTuck,armTarget,
+      motion==='chute'?5:armTarget>this.fallArmTuck?16:8):0
     // Body-local drift is available for remote pilots too. Fade at very
     // low speed, where a residual sideways velocity has no useful heading.
     const drift=motion==='fall'?this.side*smoothstep(speed,.18,1):0

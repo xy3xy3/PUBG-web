@@ -205,3 +205,23 @@ test('repeated crouch presses cannot generate speed, extend an active carry or l
   assert.equal(p.crouchCarry,undefined)
   assert.equal(p.vz,0)
 })
+
+test('manual C-W-C changes stance twice without losing sprint momentum or creating a new impulse',()=>{
+  for(const keepSprint of [false,true]){
+    const {p,key,tap,tick}=lane()
+    key('KeyW');key('ShiftLeft');tick(30)
+    const entry=-p.vz
+    key('KeyW',false)
+    if(!keepSprint)key('ShiftLeft',false)
+    tick()
+    tap('KeyC');tick()
+    assert.equal(p.stance,'crouch')
+    key('KeyW');tick(2)
+    assert.equal(p.stance,'crouch')
+    tap('KeyC');tick()
+    assert.equal(p.stance,'stand')
+    assert.ok(p.crouchCarry)
+    assert.ok(-p.vz>4)
+    if(!keepSprint)assert.ok(-p.vz<=entry)
+  }
+})

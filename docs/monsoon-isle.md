@@ -70,10 +70,16 @@ rendered as finished locations.
 This revision puts Quarry north of Pai Nan, Cave south of Quarry, and the Docks
 south of Cave. Kampong keeps the earlier eastern village pad; Docks uses a
 separate harbour pad on the south-eastern shore. Neither the new cave nor the
-harbour is added to the 12 existing safe-circle centers. Terrain and building
+harbour is added to the 12 safe-circle centers; the existing Bhan district
+center has moved north with its architecture. Terrain and building
 dimensions remain authored for the smaller playable island.
 
 Classic appearance references include the [17.1 update with comparison stills](https://www.pubg.com/en/news/1715),
 the [accompanying official video](https://www.youtube.com/watch?v=T5j0e9zCDVY),
 and the [8.1 Steam write-up](https://store.steampowered.com/news/posts/?appids=578080&enddate=1596589207&feed=steam_community_announcements)
 for recognizable circulation and layout features, not for importing textures.
+
+The expanded districts now include Ruins, Camp Alpha, Ha Tinh, Khao, Mongnai,
+Camp Bravo, Kampong, Camp Charlie, Sahmee, and Bhan. The Cave and Docks have
+independent landmark labels and geometry. Original bearings are prioritized
+over uniform metre-for-metre replication.

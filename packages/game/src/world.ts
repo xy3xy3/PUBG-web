@@ -1,3 +1,4 @@
+import {buildBhan} from './monsoonBhan.js'
 import {buildSouth,buildDocks,insideSouth} from './monsoonSouth.js'
 import {buildEast} from './monsoonEast.js'
 import {buildWest} from './monsoonWest.js'
@@ -370,6 +371,7 @@ export function world(mode:MapId):World {
     // cardinal approaches for final circles, vehicles and squad drops.
     for(const {x,z,kind,name} of sanhokSites){
       if(buildWest(landmark,name)||buildNorth(landmark,name)||buildSouth(landmark,name)||buildEast(landmark,name))continue
+      if(name==='Shell Market'){buildBhan(landmark,x,z);continue}
       if(kind==='camp'){buildBootcamp(landmark);continue}
       if(kind==='resort'){buildParadise(landmark);continue}
       for(const dx of [-1,1])for(const dz of [-1,1]){

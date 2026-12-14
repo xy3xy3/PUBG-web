@@ -5,7 +5,7 @@ import type {MonsoonLayout} from './monsoonLayout.js'
 export const quarryLabel={name:'Chalk Quarry',x:224,z:44}
 const {x:cx,z:cz}=quarryLabel
 const {abs,max,min,sqrt}=Math
-const floor=1.8
+const floor=1.8, yard=6.75
 
 // Offset octagon: clip the northeast corner short of the through road.
 const radius=(u:number,v:number)=>max(abs(u),1.14*abs(v),.74*abs(u+v),.71*(v-u),.9*(u-v))
@@ -17,7 +17,8 @@ function ease(a:number,b:number,t:number){
 }
 
 export function inQuarry(x:number,z:number){
-  return abs(x-cx)<61&&abs(z-cz)<54&&radius(x-cx,z-cz)<61
+  const u=x-cx,v=z-cz
+  return (u>-73&&u<-54&&abs(v+1)<19)||(abs(u)<61&&abs(v)<54&&radius(u,v)<61)
 }
 
 // Paint the work roads without letting the general road grader fill the pit.
@@ -35,7 +36,11 @@ export function quarryGround(x:number,z:number,y:number){
   // boundary. A haul road should not meet the previous hill as a vertical cliff.
   if(abs(u)<90&&abs(v)<90){
     const grading=1-ease(66,90,Math.hypot(u,v))
-    y-=max(0,y-6.75)*grading
+    y-=max(0,y-yard)*grading
+    // The west loading yard sits outside the rock cuts. Flatten only the
+    // apron, blending back into Bhan's eastern slope before its road pad.
+    if(u>-74&&u<-54&&abs(v+1)<22)
+      y+=(yard-y)*ease(0,1,min((u+74)/3,(-54-u)/2,(22-abs(v+1))/5))
   }
   if(abs(u)>=61||abs(v)>=54)return y
   const r=radius(u,v)
@@ -59,6 +64,16 @@ export function quarryGround(x:number,z:number,y:number){
 }
 
 export function buildQuarry(a:MonsoonLayout){
+  // Facing goods doors leave a through alley. A service stair reaches the
+  // north roof; the other roof is separated by a short, jumpable gap.
+  const west=cx-63,roof=5.1+.32
+  a.building(west,cz-8,14,12,1,'works')
+  a.building(west,cz+8,14,12,-1,'depot')
+  for(let i=0;i<22;i++)a.box('stair',west+5.75-i*.5,cz-16,.5,2.5,roof*(i+1)/22)
+  a.box('poi-metal',west-6,cz-15.875,2,2.75,roof)
+  a.box('poi-gold',west-6.9,cz-15.875,.2,2.75,.9,roof)
+  a.box('poi-gold',west-6,cz-17.15,2,.2,.9,roof)
+
   // Travelling block hoist over the east apron. The suspended grab leaves
   // room underneath for a vehicle, with supports outside the dry crossing.
   function frame(u:number,v:number,y:number,w:number,h:number,d:number,kind='poi-metal'){

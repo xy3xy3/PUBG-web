@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,ground,neutral,step,world} from '../src/index.js'
+import {architecture,createGame,ground,neutral,predict,step,world} from '../src/index.js'
 import {inQuarry,quarryLabel,quarryTrackDistance} from '../src/monsoonQuarry.js'
 import {clear} from '../src/collision.js'
 import {ride} from '../src/movement.js'
@@ -62,4 +62,25 @@ test('Quarry: both haul grades lead to the floor and can be driven in either dir
     for(let i=0;i<540&&sign*(car.x-x-end)<0;i++)step(s,{a:input},1/30)
     assert.ok(sign*(car.x-x-end)>=0&&!car.flooded&&!car.flip,`stopped at ${car.x},${car.z}`)
   }
+})
+
+test('Quarry: a clear western loading lane and a continuous stair to the paired roofs',()=>{
+  const s=match(),p=s.players[0],west=x-63
+  const sheds=architecture('sanhok').filter(b=>b.x===west&&b.home==='warehouse')
+  assert.equal(sheds.length,2)
+  const yard=ground('sanhok',west,z)
+  for(let i=-8;i<=8;i+=.5)assert.ok(clear(s,west+i,yard,z,2,.5))
+  Object.assign(p,{x:west+7,y:yard,z:z-16,motion:'ground',vx:0,vy:0,vz:0})
+  for(let i=0;i<300&&p.x>west-5.9;i++)
+    predict(s,p,{...neutral(),yaw:-Math.PI/2,moveZ:1,walk:true},1/30)
+  const roof=sheds[0].parts.find(b=>b.kind==='roof')!
+  assert.ok(p.x<west-5.8&&Math.abs(p.y-roof.y-roof.h)<.01)
+  let jumped=false
+  for(let i=0;i<180&&p.z<z+6;i++){
+    const launch=!jumped&&p.z>=z-1.9
+    predict(s,p,{...neutral(),yaw:Math.PI,moveZ:1,sprint:true,actions:launch?['jump']:[]},1/30)
+    if(launch)jumped=p.motion==='air'
+  }
+  assert.ok(jumped&&p.z>=z+6&&p.motion==='ground'&&Math.abs(p.y-roof.y-roof.h)<.01,
+    'failed to reach second roof at '+[p.x,p.y,p.z])
 })

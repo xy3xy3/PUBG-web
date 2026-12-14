@@ -4,7 +4,7 @@ import {breastStroke,swimCadence} from './swimPose.js'
 import {diveAngle,ground,terrainHeight,guns,needsCycle,surfaceSidearm,leanPose,stanceBlend,clearanceStance,type MapId,type Player} from '@rift/game'
 import * as suit from './flightSuit.js'
 import {fitHead} from './headClearance.js'
-import type {State} from '@rift/game'
+import {landingHeight,type State} from '@rift/game'
 import {meleePose,type MeleePose} from './meleePose.js'
 import type { Models } from './pilot.js'
 
@@ -137,7 +137,11 @@ class Leg extends Chain {
       .075+.05*fold-(.085+.21*liftOff)*s),jump)
     foot.lerp(new V(.28*s-side*.29,.48+.17*s,.08+front*.41-.21*s),launched)
     foot.lerp(new V(.23*s,.09+.15*(1+s),-.25*s),mantle)
-    foot.lerp(new V(.15*s,.282+.054*s,-.143-.081*s+.245*(p.wing?.trim??0)),chute)
+    // Pull both heels under the seat as the knees rise. Blend the ankle
+    // targets before the two-bone solve so neither leg needs to stretch.
+    const brace=body.approach
+    foot.lerp(new V(lerp(.15,.122,brace)*s,lerp(.282+.054*s,.495+.02*s,brace),
+      lerp(-.143-.081*s+.245*(p.wing?.trim??0),-.136-.04*s,brace)),chute)
     foot.lerp(new V(.21*s,.21+.049*walk*cycle,.97+.097*walk*cycle),extend)
     foot.y+=.055*sin(PI*extend)
     if(swimming){
@@ -173,7 +177,7 @@ class Leg extends Chain {
       foot.lerp(hipJoint.clone().add(new V(-.08,-.46,.27)),body.gesture.weight*jump)
     }
     this.solve(hipJoint,foot,pole,trailing*(1-extend)**2*(1-(kick?.weight??0)))
-    const boot=slope+lerp(toe,-1.33,extend)+(kick?kick.weight*(.25+.9*kick.press):0)-.38*jump-.31*chute-1.14*swimming
+    const boot=slope+lerp(toe,-1.33,extend)+(kick?kick.weight*(.25+.9*kick.press):0)-.38*jump-(.31+.26*brace)*chute-1.14*swimming
     this.tip.rotation.set(lerp(boot,chest.rotation.x-1.22+.62*tuck,falling),
       -.13*s*(1-.62*neutralStance)-.36*side*walk,.11*s*prone)
   }
@@ -351,6 +355,7 @@ export class BodyMotion {
   lean=0
   shoulder=0
   landing=0
+  approach=0
   private previousTime=-99
   private sampledStance=false
   private wasInAir=false
@@ -389,6 +394,10 @@ export class BodyMotion {
     const brace=task?.kind==='land'?(.28+.68*smoothstep(task.duration,.24,.77))*
       (1-smoothstep(actionTime(p),.3,1)):0
     this.landing=blend(this.landing,brace,brace>this.landing?16:7)
+    // Sample below the feet, not sea level or an overhead deck. Damping
+    // keeps the pose continuous as we cross a roof edge or cut the lines.
+    const clearance=motion==='chute'&&state?p.y-landingHeight(state,p.x,p.z,p.y):Infinity
+    this.approach=blend(this.approach,1-smoothstep(clearance,1.4,5.5),16)
     this.launched=blend(this.launched,motion==='air'&&!!p.launched,19)
     const stepping=motion==='ground'
     this.walk=blend(this.walk,stepping?min(1,speed*.87):0,17)

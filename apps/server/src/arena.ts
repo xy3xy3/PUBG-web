@@ -2,7 +2,7 @@ import { OPEN, type ArenaSocket } from './transport.js'
 import {
   ARENA_CAPACITY, HOSTED_MATCH_START_GRACE_MS, createGame, forfeit, hasRoadEngine, INTERPOLATION_TIME, isArena, isDuel, duelObserver, mapId, neutral, NETWORK_HZ, SNAPSHOT_TICKS, step,
   type Car, type ClientPacket, type Config, type Input, type InputFrame,
-  validKit, type StartingKit, type Member, type Room, type ServerPacket, type State
+  validKit, type MatchKit, type Member, type Room, type ServerPacket, type State
 } from '@rift/game'
 import { parseConfig, parseInput, parseName } from './validation.js'
 import {broadcast,squadState} from './broadcast.js'
@@ -31,7 +31,7 @@ class Peer {
   token = btoa(String.fromCharCode(...randomBytes(24))).replaceAll('+','-').replaceAll('/','_')
   member: Member = { id: this.id, name: '', ready: false, team: 0, connected: true }
   match: Match | null = null
-  kit?:StartingKit
+  kit?:MatchKit
   listing = false
   lastSeen = performance.now()
   pingAt = 0

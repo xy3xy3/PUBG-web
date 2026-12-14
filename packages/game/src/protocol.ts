@@ -1,4 +1,4 @@
-import type { Config, Input, Loot, Player, State, StartingKit } from './types.js'
+import type { Config, Input, Loot, Player, State, MatchKit } from './types.js'
 
 export const NETWORK_HZ = 30
 export const SNAPSHOT_TICKS = 2
@@ -28,10 +28,10 @@ export type ClientPacket =
   | { type: 'promote' | 'remove'; id: string }
   | { type: 'visibility'; private: boolean }
   | { type: 'roster'; bots: boolean; difficulty: Config['difficulty'] }
-  | { type: 'quick'; name: string; config: Config; kit?:StartingKit }
+  | { type: 'quick'; name: string; config: Config; kit?:MatchKit }
   | { type: 'create'; name: string; config: Config; private: boolean }
   | { type: 'join'; name: string; code: string }
-  | { type: 'ready'; value: boolean; kit?:StartingKit }
+  | { type: 'ready'; value: boolean; kit?:MatchKit }
   | { type: 'team'; team: number }
   | ({ type: 'input' } & InputFrame)
 

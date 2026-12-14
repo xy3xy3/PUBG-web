@@ -1,7 +1,7 @@
 import {
   NETWORK_HZ, INTERPOLATION_TIME, blendStance, applyDelta, predict, previewMotion, carPoint, seatPose,
   type Car, type ClientPacket, type Config, type Input, type InputFrame, type Player,
-  type Room, type ServerPacket, type State, type Vec, type StartingKit
+  type Room, type ServerPacket, type State, type Vec, type MatchKit
 } from '@rift/game'
 import {blendSlide} from './slideStep.js'
 import {blendWing,vehicleSample} from './frames.js'
@@ -27,7 +27,7 @@ export class Network {
   onChange = () => {}
   onError = (_message: string) => {}
   hosted: HostedStatus | null = null
-  private hostedKit?: StartingKit
+  private hostedKit?: MatchKit
   private loading?: ReturnType<typeof setTimeout>
   private socket?: WebSocket | HostedRoom
   private retry = 0
@@ -45,16 +45,16 @@ export class Network {
   private lastSample?:number
   private renderTime = 0
 
-  host(name:string,config:Config,kit?:StartingKit){
+  host(name:string,config:Config,kit?:MatchKit){
     void this.beginHosted(name,{role:'host',config},kit)
   }
 
-  joinHosted(name:string,code:string,kit?:StartingKit){
+  joinHosted(name:string,code:string,kit?:MatchKit){
     if(!/^[a-zA-Z0-9_-]{16}$/.test(code))return this.onError('Invalid peer invite')
     void this.beginHosted(name,{role:'guest',code},kit)
   }
 
-  private async beginHosted(name:string,request:HostedRequest,kit?:StartingKit){
+  private async beginHosted(name:string,request:HostedRequest,kit?:MatchKit){
     if(this.room||this.hosted)return this.onError('Leave your current room first')
     const old=this.socket
     this.clear()
@@ -234,8 +234,8 @@ export class Network {
     this.send({ type:'create', name, config, private:privateRoom })
   }
   join(name: string, code: string) { this.send({ type:'join', name, code }) }
-  quick(name: string, config: Config,kit:StartingKit) { this.send({ type:'quick', name, config,kit }) }
-  ready(value: boolean,kit:StartingKit|undefined=this.hostedKit) { this.send({ type:'ready', value,kit }) }
+  quick(name: string, config: Config,kit:MatchKit) { this.send({ type:'quick', name, config,kit }) }
+  ready(value: boolean,kit:MatchKit|undefined=this.hostedKit) { this.send({ type:'ready', value,kit }) }
   team(team: number) { this.send({ type:'team', team }) }
   leave() {
     if(this.hosted)return this.endHosted()

@@ -55,6 +55,9 @@ export type StartingGear = {
   medicines?:Record<string,number> // Missing on older local presets and packets.
 }
 export type StartingKit = StartingGear & {primary:string}
+// Optional metadata travels with the existing pre-match packet, not with equipment resets.
+export type Appearance = 'male'|'female'
+export type MatchKit = StartingKit & {appearance?:Appearance}
 export type Task = {
   kind:string; time:number; duration:number; target?:string // remaining and total seconds
   fromSlot?:number; stow?:number // switch animation
@@ -65,6 +68,7 @@ export type Task = {
   armed?:boolean; held?:boolean // independent countdown and primary-button states
 }
 export type Player = Vec & {
+  appearance?:Appearance // Cosmetic only. Older snapshots use the original silhouette.
   id:string; name:string; bot:boolean; team:number; hp:number; boost:number; helmet:Gear; armor:Gear; pack:number;
   alive:boolean; down:boolean; kills:number; deaths:number; damage:number; respawn:number; protection:number;
   revives:number; eliminatedAt?:number; eliminatedBy?:string; placement?:number;

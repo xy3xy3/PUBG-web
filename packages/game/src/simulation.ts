@@ -3,7 +3,7 @@ import {tickTrainingTour} from './trainingTour.js'
 import {newTires} from './tires.js'
 import { MathUtils } from 'three'
 import {duelPad} from './duelHall.js'
-import { ARENA_CAPACITY, isDuel, duelObserver, isArena, neutral, mapId, type Config, type Input, type State, type Player, type Mode, type StartingKit, type StartingGear } from './types.js'
+import { ARENA_CAPACITY, isDuel, duelObserver, isArena, neutral, mapId, type Config, type Input, type State, type Player, type Mode, type MatchKit, type StartingGear } from './types.js'
 import {clear} from './collision.js'
 import { ground, world } from './world.js'
 import {spawnMotorcycles} from './motorcycle.js'
@@ -123,7 +123,7 @@ function spawn(s:State,team:number,order:number,id:string,name:string,bot:boolea
   }
 }
 
-type Human={id:string;name:string;team:number;kit?:StartingKit}
+type Human={id:string;name:string;team:number;kit?:MatchKit}
 export function createGame(config:Config,humans:Human[]):State {
   const {mode,bots,teamSize}=config
   const layout=mapId(config)
@@ -148,7 +148,10 @@ export function createGame(config:Config,humans:Human[]):State {
     const first=primarySetup(setup.primary)!
     const {secondary,helmet,armor,pack}=setup
     const gear=br?undefined:{secondary,helmet,armor,pack,throwables:{...setup.throwables},medicines:startingMedicines(setup)}
-    s.players.push(spawn(s,team,teamCount(team),h.id,h.name,false,br?'pulse':first.id,br?undefined:first.mods,gear))
+    const player=spawn(s,team,teamCount(team),h.id,h.name,false,br?'pulse':first.id,br?undefined:first.mods,gear)
+    // Only forward the supported values, regardless of room/kit source.
+    player.appearance=h.kit?.appearance==='female'?'female':'male'
+    s.players.push(player)
   }
   // Duels reuse the practice geometry, not the public stations or supplies.
   if (isDuel(config)) return s
@@ -157,7 +160,10 @@ export function createGame(config:Config,humans:Human[]):State {
     let count=0
     for (let team=training?1:0;team<(br?24/size:mode==='ffa'?ARENA_CAPACITY:2);team++) {
       for(let n=teamCount(team);n<size;n++) {
-        s.players.push(spawn(s,team,n,'bot'+count,aliases[count],true,pick(primary)))
+        const bot=spawn(s,team,n,'bot'+count,aliases[count],true,pick(primary))
+        // Don't consume the gameplay RNG to choose an outfit.
+        bot.appearance=(config.seed+count)%2===0?'female':'male'
+        s.players.push(bot)
         count++
       }
     }

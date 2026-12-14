@@ -129,7 +129,7 @@ test('the room applies a full kit during countdown and restores it after reconne
   const code=(await player.read('room')).room!.code
   observer.send({type:'join',code,name:'Lee'})
   await observer.read('room')
-  const kit={...defaultKit(),secondary:'zenith.scope.loops',helmet:3,armor:1,pack:3}
+  const kit={...defaultKit(),appearance:'female' as const,secondary:'zenith.scope.loops',helmet:3,armor:1,pack:3}
   kit.throwables.frag=0
   kit.throwables.smoke=4
   player.send({type:'ready',value:true,kit})
@@ -137,6 +137,7 @@ test('the room applies a full kit during countdown and restores it after reconne
   const full=await player.read('state')
   assert.equal(full.state.phase,'countdown')
   const initial=full.state.players.find(p=>p.id===player.hello.id)!
+  assert.equal(initial.appearance,'female')
   assert.equal(initial.slots[2]?.id,'zenith')
   assert.deepEqual(initial.slots[2]?.mods,['scope','loops'])
   assert.deepEqual([initial.helmet.level,initial.armor.level,initial.pack],[3,1,3])
@@ -149,6 +150,7 @@ test('the room applies a full kit during countdown and restores it after reconne
   player.send({type:'input',seq:1,input:{...neutral(),commands:[{op:'loadout',id}]}})
   while(remote.phase==='countdown')remote=applyDelta(remote,(await observer.read('delta')).delta)
   const pilot=remote.players.find(p=>p.id===player.hello.id)!
+  assert.equal(pilot.appearance,'female')
   assert.equal(pilot.loadout,'vectora')
   assert.deepEqual(pilot.slots[1]?.mods,mods)
   assert.equal(pilot.slots[1]?.ammo,33)
@@ -156,6 +158,7 @@ test('the room applies a full kit during countdown and restores it after reconne
   await observer.read('room',pkt=>pkt.room!.members.some(m=>!m.connected))
   const resumed=await connect(player.hello.token)
   const actor=(await resumed.read('state')).state.players.find(p=>p.id===player.hello.id)!
+  assert.equal(actor.appearance,'female')
   assert.deepEqual(actor.slots[1],pilot.slots[1])
   assert.deepEqual(actor.slots[2],initial.slots[2])
   assert.equal(actor.bag.smoke,4)

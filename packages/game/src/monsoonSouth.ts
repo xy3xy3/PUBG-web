@@ -153,4 +153,62 @@ export function buildDocks(a:MonsoonLayout){
   a.part('poi-gold',299,14.45,281,2.3,3.2,2.1)
   for(const side of [-1,1])a.part('poi-metal',299+side*1.4,10.2,277,.12,7.45,.12)
   a.part('poi-gold',299,9.48,277,4.3,.72,1.25)
+  mooredFreighter(a)
+}
+
+// The north pier ends at (326,264). Keep the hull outboard of that tip,
+// clear of both boat lanes and the small craft moored in the central notch.
+// All parts use absolute heights: the ground beneath the ship is deep water.
+function mooredFreighter(a:MonsoonLayout){
+  const keel=335,deck=5.15
+  const fit=(kind:string,u:number,v:number,z:number,w:number,h:number,d:number)=>
+    a.part(kind,keel+u,deck+v,z,w,h,d)
+
+  // Deep teal hull with a red working deck, stepping in towards the bow.
+  for(const [z,w,d] of [[248.5,12,37],[229,10,2],[227,7,2],[225,4,2]]){
+    fit('poi-tank',0,-7,z,w,6.68,d)
+    fit('poi-brick',0,-.32,z,w,.32,d)
+  }
+  fit('poi-planks',-7.5,-.24,264,3,.24,3)
+  for(const side of [-1,1]){
+    fit('poi-metal',-7.5,.73,264+side*1.43,3,.09,.12)
+    for(const u of [-8.92,-6.08])fit('poi-metal',u,0,264+side*1.43,.12,.73,.12)
+  }
+  // Port rail has a break for the gangway. The two side aisles and
+  // central cargo passage each lead from the bridge house to the bow.
+  fit('poi-awning',-5.88,0,246.25,.24,.76,32.5)
+  fit('poi-awning',-5.88,0,266.25,.24,.76,1.5)
+  fit('poi-awning',5.88,0,248.5,.24,.76,37)
+  fit('poi-awning',0,0,266.88,11.52,.76,.24)
+  fit('poi-metal',0,0,227,.22,5.6,.22)
+  fit('poi-metal',0,4.6,227,2.7,.14,.16)
+  fit('poi-gold',0,5.6,227,.42,.45,.42)
+  for(const y of [0,2.45])fit('cargo',-3.22,y,238,2.43,2.45,7)
+  fit('cargo',3.22,0,244,2.43,2.45,7)
+  fit('crate',3.25,0,233,1.65,1.19,1.45)
+  for(const side of [-1,1])fit('poi-cloth',1.32*side,0,238,.16,2.45,7)
+  fit('poi-metal',0,2.45,238,2.8,.15,7)
+
+  // Walk through the lower cabin, or take the outside steps to the
+  // bridge gallery. Split bulkheads leave both central doors open.
+  for(const side of [-1,1]){
+    fit('poi-salt',3.18*side,0,257,.24,2.74,8)
+    for(const z of [253.12,260.88]){
+      fit('poi-salt',side*2,0,z,2.12,2.74,.24)
+      fit('poi-salt',side*.47,2.19,z,.94,.55,.24)
+    }
+    fit('poi-wood',2.7*side,0,257,.72,.9,3.2)
+  }
+  for(let i=0;i<12;i++)fit('stair',-4.5,0,247.25+i*.5,1.8,(i+1)*.25,.5)
+  fit('poi-salt',0,2.74,257,10.8,.26,8)
+  fit('poi-salt',0,3,258,5.6,1.22,4)
+  fit('poi-tank',0,4.22,258,5.55,.96,3.95)
+  fit('poi-salt',0,5.18,258,6.2,.32,4.6)
+  for(const u of [-2.72,-.91,.91,2.72])fit('poi-salt',u,4.22,256,.13,.96,.14)
+  for(const side of [-1,1]){
+    fit('poi-metal',side*5.3,3.86,257,.1,.1,8)
+    for(const z of [253.1,257,260.9])fit('poi-metal',side*5.3,3,z,.12,.86,.12)
+  }
+  fit('poi-brick',0,5.5,259,1.35,2.2,1.15)
+  fit('poi-metal',0,7.7,259,1.5,.4,1.3)
 }

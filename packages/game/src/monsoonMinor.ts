@@ -46,6 +46,23 @@ function boardwalk(a:MonsoonLayout,x:number,z:number,length:number,y:number,zAxi
   }
 }
 
+// The east works have a covered middle walk, reached directly from shore
+// or from either outer pier. Stop each span at the adjoining deck to avoid
+// overlapping timber surfaces; keep the two cross aisles free of rails.
+function saltShelter(a:MonsoonLayout,x:number,z:number,deck:number){
+  boardwalk(a,x+5.9,z,28,deck,false,2)
+  for(const side of [-1,1]){
+    boardwalk(a,x+4,z+side*3.5,4.8,deck,true,2)
+    a.part('poi-post',x+4,-.8,z+side*.96,.18,deck+.8-.2,.18)
+    for(const u of [9.8,14.6])
+      a.part('poi-post',x+u,-.8,z+side*.96,.18,deck+.8+2.75,.18)
+    a.part('poi-timber',x+12.2,deck+2.75,z+side*.96,5.5,.16,.2)
+  }
+  // The shaded bay is open end-to-end. Its stepped roof is solid from above.
+  for(let i=0;i<4;i++)
+    a.part('poi-wood',x+12.2,deck+2.91+i*.2,z,6,.2,4-i)
+}
+
 function salt(a:MonsoonLayout,x:number,z:number,east:boolean){
   const dir=east?1:-1
   const out=east?14:15
@@ -65,7 +82,7 @@ function salt(a:MonsoonLayout,x:number,z:number,east:boolean){
   }
   boardwalk(a,x+dir*(east?21:19),z+1,14,deck,true,2)
   if(east){
-    // Short stepped entries from the dry warehouse side.
+    saltShelter(a,x,z+1,deck)
     for(const v of [-6,8])a.loot(x-13,z+v)
   }else{
     // The west-coast brine area has its own public path up to the ridge.

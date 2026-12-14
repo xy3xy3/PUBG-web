@@ -54,3 +54,17 @@ test('Lakawi, Tambang and Ban Tai have dry continuous deck routes',()=>{
     for(const [x,z] of [...route.slice(1),...route.slice(0,-1).reverse()])walk(s,p.x+x,p.z+z)
   }
 })
+
+test('Lakawi: walk from the bank under the shelter and return by either outer pier',()=>{
+  const [,l]=sites
+  const roof=world('sanhok').boxes.find(b=>b.kind==='poi-wood'&&b.x===l.x+12.2&&b.z===l.z+1)
+  assert.ok(roof&&roof.y>2.2+2.5&&ground('sanhok',roof.x,roof.z)<0)
+  for(const v of [-6,8]){
+    const s=start(),p=s.players[0]
+    Object.assign(p,{x:l.x-10,z:l.z+1,y:2.2,motion:'ground'})
+    for(const [u,w] of [[12.2,1],[21,1],[21,v],[4,v],[4,1],[-10,1]]){
+      walk(s,l.x+u,l.z+w)
+      assert.ok(Math.abs(p.y-2.2)<.01,'fell off the timber deck')
+    }
+  }
+})

@@ -152,6 +152,7 @@ const chinese:Record<string,string>={
   Surface:'水面',Air:'氧气','Low toss':'低抛','High toss':'高抛',Holstered:'已收起',Respawn:'重生','Outside zone':'安全区外',Protected:'保护中',land:'落地',climb:'攀爬',heal:'治疗',boost:'补充能量',throw:'投掷',cook:'准备投掷',revive:'救援',reload:'换弹',switch:'切换装备',
   'Cut chute':'脱离降落伞',
   'Above ground':'离地高度',Altitude:'海拔',Descent:'下降速度','Horizontal speed':'水平速度',
+  'Exit vehicle (fall damage)':'下车（会摔伤）',
   'Deploy chute':'开伞','Slow down to exit':'减速后下车','Exit vehicle':'下车','Exit blocked':'出口被挡住','Enter vehicle':'上车','Close door':'关门','Open door':'开门',Resupply:'补给',Revive:'救援',
   Eliminations:'淘汰',Revives:'救援',Deaths:'死亡',Allies:'我方',Final:'最终比分','First to {0}':'先得 {0} 分',Rivals:'敌方',Down:'倒地',Active:'存活',Respawning:'重生中',Out:'已淘汰',teams:'支队伍',Rank:'排名',Team:'队伍',Status:'状态',
   K:'淘汰',D:'死亡',Rev:'救援',DMG:'伤害',Eliminated:'已淘汰',Victory:'胜利',Defeat:'失败',Draw:'平局','Team eliminated':'全队淘汰','Opponent forfeited':'对手弃权','Time expired':'时间结束','Score limit reached':'达到目标分数','Match complete':'比赛结束',

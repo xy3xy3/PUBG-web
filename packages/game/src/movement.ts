@@ -8,7 +8,7 @@ import {advanceBike} from './mountainBike.js'
 import {flyGlider} from './glider.js'
 import { rearSeatAllowed } from './motorcycle.js'
 import {advanceRaft,sampleCrew} from './raft.js'
-import { hasRoadEngine, motoShape, seatMount, vehicleSpec, watercraft } from './vehicles.js'
+import { hasRoadEngine, hasRoadTires, motoShape, seatMount, vehicleSpec, watercraft } from './vehicles.js'
 import {advanceBoat} from './motorboat.js'
 import {floodedAt,sink} from './waterVehicles.js'
 import {tireGrip} from './tires.js'
@@ -133,9 +133,20 @@ function seated(p:Player,c:Car) {
   p.vy=c.climb??Math.sin(c.pitch||0)*c.speed
 }
 
+// Match the rounded dashboard cutoff. Undefined means too fast to leave;
+// the new cost only applies to voluntary exits from four-wheel road cars.
+const walkOffSpeed=8
+export function exitDamage(c:Car) {
+  const speed=Math.abs(c.speed)
+  if(c.flooded||speed<=walkOffSpeed)return 0
+  if(!hasRoadTires(c)||Math.round(speed*3.6)>60)return
+  const fraction=clamp((speed-walkOffSpeed)/(60/3.6-walkOffSpeed),0,1)
+  return Math.max(1,Math.round(91*fraction*fraction))
+}
+
 export function exitPoint(s:State,p:Player,c:Car) {
-  if(c.airborne)return
-  if (!c.flooded&&(Math.abs(c.speed)>8||c.flip&&Math.abs(c.flip)<Math.PI)) return
+  if(c.airborne||exitDamage(c)===undefined)return
+  if(!c.flooded&&c.flip&&Math.abs(c.flip)<Math.PI)return
   const side=p.seat%2?1:-1, row=seatMount(p.seat,c.kind).forward
   // Try both doors and the tailgate. A clear destination behind a thin wall is not a valid exit.
   const from={x:c.x,y:c.y+1.05,z:c.z}
@@ -149,6 +160,8 @@ export function exitPoint(s:State,p:Player,c:Car) {
     for(const x of [0,.92,-.92])exits.push([x,3.15*sign])
   }
   for (const [right,forward] of exits) {
+    // Never place a jumping passenger in the path of a reversing car.
+    if(!right&&!c.flooded&&c.speed < -walkOffSpeed)continue
     const {x,z}=offset(c,right,forward)
     // Leave at the current depth. Under a bridge, the deck is not an exit.
     const bed=terrainHeight(s,x,z)
@@ -387,6 +400,9 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
       p.task=null
       p.motion=exit.y<=-1.22&&terrainHeight(s,p.x,p.z)<-1.25?'swim':'ground'
       p.vx=p.vy=p.vz=0
+      // Prediction replays the dismount only; damage and events arrive in the snapshot.
+      const cost=exitDamage(c)
+      if(!predict&&cost)damage(s,p,cost,'','crash')
       return
     }
   }

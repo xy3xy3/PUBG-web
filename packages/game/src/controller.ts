@@ -12,7 +12,7 @@ import { command, consume, setSlot, startUse, medicineOutcome, vehicleMedicineAl
 import { magSize, guns, needsCycle, throwables, nearby, items, reloadPlan, MEDICINE_IDS } from './items.js'
 import {zoomRange} from './optics.js'
 import { fire, prepareThrow, release, handleToolThrow } from './combat.js'
-import { move, drive, ride, exitPoint } from './movement.js'
+import { move, drive, ride, exitDamage, exitPoint } from './movement.js'
 import { reachable, overlapsCar, obstructed, touchesCar } from './collision.js'
 import {recover} from './balance.js'
 import {remainingBoost} from './boost.js'
@@ -33,8 +33,10 @@ function interaction(s:State,p:Player,perform=false,predicted=false):string {
     if(!c) return ''
     if(c.airborne)return 'Land to exit'
     if(!c.flooded&&c.flip&&Math.abs(c.flip)<Math.PI)return 'Rolling'
-    if(Math.abs(c.speed)>8) return 'Slow down to exit'
-    return exitPoint(s,p,c)?'Exit vehicle':'Exit blocked'
+    const cost=exitDamage(c)
+    if(cost===undefined)return 'Slow down to exit'
+    if(!exitPoint(s,p,c))return 'Exit blocked'
+    return cost?'Exit vehicle (fall damage)':'Exit vehicle'
   }
   if (p.motion!=='ground' && p.motion!=='swim' || p.down || !p.alive) return ''
   const ally=rescueTarget(s,p)

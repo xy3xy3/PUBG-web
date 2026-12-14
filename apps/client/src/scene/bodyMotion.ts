@@ -213,6 +213,14 @@ class Arm extends Chain {
       s*(.079+.027*run-.023*arc)+.046*side*swing,
       -.59+.109*run+.071*sprint+.045*crouch+.081*arc*arc+(.028+.088*run)*arc,
       -.075-.073*run-(.214+.102*run+.045*sprint)*arc))
+    // At rest leave a small elbow bend instead of a permanent running
+    // crook. Fade to the regular stride before the first foot plants.
+    if(p.slot===0&&!loaded&&!p.down&&!p.car&&p.motion==='ground'&&!p.task&&!body.gesture){
+      const rest=1-smoothstep(max(walk,crouch,prone,abs(body.lean),body.launched,mantle),0,.42)
+      reach.x-=s*.01*rest
+      reach.y-=.046*rest
+      reach.z-=.009*rest
+    }
     if(carry){
       reach.y+=.057
       reach.z-=.078

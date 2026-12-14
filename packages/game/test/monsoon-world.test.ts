@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {architecture,createGame,ground,neutral,roadDistance,roadHeight,sanhokBridges,
   sanhokRoads,sanhokBoatSpawns,sanhokBikeSpawns,sanhokGliderSpawn,world,step} from '../src/index.js'
-import {clear,solids} from '../src/collision.js'
+import {clear,solids,atCar} from '../src/collision.js'
 import {ride} from '../src/movement.js'
 
 const layout='sanhok'
@@ -62,6 +62,7 @@ test('Monsoon Isle: paved network keeps both traffic lanes clear and grades gent
         assert.ok(roadDistance(layout,a,b)<=2.001&&h>=2,'flooded road: '+a+','+b)
         if(i)assert.ok(Math.abs(h-last)<.31,'grade: '+a+','+b)
         assert.ok(solids(s,a,b,1.3).every(box=>box.y+box.h<=h+.01),'obstacle: '+a+','+b)
+        if(!side)assert.ok(!s.cars.some(c=>Math.abs(c.y-h)<1&&atCar(c,a,b,2.75)),'parked in lane: '+a+','+b)
         last=h
       }
     }
@@ -82,4 +83,13 @@ test('Monsoon Isle: each bridge supports cars both ways and leaves a navigable c
       assert.ok(clear(s,b.x,-.21,b.z+t,2.1,2.2))
     }
   }
+})
+
+test('Monsoon Isle: the glider can leave the verge and take off without hitting roadside trees',()=>{
+  const s=island(),c=s.cars.find(c=>c.kind==='glider')!
+  assert.ok(c)
+  ride(s,s.players[0],c,0)
+  const input={...neutral(),sprint:true,moveZ:-1,yaw:Math.PI/2}
+  for(let k=0;k<130;k++)step(s,{a:input},1/30)
+  assert.ok(c.airborne&&c.x>sanhokGliderSpawn.x+44&&c.y>ground(layout,c.x,c.z)+5)
 })

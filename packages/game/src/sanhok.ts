@@ -44,7 +44,8 @@ export const sanhokBoatSpawns:Point[]=[
   {x:-84,z:-285},{x:-98,z:-110},{x:-60,z:138},{x:-105,z:310},
   {x:-222,z:-39},{x:361,z:38},{x:55,z:374},{x:-377,z:-45}
 ]
-export const sanhokGliderSpawn:Point={x:24,z:-132}
+// Park beside the eastbound runway, not across through traffic.
+export const sanhokGliderSpawn:Point={x:24,z:-128}
 export const sanhokBikeSpawns:Point[]=[0,2,6,8].map(i=>({
   x:sanhokSites[i].x-11,z:sanhokSites[i].z-5
 }))

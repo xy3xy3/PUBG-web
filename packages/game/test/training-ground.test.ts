@@ -190,3 +190,36 @@ test('walking south from spawn reaches the lagoon; players can dive, recover and
   tick({moveZ:1},25)
   assert.ok(boat.x>x+1)
 })
+
+test('coastal range extends the playable island, retaining all nine original station numbers',()=>{
+  const map=world('training')
+  assert.equal(map.radius,240)
+  assert.deepEqual(map.places.slice(0,9).map(p=>p.name),
+    ['Range','Vaults','Garage','Airstrip','Circuit','Parkour','Long Range','Lagoon','Drop Zone'])
+  for(const name of ['Coastal Range','Audio House','Duel Hall'])assert.ok(map.places.some(p=>p.name===name))
+  for(let z=-137;z<=-85;z++)assert.equal(ground('training',145,z),3.5)
+  for(const sign of [-1,1]){
+    assert.ok(ground('training',sign*220,0)>0&&ground('training',sign*240,0)<0)
+    assert.ok(ground('training',0,sign*160)>0&&ground('training',0,sign*180)<0)
+  }
+})
+
+test('new lanes run 150 / 200 / 300 m and stay visible and clear after a target resets',()=>{
+  for(const peer of [false,true]){
+    const {s,p,tick}=session('training',peer)
+    tick(practice('station:coastal-range'))
+    assert.deepEqual([p.x,p.z],[-165,150])
+    const targets=s.players.filter(v=>v.bot&&v.x<-140)
+    assert.deepEqual(targets.map(v=>p.z-v.z),[150,200,300])
+    const initial=targets.map(v=>v.x)
+    for(let frame=0;frame<110;frame++){
+      if(frame===25)Object.assign(targets[2],{alive:false,respawn:.01})
+      tick()
+      for(const [i,target] of targets.entries()){
+        assert.ok(target.alive&&clear(s,target.x,target.y,target.z,1.82))
+        assert.ok(canSee(s,p,target))
+        assert.ok(Math.abs(initial[i]-target.x)<=5)
+      }
+    }
+  }
+})

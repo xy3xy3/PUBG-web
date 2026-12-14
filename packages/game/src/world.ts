@@ -49,19 +49,29 @@ export function roadHeight(mode:MapId,x:number,z:number) {
 function fade(t:number) {
   return t<=0 ? 0 : t>=1 ? 1 : t*t*(3-2*t)
 }
-// Signed distance to the training circuit. The coastline follows the same
-// rounded corners, leaving a wide, level run-off area around each bend.
-function circuit(x:number,z:number){
-  const dx=abs(x)-74,dz=abs(z)-74
-  return Math.hypot(max(dx,0),max(dz,0))+min(max(dx,dz),0)-22
+// The original circuit stays inside the expanded coast. The square map
+// bounds include the water north and south of the 480 × 360 m island pad.
+function roundedRect(x:number,z:number,w:number,d:number,r:number){
+  const dx=abs(x)-w+r,dz=abs(z)-d+r
+  return Math.hypot(max(dx,0),max(dz,0))+min(max(dx,dz),0)-r
 }
+
+// Keep lane labels, respawn anchors and the two firing lines on the same data.
+export const trainingRanges=[
+  {pad:{name:'Long Range',x:62,z:18},lanes:[[48,25],[55,50],[64,75],[74,100]]},
+  {pad:{name:'Coastal Range',x:-165,z:150},lanes:[[-177,150],[-165,200],[-153,300]]}
+] as const
 export function roadDistance(mode:MapId,x:number,z:number) {
   if (mode==='foundry') return min(abs(z+17),abs(z-17),abs(abs(x)-41),abs(x))
   if (mode==='training') return min(
-    abs(circuit(x,z)),
+    abs(roundedRect(x,z,96,96,22)),
     Math.hypot(x+9,max(0,abs(z)-40)),    // central street between the two basins
-    Math.hypot(z-31,max(0,abs(x)-96)),   // runway
-    Math.hypot(x+83,max(0,-94-z,z-31))   // slalom to the northwest bend
+    Math.hypot(x+83,max(0,-94-z,z-31)),  // slalom to the northwest bend
+    Math.hypot(z-31,max(0,-132-x,x-166)), // existing runway extended into access roads
+    Math.hypot(x+132,max(0,31-z,z-155)),
+    Math.hypot(z-155,max(0,-165-x,x+132)),
+    Math.hypot(x-115,max(0,-80-z,z-31)),
+    Math.hypot(z+80,max(0,115-x,x-145))
   )
   if (mode==='tdm') return min(abs(z),abs(z-25),abs(z+25))
   const r=sqrt(x*x+z*z)
@@ -79,7 +89,7 @@ export function ground(mode:MapId,x:number,z:number) {
     return terrace+ridge*(8+3*sin(x*.18)*cos(z*.16)+1.5*cos(x*.4+z*.31))
   }
   if(mode==='training'){
-    const coast=fade((circuit(x,z)-10)/22)
+    const coast=fade(roundedRect(x,z,220,160,22)/20)
     // Two sheltered basins retain the old launch beaches. The southern lip
     // stays flat up to the transfer pad and is deep enough for a raft beyond it.
     const shore=z>0?fade((z-48.5)/11.5):fade((-z-43)/21)
@@ -175,7 +185,7 @@ export function architecture(mode:MapId) {
 export function world(mode:MapId):World {
   const ready=cache.get(mode)
   if (ready) return ready
-  const radius=mode==='br' ? 450 : mode==='training' ? 130 : 60
+  const radius=mode==='br' ? 450 : mode==='training' ? 240 : 60
   const map:World={radius,boxes:[],loot:[],spawns:[],vehicles:[],places:[]}
   const {boxes,spawns,loot,vehicles}=map
   const buildings:Building[]=[]
@@ -378,7 +388,8 @@ export function world(mode:MapId):World {
     map.places=[
       {x:0,z:22,name:'Range'}, {x:23,z:24,name:'Vaults'}, {x:-23,z:23,name:'Garage'},
       {x:-27,z:35,name:'Airstrip'}, {x:-90,z:31,name:'Circuit'}, {x:-60,z:16,name:'Parkour'},
-      {x:62,z:18,name:'Long Range'}, {x:0,z:48,name:'Lagoon'}, {x:60,z:65,name:'Drop Zone'}
+      {...trainingRanges[0].pad}, {x:0,z:48,name:'Lagoon'}, {x:60,z:65,name:'Drop Zone'},
+      {...trainingRanges[1].pad}, {x:0,z:-31.1,name:'Audio House'}, {x:166,z:26,name:'Duel Hall'}
     ]
     spawns.push({x:0,z:22},{x:0,z:-4},{x:-6,z:-14},{x:7,z:-21},{x:-4,z:-24},{x:5,z:-8})
     building(-23,3,16,12,1)
@@ -399,14 +410,18 @@ export function world(mode:MapId):World {
     // A test drive of each class west of the range, clear of the north–south lane.
     for(const x of [-14,-20,-26,-32])vehicles.push({x,z:19})
 
-    // Four separated lanes at 25 m intervals. Keep the entire moving area
-    // open; the coloured containers mark its two outer edges.
-    for(const [i,x] of [48,55,64,74].entries()){
-      const z=18-25*(i+1)
-      spawns.push({x,z})
-      for(const edge of [41,82])box('cargo',edge,z,2.5,5,2.6)
+    // Both courses face north. Keep all old target indices stable, and
+    // mark the distance thresholds without placing solids inside any lane.
+    for(const {pad,lanes} of trainingRanges){
+      const half=20
+      for(const [x,distance] of lanes){
+        const z=pad.z-distance
+        spawns.push({x,z})
+        for(const edge of [-half,half])box('cargo',pad.x+edge,z,2.5,5,2.6)
+      }
+      const furthest=lanes[lanes.length-1][1]
+      box('fence',pad.x,pad.z-furthest-4,2*half,.32,2.8)
     }
-    box('fence',62,-86,40,.32,2.8)
 
     // Three parallel obstacle runs: vaults, offset steps and low tunnels.
     for(const [i,h] of [.86,1.24,1.68,2.1].entries())box('fence',-60,10-i*6,5,.28,h)
@@ -430,7 +445,10 @@ export function world(mode:MapId):World {
     } else if (mode==='foundry' ? abs(x)<50 && abs(z)<49 :
        mode==='tdm' ? abs(x)<49 && abs(z)<41 :
        (abs(x)<89 && z>-90 && z<40) || (abs(x)<40 && abs(z)<90) ||
-       (abs(x-60)<23 && abs(z-65)<23)) continue
+       (abs(x-60)<23 && abs(z-65)<23) ||
+       (abs(x+165)<27 && abs(z)<160) ||   // coastal lanes
+       (abs(x-145)<17 && z<-69 && z>-145) || // indoor range
+       (abs(x-166)<36 && abs(z)<40)) continue
     if (boxes.some(b=>abs(b.x-x)<3.2 && abs(b.z-z)<3.2)) continue
     if (rng()<.18) {
       const size=1.5+rng()*3

@@ -36,9 +36,9 @@ export function jacket(){
     .part(fabric(jacketCut,.021),twill,0,0,0)
     .part(suitProfile(seatCut),denim,0,0,0)
     .part(suitProfile(beltCut),0x373932,0,0,0)
-    .part(suitProfile([[.598,.158,.149],[.564,.28,.203],[.52,.377,.239]]),yoke,0,0,0)
-    .part(suitProfile([[.61,.167,.167],[.594,.184,.179],[.55,.22,.201]]),0x494d44,0,0,.008)
-    .beam(facing,[0,.593,-.085],[0,.48,-.133],.018)
+    .part(suitProfile([[.603,.164,.154],[.568,.301,.217],[.535,.383,.246],[.518,.39,.255]]),yoke,0,0,0)
+    .part(suitProfile([[.624,.16,.162],[.607,.19,.185],[.56,.233,.216]]),0x494d44,0,0,-.009)
+    .beam(facing,[0,.604,-.101],[0,.48,-.133],.018)
     .beam(facing,[0,.48,-.133],[0,.4,-.139],.018)
     .beam(facing,[0,.4,-.139],[0,.24,-.112],.018)
     .beam(facing,[0,.24,-.112],[0,.1,-.125],.018)
@@ -131,7 +131,6 @@ export function visor() {
 export function thigh(){
   const b=new Batch()
     .part(fabric(thighCut,.024),denim,0,0,0)
-    .part(clothTrim,facing,0,-.129,.094,.138,.081,.035)
     .part(tube,graphite,0,-.357,0,.177,.031,.19)
   cargo(b)
   return b
@@ -160,9 +159,9 @@ export function boot(){
 export function sleeve(){
   const b=new Batch()
     .part(fabric(sleeveCut,.022),twill,sleeveX,0,0,1,1,1,0,0,sleeveRoll)
-    .part(fabric([[.073,.042,.046],[.056,.12,.129],[.027,.146,.156],[-.039,.154,.167]],.011),yoke,sleeveX,0,.002,1,1,1,0,0,sleeveRoll)
+    .part(fabric([[.078,.051,.058],[.061,.121,.133],[.027,.15,.16],[-.039,.165,.175]],.007),yoke,sleeveX,0,.002,1,1,1,0,0,sleeveRoll)
     .part(tube,0x514f43,-.009,-.196,0,.16,.024,.17,0,0,sleeveRoll)
-    .part(clothPad,0x46453b,0,-.275,.067,.124,.125,.069,.28)
+    .part(clothPad,facing,0,-.285,.05,.12,.111,.061,.25)
   sleevePatch(b)
   return b
 }
@@ -188,9 +187,9 @@ export function glove() {
 export function neck(){
   // The folded collar stretches between the jacket and the base of the hood.
   const b=new Batch()
-  b.part(suitProfile([[1,.139,.154],[.8,.155,.167],[.68,.18,.172],[.56,.169,.17],
-    [.45,.19,.181],[.29,.182,.186],[.15,.212,.2],[0,.22,.218]]),0x343b3b,0,0,0)
-  b.part(tube,0x474f4c,0,.42,0,.194,.095,.192,0,0,.075)
+  b.part(suitProfile([[1,.12,.135],[.8,.132,.145],[.68,.143,.148],[.56,.139,.146],
+    [.45,.155,.154],[.29,.164,.16],[.15,.19,.182],[0,.199,.195]]),0x50544b,0,0,0)
+  b.part(tube,0x676654,0,.42,0,.166,.095,.162,0,0,.075)
   return b
 }
 

@@ -22,15 +22,15 @@ export const twill=0x817966, yoke=0x696550, denim=0x56574c, facing=0x615f51
 // Tailor the shirt to the body. Hard plates, shoulder pads and load pouches
 // belong to the equipped vest, never to a second vest underneath it.
 export const jacketCut:Ring[]=[
-  [.597,.158,.146,0],[.564,.269,.199,0],[.533,.364,.224,0],
+  [.6,.156,.146,0],[.568,.286,.205,0],[.535,.367,.232,0],
   [.482,.379,.254,-.004],[.403,.368,.263,-.006],[.328,.347,.24,-.004],
   [.238,.313,.22,0],[.19,.316,.218,0],[.161,.329,.23,.002],
   [.139,.32,.222,0],[.113,.339,.248,.003],[.09,.333,.227,0],
-  [.052,.353,.242,0],[.013,.375,.243,0]
+  [.068,.33,.222,0]
 ]
 export const seatCut:Ring[]=[
-  [.098,.333,.229,0],[.04,.368,.244,.004],[-.011,.381,.253,.006],
-  [-.064,.328,.222,.009],[-.085,.197,.147,.012],[-.093,.04,.05,.009]
+  [.098,.333,.229,0],[.04,.368,.244,.004],[-.011,.373,.242,.006],
+  [-.043,.319,.185,.012],[-.072,.165,.121,.015],[-.084,.033,.04,.013]
 ]
 export const beltCut:Ring[]=[
   [.106,.334,.237,0],[.098,.348,.253,0],[.05,.369,.259,0],[.045,.362,.249,0]
@@ -39,8 +39,8 @@ export const beltCut:Ring[]=[
 // elbow. The same mirrored local frame is used by both world LODs.
 export const sleeveX=-.027, sleeveRoll=.092
 export const sleeveCut:Ring[]=[
-  [.071,.041,.044,0],[.057,.115,.12,0],[.028,.141,.149,0],
-  [-.013,.151,.16,.002],[-.066,.15,.161,.003],[-.126,.148,.16,.003],
+  [.076,.049,.056,0],[.059,.116,.126,0],[.028,.141,.15,0],
+  [-.013,.151,.16,.002],[-.066,.155,.163,.003],[-.126,.152,.161,.003],
   [-.174,.146,.149,0],[-.199,.155,.162,0],[-.232,.137,.142,.004],
   [-.264,.146,.15,.008],[-.306,.131,.135,0],[-.333,.096,.102,0],[-.341,.017,.028,0]
 ]
@@ -59,9 +59,9 @@ export const calfCut:Ring[]=[
 // Low-profile pockets sit on the curved shirt, not on a broad flat plate.
 export function shirtDetails(b:Batch){
   for(const side of [-1,1]){
-    b.part(padded,yoke,side*.084,.382,-.115,.108,.117,.032,0,-side*.37)
-      .part(soft,twill,side*.086,.424,-.124,.115,.036,.023,0,-side*.37)
-      .part(soft,0x534e40,side*.084,.415,-.135,.028,.01,.005,0,-side*.37)
+    b.part(padded,yoke,side*.084,.382,-.114,.108,.117,.028,0,-side*.37)
+      .part(soft,twill,side*.086,.424,-.124,.115,.033,.016,0,-side*.37)
+      .part(soft,0x534e40,side*.084,.415,-.132,.028,.01,.005,0,-side*.37)
       .part(soft,0x3d3930,side*.11,.075,-.107,.024,.075,.016,0,-side*.42)
       .part(soft,0x3d3930,side*.104,.075,.11,.024,.075,.016,0,side*.42)
       .part(soft,facing,side*.169,.073,.022,.032,.068,.084)
@@ -80,11 +80,10 @@ export function cargo(b:Batch){
     .part(soft,0x74614a,.126,-.143,.04,.009,.042,.022)
 }
 export function sleevePatch(b:Batch){
-  b.part(soft,0x3b423f,.055,-.116,.005,.021,.098,.085,0,0,sleeveRoll)
-    .part(soft,0x222b2b,.066,-.117,.005,.009,.076,.073,0,0,sleeveRoll)
-  for(let i=-1;i<=1;i++)b.box(i===0?0x987959:0x99957d,.072,-.117,.005+i*.018,.005,.043,.009,-.38)
+  b.part(soft,0x3b423f,.056,-.116,.005,.021,.098,.085,0,0,sleeveRoll)
+    .part(soft,0x222b2b,.067,-.117,.005,.009,.076,.073,0,0,sleeveRoll)
+  for(let i=-1;i<=1;i++)b.box(i===0?0x987959:0x99957d,.073,-.117,.005+i*.018,.005,.043,.009,-.38,0,sleeveRoll)
 }
-
 
 // A second athletic cut, fitted along the actual cloth mesh rather than by
 // scaling bones. Never alter bone length, the ankle plane or hand sockets.
@@ -114,8 +113,9 @@ export function refit(base:T.Mesh,key:string){
     const nx=normal.getX(i)/w,ny=normal.getY(i),nz=normal.getZ(i)/d
     const len=Math.hypot(nx,ny,nz)||1
     normal.setXYZ(i,nx/len,ny/len,nz/len)
-    // Cypress waxed cloth against the other cut's earth-toned field jacket.
-    if(key==='jacket'||key==='sleeve'||key==='arm')
+    // Dye just the shirt. The seat shares the jacket batch for animation,
+    // but its cloth must stay the same colour as the independent thighs.
+    if((key==='jacket'&&y>.1)||key==='sleeve'||key==='arm')
       color.setXYZ(i,color.getX(i)*.72,color.getY(i)*.93,color.getZ(i)*1.1)
   }
   g.boundingBox=g.boundingSphere=null

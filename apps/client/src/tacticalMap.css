@@ -44,20 +44,24 @@
 .tactical #trainingStations~#mapReadout{flex:none;overflow:visible}
 #trainingStations{border:0;margin:3px 0 8px;padding:0;min-width:0;flex:none}
 #trainingStations legend{font:700 15px var(--fit);letter-spacing:.04em;text-transform:uppercase;color:#93ebdc;padding:0;margin:0 0 5px}
-#trainingStations>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-#trainingStations button{min-height:40px;font-size:14px;line-height:1.05;padding:3px 5px;gap:5px;text-align:left;justify-content:flex-start}
-#trainingStations button b{display:grid;place-items:center;background:#102932;color:#b6fff3;border:1px solid #86ebd9;border-radius:50%;font:700 11px sans-serif;min-width:18px;height:18px}
+#trainingStations>div{display:grid;gap:7px}
+#trainingStations section{min-width:0}
+#trainingStations h3{font:700 13px/1.2 var(--fit);color:var(--station-color);letter-spacing:.045em;text-transform:uppercase;margin:0 0 3px;display:flex;align-items:center;gap:6px}
+#trainingStations h3:after{content:"";flex:1;height:1px;background:currentColor;opacity:.28}
+#trainingStations section>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#trainingStations button{min-height:40px;font-size:14px;line-height:1.05;padding:3px 5px;gap:5px;text-align:left;justify-content:flex-start;overflow-wrap:anywhere}
+#trainingStations button b{display:grid;place-items:center;background:#102932;color:var(--station-color);border:1px solid;border-radius:50%;font:700 11px sans-serif;min-width:18px;height:18px}
+#trainingStations button em{display:block;font:600 11px/1.2 Barlow,sans-serif;color:#c3cfcf;text-transform:none}
+#trainingStations button:only-child{grid-column:1/-1}
 #trainingStations [data-course=drop-course]{color:var(--accent);border-color:#e9b44e85}
 #trainingStations:enabled small{display:none}
 #trainingStations small{display:block;margin-top:5px;color:#ffd593}
 @media(orientation:landscape) and (min-width:600px) and (max-height:550px){
   .modal:has(#trainingStations){width:min(96vw,calc(var(--map-side) + 460px))}
 }
-@container (min-width:300px){
-  #trainingStations>div{grid-template-columns:repeat(3,minmax(0,1fr))}
-  #trainingStations [data-course=drop-course]{grid-column:1/-1;justify-content:center}
+@container (min-width:292px){
+  #trainingStations section>div{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-@container (min-width:398px){
-  #trainingStations>div{grid-template-columns:repeat(4,minmax(0,1fr))}
-  #trainingStations :is([data-course="station:drop-zone"],[data-course=drop-course]){grid-column:span 2}
+@media (min-width:900px) and (orientation:landscape) and (min-height:551px){
+  .modal:has(#trainingStations){width:min(100%,calc(var(--map-side) + 396px))}
 }

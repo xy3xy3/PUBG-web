@@ -4,7 +4,7 @@ import { on, once } from 'node:events'
 import { WebSocket } from 'ws'
 import {
   applyDelta, createGame, defaultKit, ground, makeDelta, neutral, predict, step,
-  type Config, type ClientPacket, type ServerPacket, type Input,
+  sandboxPlayer, setSandboxFlight, spawnSandbox, type Config, type ClientPacket, type ServerPacket, type Input, type State,
 } from '@rift/game'
 import { createArena } from '../src/http.js'
 import { parseInput } from '../src/validation.js'
@@ -740,4 +740,129 @@ test('Breakwater private duel: two players start, observer seats do not play or 
   const final=await d.read('delta',r=>r.delta.phase==='over')
   assert.equal(final.delta.endReason,'forfeit')
   assert.equal(final.delta.winner,0)
+})
+
+// Follow the same ordered stream as a browser, including full frames when the
+// sandbox NPC roster changes. Error responses must not consume a pending delta.
+function watchIsland(socket:WebSocket,initial?:State){
+  const messages=on(socket,'message',{close:['close']})
+  let state=initial
+  return async (where:(s:State)=>boolean)=>{
+    while(true){
+      const packet=await messages.next()
+      assert.ok(!packet.done,'disconnected before island update')
+      const msg=JSON.parse(packet.value[0].toString()) as ServerPacket
+      if(msg.type==='state')state=msg.state
+      else if(msg.type==='delta'){
+        assert.ok(state,'delta before initial state')
+        state=applyDelta(state,msg.delta)
+      }else continue
+      if(where(state))return state
+    }
+  }
+}
+
+test('private island sandbox: both pilots fly, only host can spawn and clear, reconnect preserves the world',
+  {timeout:15000},async t=>{
+    const connect=await start(t),host=await connect(),guest=await connect()
+    const island={...config,mode:'br',brMap:'sanhok',teamSize:1} as const
+    const updates=[watchIsland(host.socket),watchIsland(guest.socket)]
+    const both=(where:(s:State)=>boolean)=>Promise.all(updates.map(read=>read(where)))
+    host.send({type:'create',name:'Host',private:true,sandbox:true,config:island})
+    const room=(await host.read('room')).room!
+    assert.equal(room.host,host.hello.id)
+    assert.ok(room.sandbox&&room.private&&room.capacity===4)
+    guest.send({type:'list'})
+    assert.deepEqual((await guest.read('rooms')).rooms,[])
+    guest.send({type:'join',code:room.code.toLowerCase(),name:'Visitor'})
+    const joined=(await guest.read('room')).room!
+    assert.ok(joined.sandbox&&joined.members.length===2&&new Set(joined.members.map(m=>m.team)).size===1)
+    host.send({type:'visibility',private:false})
+    await host.read('error')
+    host.send({type:'ready',value:true})
+    await guest.read('room',m=>m.room?.members[0].ready===true&&m.room.countdown===null)
+    guest.send({type:'ready',value:true})
+    const initial=await both(s=>s.phase==='playing')
+    for(const s of initial){
+      assert.equal(s.config.brMap,'sanhok')
+      assert.equal(s.players.length,2)
+      assert.ok(s.players.every(p=>!p.bot&&p.motion==='ground'))
+      assert.deepEqual(s.sandbox?.counts,{vehicle:0,weapon:0,npc:0})
+      // The server's UI metadata in a snapshot is never local authority.
+      assert.equal(sandboxPlayer(s),undefined)
+      assert.equal(setSandboxFlight(s,true),false)
+      assert.equal(spawnSandbox(s,{kind:'npc',id:'normal'}),false)
+    }
+    const pilots=[host,guest]
+    for(const client of pilots)client.send({type:'sandbox',op:'flight',enabled:true})
+    const [air]=await both(s=>pilots.every(c=>s.sandbox?.flying.includes(c.hello.id)))
+    for(const client of pilots)client.send({type:'input',seq:1,input:{...neutral(),brake:true}})
+    await both(s=>s.players.every(p=>p.y>air.players.find(q=>q.id===p.id)!.y))
+    for(const client of pilots)client.send({type:'sandbox',op:'flight',enabled:false})
+    await both(s=>!s.sandbox?.flying.length&&s.players.every(p=>p.motion==='ground'))
+
+    guest.send({type:'sandbox',op:'spawn',request:{kind:'npc',id:'normal'}})
+    await guest.read('error')
+    host.send({type:'sandbox',op:'spawn',request:{kind:'npc',id:'invalid'}})
+    await host.read('error')
+    host.send({type:'sandbox',op:'spawn',request:{kind:'vehicle',id:'sedan'}})
+    host.send({type:'sandbox',op:'spawn',request:{kind:'weapon',id:'pulse'}})
+    host.send({type:'sandbox',op:'spawn',request:{kind:'npc',id:'normal'}})
+    const visible=await both(s=>s.sandbox?.counts.npc===1)
+    for(const [i,s] of visible.entries()){
+      assert.deepEqual(s.sandbox?.counts,{vehicle:1,weapon:1,npc:1})
+      assert.equal(s.players.filter(p=>p.bot).length,1)
+      assert.equal(s.cars.length,initial[i].cars.length+1)
+      assert.ok(s.loot.some(l=>l.item==='pulse'&&!initial[i].loot.some(old=>old.id===l.id)))
+    }
+    assert.deepEqual(visible[0].players.map(p=>p.id),visible[1].players.map(p=>p.id))
+    guest.send({type:'sandbox',op:'clear'})
+    await guest.read('error')
+    guest.socket.close()
+    await host.read('room',m=>m.room?.members[1]?.connected===false)
+    const restored=await connect(guest.hello.token)
+    assert.ok(restored.hello.resumed&&restored.hello.id===guest.hello.id)
+    const state=(await restored.read('state')).state
+    assert.deepEqual(state.sandbox?.counts,{vehicle:1,weapon:1,npc:1})
+    updates[1]=watchIsland(restored.socket,state)
+    host.send({type:'sandbox',op:'clear'})
+    for(const s of await both(s=>s.sandbox?.counts.npc===0)){
+      assert.deepEqual(s.sandbox?.counts,{vehicle:0,weapon:0,npc:0})
+      assert.equal(s.players.length,2)
+      assert.equal(s.phase,'playing')
+    }
+    host.send({type:'leave'})
+    await restored.read('room',m=>m.room?.host===restored.hello.id&&m.room.members.length===1)
+    restored.send({type:'sandbox',op:'spawn',request:{kind:'vehicle',id:'sedan'}})
+    const solo=await updates[1](s=>s.players.length===1&&s.sandbox?.counts.vehicle===1)
+    assert.equal(solo.players[0].id,restored.hello.id)
+    assert.equal(solo.phase,'playing')
+  })
+
+test('public, quick and ordinary room paths cannot activate the private sandbox',{timeout:8000},async t=>{
+  const connect=await start(t)
+  const island={...config,mode:'br',brMap:'br',teamSize:1,bots:true} as const
+  const client=await connect()
+  for(const type of ['create','quick']){
+    client.socket.send(JSON.stringify({type,name:'Test',config:island,private:false,sandbox:true}))
+    await client.read('error')
+  }
+  for(const type of ['create','quick'] as const){
+    const user=await connect()
+    const forged={...island,sandbox:true}
+    if(type==='create'){
+      user.send({type,name:'Test',config:forged,private:true})
+      user.send({type:'ready',value:true})
+    }else user.send({type,name:'Test',config:forged})
+    assert.equal((await user.read('room')).room?.sandbox,undefined)
+    const s=(await user.read('state')).state
+    assert.equal(s.sandbox,undefined)
+    assert.ok(s.players.every(p=>p.motion==='plane'))
+    user.send({type:'sandbox',op:'flight',enabled:true})
+    await user.read('error')
+    user.send({type:'sandbox',op:'spawn',request:{kind:'vehicle',id:'sedan'}})
+    await user.read('error')
+    user.send({type:'sandbox',op:'clear'})
+    await user.read('error')
+  }
 })

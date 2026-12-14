@@ -153,13 +153,17 @@ test('browser map startup tolerates a cold render stall but does not extend dead
   host.close()
 })
 
-test('local sandbox capabilities are never granted by dedicated or hosted room packets',()=>{
+test('config and input fields cannot grant sandbox privileges in an ordinary or hosted room',()=>{
   for(const hosted of [false,true]) {
     const arena=new Arena(0,{hosted})
     const host=connect(arena,'host'),guest=connect(arena,'guest')
     const roomConfig={...config,mode:'br',brMap:'br',teamSize:1,sandbox:true,flight:true} as const
     host.emit('message',JSON.stringify({type:'create',name:'host',config:{...roomConfig,mode:'sandbox'},private:true}),false)
     assert.equal(host.frames.at(-1)?.type,'error')
+    if(hosted){
+      host.receive({type:'create',name:'host',config:roomConfig,private:true,sandbox:true})
+      assert.equal(host.frames.at(-1)?.type,'error')
+    }
     host.receive({type:'create',name:'host',config:roomConfig,private:true})
     const room=host.latest('room').room!
     assert.equal('sandbox' in room.config||'flight' in room.config,false)

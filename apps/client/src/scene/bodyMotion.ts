@@ -166,7 +166,7 @@ class Leg extends Chain {
   }
 }
 
-type ArmGoal={point:T.Vector3;rotation:T.Quaternion}
+type ArmGoal={point:T.Vector3;rotation:T.Quaternion;brace?:number;anchor?:T.Vector3}
 
 class Arm extends Chain {
   constructor(lib:Limbs,private side:number) {
@@ -178,7 +178,7 @@ class Arm extends Chain {
     const {walk,phase,sprint,swimming,falling,prone,mantle,chute,armed,healing}=body
     const s=this.side,cycle=phase*PI*2+(s===1?0:PI)
     const tuckedArm=s<0?max(0,-body.lean):0
-    const shoulder=new V((.219-.075*tuckedArm)*s,.485,0).applyQuaternion(chest.quaternion).add(chest.position)
+    const shoulder=grip.anchor??transformPoint(chest,(.219-.075*tuckedArm)*s,.485,0)
     const {run,crouch,front,side}=body
     const swing=s*armBeat(phase*2*PI,run,sprint)*walk
     const arc=swing*(front+.32*side*side)*(1-.28*crouch)
@@ -218,6 +218,9 @@ class Arm extends Chain {
     reach.lerp(new V(.66*s-.14*body.side,1.38+.19*s,.31*body.front),body.launched)
     if(s<0&&p.flash>0&&!p.down)reach.lerp(transformPoint(chest,-.023,.745,-.23),min(1,p.flash*2))
     const pole=new V(s*(.41+.31*sprint-.38*tuckedArm),-1,.24)
+    // Swing the bend plane with the jacket. A world-down pole folds one
+    // elbow through the ribs on Q and flares the other one out on E.
+    if(grip.brace)pole.lerp(new V(s<0?-.95:.34,-1,s<0?-.12:.14).applyQuaternion(chest.quaternion),grip.brace)
     if(!loaded)pole.lerp(new V(s*(.3+.18*sprint),-.42,1),1-healing)
     pole.lerp(new V(s*.6,-1,.16),prone)
     pole.lerp(new V(s,-.02,.43),falling+swimming+chute)
@@ -437,6 +440,22 @@ export class BodyMotion {
     const cycle=cyclePose(p)
     if(cycle)right.lerp(transformPoint(tool,.084,.018,.074+.07*cycle),cycle)
     const left=transformPoint(tool,-.036-.033*reload,-.059-.146*reload,-.199+.143*reload)
+    // Both sleeves are rooted in the same chest frame as the visible jacket.
+    // Keep a little slack at the supporting elbow by translating the entire
+    // visual prop, never stretching a bone or letting a palm miss its anchor.
+    const paired=loaded&&(slot===1||slot===2)&&!cast&&!p.wallPose&&!p.down&&p.motion==='ground'&&!p.sprint
+    const brace=paired?smoothstep(abs(this.lean),0,.45)*this.armed*(1-this.sprint)*(1-this.healing)*
+      (1-swap)*(1-reload)*(1-this.pickup)*(1-min(1,p.flash*2)):0
+    const anchor=brace?transformPoint(chest,lerp(-.219+.075*max(0,-this.lean),-.208,brace),.485,-.022*brace):undefined
+    if(anchor){
+      const span=anchor.distanceTo(left)
+      if(span>.585){
+        const shift=anchor.clone().sub(left).multiplyScalar((span-.585)*brace/span)
+        tool.position.add(shift)
+        left.add(shift)
+        right.add(shift)
+      }
+    }
     const carry=slot===4&&loaded&&!p.wallPose
     const rot=tool.quaternion.clone()
     if(this.healing>.01){
@@ -444,8 +463,8 @@ export class BodyMotion {
       left.lerp(transformPoint(aid,-.081,0,0),this.healing)
       rot.slerp(aid.quaternion,this.healing)
     }
-    this.arms[0].pose(p,this,chest,{point:left,rotation:rot},loaded&&(slot<3||reload>.01))
-    this.arms[1].pose(p,this,chest,{point:cast?tool.position:right,rotation:cast?tool.quaternion:rot},
+    this.arms[0].pose(p,this,chest,{point:left,rotation:rot,brace,anchor},loaded&&(slot<3||reload>.01))
+    this.arms[1].pose(p,this,chest,{point:cast?tool.position:right,rotation:cast?tool.quaternion:rot,brace},
       loaded&&!carry&&!cast,carry,carry?swap:0,cast)
     if(carry){
       // Keep the item attached to the actual solved palm, even at full extension.

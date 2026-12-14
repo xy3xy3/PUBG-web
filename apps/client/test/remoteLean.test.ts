@@ -1,0 +1,68 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Mesh,PerspectiveCamera,Vector3} from 'three'
+import {createGame} from '@rift/game'
+import {Pilot,type Models} from '../src/scene/pilot.js'
+
+// Use the world pilot, not the local camera's foreground arms.
+function remote(){
+  const p=createGame({mode:'training',seed:2,bots:false,difficulty:'normal',teamSize:1},[{id:'r',name:'Remote',team:0}]).players[0]
+  p.helmet.level=p.armor.level=p.pack=0
+  const parts:Record<string,Mesh[]>={}
+  const get=(key:string)=>{
+    const m=new Mesh()
+    ;(parts[key]??=[]).push(m)
+    return m
+  }
+  const pilot=new Pilot({get,tailor(){},tool:(w:{id:string})=>get(w.id)} as unknown as Models)
+  let time=0
+  const frame=(distance:number)=>{
+    pilot.update(p,1/60,time+=1/60,distance)
+    pilot.root.updateMatrixWorld()
+    return parts[p.slots[p.slot]!.id][0].parent!
+  }
+  return {p,parts,frame}
+}
+
+test('remote Q/E keeps both sleeves bent and palms on the prop from all sides',()=>{
+  const camera=new PerspectiveCamera(65,16/9,.05,100)
+  for(const slot of [1,2])for(const lean of [-1,1])for(const stance of ['stand','crouch'] as const){
+    const {p,parts,frame}=remote()
+    Object.assign(p,{slot,lean,stance,yaw:.61,x:4,y:0,z:-8})
+    for(const aim of ['hip','shoulder','ads'] as const)for(const vx of [0,-2,2])for(const pitch of [-.62,0,.62]){
+      Object.assign(p,{aim,pitch,vx})
+      const prop=frame(vx?18:6)
+      for(const i of [0,1]){
+        const shoulder=parts.sleeve[i].position,elbow=parts.arm[i].position,wrist=parts.glove[i].position
+        assert.ok(Math.abs(shoulder.distanceTo(elbow)-.304)<1e-6)
+        assert.ok(Math.abs(wrist.distanceTo(elbow)-.351)<1e-6)
+        assert.ok(shoulder.distanceTo(wrist)<.615,'elbow cannot lock straight')
+        const local=elbow.clone().sub(parts.jacket[0].position).applyQuaternion(parts.jacket[0].quaternion.clone().invert())
+        assert.ok((i?1:-1)*local.x>.02,'elbow stays on its own side')
+        const goal=prop.localToWorld(i?new Vector3(.017,-.084,.014):new Vector3(-.036,-.059,-.199))
+        const palm=parts.glove[i].getWorldPosition(new Vector3())
+        assert.ok(palm.distanceTo(goal)<1e-6)
+        for(const bearing of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+          camera.position.set(p.x+5*Math.cos(bearing),1.6,p.z+5*Math.sin(bearing))
+          camera.lookAt(p.x,1,p.z)
+          camera.updateMatrixWorld()
+          assert.ok(palm.clone().project(camera).distanceTo(goal.clone().project(camera))<1e-6)
+        }
+      }
+    }
+  }
+})
+
+test('a continuous lean reversal does not flip either elbow across the torso',()=>{
+  for(const stance of ['stand','crouch'] as const)for(const aim of ['hip','ads'] as const){
+    const {p,parts,frame}=remote()
+    Object.assign(p,{stance,aim,lean:-1,yaw:0,pitch:.3})
+    for(let i=0;i<32;i++)frame(12)
+    for(let i=1;i<=80;i++){
+      const before=parts.arm.map(m=>m.position.clone())
+      p.lean=-1+i/40
+      frame(12)
+      for(const side of [0,1])assert.ok(parts.arm[side].position.distanceTo(before[side])<.035)
+    }
+  }
+})

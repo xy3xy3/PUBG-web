@@ -94,7 +94,9 @@ function alpha({box,house,supply}:Yard){
   for(const sign of [-1,1]){
     box('poi-metal',-13+sign*3.5,-15,.2,5.5,.9,3)
     box('poi-metal',-13+sign*2.45,-12.15,2.5,.2,.9,3)
-    box('poi-concrete',sign*29,0,.65,11,1.9)
+    // Leave an east gate between the wall returns; the through road runs
+    // north–south, well clear of the adjoining rock shelves.
+    box('poi-concrete',29,sign*4.25,.65,2.5,1.9)
     box('fence',sign*29,sign*13,.36,13,1.4)
     box('poi-concrete',sign*15,sign*27,16,.6,1.55)
     box('cargo',sign*8,-24,2.8,6.4,2.55)
@@ -107,6 +109,21 @@ function alpha({box,house,supply}:Yard){
   box('poi-metal',-20,-24,.65,.65,10)
   box('poi-gold',-20,-24,3.8,.44,.4,9.1)
   box('poi-metal',-20,-24,.18,.18,3.5,10)
+  box('poi-concrete',-29,0,.65,11,1.9)
+
+  // A weathered outcrop on the east rim, with a broken high face and a
+  // walkable spine. Both ends step back down to the unmodified town pad.
+  box('poi-rock',34,-7.5,4.6,3,2.5)
+  box('poi-limestone',37.25,-7.85,1.9,2.3,3.65)
+  box('poi-rock',37.1,-5.4,1.6,2.6,2.8)
+  for(const sign of [-1,1]){
+    let edge=1.5
+    for(const [i,depth] of [.7,.5,.45,.6,.45,.75,.5,.6,.45].entries()){
+      const width=4.5-i*.19+.32*Math.sin(i*2+sign)
+      box('poi-rock',36.3-width/2,-7.5+sign*(edge+depth/2),width,depth,(9-i)*.25)
+      edge+=depth
+    }
+  }
   supply(-13,-15)
   supply(-19,-15)
 }

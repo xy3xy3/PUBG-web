@@ -34,6 +34,13 @@ test('Camp Alpha: the watch deck is accessible on foot from the yard',()=>{
   walk(-302,-111,[-13,-4],[[-13,-15,3],[-13,-4,0]])
 })
 
+test('Camp Alpha: walk out the east gate, over both slopes and back to the yard',()=>{
+  walk(-302,-111,[0,0],[
+    [34.5,0,0],[34.5,-7.5,2.5],[34.5,-15,0],
+    [34.5,-7.5,2.5],[34.5,0,0],[0,0,0]
+  ])
+})
+
 test('Ha Tinh: the covered market aisle is open end to end',()=>{
   walk(-195,-179,[5,-10],[[34,-10,0],[5,-10,0]])
 })

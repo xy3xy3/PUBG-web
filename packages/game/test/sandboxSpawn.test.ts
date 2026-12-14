@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  botInput,clearSandboxSpawns,createGame,createSandboxGame,fleet,guns,items,nearby,
+  botInput,clearSandboxSpawns,createGame,createSandboxGame,fleet,guns,items,nearby,promptFor,
   removeSandboxPlayer,SANDBOX_LIMITS,sandboxCounts,setSandboxFlight,spawnSandbox,step,
-  terrainHeight,type SandboxSpawn,type State
+  terrainHeight,terrainRoadHeight,type SandboxSpawn,type State
 } from '../src/index.js'
 import {botSkill} from '../src/botSkill.js'
 import {clear,obstructed,touchesCar} from '../src/collision.js'
@@ -68,6 +68,28 @@ for(const brMap of ['br','sanhok'] as const){
     assert.deepEqual(s.cars,cars)
     assert.deepEqual(s.loot,loot)
     assert.deepEqual(s.players,players)
+  })
+
+  test(brMap+': an open spawn is in interact range; diagonal slopes must support every corner',()=>{
+    const s=game(brMap),p=s.players[0]
+    for(const id of Object.keys(fleet)){
+      if(id==='raft'||id==='boat')continue
+      assert.ok(spawnSandbox(s,{kind:'vehicle',id}))
+      assert.match(promptFor(s,p),/^Enter vehicle:/)
+      clearSandboxSpawns(s)
+    }
+    // These ridges pass a four-compass-point check but not a rotated
+    // footprint; the search must find a safe nearby alternative.
+    const [x,z,yaw]=brMap==='br'?[-197,-279,11*Math.PI/6]:[89,148,Math.PI/2]
+    const sn=Math.sin(yaw),cs=Math.cos(yaw)
+    assert.ok(setSandboxFlight(s,true))
+    Object.assign(p,{x:x-3.05*sn,z:z+3.05*cs,y:180,yaw})
+    assert.ok(spawnSandbox(s,car))
+    const c=s.cars.at(-1)!
+    for(const w of [-1,0,1])for(const l of [-2.1,0,2.1]){
+      const y=terrainRoadHeight(s,c.x+w*cs+l*sn,c.z+w*sn-l*cs)
+      assert.ok(y>0&&Math.abs(y-c.y)<.8)
+    }
   })
 
   test(brMap+': free-flight placement checks land, sea and altitude for the whole fleet',()=>{

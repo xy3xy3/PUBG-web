@@ -58,7 +58,7 @@ class Memory {
 }
 const memories = new WeakMap<Player, Memory>()
 
-// Only the local sandbox factory calls this for a newly created NPC. Keep
+// Only the sandbox authority calls this for a newly created NPC. Keep
 // its difficulty in the same per-actor memory as ordinary bots, not in a
 // shared config, serializable player field or input command.
 export function initializeSandboxBot(s:State,p:Player,difficulty:State['config']['difficulty']){

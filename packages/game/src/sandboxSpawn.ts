@@ -8,7 +8,7 @@ import {spawn} from './simulation.js'
 import {terrainRoadHeight} from './terrain.js'
 import {newTires} from './tires.js'
 import {mapId,type Car,type Loot,type Player,type State} from './types.js'
-import {fleet,hasMotor,hasRoadTires,watercraft,type VehicleType} from './vehicles.js'
+import {bikeShape,fleet,hasMotor,hasRoadTires,motoShape,watercraft,type VehicleType} from './vehicles.js'
 import {world} from './world.js'
 
 export type SandboxSpawn={kind:'vehicle'|'weapon'|'npc';id:string}
@@ -71,8 +71,11 @@ function* candidates(s:State,p:Player,radii:number[],margin:number){
 function parking(s:State,p:Player,id:string,kind:VehicleType){
   const boat=watercraft({kind}),wing=kind==='glider',small=kind==='bike'||kind==='motorcycle'
   const radius=wing?4:small?1.3:2.4
-  const yaw=p.yaw
-  for(const {x,z} of candidates(s,p,[radius+1.6,6,9,12,16,20],radius)){
+  const yaw=p.yaw,sn=Math.sin(yaw),cs=Math.cos(yaw)
+  const {halfWidth,halfLength}=kind==='bike'?bikeShape:kind==='motorcycle'?motoShape:{halfWidth:1,halfLength:2.1}
+  // Prefer a vehicle within ordinary interaction range, then expand if
+  // someone already parked there or the far side of the hull isn't clear.
+  for(const {x,z} of candidates(s,p,[3.05,4.6,6,9,12,16,20],radius)){
     const y=boat?-boatDraft:terrainRoadHeight(s,x,z)
     const c:Car={x,y,z,yaw,id,kind,hp:fleet[kind].hp,speed:0}
     if(boat){
@@ -80,14 +83,15 @@ function parking(s:State,p:Player,id:string,kind:VehicleType){
     }else{
       if(y<=0||obstructed(s,c)||s.players.some(q=>q.alive&&touchesCar(c,q)))continue
       if(wing&&!clear(s,x,y,z,2.6,radius))continue
-      // Include the edges, not just the center: an otherwise valid point
-      // on a steep bank can leave the front or rear axle underwater.
-      const supported=(dx:number,dz:number)=>{
-        const h=terrainRoadHeight(s,x+dx,z+dz)
+      // Sample the rotated chassis, including corners. Four compass points
+      // alone miss diagonal ridges, bridge edges and sloping shorelines.
+      const supported=(side:number,end:number)=>{
+        const h=terrainRoadHeight(s,x+side*cs+end*sn,z+side*sn-end*cs)
         return h>0&&Math.abs(h-y)<(small?.45:.8)
       }
-      if(!supported(radius,0)||!supported(-radius,0)||!supported(0,radius)||!supported(0,-radius))continue
+      if(![-halfWidth,0,halfWidth].every(w=>supported(w,-halfLength)&&supported(w,0)&&supported(w,halfLength)))continue
     }
+    if(p.motion==='air'&&!reachable(s,p,c,1))continue
     if(hasMotor(c))c.fuel=100
     if(hasRoadTires(c))c.tires=newTires(c)
     if(wing)Object.assign(c,{power:0,airborne:false,climb:0})
@@ -105,6 +109,7 @@ function dropSite(s:State,p:Player,npc:boolean){
     const at={x,y,z}
     if(y<=0||!clear(s,x,y,z,npc?1.9:.5,r))continue
     if(foot&&!npc&&(Math.abs(y-p.y)>1||!reachable(s,p,at)))continue
+    if(p.motion==='air'&&!reachable(s,p,at,npc?1.5:.2))continue
     if(s.players.some(q=>q.alive&&Math.abs(q.y-y)<1.9&&Math.hypot(q.x-x,q.z-z)<r+.35))continue
     return at
   }

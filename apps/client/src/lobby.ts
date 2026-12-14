@@ -55,13 +55,15 @@ export function connection(){
   el('server').innerHTML=profile.connected?`${icon('Signal',17)} ${t('Online')} ${profile.ping||'--'} ms`:`${icon('Gamepad2',17)} ${t('Offline')}`
   if(profile.offlineReady)el('server').insertAdjacentHTML('beforeend',` &nbsp; ${icon('Check',16)} ${t('Offline ready')}`)
 }
-export function options(create=false){
-  modal(create?'Create room':'Match settings',`
-    ${create?`<label>${t('Mode')}</label>${choices('game',config.mode,Object.keys(modes),Object.values(modes).map(m=>m.title))}<label>${t('Visibility')}</label>${choices('privacy',String(profile.private),['false','true'],['Public','Private'])}`:
+export function options(create=false,hosted=false){
+  modal(hosted?'Browser-hosted room':create?'Create room':'Match settings',`
+    ${create?`<label>${t('Mode')}</label>${choices('game',config.mode,Object.keys(modes).filter(k=>!hosted||k!=='training'),Object.entries(modes).filter(([k])=>!hosted||k!=='training').map(([,m])=>m.title))}
+    ${hosted?`<p class="peerNote">${t('Private room for up to four people. Direct peers may see each other’s IP addresses. Keep the host tab open.')}</p>`:
+    `<label>${t('Visibility')}</label>${choices('privacy',String(profile.private),['false','true'],['Public','Private'])}`}`:
     `<label>${t('Connection')}</label>${choices('online',String(profile.online),['false','true'],['Local match','Online matchmaking'])}`}
     ${config.mode==='br'?`<label>${t('Team size')}</label>${choices('size',String(config.teamSize),['1','2','4'],['Solo','Duo','Squad'])}`:''}
     ${isArena(config.mode)?`<label>${t('Arena')}</label>${choices('arena',config.arena??'switchyard',['switchyard','foundry'],[mapNames.tdm,mapNames.foundry])}${kitPicker()}`:''}
     ${profile.online||create?`<label>${t('Roster')}</label>${choices('bots',String(profile.bots),['true','false'],['Fill with AI','Players only'])}`:''}
     ${!profile.online&&!create||profile.bots?`<label>${t('AI difficulty')}</label>${choices('level',config.difficulty,['easy','normal','hard'],['Easy','Normal','Hard'])}`:''}
-    <button class="primary" data-do="${create?'createNow':'close'}">${t(create?'Create room':'Done')} ${icon('Check')}</button>`)
+    <button class="primary" data-do="${hosted?'createHostedNow':create?'createNow':'close'}">${t(hosted?'Host a WebRTC room':create?'Create room':'Done')} ${icon('Check')}</button>`)
 }

@@ -7,15 +7,22 @@ import './rooms.css'
 const size=(config:Config)=>config.mode==='tdm'?'5 vs 5':config.mode==='training'?'Practice':
   config.teamSize===4?'Squad':config.teamSize===2?'Duo':'Solo'
 const fill=(config:Config)=>config.bots?t('AI: {0}',t(config.difficulty)):t('Players only')
-export function inviteCode(text:string){
-  const raw=text.trim()
-  const token=raw.includes('#')?new URLSearchParams(raw.slice(raw.indexOf('#')+1)).get('join'):raw
-  const normalized=token?.toUpperCase()??''
-  return /^[A-Z0-9]{6}$/.test(normalized)?normalized:''
+export {inviteCode,peerInviteCode} from './roomInvite.js'
+
+export type PeerRoomLabel={code:string;role:'host'|'guest';mode:'connecting'|'direct'|'relay'|'mixed'|'hosting'}
+const peerLabels:Record<PeerRoomLabel['mode'],string>={
+  connecting:'Connecting to browser host',direct:'WebRTC direct',relay:'Server relay',
+  mixed:'Direct and relayed peers',hosting:'Hosting on this browser'
+}
+export function peerConnecting(host=false){
+  modal('Browser-hosted room',`<p role="status">${t(host?'Starting browser host':'Connecting to browser host')}</p>
+    <div class="row"><button data-do="close">${t('Cancel')}</button></div>`)
 }
 
-export async function copyInvite(room:Room,link:boolean){
-  const value=link?location.origin+location.pathname+'#join='+room.code:room.code
+export async function copyInvite(room:Room,link:boolean,peer?:PeerRoomLabel|null){
+  if(peer&&!peer.code)return
+  const code=peer?.code||room.code
+  const value=link?location.origin+location.pathname+(peer?'#peer=':'#join=')+code:code
   try{
     await navigator.clipboard.writeText(value)
     toast(link?'Invite link copied':'Room code copied')
@@ -35,6 +42,10 @@ export function rooms(list:Room[],invite=''){
         <input id="code" autocomplete="off" spellcheck="false" placeholder="${t('Room code or link')}" aria-label="${t('Room code or link')}" value="${esc(invite)}">
         <button data-do="join">${icon('MoveRight',18)} ${t('Join')}</button>
         <button class="createRoom" data-do="create">${icon('Plus',18)} ${t('Create room')}</button>
+      </div>
+      <div class="peerRoomEntry">
+        <button data-do="createHosted">${icon('Link2',18)} ${t('Host a WebRTC room')}</button>
+        <small>${t('Friends only. Trying a direct connection may reveal your IP to the other peer.')}</small>
       </div>
       <div class="roomFilter">
         <h3>${t('Public rooms')}</h3>
@@ -102,7 +113,7 @@ function teamPicker(room:Room,team:number){
     </button>`
   }).join('')}</div>`
 }
-function members(room:Room,id:string,host:boolean){
+function members(room:Room,id:string,host:boolean,hosted:boolean){
   const team=room.members.find(m=>m.id===id)?.team
   const sorted=room.members.slice().sort((a,b)=>Number(b.team===team)-Number(a.team===team)||a.team-b.team)
   return sorted.map(m=>{
@@ -113,13 +124,13 @@ function members(room:Room,id:string,host:boolean){
       <span class="callsign">${m.id===room.host&&room.managed?icon('Crown',16):''} ${name} ${m.id===id?`<small>${t('You')}</small>`:''}</span>
       <span class="memberStatus ${m.connected&&m.ready?'good':''}">${icon(!m.connected?'WifiOff':m.ready?'Check':'CircleDot',15)} ${t(status)}</span>
       ${host&&m.id!==id?`<div class="manageMember">
-        ${m.connected?tool('promote:'+m.id,'Crown',t('Make {0} host',name)):''}
+        ${m.connected&&!hosted?tool('promote:'+m.id,'Crown',t('Make {0} host',name)):''}
         ${tool('remove:'+m.id,'UserMinus',t('Remove {0}',name))}
       </div>`:''}
     </div>`
   }).join('')
 }
-export function party(room:Room,id:string){
+export function party(room:Room,id:string,peer?:PeerRoomLabel|null){
   if(room.code!==lastCode){clearRoomUI();lastCode=room.code}
   const host=room.managed&&room.host===id
   if(!host){pending=undefined;managing=false}
@@ -135,10 +146,10 @@ export function party(room:Room,id:string){
   const manage=host&&managing
   const scroll=el('memberList')?.scrollTop??0
   const top=el('party')?.closest('section')?.scrollTop??0
-  modal(room.managed?'Match lobby':'Matchmaking',`<div id="party">
+  modal(peer?'Browser-hosted room':room.managed?'Match lobby':'Matchmaking',`<div id="party">
     <div class="lobbyBar row">
-      ${icon(room.private?'Lock':'Globe',18)} <b>${room.code}</b>
-      ${tool('copy','Copy','Copy room code')}${tool('invite','Link2','Copy invite link')}
+      ${icon(room.private?'Lock':'Globe',18)} <b>${esc(peer?.code||room.code)}</b>
+      ${!peer||peer.code?tool('copy','Copy','Copy room code')+tool('invite','Link2','Copy invite link'):''}
       <span class="spacer"></span><span class="rosterState">${t(status)}</span>
       ${host?tool('manage','SlidersHorizontal',manage?'Hide room settings':'Room settings'):''}
     </div>
@@ -149,16 +160,18 @@ export function party(room:Room,id:string){
           <div><span>${modes[config.mode].title} / ${t(size(config))}</span><h3>${t(mapNames[map])}</h3></div>
         </div>
         <div class="roomFacts"><span>${icon(room.private?'Lock':'Globe',15)} ${t(room.private?'Private':'Public')}</span>
-        <span>${icon(config.bots?'Bot':'Users',16)} ${fill(config)}</span></div>
+        <span>${icon(config.bots?'Bot':'Users',16)} ${fill(config)}</span>
+        ${peer?`<span data-peer-mode="${peer.mode}">${icon('Link2',16)} ${t(peerLabels[peer.mode])}</span>`:''}</div>
+        ${peer?`<p class="peerNote">${t('The match ends if the host closes the page.')}</p>`:''}
         ${manage?`
-          <label>${t('Visibility')}</label>${choices('visibility',String(room.private),['false','true'],['Public','Private'])}
+          ${peer?'':`<label>${t('Visibility')}</label>${choices('visibility',String(room.private),['false','true'],['Public','Private'])}`}
           <label>${t('Roster')}</label>${choices('roster',String(config.bots),['true','false'],['Fill with AI','Players only'])}
           ${config.bots?`<label>${t('Difficulty')}</label>${choices('difficulty',config.difficulty,['easy','normal','hard'])}`:''}`:
         teamPicker(room,member.team)+(isArena(config.mode)?kitPicker():'')}
       </section>
       <section class="roomRight">
-        <div class="squadLabel"><h3>${t('Roster')}</h3><span>${icon('Users',16)} ${room.members.length} / ${room.capacity}</span></div>
-        <div id="memberList">${members(room,id,host)}</div>
+        <div class="squadLabel"><h3>${t('Roster')}</h3><span>${icon('Users',16)} ${room.members.length} / ${peer?Math.min(4,room.capacity):room.capacity}</span></div>
+        <div id="memberList">${members(room,id,host,!!peer)}</div>
         ${config.bots&&room.capacity>room.members.length?`<div class="botCount">${icon('Bot',16)} ${t('{0} AI slots',room.capacity-room.members.length)}</div>`:''}
         ${pending&&subject?`<div class="confirmMember">
           <p>${t(pending.type==='remove'?'Remove {0} from this room?':'Make {0} the room host?',esc(subject.name))}</p>

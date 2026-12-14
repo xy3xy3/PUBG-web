@@ -11,7 +11,7 @@ import './touchHud.css'
 import {lobby,profile,config,matchConfig,options,connection} from './lobby.js'
 import {armory} from './armory.js'
 import {matchKit,saveStartingKit,tdmKit} from './presets.js'
-import {rooms,listings,party,copyInvite,inviteCode,management,clearRoomUI} from './rooms.js'
+import {rooms,listings,party,copyInvite,inviteCode,peerInviteCode,peerConnecting,management,clearRoomUI} from './rooms.js'
 import {el,modal,hide,icon,toast,esc,modes} from './ui.js'
 import {preferredLanguage,setLanguage,t} from './i18n.js'
 import {Network} from './network.js'
@@ -40,7 +40,7 @@ let renderer:Renderer|undefined,state:State|undefined
 let view='home', playerId='', online=false, previous=0, carry=0, inventoryVersion=''
 let observer=new Observer()
 let animation=0, lastBoard=0, reported=false, observing=false
-let creating=false
+let creating=false,creatingHosted=false
 let frames=new LocalFrames()
 const matchFrames=new FrameLimiter()
 const resolution=new AdaptiveResolution()
@@ -72,7 +72,7 @@ function resume(){
   if(!state){
     sound.stop()
     setView('home')
-    if(net.room){net.leave()}
+    if(net.room||net.hosted){net.leave()}
     return
   }
   el('hud').hidden=false
@@ -111,7 +111,7 @@ function leave(){
   controls.commands=[]
   controls.waypoint=undefined
   sound.stop()
-  if(online||net.room)net.leave()
+  if(online||net.room||net.hosted)net.leave()
   online=false
   lobby()
 }
@@ -245,7 +245,10 @@ function frame(now:number){
       zoom:target.zoom,fov:controls.fpp?p.values.fpp:p.values.tpp,quality:p.quality,shadows:p.shadows!=='off',shadowLevel:p.shadows,
       distance:p.values.distance,scale,post:p.post,aa:p.aa
     },paused?0:renderDt)
-    const latency=!online?'Local match':!net.connected?'Reconnecting':(net.ping||'--')+' ms'
+    const transport=net.hosted?.mode
+    const path=net.hosted?.role==='guest'&&(transport==='direct'||transport==='relay')?
+      ' · '+(transport==='direct'?'P2P':t('Relay')):''
+    const latency=!online?'Local match':!net.connected?'Reconnecting':(net.ping||'--')+' ms'+path
     hud(displayed,target,viewer,latency,v=>renderer!.project(v),renderer.bearing,renderer.focalLength,now,renderer.coverDot)
     spectatorBar(displayed,viewer,target)
   }
@@ -290,9 +293,16 @@ function browse(code=''){
   rooms(net.rooms,code)
   net.list()
 }
+function openHosted(code?:string){
+  net.unlist()
+  setView('hostedPending')
+  peerConnecting(!code)
+  if(code)net.joinHosted(profile.name,code,matchKit(profile.kit))
+  else net.host(profile.name,{...matchConfig(),bots:profile.bots},matchKit(profile.kit))
+}
 function invitation(){
-  const code=inviteCode(location.hash)
-  if(!code||state||net.room)return
+  const code=peerInviteCode(location.hash)||inviteCode(location.hash)
+  if(!code||state||net.room||net.hosted)return
   history.replaceState(null,'',location.pathname+location.search)
   browse(code)
 }
@@ -310,9 +320,10 @@ net.onChange=()=>{
   if(net.state){start(net.state,net.id);return}
   if(net.room){
     setView('party')
-    party(net.room,net.id)
+    party(net.room,net.id,net.hosted)
   }else if(view==='rooms')listings(net.rooms)
   else if(view==='party')resume()
+  else if(view==='hostedPending'&&!net.hosted)browse()
 }
 document.addEventListener('click',e=>{
   const b=(e.target as HTMLElement).closest<HTMLElement>('[data-do]')
@@ -338,7 +349,10 @@ document.addEventListener('click',e=>{
       if(profile.online)net.quick(profile.name,matchConfig(),matchKit(profile.kit))
       else start(createGame(matchConfig(),[localPlayer()]),'local')
       break
-    case 'options':case 'create':creating=act==='create';options(creating);break
+    case 'options':case 'create':case 'createHosted':
+      creating=act!=='options';creatingHosted=act==='createHosted'
+      if(creatingHosted&&config.mode==='training')config.mode='br'
+      options(creating,creatingHosted);break
     case 'game':case 'privacy':case 'bots':case 'level':case 'size':case 'online':case 'arena':
       if(act==='game')config.mode=arg as Config['mode']
       if(act==='arena')config.arena=arg as Config['arena']
@@ -347,7 +361,7 @@ document.addEventListener('click',e=>{
       if(act==='level')config.difficulty=arg as Config['difficulty']
       if(act==='size')config.teamSize=+arg
       if(act==='online')profile.online=arg==='true'
-      lobby();options(creating);break
+      lobby();options(creating,creatingHosted);break
     case 'armory':armory();break
     case 'testSetup':
       if(state)break
@@ -361,9 +375,9 @@ document.addEventListener('click',e=>{
       if(!saveStartingKit(profile.kit))toast('Save failed')
       if(net.room){
         if(net.room.members.find(m=>m.id===net.id)?.ready)net.ready(true,matchKit(profile.kit))
-        party(net.room,net.id)
+        party(net.room,net.id,net.hosted)
       }
-      else options(creating)
+      else options(creating,creatingHosted)
       break
     case 'career':career(profile.name);break
     case 'result':if(state&&canReport(state,me()))report(state,me(),arg==='board');break
@@ -379,28 +393,32 @@ document.addEventListener('click',e=>{
     }
     case 'rooms':browse();break
     case 'refresh':net.list();break
+    case 'createHostedNow':openHosted();break
     case 'createNow':net.create(profile.name,{...matchConfig(),bots:profile.bots},profile.private);break
     case 'join':{
-      const code=inviteCode(arg||el<HTMLInputElement>('code').value)
+      const raw=arg||el<HTMLInputElement>('code').value
+      const peer=peerInviteCode(raw)
+      if(peer){openHosted(peer);break}
+      const code=inviteCode(raw)
       if(!code){toast('Invalid room code');el<HTMLInputElement>('code').focus();break}
       net.join(profile.name,code)
       break
     }
-    case 'copy':case 'invite':if(net.room)void copyInvite(net.room,act==='invite');break
+    case 'copy':case 'invite':if(net.room)void copyInvite(net.room,act==='invite',net.hosted);break
     case 'manage':case 'remove':case 'promote':case 'cancelMember':
       if(net.room){
         management(act,arg)
-        party(net.room,net.id)
+        party(net.room,net.id,net.hosted)
       }
       break
     case 'confirmMember':
-      if(net.room&&(arg==='promote'||arg==='remove')){
+      if(net.room&&(arg==='remove'||arg==='promote'&&!net.hosted)){
         management('cancelMember','')
         net.member(arg,n)
-        party(net.room,net.id)
+        party(net.room,net.id,net.hosted)
       }
       break
-    case 'visibility':net.visibility(arg==='true');break
+    case 'visibility':if(!net.hosted)net.visibility(arg==='true');break
     case 'roster':if(net.room)net.roster(arg==='true',net.room.config.difficulty);break
     case 'difficulty':if(net.room)net.roster(net.room.config.bots,arg as Config['difficulty']);break
     case 'team':net.team(+arg);break

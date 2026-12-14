@@ -71,6 +71,8 @@ In a custom lobby, the crown marks the host. Room settings let the host change v
 
 Match bots look for nearby solid cover, then try to regain sight after a short pause. Their weapon choice depends on distance and the usable equipment they already carry: close-range weapons up close, and rifles, machine guns or precision weapons farther away. Easy, Normal and Hard are skill bands rather than identical bots: reaction delay, vision, turning speed and tracking error vary by bot, without changing health or weapon damage. A bot keeps its level when it respawns in the same match. Training targets stay unchanged.
 
+**Browser-hosted WebRTC** is an opt-in, invite-only alternative for up to four people. The host’s browser runs the same match simulation. It tries direct connections first and can relay gameplay through the origin’s WebSocket server if needed. The server is still required for signaling; there is no host transfer, and closing the host tab ends the match. Direct peers may learn each other’s IP addresses. For a regular server-hosted match, use **Create room** instead.
+
 ### Drop route and squad markers
 
 Each island match has its own flight plan. The dashed route and aircraft on the tactical map follow the same path used by the transport and bots. A marked landing point shows the estimated time to the aircraft's closest pass, not a guaranteed landing time.

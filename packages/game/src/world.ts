@@ -454,6 +454,33 @@ export function world(mode:MapId):World {
     }
   }
   for(const build of finishRoofs)build()
+  // Append after the roof pass and vegetation seed stream: these two
+  // neighbourhoods must not renumber a door, roof, tree or pickup.
+  if(mode==='br'){
+    // North Array: an elevated observation walk across the back lane.
+    // Both stair feet are outside the rails. The central footpath runs
+    // under the deck between the two yards, even with all doors closed.
+    const array=sites.find(s=>s.name==='North Array')!
+    const {x}=array,z=array.z-31
+    box('gantry',x,z,18,4,.3,2.95)
+    for(const side of [-1,1]){
+      for(let i=0;i<13;i++)
+        box('stair',x+side*(9+(i+.5)*.45),z,.45,4,(13-i)*.25)
+      for(const edge of [-1,1]){
+        box('post',x+side*7.7,z+edge*1.7,.46,.46,2.95)
+        box('rail',x+side*5,z+edge*1.89,7.8,.22,1.05,3.25)
+      }
+    }
+
+    // Cinder Port: two offset container arches. There is a lateral
+    // passage at the bicycle (-24 m) and a clear lane by each warehouse.
+    const port=sites.find(s=>s.name==='Cinder Port')!
+    for(const side of [-1,1]){
+      const x=port.x+side*1.8,z=port.z-(side>0?28:14.5)
+      for(const foot of [-1,1])box('cargo',x+foot*2.85,z,2.5,5.7,2.6)
+      box('cargo',x,z,8.2,2.5,2.45,2.6)
+    }
+  }
   cache.set(mode,map)
   return map
 }

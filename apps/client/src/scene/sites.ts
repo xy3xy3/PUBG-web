@@ -9,6 +9,7 @@ import {InletBridge} from './bridge.js'
 import {SiteMaterials} from './surfaces.js'
 import {siteBox,shutter,Freight,slideShutter} from './industry.js'
 import {Outcrops} from './outcrops.js'
+import {arrayWalk} from './arrayWalk.js'
 import {bulletinMaterial} from './interiors.js'
 
 
@@ -59,6 +60,8 @@ export class Sites {
         const m=color===undefined?shutter(b,metal):homeDoor(b,metal,color)
         this.doors.set(b.id,m)
         scene.add(m)
+      } else if(mode==='br' && ['gantry','rail','post','stair'].includes(b.kind)) {
+        arrayWalk(b,patchAt(b.x,b.z))
       } else if (b.kind==='crate' || b.kind==='cargo' || b.kind==='fence') {
         const patch=patchAt(b.x,b.z)
         siteBox(b,patch.walls,patch.trim,freight,patch.fittings)

@@ -248,6 +248,27 @@ function contact(s:State,c:Car,driver:Player|undefined,predicted:boolean,actors:
   return true
 }
 
+// An intentional hold starts the road engine. A tap bound to the driver seat does not.
+const ROAD_START_HOLD_SECONDS=.25
+function clearRoadStart(c:Car){
+  delete c.ignitionHold;delete c.ignitionDriver;delete c.ignitionNeedsRelease
+}
+function tickRoadStart(c:Car,driver:Player|undefined,i:Input|undefined,dt:number){
+  if(!driver||!c.engineOff||!hasRoadEngine(c)||!c.hp||c.flooded||c.airborne||c.flip||fuelLevel(c)<=0){
+    clearRoadStart(c);return
+  }
+  if(c.ignitionDriver!==driver.id){
+    clearRoadStart(c);c.ignitionDriver=driver.id
+  }
+  if(!i||i.movementGap){delete c.ignitionHold;return}
+  if(i.moveZ<.45){delete c.ignitionHold;delete c.ignitionNeedsRelease;return}
+  if(c.ignitionNeedsRelease)return
+  c.ignitionHold=(c.ignitionHold??0)+dt
+  if(c.ignitionHold+1e-8>=ROAD_START_HOLD_SECONDS){
+    delete c.engineOff;delete c.recovering;clearRoadStart(c)
+  }
+}
+
 function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:number,predicted=false) {
   if(c.kind==='glider'&&!c.flooded&&!floodedAt(s,c))return flyGlider(s,c,driver?i:undefined,dt)
   if (!c.hp) { c.speed=0; return }
@@ -256,9 +277,11 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   if(c.kind==='boat'){advanceBoat(s,c,i,dt);return}
   if(c.flooded||floodedAt(s,c)){sink(s,c,dt);return}
   if(c.flip){
+    clearRoadStart(c)
     stepRoadRoll(c,dt)
     return
   }
+  tickRoadStart(c,driver,i,dt)
   const speed=Math.abs(c.speed)
   const request=i?.moveZ||0
   const throttle=!c.engineOff&&fuelLevel(c)>0?request:0
@@ -393,9 +416,11 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
   // switch or exit. A fully settled wreck cannot be powered upright.
   if(!p.seat&&c.hp&&!c.flooded&&!c.airborne&&hasRoadEngine(c)&&
      Math.abs(c.flip??0)<Math.PI&&i.actions.includes('engine')){
+    clearRoadStart(c)
     if(c.engineOff){delete c.engineOff;delete c.recovering}
     else {
       c.engineOff=true;c.boosting=false
+      if(i.moveZ>=.45){c.ignitionDriver=p.id;c.ignitionNeedsRelease=true}
       if(c.flip&&Math.abs(c.flip)<Math.PI/2&&c.kind!=='motorcycle')c.recovering=true
     }
   }
@@ -451,7 +476,7 @@ export function settleVehicles(s:State,inputs:Record<string,Input>,dt:number) {
       if(!driver)c.rowing=0
     }
     const settlingBike=c.kind==='bike'&&(c.pedaling||c.cadence||c.roll||c.bikeHop||c.bikeJumpHeld)
-    if(!driver && !c.strokes && !c.airborne && !settlingBike && !c.speed && !c.steer&&!c.flip&&!c.boosting&&!c.flooded&&!floodedAt(s,c)) continue
+    if(!driver && !c.ignitionDriver && !c.strokes && !c.airborne && !settlingBike && !c.speed && !c.steer&&!c.flip&&!c.boosting&&!c.flooded&&!floodedAt(s,c)) continue
     const smoked=s.areas.some(a=>a.kind==='smoke')
     const from=smoked?point(c):null
     const speed=Math.abs(c.speed)

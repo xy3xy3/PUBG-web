@@ -56,3 +56,42 @@ test('only the driver can toggle a road engine, never a bike, flight, watercraft
   assert.equal(c.engineOff,undefined)
   assert.equal(c.recovering,undefined)
 })
+
+test('a one-tick forward seat tap never starts the engine, but an intentional hold starts it under brake',()=>{
+  const {c,p,b,tick}=setup()
+  c.speed=0
+  c.engineOff=true
+  // Park and switch the first driver into an empty rear seat.
+  tick({seatRequest:2})
+  assert.equal(p.seat,2)
+  tick({},{seatRequest:0,moveZ:1,brake:true})
+  assert.equal(b.seat,0)
+  for(let j=0;j<30;j++)tick()
+  assert.equal(c.engineOff,true)
+  for(let j=0;j<7;j++)tick({},{moveZ:1,brake:true})
+  assert.equal(c.engineOff,true)
+  tick({},{moveZ:1,brake:true})
+  assert.equal(c.engineOff,undefined)
+  assert.equal(c.speed,0)
+  tick({},{moveZ:1})
+  assert.ok(c.speed>0)
+})
+
+test('an engine cut while holding forward requires release; missing movement is not a release',()=>{
+  const {s,p,c,tick}=setup()
+  c.speed=0
+  tick({actions:['engine'],moveZ:1,brake:true})
+  for(let j=0;j<20;j++)tick({moveZ:1,brake:true})
+  tick({movementGap:true})
+  for(let j=0;j<20;j++)tick({moveZ:1,brake:true})
+  assert.equal(c.engineOff,true)
+  tick()
+  for(let j=0;j<7;j++)tick({moveZ:1,brake:true})
+  const in8={...neutral(),moveZ:1,brake:true}
+  const simulated=predict(s,structuredClone(p),in8,dt)
+  const before=structuredClone(s)
+  tick(in8)
+  assert.equal(c.engineOff,undefined)
+  assert.deepEqual(simulated,c)
+  assert.deepEqual(applyDelta(before,JSON.parse(JSON.stringify(makeDelta(before,s))))?.cars[0],c)
+})

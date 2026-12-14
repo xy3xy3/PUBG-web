@@ -98,6 +98,7 @@ export type Car = Vec & {
   tires?:import('./tires.js').Tires // FL, FR, RL, RR; older snapshots start intact
   kind?:import('./vehicles.js').VehicleType
   id:string; yaw:number; speed:number; hp:number; pitch?:number; roll?:number; steer?:number
+  ignitionHold?:number; ignitionDriver?:string; ignitionNeedsRelease?:boolean
   handbrake?:boolean; engineOff?:boolean; recovering?:boolean; crestBrake?:number; boosting?:boolean; flip?:number; tiltTime?:number; contacts?:string[]
 }
 export type Projectile = Vec & {kind:string; owner:string; vx:number; vy:number; vz:number; time:number;lag?:number;travel?:number;low?:boolean;landed?:boolean;thrown?:true;mistPod?:true;mistStart?:Vec}

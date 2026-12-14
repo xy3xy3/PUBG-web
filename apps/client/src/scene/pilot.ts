@@ -11,6 +11,7 @@ import {isScope,surfaceSidearm,type Player,type Weapon,type MapId,throwables,mod
 import {Batch,hoop,padded,tube,wear} from './geometry.js'
 import {kitModel,kitCell} from './kitModels.js'
 import {handProp} from './handProps.js'
+import {PropFinish} from './propFinish.js'
 import type {State} from '@rift/game'
 import {throwPose,foregroundGrip} from './throwVisual.js'
 import {meleePose} from './meleePose.js'
@@ -45,9 +46,14 @@ export class Models {
   private material=new T.MeshStandardMaterial({map:this.weave,vertexColors:true,roughness:.64,metalness:.14})
   private textile=new T.MeshStandardMaterial({map:this.weave,vertexColors:true,bumpMap:this.weave,bumpScale:.00079,roughness:.89})
   private meshes=new Map<string,T.Mesh>()
-  get(key:string,make:()=>Batch) {
-    const cloth=['jacket','neck','pack','thigh','lowerLeg','boot','arm','sleeve','glove'].includes(key)
-    if(!this.meshes.has(key)) this.meshes.set(key,make().mesh(cloth?this.textile:this.material))
+  private props?:PropFinish
+  get(key:string,make:()=>Batch,equipment=false) {
+    if(!this.meshes.has(key)){
+      const cloth=['jacket','hood','neck','pack','thigh','lowerLeg','boot','arm','sleeve','glove'].includes(key)
+      const pickup=key.startsWith('pickup:')&&key!=='pickup:canopy'
+      const batch=make()
+      this.meshes.set(key,equipment||pickup?(this.props??=new PropFinish()).mesh(batch):batch.mesh(cloth?this.textile:this.material))
+    }
     const mesh=this.meshes.get(key)!.clone()
     if(Object.hasOwn(detail,key))mesh.userData.garment=key
     return mesh
@@ -76,7 +82,7 @@ export class Models {
   gear(id:string){
     const key='gear:'+id
     if(!this.meshes.has(key)){
-      const mesh=gearModel(id).mesh(id.startsWith('helmet')?this.material:this.textile)
+      const mesh=(this.props??=new PropFinish()).mesh(gearModel(id),!id.startsWith('helmet'))
       const g=mesh.geometry
       g.computeBoundingBox()
       g.userData.anchor=g.boundingBox!.getCenter(new T.Vector3())
@@ -87,7 +93,7 @@ export class Models {
   }
   tool(w:Weapon|string,separate=false) {
     const id=typeof w==='string'?w:w.id, mods=typeof w==='string'?[]:w.mods.map(modType)
-    return this.get(id+mods.join(',')+(separate?'FPP':''),()=>item(id,mods,separate))
+    return this.get(id+mods.join(',')+(separate?'FPP':''),()=>item(id,mods,separate),true)
   }
   cell(w:Weapon):T.Mesh|null {
     const mods=w.mods.map(modType)
@@ -95,12 +101,13 @@ export class Models {
     if(!this.meshes.has(key)){
       const batch=kitCell(w.id,mods)
       if(!batch)return null
-      return this.get(key,()=>batch)
+      return this.get(key,()=>batch,true)
     }
     return this.meshes.get(key)!.clone()
   }
   dispose(){
     for(const mesh of this.meshes.values()) mesh.geometry.dispose()
+    this.props?.dispose()
     this.weave.dispose()
     this.near.map?.dispose()
     this.near.dispose()
@@ -137,8 +144,8 @@ class Supply {
   med:T.Mesh
   drink:T.Mesh
   constructor(lib:Models) {
-    this.med=lib.get('firstAid',()=>suit.consumable('heal'))
-    this.drink=lib.get('can',()=>suit.consumable('boost'))
+    this.med=lib.get('firstAid',()=>suit.consumable('heal'),true)
+    this.drink=lib.get('can',()=>suit.consumable('boost'),true)
     this.root.add(this.med,this.drink)
   }
   update(p:Player) {

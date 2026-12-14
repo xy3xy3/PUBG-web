@@ -3,8 +3,8 @@ import {Batch,hoop,oval,padded,soft,suitProfile,tube} from './geometry.js'
 import type {Player} from '@rift/game'
 import type {Models} from './pilot.js'
 
-const black=0x171c20,coal=0x363d43,steel=0x656b71,silver=0xb9bbb2,amber=0xe27d32
-const olive=0x81855b,moss=0x515638,sage=0xaaa87c,brown=0x765636,khaki=0xb68756,sand=0xddb984
+const black=0x1b2022,coal=0x424743,steel=0x646b6b,silver=0xb2b2a6,amber=0xb47e46
+const olive=0x737862,moss=0x444c39,sage=0xa09977,brown=0x64503c,khaki=0x987b5c,sand=0xbda888
 const {PI}=Math
 const both=[-1,1]
 
@@ -17,7 +17,7 @@ function strap(b:Batch,c:number,x:number,width:number,points:number[][]){
 
 function buckle(b:Batch,x:number,y:number,z:number,color:number){
   const d=Math.sign(z)
-  b.part(soft,black,x,y,z,.053,.054,.018)
+  b.box(black,x,y,z,.053,.054,.018)
    .box(color,x,y,z+d*.01,.042,.033,.009)
    .box(black,x,y,z+d*.016,.025,.016,.006)
 }
@@ -34,9 +34,12 @@ export function hood(){
   return b
 }
 
+// Small recessed marks and roll ends don't need full sphere/torus meshes.
+const vent=new T.SphereGeometry(.5,8,4)
+const binding=new T.RingGeometry(.358,.49,14)
 function helmet(level:number){
   const b=new Batch()
-  const shell=level===1?0xc7b497:level===2?olive:coal
+  const shell=level===1?0xac9b7e:level===2?olive:coal
   const rim=level===1?brown:level===2?moss:black
   const dome=suitProfile([[.172,.05,.074],[.158,.16,.196],[.124,.237,.266],
     [.082,.278,.315],[.032,.294,.347],[.014,.294,.348],[.002,.282,.342]])
@@ -57,11 +60,11 @@ function helmet(level:number){
       b.part(soft,brown,s*.144,.048,.006,.018,.038,.158,.09)
        .part(soft,khaki,s*.15,.046,.003,.012,.022,.151,.09)
        .part(padded,black,s*.065,.05,-.147,.141,.094,.064,.162,-s*.28,-s*.1)
-       .part(padded,0xe5d3b7,s*.065,.05,-.157,.13,.082,.062,.16,-s*.28,-s*.1)
-       .part(padded,0x6c858d,s*.065,.051,-.17,.112,.068,.046,.18,-s*.28,-s*.1)
-       .part(soft,0xc4d4d3,s*.072,.061,-.19,.022,.046,.004,.18,-s*.28,-.24)
+       .part(padded,0xb3a581,s*.065,.05,-.157,.13,.082,.062,.16,-s*.28,-s*.1)
+       .part(padded,0x35484e,s*.065,.051,-.17,.112,.068,.046,.18,-s*.28,-s*.1)
+       .part(soft,0x8dabb2,s*.075,.064,-.191,.012,.036,.004,.18,-s*.28,-.24)
       for(const z of [-.066,.006,.078])
-        b.part(oval,rim,s*.079,z===.006?.147:.132,z,.025,.009,.046,0,0,-s*.47)
+        b.part(vent,rim,s*.079,z===.006?.147:.132,z,.025,.009,.046,0,0,-s*.47)
     }
     b.part(soft,black,0,.07,-.178,.033,.032,.018)
   }else{
@@ -91,8 +94,8 @@ function helmet(level:number){
       b.part(soft,black,0,-.036,-.14,.291,.181,.096,.1)
        .part(soft,0x50565d,0,-.041,-.153,.274,.16,.095,.11)
        .part(soft,black,0,-.021,-.198,.243,.071,.023,.11)
-       .part(soft,0x614c3d,0,-.022,-.207,.213,.043,.016,.11)
-       .box(0xc6a884,-.053,-.022,-.216,.035,.038,.005,.11,0,-.42)
+       .part(soft,0x302f2c,0,-.022,-.207,.213,.043,.016,.11)
+       .box(0x677271,-.053,-.022,-.216,.013,.032,.005,.11,0,-.42)
        .box(amber,.072,-.104,-.203,.012,.029,.006,.11,0,-.19)
       for(const s of both){
         b.part(soft,rim,s*.133,-.018,-.099,.051,.135,.132,0,.16*s)
@@ -108,7 +111,7 @@ function helmet(level:number){
 function vest(level:number){
   const b=new Batch()
   const fabric=level===1?steel:level===2?olive:coal
-  const web=level===1?coal:level===2?moss:0xad8c61
+  const web=level===1?coal:level===2?moss:0x736749
   const trim=level===1?0x898e93:level===2?sage:khaki
   if(level>1){
     for(const face of both){
@@ -158,8 +161,8 @@ function vest(level:number){
 function pack(level:number){
   const b=new Batch()
   const fabric=level===1?khaki:level===2?olive:coal
-  const web=level===1?brown:level===2?moss:0x987d55
-  const trim=level===1?sand:level===2?sage:0xb9a076
+  const web=level===1?brown:level===2?moss:0x706446
+  const trim=level===1?sand:level===2?sage:0x978368
   const width=[0,.287,.346,.382][level],depth=[0,.155,.195,.214][level]
   const top=[0,.493,.563,.586][level],bottom=[0,.106,.059,.018][level]
   const back=.151+depth
@@ -183,6 +186,14 @@ function pack(level:number){
    .part(padded,fabric,0,bottom+.126,back-.004,pocketWidth,.219,.158)
    .part(soft,web,0,bottom+.17,back+.074,pocketWidth*.86,.016,.009)
    .box(trim,-pocketWidth*.32,bottom+.153,back+.082,.018,.046,.01)
+  // Two bound seam tapes, a reinforced foot and a small folded identification tab.
+  for(const s of both){
+    strap(b,web,s*pocketWidth*.39,.009,[[bottom+.042,back+.048],[bottom+.09,back+.07],[bottom+.166,back+.07],[bottom+.206,back+.041]])
+    b.box(black,s*pocketWidth*.39,bottom+.09,back+.076,.015,.016,.007)
+  }
+  b.box(web,0,bottom+.031,back+.035,pocketWidth*.73,.026,.021)
+   .box(sand,pocketWidth*.24,bottom+.125,back+.077,.044,.024,.005)
+   .box(brown,pocketWidth*.24,bottom+.126,back+.081,.031,.006,.004)
   if(level===1){
     for(const s of both){
       b.beam(web,[s*.13,.25,.257],[s*.121,.424,.254],.012)
@@ -206,7 +217,7 @@ function pack(level:number){
       b.part(tube,olive,0,rollY,.27,.158,.463,.158,0,0,PI/2)
       for(const s of both){
         b.part(tube,moss,s*.233,rollY,.27,.14,.01,.14,0,0,PI/2)
-        for(const d of [.111,.071,.031])b.part(hoop,sage,s*.24,rollY,.27,d,d,.064,0,PI/2)
+        for(const d of [.114,.075,.036])b.part(binding,olive,s*.24,rollY,.27,d,d,1,0,s*PI/2)
         b.part(tube,web,s*.119,rollY,.27,.166,.041,.166,0,0,PI/2)
         strap(b,web,s*.118,.034,[[top+.023,.348],[top-.042,back+.047],[top-.121,back+.081],[bottom+.07,back+.081],[bottom+.019,back+.059],[bottom,.27]])
         buckle(b,s*.118,.353,back+.093,trim)

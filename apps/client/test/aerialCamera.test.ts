@@ -2,15 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {AerialCamera,aerialPitch,returnLookYaw} from '../src/aerialCamera.js'
 
-test('the first turn accelerates smoothly and the chase camera banks subtly',()=>{
+test('the first turn accelerates smoothly',()=>{
   const rig=new AerialCamera()
-  rig.sample(true,0,0,1,1/60,true)
+  rig.sample(true,0,30,1,1/60,true)
   let last=0
   const steps:number[]=[]
   for(let i=1;i<=40;i++){
-    const sample=rig.sample(true,.02*i,1,1,1/60)
+    const sample=rig.sample(true,.02*i,30,1,1/60)
     steps.push(sample.turn-last)
-    assert.ok(sample.roll<=0&&sample.roll>=-.018)
     last=sample.turn
   }
   assert.ok(steps[0]>.006&&steps[0]<.008)
@@ -21,21 +20,21 @@ test('the first turn accelerates smoothly and the chase camera banks subtly',()=
 test('deployment, release and a change of spectator do not snap the presentation',()=>{
   const rig=new AerialCamera()
   rig.sample(false,0,0,0,1/60,true)
-  const opened=rig.sample(true,0,0,.15,1/60)
+  const opened=rig.sample(true,0,30,.15,1/60)
   assert.ok(opened.opening>0&&opened.opening<.025)
-  const fast=rig.sample(true,.10,1,1,1/60)
+  const fast=rig.sample(true,.10,30,1,1/60)
   assert.ok(fast.opening>opened.opening&&fast.opening<.35)
-  const settled=rig.sample(false,0,0,1,1/60)
+  const settled=rig.sample(false,0,Infinity,1,1/60)
   assert.ok(Math.abs(.10+settled.turn-fast.turn)<.02)
   assert.ok(settled.opening>0&&settled.opening<fast.opening)
   const switched=rig.sample(false,0,0,0,1/60,true)
-  assert.deepEqual(switched,{turn:0,roll:0,opening:0})
+  assert.deepEqual(switched,{turn:0,approach:0,opening:0})
 })
 
 test('equivalent wrapped headings do not kick the camera',()=>{
   const rig=new AerialCamera()
-  rig.sample(true,Math.PI-.01,0,1,1/60,true)
-  const next=rig.sample(true,-Math.PI+.01,0,1,1/60)
+  rig.sample(true,Math.PI-.01,30,1,1/60,true)
+  const next=rig.sample(true,-Math.PI+.01,30,1,1/60)
   assert.ok(Math.abs(next.turn+Math.PI)<.02)
 })
 
@@ -43,11 +42,11 @@ test('turn reversal stays close to the wing and smoothly settles without a secon
   for(const hz of [30,60,120]){
     const rig=new AerialCamera(),dt=1/hz
     let turn=0,prev=0
-    rig.sample(true,turn,0,1,dt,true)
+    rig.sample(true,turn,30,1,dt,true)
     for(let i=0;i<hz*4;i++){
       const direction=i<hz?1:i<2*hz?-1:0
       turn+=direction*1.31*dt
-      const view=rig.sample(true,turn,direction,1,dt)
+      const view=rig.sample(true,turn,30,1,dt)
       assert.ok(Math.abs(view.turn-turn)<.13)
       assert.ok(Math.abs(view.turn-prev)<=1.33*dt)
       prev=view.turn
@@ -84,19 +83,32 @@ test('releasing after a full orbit never unwinds an extra revolution',()=>{
 test('a short steering pulse shows on the first frame and a reversal takes at most 34 ms',()=>{
   for(const hz of [30,60,120]){
     const dt=1/hz,rig=new AerialCamera()
-    rig.sample(true,0,0,1,dt,true)
+    rig.sample(true,0,30,1,dt,true)
     let turn=0,previous=0
     for(let i=0;i<hz;i++){
       turn+=2*dt
-      previous=rig.sample(true,turn,1,1,dt).turn
+      previous=rig.sample(true,turn,30,1,dt).turn
     }
     let reversed=false
     for(let i=0;i<Math.ceil(hz*.034);i++){
       turn-=2*dt
-      const next=rig.sample(true,turn,-1,1,dt).turn
+      const next=rig.sample(true,turn,30,1,dt).turn
       if(next<previous)reversed=true
       previous=next
     }
     assert.ok(reversed,hz+'Hz')
+  }
+})
+
+test('crossing a roof edge eases in and out of the landing view, without a one-frame zoom',()=>{
+  for(const hz of [30,60,90,120]){
+    const rig=new AerialCamera(),dt=1/hz
+    rig.sample(true,0,25,1,dt,true)
+    const first=rig.sample(true,0,1,1,dt)
+    assert.ok(first.approach>0&&first.approach<.22)
+    for(let i=1;i<hz;i++)rig.sample(true,0,1,1,dt)
+    const back=rig.sample(true,0,25,1,dt)
+    assert.ok(back.approach>.78&&back.approach<1)
+    assert.equal(rig.sample(true,0,25,1,dt,true).approach,0)
   }
 })

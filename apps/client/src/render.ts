@@ -1,7 +1,7 @@
 import * as T from 'three'
-import {AerialCamera,aerialPitch} from './aerialCamera.js'
+import {AerialCamera,aerialArm,aerialPitch} from './aerialCamera.js'
 import {PilotVisibility} from './scene/pilotVisibility.js'
-import {mapId,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
+import {mapId,landingHeight,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {focusSway,clearanceStance} from '@rift/game'
 import {focusZoom} from './focusZoom.js'
 import {Landscape} from './scene/landscape.js'
@@ -217,7 +217,8 @@ export class Renderer {
     const chute=p.motion==='chute'
     // The avatar still interpolates his transform; the local view can follow
     // the most recently simulated turn without waiting for that extra tick.
-    const aerialView=this.aerialCamera.sample(chute,chute?(v.aerialTurn??p.wing?.turn??0):0,p.wing?.bank??0,p.deploy??1,dt,this.observer!==p.id)
+    const clearance=chute?p.y-landingHeight(s,p.x,p.z,p.y):Infinity
+    const aerialView=this.aerialCamera.sample(chute,chute?(v.aerialTurn??p.wing?.turn??0):0,clearance,p.deploy??1,dt,this.observer!==p.id)
     const orbit=plane||vehicle||falling
     const origin=cameraEye(p)
     // The eye for collision switches immediately. Only the rendered pivot
@@ -262,11 +263,11 @@ export class Renderer {
     const bounce=pose?1-.37*pose.crouch-.72*pose.prone:1
     const step=p.motion==='ground'&&!(v.fpp&&held?.id==='orb')?Math.sin(this.stride*2)*.014*speed*bounce*(1-this.ads*.78):0
     const sway=focusSway(p,mods?.sway)
-    const aerial=aerialPitch(v.pitch,this.spread,v.aerialLookPitch)
+    const aerial=aerialPitch(v.pitch,this.spread,v.aerialLookPitch,aerialView.approach)
     const pitch=plane?-.46+v.pitch*.7:vehicle?T.MathUtils.clamp(v.pitch-.21,-1.46,.83):
       lerp(v.pitch+p.recoil+sway.pitch,aerial,this.gliding)
     const yaw=plane ? v.yaw+.46 : v.yaw+aerialView.turn+p.drift+sway.yaw
-    cam.rotation.set(pitch,-yaw,aerialView.roll,'YXZ')
+    cam.rotation.set(pitch,-yaw,0,'YXZ')
     if(p.shock){
       cam.rotateZ(p.shock*.041*Math.sin(s.time*67))
       cam.rotateX(p.shock*.028*Math.cos(s.time*87))
@@ -275,14 +276,15 @@ export class Renderer {
     if(!plane) {
       center.x+=lean.head*Math.cos(p.yaw)
       center.z+=lean.head*Math.sin(p.yaw)
-      center.y+=(car?.kind==='bike'?1.48:car?.kind==='motorcycle'?1.72:vehicle?2.2:lerp(this.height-lean.lower,1.08,this.gliding)+1.82*this.spread)+step
+      center.y+=(car?.kind==='bike'?1.48:car?.kind==='motorcycle'?1.72:vehicle?2.2:lerp(this.height-lean.lower,1,this.gliding))+step
       if(p.chain&&held&&mods)center.y+=viewPulse(held.id,p.sinceShot)*mods.shake
     }
     if(p.motion==='ground')fitPivot(s,origin,center)
-    const aerialBack=lerp(4.1,Math.max(8.4,7.65/cam.aspect)+Math.abs(pitch)*1.35,this.spread)
+    const {back:aerialBack,lift}=aerialArm(cam.aspect,pitch,this.spread,aerialView.approach)
     const displacement=orbit?new T.Vector3(0,0,plane?Math.max(28,24/cam.aspect):car?.kind==='bike'?Math.max(3.8,2.55/cam.aspect):car?.kind==='motorcycle'?Math.max(4.65,2.65/cam.aspect):vehicle?7:lerp(2.55,aerialBack,this.gliding)):
       followArm(cam.aspect,v.fov,pitch,this.height,this.shoulder,this.leftShoulder,this.runOut,this.carry,tilt,pose)
     if(!orbit)displacement.z=lerp(displacement.z,aerialBack,this.gliding)
+    if(!vehicle&&!plane)displacement.y+=lift*this.gliding
     displacement.multiplyScalar(this.offset).applyQuaternion(cam.quaternion)
     let distance=displacement.length()
     if(!orbit&&distance>.01){

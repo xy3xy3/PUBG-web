@@ -7,6 +7,7 @@ import {cameraReach,compressedView,coverMarker,followArm,type coverContact} from
 import {AerialCamera} from '../src/aerialCamera.js'
 import {Renderer,type View} from '../src/render.js'
 import {Models,Pilot} from '../src/scene/pilot.js'
+import {fabric,Parafoil} from '../src/scene/parafoil.js'
 
 const state=createGame({mode:'training',seed:14,bots:false,difficulty:'normal',teamSize:1},[{id:'p',name:'Pilot',team:0}])
 const material=new MeshBasicMaterial()
@@ -246,4 +247,62 @@ test('a local canopy camera follows the latest simulated heading without changin
   assert.ok(Math.abs(heading(local)-.25)<1e-6)
   const falling=scene(1440,900,{...p,motion:'fall',wing:undefined},{aerialTurn:.25}).camera
   assert.ok(Math.abs(heading(falling))<1e-6)
+})
+
+test('freefall shows the horizon in a glide and a centred back below mid-frame in a steep dive',()=>{
+  const actor:Partial<Player>={motion:'fall',x:0,y:100,z:21}
+  for(const [w,h] of [[1600,900],[390,844]]){
+    const glide=scene(w,h,actor)
+    const dive=scene(w,h,{...actor,pitch:-1.5,sprint:true})
+    assert.ok(glide.camera.rotation.x>-glide.camera.fov*Math.PI/360)
+    assert.ok(dive.camera.rotation.x<-1.3)
+    for(const {camera,p} of [glide,dive]){
+      const back=new Vector3(p.x,p.y+1,p.z+.18).project(camera)
+      assert.ok(Math.abs(back.x)<1e-5)
+      const y=.5-.5*back.y
+      assert.ok(y>.59&&y<.65)
+      assert.ok(camera.position.z>p.z)
+    }
+  }
+})
+
+test('banked canopy keeps the horizon level; the approach reveals the landing surface and feet',()=>{
+  const x=0,z=21
+  for(const bank of [-1,1]){
+    const wing={turn:0,bank,swing:bank,rate:0,trim:0}
+    const actor:Partial<Player>={motion:'chute',deploy:1,x,y:100,z,wing}
+    const high=scene(1600,900,actor)
+    const low=scene(1600,900,{...actor,y:terrainHeight(state,x,z)+1})
+    for(const {camera,p,frame} of [high,low]){
+      for(let i=0;i<20;i++)frame()
+      assert.equal(camera.rotation.z,0)
+      const screenY=(height:number)=>.5-.5*new Vector3(p.x,p.y+height,p.z).project(camera).y
+      assert.ok(screenY(1)>.6&&screenY(1)<.67)
+      assert.ok(screenY(0)<.8)
+      if(p.y===100)assert.ok(screenY(6.23)>.05&&screenY(6.23)<.2)
+      else assert.ok(screenY(-1)<.95)
+    }
+    assert.ok(low.camera.rotation.x<high.camera.rotation.x-.1)
+    assert.ok(low.camera.position.z<high.camera.position.z)
+  }
+})
+
+test('narrow views retain the outer wing tip during a deep bank',()=>{
+  const sail=new Mesh(fabric()),points=sail.geometry.getAttribute('position')
+  const foil=new Parafoil({wing:()=>sail} as unknown as Models,[new Vector3(),new Vector3()])
+  const tip=new Vector3(),axis=new Vector3(0,0,1)
+  for(const [w,h] of [[390,844],[800,800],[880,800],[920,800]]){
+    const wing={turn:0,bank:1,swing:1,rate:0,trim:-.55}
+    const {camera,p}=scene(w,h,{motion:'chute',x:0,y:100,z:21,deploy:1,pitch:-.28,wing})
+    foil.update(p)
+    // Rotate the inflated wing around the harness in heading space.
+    for(let i=0;i<points.count;i++){
+      tip.fromBufferAttribute(points,i).applyMatrix4(sail.matrix)
+      tip.y-=.92
+      tip.applyAxisAngle(axis,-42*Math.PI/180).add(p)
+      tip.y+=.92
+      tip.project(camera)
+      assert.ok(Math.abs(tip.x)<1&&Math.abs(tip.y)<1)
+    }
+  }
 })

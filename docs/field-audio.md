@@ -19,3 +19,31 @@ of a separately published CC0 pack, but it is not included in this change.
 - Each new cue uses at most three short envelopes. There are no long delayed
   reload stages that keep playing after cancellation and no new audio payload
   beyond existing small event metadata.
+
+## Monsoon Isle ambience and surface cues
+
+Monsoon audio uses the same small synth and the same master, effects and
+ambience controls as other maps. No game recordings, streamer audio, voices
+or music are extracted or shipped. The quiet forest bed and irregular bird
+cue are original ambience, not a claim that PUBG uses those exact sounds.
+
+- A shallow channel and open coastline have different beds. Both fade away
+  from nearby water and on high ground, rather than playing surf loudly in
+  any low inland yard. The sounds do not represent players or vehicles.
+- Rain follows the same match weather as the renderer. A real overhead
+  surface or a vehicle softens it; going underwater quiets the forest and
+  rain. Weather levels crossfade so that moving through a door stays smooth.
+- The [PC audio team's developer letter](https://steamcommunity.com/games/578080/announcements/detail/2711680989604648300)
+  explains why materials should be distinguishable. It is a design reference,
+  not an asset source or a promise of equal in-game distances.
+  [HuskyBleh's Sanhok video](https://www.youtube.com/watch?v=S_CAOrgqFOY)
+  and [一米八的坤儿's Bootcamp video](https://www.bilibili.com/video/BV1nPf2BVEbc/)
+  were indexed as comparison leads; speech, music and playback availability
+  prevented treating them as clean measured references.
+
+For footsteps, a real timber platform uses the wood cue even when its landing
+is flush with the bank; sound below the span is based on the ground below it.
+The same top-face check keeps exposed steel, stone, and masonry recognizable.
+Wading uses a water cue; merely passing beside a stream does not. The dry
+paths into unnamed countryside compounds use a gritty step instead of grass.
+These corrections do not change footstep range, other maps, or game rules.

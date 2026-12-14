@@ -3,6 +3,7 @@ import {mapId, submerged, eye, trace, type Effect, type Player, type State, type
 import {fakePinCues,footMaterial,hitCues,reloadCues,stepCues,toolDrawCues,type Burst} from './fieldAudio.js'
 import {stepLayer,stepTransmission,type StepLayer} from './spatialSteps.js'
 import {vehicleMix,type VehicleVoice} from './vehicleAudio.js'
+import {monsoonAmbience,monsoonShelter,monsoonWater,type MonsoonWater} from './monsoonAudio.js'
 import {forecast} from './scene/weather.js'
 import {cycleCues,shotCues,spriteSeconds,supplyNotes} from './shotCues.js'
 
@@ -103,6 +104,10 @@ class Mixer extends Foley {
   private wind=this.loop(600,undefined,70,this.ambient)
   private rain=this.loop(5600,undefined,70,this.ambient)
   private surf=this.loop(1200,undefined,70,this.ambient)
+  private foliage=this.loop(1750,undefined,70,this.ambient)
+  private stream=this.loop(1040,undefined,70,this.ambient)
+  private jungleWater?:{x:number;z:number;sample:MonsoonWater}
+  private nextBird=0
   private cabin=this.vehicleLoops()
   private traffic=this.vehicleLoops()
   private ring=this.loop(4800,'sine',3100)
@@ -341,6 +346,40 @@ class Mixer extends Foley {
     }
   }
 
+  private updateMonsoon(s:State,p:Player,origin:Vec,rain:number,t:number,audible:boolean){
+    const active=s.phase==='playing'&&p.motion!=='plane'&&p.motion!=='fall'&&p.motion!=='chute'
+    if(active&&(!this.jungleWater||Math.hypot(this.jungleWater.x-p.x,this.jungleWater.z-p.z)>3)){
+      this.jungleWater={x:p.x,z:p.z,sample:monsoonWater(p.x,p.z)}
+    }
+    const wet=this.jungleWater?.sample??{near:0,open:0}
+    const cover=active&&monsoonShelter(s,origin)
+    const voice=monsoonAmbience({cover,water:wet,y:origin.y,
+      rain,active,immersed:submerged(p),insideVehicle:!!p.car})
+    target(this.foliage.gain,voice.forest*(.81+.19*Math.sin(1.23*t)),t,.55)
+    target(this.stream.gain,voice.stream,t,.55)
+    target(this.surf.gain,voice.surf*(.84+.16*Math.sin(.92*t)),t,.55)
+    target(this.rain.gain,voice.rain,t,.29)
+    target(this.rain.frequency,voice.rainCutoff,t,.20)
+    if(t>=this.nextBird){
+      this.nextBird=t+6+Math.random()*9
+      if(audible&&voice.chirps>.24){
+        // Very quiet, infrequent original two-note cue; no audio assets.
+        const peak=1800+Math.random()*440
+        const side=new StereoPannerNode(this.c,{pan:(Math.random()-.5)*1.3})
+        side.connect(this.ambient)
+        const start=t+.02
+        this.burst(side,start,.115,peak*.83,.016*voice.chirps,peak)
+        this.burst(side,start+.145,.14,peak,.010*voice.chirps,peak*.69)
+        const tail=new ConstantSourceNode(this.c,{offset:0})
+        tail.connect(side)
+        tail.onended=()=>side.disconnect()
+        tail.start(start)
+        tail.stop(start+.34)
+      }
+    }
+    return cover?.39:p.car?.53:1
+  }
+
   update(s:State,p:Player,volume:number,bearing:number,effects:number,ambient:number) {
     if(!shotBuffer&&!loadingShots&&volume>0&&effects>0&&performance.now()>=retryAt)void loadShots(this.c)
     const t=this.c.currentTime
@@ -360,11 +399,19 @@ class Mixer extends Foley {
     target(this.timer.gain,p.task?.kind==='cook'&&p.task.armed?.042+.013*Math.sin(t*43):0,t)
     target(this.current.gain,s.areas.some(a=>a.kind==='rift'&&distance(p,a)<=a.radius)?.055+.025*Math.sin(t*44):0,t)
     const flight=p.motion==='plane', chute=p.motion==='chute'
-    target(this.rain.gain,forecast(mapId(s.config),s.config.seed,s.time).rain*(p.car?.018:.048),t,.25)
+    const map=mapId(s.config),rain=forecast(map,s.config.seed,s.time).rain
+    let windShelter=1
+    if(map==='sanhok')windShelter=this.updateMonsoon(s,p,origin,rain,t,volume>0&&ambient>0)
+    else {
+      target(this.foliage.gain,0,t,.22)
+      target(this.stream.gain,0,t,.22)
+      target(this.rain.frequency,5600,t,.20)
+      target(this.rain.gain,rain*(p.car?.018:.048),t,.25)
+      target(this.surf.gain,p.motion==='swim'?.21:origin.y<5?.037:.01,t)
+    }
     const airspeed=Math.hypot(p.vx,p.vy,p.vz)
     target(this.wind.frequency,p.motion==='fall'?440+airspeed*23:chute?480+airspeed*20:600,t,.16)
-    target(this.wind.gain,p.motion==='fall'?.16+airspeed*.006:chute?.12+airspeed*.009:.07+.02*Math.sin(.5*t),t,.13)
-    target(this.surf.gain,p.motion==='swim'?.21:origin.y<5?.037:.01,t)
+    target(this.wind.gain,p.motion==='fall'?.16+airspeed*.006:chute?.12+airspeed*.009:(.07+.02*Math.sin(.5*t))*windShelter,t,.13)
     const outside=s.config.mode==='br' && p.alive && !!p.zoneExposure
     target(this.storm.gain,outside?.09+.045*Math.sin(t*7):0,t)
     const mix=vehicleMix(s,p,bearing)

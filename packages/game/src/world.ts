@@ -1,3 +1,4 @@
+import {buildMonsoonMinor,insideMonsoonMinor,monsoonMinorSites} from './monsoonMinor.js'
 import {buildBhan} from './monsoonBhan.js'
 import {buildSouth,buildDocks,insideSouth} from './monsoonSouth.js'
 import {buildEast} from './monsoonEast.js'
@@ -355,7 +356,7 @@ export function world(mode:MapId):World {
   } else if(mode==='sanhok'){
     map.places=sanhokSites.map(({x,z,name})=>({x,z,name:monsoonSiteNames[name]??name}))
     // These are visual map labels, separate from the authoritative district/circle list.
-    map.landmarks=[{x:-110,z:90,name:'Pai Nan'},{...quarryLabel,name:'Quarry'},caveLabel,{x:docksPad.x,z:docksPad.z,name:'Docks'}]
+    map.landmarks=[{x:-110,z:90,name:'Pai Nan'},{...quarryLabel,name:'Quarry'},caveLabel,{x:docksPad.x,z:docksPad.z,name:'Docks'},...monsoonMinorSites]
     const part=(kind:string,x:number,y:number,z:number,w:number,h:number,d:number)=>
       boxes.push({kind,x,y,z,w,h,d,id:String(boxes.length)})
     const landmark:MonsoonLayout={box,part,building,loot:(x,z)=>{loot.push({x,z})},
@@ -402,6 +403,7 @@ export function world(mode:MapId):World {
     buildQuarry(landmark)
     buildCave(landmark)
     buildDocks(landmark)
+    buildMonsoonMinor(landmark)
   } else if (mode==='foundry') {
     map.places=[
       {x:0,z:-34,name:'Twin Stacks'}, {x:0,z:0,name:'Gantry'},
@@ -545,7 +547,7 @@ export function world(mode:MapId):World {
     if (ground(mode,x,z)<.7 || roadDistance(mode,x,z)<6) continue
     if (island) {
       const towns=mode==='sanhok'?sanhokSites:sites
-      if(mode==='sanhok'&&(insidePaiNan(x,z)||inQuarry(x,z)||insideCave(x,z)||insideSouth(x,z)||Math.hypot(x-docksPad.x,z-docksPad.z)<docksPad.radius+2))continue
+      if(mode==='sanhok'&&(insideMonsoonMinor(x,z)||insidePaiNan(x,z)||inQuarry(x,z)||insideCave(x,z)||insideSouth(x,z)||Math.hypot(x-docksPad.x,z-docksPad.z)<docksPad.radius+2))continue
       if (towns.some(s=>(s.x-x)**2+(s.z-z)**2<(s.radius+2)**2)) continue
     } else if (mode==='foundry' ? abs(x)<50 && abs(z)<49 :
        mode==='tdm' ? abs(x)<49 && abs(z)<41 :

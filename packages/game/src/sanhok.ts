@@ -1,3 +1,4 @@
+import {gradeMonsoonMinor} from './monsoonMinor.js'
 import {caveGround} from './monsoonCave.js'
 import {gradePaiNan} from './monsoonPaiNan.js'
 import {quarryGround} from './monsoonQuarry.js'
@@ -135,5 +136,5 @@ export function sanhokGround(x:number,z:number){
     const bed=b.y-(b.y+8)*fade((xIn-3)/16)
     y+=(bed-y)*fade((27-verge)/21)*fade((xIn+10)/10)
   }
-  return caveGround(x,z,quarryGround(x,z,gradePaiNan(x,z,y)))
+  return gradeMonsoonMinor(x,z,caveGround(x,z,quarryGround(x,z,gradePaiNan(x,z,y))),road)
 }

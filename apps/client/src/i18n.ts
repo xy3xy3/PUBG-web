@@ -85,6 +85,7 @@ const chinese:Record<string,string>={
   'Bootcamp':'自闭城','Paradise Resort':'天堂度假村','Pai Nan':'派南','Quarry':'采石场',
   Ruins:'遗迹','Ha Tinh':'河静','Camp Alpha':'Alpha 营地',Khao:'考村',Mongnai:'蒙奈',
   'Camp Bravo':'Bravo 营地',Kampong:'甘榜','Camp Charlie':'Charlie 营地',Docks:'码头',Cave:'洞穴',Sahmee:'沙米',Bhan:'班村',
+  'Tat Mok':'塔莫克',Lakawi:'拉卡维',Tambang:'塔姆帮','Na Kham':'纳坎','Ban Tai':'班泰',
   'Ember Yard':'烬火营地','Lotus Springs':'莲泉山庄','Tide Gate':'潮汐关',Ironwood:'铁木岭','Star Falls':'星瀑','Salt Pier':'盐栈',
   'Bell Court':'古钟庭','Reed Bay':'芦苇湾','Rain Mill':'雨林工坊','Arrow Point':'箭岬','Pearl Docks':'珍珠港埠','Shell Market':'贝市',
   'Twin Stacks':'双烟囱',Gantry:'高架桥',Condensers:'冷凝区','Turbine Hall':'涡轮大厅',Dispatch:'调度室',Depot:'仓库',Range:'靶场',Vaults:'翻越区',Garage:'车库',

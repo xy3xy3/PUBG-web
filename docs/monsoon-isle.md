@@ -64,8 +64,6 @@ The source uses the north-west corner as `(0,0)` and the south-east as
 [`monsoonReference.ts`](../packages/game/src/monsoonReference.ts) for the nominal
 reference data. Use those positions as new placement targets, then check
 relative order, roads, water, and routes against the actual game geometry.
-References without geometry (such as Tat Mok, Tambang, and Lakawi) are not
-rendered as finished locations.
 
 This revision puts Quarry north of Pai Nan, Cave south of Quarry, and the Docks
 south of Cave. Kampong keeps the earlier eastern village pad; Docks uses a
@@ -87,3 +85,24 @@ over uniform metre-for-metre replication.
 In the source chart Bhan is northeast of Quarry. Here it is north of Quarry but
 closer to Bootcamp to keep the east-side camp and the existing north-south road
 clear. Treat this as an explicit compressed-map adjustment, not an exact bearing.
+
+### First pass on the five smaller named points
+
+Reference views are linked rather than shipped with the game. The five map
+pins use the *same* projection as the registry. Existing major pads are not
+moved in this pass, so, for example, the earlier compressed Sahmee pad remains
+north-west of Na Kham rather than south-east of it, and earlier Khao sits
+west of Tat Mok instead of east. The registry retains the original estimates.
+
+| Small point | Implemented layout | Evidence |
+| --- | --- | --- |
+| Tat Mok | Three hillside buildings including a two-storey house and small walking lane | PC map location and [2019 PC footage](https://www.youtube.com/watch?v=QyUcJqbQWzk&t=14s); footprints are approximations |
+| Lakawi | Eastern brine pools, white salt heaps, walkable wooden decks and shore sheds | [Original PC announcement and image](https://store.steampowered.com/news/posts/?appids=578080&enddate=1526004293&feed=steam_community_announcements), [old/new PC comparison 11:04](https://www.youtube.com/watch?v=LAiGX94U3ME&t=664s) |
+| Tambang | Western salt pans with branched decking and higher wooden homes inland | Original PC announcement above; [2018 mobile community footage](https://www.youtube.com/watch?v=1b_bz0P-6BE) as supplementary reference only |
+| Na Kham | Enclosed mill yard with two sheds and stacked timber | Original PC announcement above |
+| Ban Tai | South-coast fishing village with a small landing, not a freight terminal | PC map location, [2018 mobile community footage](https://www.youtube.com/watch?v=qgTZXUdSTSU) as supplementary reference only |
+
+[Making of Sanhok](https://www.youtube.com/watch?v=Unp5CI-yliE) is broad
+classic-era context, not evidence for exact small-building footprints.
+For unnamed clusters, use a north-up map anchor before matching any building
+from a clip; avoid mixing PC remaster or Mobile geometry into this edition.

@@ -39,5 +39,6 @@ test('reference grid is north-up and preserves the major relative anchors in the
   assert.ok(labels.get('Bhan')!.z<labels.get('Quarry')!.z,'Bhan is physically north of the quarry')
   assert.ok(labels.get('Bhan')!.x>labels.get('Bootcamp')!.x)
   assert.equal(map.places.length,12)
-  assert.ok(!labels.has('Lakawi'),'unbuilt references are not shown as finished labels')
+  for(const name of ['Tat Mok','Lakawi','Tambang','Na Kham','Ban Tai'])
+    assert.deepEqual(labels.get(name),{...projectMonsoonReference(...monsoonReference[name]),name})
 })

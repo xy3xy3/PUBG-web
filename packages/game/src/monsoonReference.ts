@@ -7,7 +7,7 @@ export const monsoonReference:Readonly<Record<string,readonly [number,number]>>=
   Ruins:[1220,2586],'Camp Alpha':[810,1664],'Ha Tinh':[1297,1146],Khao:[2346,743],
   Mongnai:[3203,776],'Camp Bravo':[3444,1561],Kampong:[3451,2815],'Camp Charlie':[2346,3447],
   Docks:[3273,3493],Cave:[2676,3087],Sahmee:[1481,3572],
-  // Smaller points are references only until their geometry is implemented.
+  // The smaller points use the projection directly (no district authority).
   'Tat Mok':[2255,974],Lakawi:[3524,2227],Tambang:[778,2897],'Na Kham':[1089,3292],'Ban Tai':[2430,3721]
 }
 export function projectMonsoonReference(x:number,z:number):Point{

@@ -1,5 +1,6 @@
-import {hasMotor, mapId, submerged, eye, trace, type Effect, type Player, type State, type Vec } from '@rift/game'
+import {mapId, submerged, eye, trace, type Effect, type Player, type State, type Vec } from '@rift/game'
 import {fakePinCues,footMaterial,hitCues,reloadCues,stepCues,toolDrawCues,type Burst} from './fieldAudio.js'
+import {vehicleMix,type VehicleVoice} from './vehicleAudio.js'
 import {forecast} from './scene/weather.js'
 import {cycleCues,shotCues,spriteSeconds,supplyNotes} from './shotCues.js'
 
@@ -53,9 +54,8 @@ class Mixer {
   private wind=this.loop(600,undefined,70,this.ambient)
   private rain=this.loop(5600,undefined,70,this.ambient)
   private surf=this.loop(1200,undefined,70,this.ambient)
-  private drivetrain=new StereoPannerNode(this.c)
-  private motor=this.loop(190,'sawtooth',70,this.drivetrain)
-  private rumble=this.loop(175,undefined,70,this.drivetrain)
+  private cabin=this.vehicleLoops()
+  private traffic=this.vehicleLoops()
   private ring=this.loop(4800,'sine',3100)
   private storm=this.loop(950,'triangle',74)
   private timer=this.loop(6100)
@@ -70,7 +70,6 @@ class Mixer {
 
   constructor() {
     void loadShots(this.c)
-    this.drivetrain.connect(this.world)
     this.ambient.connect(this.damp)
     const limiter=new DynamicsCompressorNode(this.c,{threshold:-13,knee:8,ratio:10,attack:.002,release:.15})
     this.world.connect(this.damp).connect(this.master).connect(limiter).connect(this.c.destination)
@@ -86,6 +85,26 @@ class Mixer {
     src.connect(low).connect(gain).connect(type==='sine' ? this.master : bus)
     src.start()
     return {gain:gain.gain, frequency:src instanceof OscillatorNode ? src.frequency : low.frequency}
+  }
+
+  private vehicleLoops(){
+    const engine=new StereoPannerNode(this.c),road=new StereoPannerNode(this.c)
+    engine.connect(this.world)
+    road.connect(this.world)
+    const motor=this.loop(190,'sawtooth',70,engine)
+    const rumble=this.loop(175,undefined,70,engine)
+    const tires=this.loop(500,undefined,70,road)
+    return (voice:VehicleVoice,t:number,plane=false)=>{
+      target(engine.pan,voice.enginePan,t)
+      target(road.pan,voice.roadPan,t)
+      target(motor.frequency,plane?48:voice.hz,t)
+      // Short de-click on ignition cut; road noise isn't on the motor bus.
+      const tau=voice.engine||plane?.045:.008
+      target(motor.gain,plane?.11:.13*voice.engine,t,tau)
+      target(rumble.gain,plane?.52:.39*voice.engine,t,tau)
+      target(tires.gain,voice.rolling,t)
+      target(tires.frequency,voice.cutoff,t,.08)
+    }
   }
 
   // Local feedback stays centred; world effects attenuate and lose treble behind geometry.
@@ -310,25 +329,9 @@ class Mixer {
     target(this.surf.gain,p.motion==='swim'?.21:origin.y<5?.037:.01,t)
     const outside=s.config.mode==='br' && p.alive && !!p.zoneExposure
     target(this.storm.gain,outside?.09+.045*Math.sin(t*7):0,t)
-    let speed=0,intensity=0,pan=0,rolling=0
-    for (const car of s.cars) {
-      const aboard=car.id===p.car,d=Math.max(1,distance(p,car))
-      if(!hasMotor(car)||car.flooded)continue
-      if(car.flip||!car.hp){
-        rolling=Math.max(rolling,Math.min(1,6/d)*Math.min(1,Math.abs(car.speed)/24))
-        continue
-      }
-      const weight=Math.min(1,6/d)*Math.min(1,(aboard?.38:0)+Math.abs(car.speed)/3)
-      if (weight>intensity) {
-        intensity=weight
-        speed=Math.abs(car.speed)+(car.boosting?5:0)
-        pan=aboard?0:((car.x-p.x)*Math.cos(bearing)+(car.z-p.z)*Math.sin(bearing))/d
-      }
-    }
-    target(this.drivetrain.pan,flight?0:pan,t)
-    target(this.motor.frequency,flight?48:51+speed*3.7,t)
-    target(this.motor.gain,flight?.11:.13*intensity,t)
-    target(this.rumble.gain,flight?.52:.39*intensity+.085*rolling,t)
+    const mix=vehicleMix(s,p,bearing)
+    this.cabin(mix.cabin,t,flight)
+    this.traffic(mix.outside,t)
     if (s.time<this.lastTime-.5) { this.lastEvent=0; this.lastTool='';this.steps.clear() }
     this.lastTime=s.time
     for (const e of s.events) if (e.id>this.lastEvent) {

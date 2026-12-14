@@ -23,6 +23,18 @@ test('lens presentation follows the installed optic, not the current magnificati
   assert.equal(frames.size,12)
 })
 
+test('frame shading leaves the original center clear without filters or repeated decoration',()=>{
+  const aperture={2:397,3:384,4:375,6:366,8:357}
+  for(const range of Object.values(optics)){
+    const svg=scopeMarkup(range,range.max)
+    assert.ok(svg.includes('<circle r="'+aperture[range.max]+'" fill="url(#lensTint)"'))
+    assert.match(svg,/<radialGradient id="lensTint">\s*<stop offset="\.72" [^>]*stop-opacity="0"/)
+    assert.doesNotMatch(svg,/<(?:animate\w*|filter|image|mask)\b/)
+    // Budget visible primitives, not definitions or individual gradient stops.
+    assert.ok((svg.match(/<(?:path|circle|rect|text)\b/g)??[]).length<=36)
+  }
+})
+
 test('old preferences are valid and 5x/7x steps use their own lens setting without losing camera input',()=>{
   const legacy={...preferences(),values:{zoom3:5,zoom4:15,zoom5:50,zoom6:85}}
   const c=new Controls(parsePrefs(JSON.stringify(legacy)))

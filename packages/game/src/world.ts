@@ -53,9 +53,10 @@ function fade(t:number) {
 }
 // The original circuit stays inside the expanded coast. The square map
 // bounds include the water north and south of the 480 × 360 m island pad.
+const squared=(dx:number,dz:number)=>dx*dx+dz*dz
 function roundedRect(x:number,z:number,w:number,d:number,r:number){
   const dx=abs(x)-w+r,dz=abs(z)-d+r
-  return Math.hypot(max(dx,0),max(dz,0))+min(max(dx,dz),0)-r
+  return (dx>0&&dz>0?Math.hypot(dx,dz):max(dx,dz))-r
 }
 
 // Keep lane labels, respawn anchors and the two firing lines on the same data.
@@ -65,16 +66,21 @@ export const trainingRanges=[
 ] as const
 export function roadDistance(mode:MapId,x:number,z:number) {
   if (mode==='foundry') return min(abs(z+17),abs(z-17),abs(abs(x)-41),abs(x))
-  if (mode==='training') return min(
-    abs(roundedRect(x,z,96,96,22)),
-    Math.hypot(x+9,max(0,abs(z)-40)),    // central street between the two basins
-    Math.hypot(x+83,max(0,-94-z,z-31)),  // slalom to the northwest bend
-    Math.hypot(z-31,max(0,-132-x,x-166)), // existing runway extended into access roads
-    Math.hypot(x+132,max(0,31-z,z-155)),
-    Math.hypot(z-155,max(0,-165-x,x+132)),
-    Math.hypot(x-115,max(0,-80-z,z-31)),
-    Math.hypot(z+80,max(0,115-x,x-145))
-  )
+  if (mode==='training'){
+    // The tactical chart samples this 960² times. Compare squared distances
+    // to all segments before taking one square root of the closest result.
+    const ring=roundedRect(x,z,96,96,22)
+    return sqrt(min(
+      ring*ring,
+      squared(x+9,max(0,abs(z)-40)),        // central street between the two basins
+      squared(x+83,max(0,-94-z,z-31)),      // slalom to the northwest bend
+      squared(z-31,max(0,-132-x,x-166)),    // runway extended into access roads
+      squared(x+132,max(0,31-z,z-155)),
+      squared(z-155,max(0,-165-x,x+132)),
+      squared(x-115,max(0,-80-z,z-31)),
+      squared(z+80,max(0,115-x,x-145))
+    ))
+  }
   if (mode==='tdm') return min(abs(z),abs(z-25),abs(z+25))
   const r=sqrt(x*x+z*z)
   const bypass=abs(r-beltRadius(Math.atan2(z,x)))

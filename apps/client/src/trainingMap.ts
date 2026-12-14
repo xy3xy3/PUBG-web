@@ -18,11 +18,14 @@ const centers:Record<string,Point>={
   'Long Range':{x:62,z:-27},Lagoon:{x:0,z:65},'Drop Zone':{x:60,z:65},
   'Audio House':{x:0,z:-36},'Duel Hall':{x:166,z:0},'Indoor Range':{x:145,z:-110}
 }
-const pads=world('training').places.map((place,i)=>{
+const collectPads=()=>world('training').places.map((place,i)=>{
   const group=courses.find(c=>c.names.includes(place.name))??courses[0]
   return {point:centers[place.name]??place,name:place.name,n:i+1,group}
 })
+let cachedPads:ReturnType<typeof collectPads>
+const trainingPads=()=>cachedPads??=collectPads()
 export function trainingDirectory(){
+  const pads=trainingPads()
   return courses.map(group=>({
     ...group,entries:pads.filter(p=>p.group===group).map(({name,n})=>{
       const lanes=trainingRanges.find(r=>r.pad.name===name)?.lanes
@@ -53,7 +56,7 @@ export function trainingMarkers(center:Point,extent:number,px:number,p:Point){
   const edge=extent/px
   const occupied=[{x:(p.x-center.x)/px,y:(p.z-center.z)/px}]
   const markers=[]
-  for(const {point,name,n,group} of pads){
+  for(const {point,name,n,group} of trainingPads()){
     const homeX=(point.x-center.x)/px,homeY=(point.z-center.z)/px
     if(Math.max(Math.abs(homeX),Math.abs(homeY))>=edge-8)continue
     for(let k=0;k<=24;k++){

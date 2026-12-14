@@ -205,7 +205,7 @@ class Arm extends Chain {
     const tuckedArm=s<0?max(0,-body.lean):0
     const shoulder=grip.anchor??transformPoint(chest,(.219-.075*tuckedArm)*s,.485,0)
     const {run,crouch,front,side}=body
-    const swing=s*armBeat(phase*2*PI,run,sprint)*walk
+    const swing=s*armBeat(phase*2*PI,run,sprint)*walk*body.upperStride
     const arc=swing*(front+.32*side*side)*(1-.28*crouch)
     // Shorten the pendulum at speed. The forward half curls up farther
     // than the return half; a sidestep keeps both wrists outside the hips.
@@ -269,7 +269,12 @@ class Arm extends Chain {
       reach.lerp(target.add(shoulder),weight)
       pole.lerp(new V(s*.5,-1,.25),weight)
     }
-    if(cast)reach.lerp(grip.point,cast)
+    if(cast){
+      reach.lerp(grip.point,cast)
+      // A raised palm is fixed at the arc origin. The walking elbow pole
+      // can line up with that axis and flip sides as the shoulders move.
+      if(p.slot===5)pole.lerp(new V(1,-.35,.04),cast)
+    }
     if(body.rollTuck){
       reach.lerp(body.rollGrip(s),body.rollTuck)
       pole.lerp(new V(.5*s,.3,-1),body.rollTuck)
@@ -345,6 +350,7 @@ export class BodyMotion {
   front=1
   contact=.52
   swing=0
+  upperStride=1
   run=0
   launched=0
   phase=0
@@ -416,7 +422,7 @@ export class BodyMotion {
   }
   // The canopy reads the solved wrists in pilot space, including the opening blend.
   get risers(){return [this.arms[0].tip.position,this.arms[1].tip.position] as const}
-  update(p:Player,elapsed:number,time:number,chest:T.Mesh,head:T.Mesh,loaded:boolean,state?:State,legsOnly=false) {
+  update(p:Player,elapsed:number,time:number,chest:T.Mesh,head:T.Mesh,loaded:boolean,state?:State,legsOnly=false,throwWeight=0) {
     const {motion,task}=p
     this.gesture=meleePose(p)
     const speed=hypot(p.vx,p.vz)
@@ -510,9 +516,12 @@ export class BodyMotion {
     const cadence=motion==='swim'?swimCadence(p):stepping?speed/this.pace:0
     this.phase=(this.phase+dt*cadence)%1
     const gait=2*PI*this.phase
-    this.swing=cos(gait+.24)*this.walk
+    // Keep the hip and foot cycle, but quiet the shoulder line and free
+    // hand while the throwing wrist is anchored. Ease out on release.
+    this.upperStride=1-.82*throwWeight
+    this.swing=cos(gait+.24)*this.walk*this.upperStride
     const sway=sin(gait-.4)*this.walk
-    const strafe=this.walk*this.side
+    const strafe=this.walk*this.side*this.upperStride
     // Keep the leg kick while the upper body rises to tread water.
     const lowBody=min(1,this.swimming*(1-.8*this.armed)+this.prone)
     const proneBody=min(1,this.falling+lowBody)
@@ -534,7 +543,7 @@ export class BodyMotion {
     const turn=this.gesture?.jumpPunch?this.gesture.hand*this.gesture.weight*(.43*this.gesture.press-.14):0
     const twist=.13*this.armed-.05*this.shoulder-.18*strafe-.44*this.slide+turn
       +this.swing*this.front*(.09+.079*this.run+.12*this.sprint)*(1-.73*this.shoulder)
-    const travelTilt=this.front*(.104*this.run+.187*this.sprint)
+    const travelTilt=this.front*(.104*this.run+.187*this.sprint)*this.upperStride
     const tilt=-.082-travelTilt-.23*this.landing-.42*this.mantle-.13*this.healing
       +.14*clamp(p.pitch,-1,1)+.55*this.launched*this.front
     const normal=lerp(tilt,-1.207+.022*cos(gait),lowBody)-.34*min(this.crouch,1-proneBody)
@@ -550,6 +559,10 @@ export class BodyMotion {
     // Only the mesh turns: neither the camera nor flight heading is changed.
     const bank=this.slip*this.falling
     chest.rotation.set(pitch,twist+.54*bank,roll,'ZXY')
+    // Compensate part of the belt's bob and sway at the shoulder only.
+    const steady=(1-this.upperStride)*(1-proneBody)
+    chest.position.y+=(bounce+.035*this.walk*(1-this.crouch))*steady
+    chest.position.x+=.032*sway*(1-.75*tuck)*steady
     if(bank)chest.rotateOnWorldAxis(up,-.94*bank)
     if(this.falling)this.fallFrame.identity().slerp(chest.quaternion,this.falling)
     head.position.set(0,.731,-.034)

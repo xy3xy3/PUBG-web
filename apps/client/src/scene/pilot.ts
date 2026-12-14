@@ -200,7 +200,8 @@ export class Pilot {
     const loaded=slot===5||!!p.slots[slot]
     this.upper.visible=!legsOnly
     const body=this.body
-    body.update(p,dt,time,this.chest,this.helmet,loaded,state,legsOnly)
+    const cast=!legsOnly&&state?throwPose(state,p):undefined
+    body.update(p,dt,time,this.chest,this.helmet,loaded,state,legsOnly,slot===5?cast?.weight:0)
     if(!fly)this.deployAt=undefined
     else if(p.deploy!==undefined&&p.deploy<1)this.deployAt=time-.8*p.deploy
     const pose=this.attitude.sample(fly,p.wing?.turn??0,p.wing?.bank??0,dt,false,p.deploy)
@@ -274,7 +275,6 @@ export class Pilot {
       tool.rotation.set(p.wallPose*wallPitch,0,-.14*p.wallPose)
     }
     tool.visible=tool.visible&&launched<.22
-    const cast=state&&throwPose(state,p)
     if(cast){
       tool.position.copy(cast.origin).sub(this.root.position).applyQuaternion(this.root.quaternion.clone().invert())
       tool.quaternion.copy(cast.rotation)

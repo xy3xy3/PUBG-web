@@ -17,6 +17,7 @@ import {canSprintFire,handPose,panCover,stanceBlend,clearanceStance} from '@rift
 import {foregroundPan} from './panView.js'
 import {FreeArms} from './freeArms.js'
 import {PilotGroup} from './pilotVisibility.js'
+import {slideStep} from '../slideStep.js'
 
 const lining=0x181e22, edge=0x555b5b, steel=0x818889
 const {sin,cos,min,PI}=Math, {damp,lerp}=T.MathUtils
@@ -340,6 +341,7 @@ export class ViewModel {
   private gait=0
   private carry=0
   private runLift=0
+  private slideBrace=0
   private step=0
   private reload=0
   private throwWind=0
@@ -456,6 +458,16 @@ export class ViewModel {
       model.position.z+=.012*load*cos(this.gait-.21)
       model.position.y+=.006*load*sin(2*this.gait-.36)
       model.rotation.z+=.017*load*cos(this.gait-.31)
+    }
+    // A brief low carry lets the sleeves brace during the C–W–C
+    // transition. The overlay never shifts a sight picture or a reload.
+    const pulseBrace=slideStep(p)
+    this.slideBrace=settle(this.slideBrace,pulseBrace,pulseBrace>this.slideBrace?21:12)
+    if(framed&&p.aim==='hip'&&!task&&!p.wallPose){
+      const brace=this.slideBrace*(1-ads)*(1-this.shoulder)
+      model.position.y-=.055*brace
+      model.position.z+=.035*brace
+      model.rotation.x-=.14*brace
     }
     const cycling=cyclePose(p)
     model.rotation.z-=.34*cycling

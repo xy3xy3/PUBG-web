@@ -1,3 +1,4 @@
+import {retryLanding} from './trainingTours.js'
 import {BotView} from './botView.js'
 import {flightLookAvailable,returnLookYaw} from './aerialCamera.js'
 import '@fontsource/anton/latin-400.css'
@@ -577,6 +578,10 @@ function route(e:Event,code:string,down:boolean){
     if(!controls.prefs.bind.trainingHelper.keys.includes(code)&&!controls.prefs.bind.pause.keys.includes(code))return
     e.preventDefault()
     controls.route(code,down,performance.now(),modified)
+    return
+  }
+  if(playing()&&code==='Enter'&&down&&modified===code&&retryLanding(state,me())){
+    e.preventDefault()
     return
   }
   // A spectator's pack is a viewer, never the interactive inventory mode.

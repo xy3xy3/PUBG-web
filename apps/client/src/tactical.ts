@@ -7,6 +7,7 @@ import {controls} from './settings.js'
 import {routeLength,teamColor,type Signal} from './mapSignals.js'
 import {mapGesture} from './mapGesture.js'
 import {trainingStations} from './trainingMap.js'
+import {mountTours,updateToursMenu} from './trainingTours.js'
 import './tacticalMap.css'
 
 let camera:MapCamera
@@ -68,6 +69,7 @@ export function openTactical(s:State,p:Player){
     if(action==='mapZoomOut')camera.zoom(1/1.5)
     if(action==='mapReset')camera.zoom(1/camera.factor)
   }
+  if(id==='training'&&p.alive)mountTours(s,p)
   canvas.focus({preventScroll:true})
 }
 export function approach(s:State,point:Point){
@@ -80,6 +82,7 @@ export function markerReadout(s:State,p:Player,signals:Signal[]){
   scale.textContent=camera.factor.toFixed(1)+'x'
   if(s.config.mode==='training'){
     const stations=el<HTMLFieldSetElement>('trainingStations')
+    updateToursMenu(s,p)
     const unavailable=!canTravelTraining(p)
     if(stations&&stations.disabled!==unavailable)stations.disabled=unavailable
   }

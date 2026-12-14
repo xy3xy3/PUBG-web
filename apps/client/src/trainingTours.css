@@ -1,0 +1,15 @@
+#tourPanel{flex:none;margin:2px 0 6px;border-left:2px solid #75dfcd;background:#0619228a;padding:4px 6px}
+#tourPanel summary{cursor:pointer;font:700 15px var(--fit);padding:4px;color:#a5f5e7}
+#tourPanel button[hidden]{display:none}
+#tourPanel button{font-size:14px;line-height:1.1;min-height:35px;padding:4px;gap:4px}
+#tourPanel>button{width:100%;margin-bottom:4px}
+#tourPanel div{display:flex;gap:3px}
+#tourPanel div button{flex:1}
+#tourPanel small{display:block;color:#bcd7de;font-size:12px;padding:3px 1px}
+#tourHud{position:absolute;inset:0;pointer-events:none}
+#tourHud>div{position:absolute;top:max(55px,8dvh);left:50%;transform:translateX(-50%);max-width:min(44vw,420px);background:#05141edc;border-left:2px solid #85f9de;font:700 clamp(13px,1.1vw,17px)/1.2 var(--fit);font-variant-numeric:tabular-nums;color:#fbfbf7;text-align:center;padding:5px 12px}
+#tourHud span{display:block;color:#9df8e2;font-size:.94em;margin-top:2px}
+#tourHud i{position:absolute;transform:translate(-50%,-50%) rotate(45deg);width:15px;height:15px;border:2px solid #fff0bc;box-shadow:0 0 2px #031b25,inset 0 0 4px #031b25;background:#f8bb3475}
+#tourHud button{pointer-events:auto;min-height:34px;font-size:14px;margin:4px auto 0}
+#tourHud [hidden]{display:none}
+@media(max-height:500px){#tourHud>div{top:38px;padding:3px 6px}}

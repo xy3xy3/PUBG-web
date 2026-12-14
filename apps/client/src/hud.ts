@@ -20,6 +20,7 @@ import {showScope} from './scopeOverlay.js'
 import {approach,drawRoute,mapView,markerReadout} from './tactical.js'
 import {drawTraining} from './trainingMap.js'
 import {drawMiniDistricts} from './miniDistricts.js'
+import {drawTour,tourHud} from './trainingTours.js'
 import {ZoneNotice} from './zoneNotice.js'
 import {keysWithFallback} from './controls.js'
 import {focusHud,idleLungs,oxygenHud} from './focusHud.js'
@@ -142,6 +143,7 @@ export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,s
       ctx.fillText(t(place.name),x,z)
     }
   }
+  if(m==='training'&&p.trainingTour)drawTour(ctx,p,px)
   drawSignals(ctx,s,p,px,full,signals)
   let friend=0
   for(const a of s.players)if(a.team===p.team){
@@ -472,6 +474,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   html('notice',notice||(cue?'<span class="zoneCue">'+esc(cue)+'</span>':''))
   const hit=recent.some(e=>e.kind==='hit'&&e.owner===p.id&&s.time-e.time<.22)
   if(mode==='training'){
+    tourHud(s,p,project,viewYaw)
     const hits=recent.filter(e=>e.kind==='hit'&&e.owner===p.id&&e.zone&&s.time-e.time<1.3)
     const last=hits.at(-1)
     const group=hits.filter(e=>e.time===last?.time&&e.target===last.target)

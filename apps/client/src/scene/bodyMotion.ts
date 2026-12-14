@@ -322,14 +322,15 @@ export class BodyMotion {
   private neck:T.Mesh
   private neckAxis=new V()
 
-  constructor(lib:Limbs,root:T.Group,private mode:MapId) {
+  constructor(lib:Limbs,root:T.Group,private mode:MapId,upper=root) {
     this.neck=lib.get('neck',suit.neck)
     this.neck.position.set(0,.535,0)
     this.legs=[new Leg(lib,-1),new Leg(lib,1)]
     this.arms=[new Arm(lib,-1),new Arm(lib,1)]
-    for(const limb of [...this.legs,...this.arms])root.add(limb.upper,limb.lower,limb.tip)
+    for(const limb of this.legs)root.add(limb.upper,limb.lower,limb.tip)
+    for(const limb of this.arms)upper.add(limb.upper,limb.lower,limb.tip)
   }
-  update(p:Player,elapsed:number,time:number,chest:T.Mesh,head:T.Mesh,loaded:boolean,state?:State) {
+  update(p:Player,elapsed:number,time:number,chest:T.Mesh,head:T.Mesh,loaded:boolean,state?:State,legsOnly=false) {
     const {motion,task}=p
     this.gesture=meleePose(p)
     const speed=hypot(p.vx,p.vz)
@@ -433,7 +434,25 @@ export class BodyMotion {
     const axis=this.neckAxis.set(0,-.052,.014).applyQuaternion(head.quaternion).add(head.position).sub(this.neck.position)
     this.neck.scale.y=axis.length()
     this.neck.quaternion.setFromUnitVectors(up,axis.normalize())
-    for(const leg of this.legs)leg.pose(p,this.mode,this.hip,this,state)
+    for(const leg of this.legs){
+      leg.pose(p,this.mode,this.hip,this,state)
+      leg.upper.scale.y=leg.lower.scale.y=1
+      leg.upper.visible=leg.lower.visible=leg.tip.visible=!legsOnly||this.prone<.58
+      leg.upper.castShadow=leg.lower.castShadow=leg.tip.castShadow=!legsOnly
+      if(legsOnly&&leg.tip.visible){
+        // Keep the planted shoes in world space. Pull the knee back a little
+        // and continue the trouser leg below the frame instead of exposing a
+        // cut hip where the hidden torso would normally connect.
+        leg.upper.position.z+=.74
+        leg.lower.position.z+=.18
+        const axis=this.neckAxis.subVectors(leg.lower.position,leg.upper.position)
+        leg.upper.scale.y=axis.length()/.437
+        leg.upper.quaternion.setFromUnitVectors(down,axis.normalize())
+        axis.subVectors(leg.tip.position,leg.lower.position)
+        leg.lower.scale.y=axis.length()/.421
+        leg.lower.quaternion.setFromUnitVectors(down,axis.normalize())
+      }
+    }
   }
   reach(p:Player,chest:T.Mesh,tool:T.Group,aid:T.Group,loaded:boolean,reload:number,slot=p.slot,swap=0,cast=0) {
     const right=transformPoint(tool,.017,-.084,.014)

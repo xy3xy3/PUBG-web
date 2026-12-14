@@ -151,6 +151,7 @@ class Supply {
 export class Pilot {
   private near=false
   root=new PilotGroup()
+  private upper=new PilotGroup()
   private chest:T.Mesh
   readonly helmet:T.Mesh
   private backpack=new T.Group()
@@ -179,10 +180,11 @@ export class Pilot {
     this.carried=[new Hand(lib),new Hand(lib)]
     this.chest.add(...this.carried.map(h=>h.group))
     this.aid=new Supply(lib)
-    this.body=new BodyMotion(lib,this.root,mode)
-    this.root.add(this.chest,this.tool.group,this.aid.root)
+    this.body=new BodyMotion(lib,this.root,mode,this.upper)
+    this.upper.add(this.chest,this.tool.group,this.aid.root)
+    this.root.add(this.upper)
   }
-  update(p:Player,dt:number,time:number,distance=0,state?:State) {
+  update(p:Player,dt:number,time:number,distance=0,state?:State,legsOnly=false) {
     const near=distance<(this.near?16:13)
     if(near!==this.near) {
       this.near=near
@@ -194,6 +196,10 @@ export class Pilot {
     const fly=motion==='chute',dive=motion==='fall'
     const {slot,travel:swap}=handPose(p)
     const loaded=slot===5||!!p.slots[slot]
+    this.upper.visible=!legsOnly
+    const body=this.body
+    body.update(p,dt,time,this.chest,this.helmet,loaded,state,legsOnly)
+    if(legsOnly)return
     for(const [n,hand] of this.carried.entries()){
       const side=n?-1:1
       hand.group.visible=!fly&&!dive&&slot!==n+1&&distance<45&&!!p.slots[n+1]
@@ -204,8 +210,6 @@ export class Pilot {
     }
     this.parachutePack.visible=fly||dive
     this.outfit.update(p,this.helmet,this.chest,this.backpack)
-    const body=this.body
-    body.update(p,dt,time,this.chest,this.helmet,loaded,state)
     const spring=body.walk*sin(4*PI*body.phase-.52)
     this.backpack.position.y=.01*spring
     this.backpack.rotation.x=.023*spring-.025*body.landing
@@ -274,7 +278,7 @@ export class Pilot {
     if(pan&&!pan.held){
       if(!this.stowedPan){
         this.stowedPan=this.lib.tool('pan')
-        this.root.add(this.stowedPan)
+        this.upper.add(this.stowedPan)
       }
       this.stowedPan.position.copy(pan.grip)
       this.stowedPan.quaternion.copy(pan.rotation)
@@ -288,7 +292,7 @@ export class Pilot {
     this.body.reach(p,this.chest,tool,aid,loaded,reload,slot,swap,pan?.held?1:cast?.weight)
     if(fly&&!this.canopy){
       this.canopy=new Parafoil(this.lib)
-      this.root.add(this.canopy.root)
+      this.upper.add(this.canopy.root)
     }
     this.canopy?.update(p)
   }

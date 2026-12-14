@@ -9,6 +9,7 @@ import {graphicsInfo} from './diagnostics.js'
 import {Sites} from './scene/sites.js'
 import {Rides,cabinView,cabinLook,clipsBuggy} from './scene/rides.js'
 import {Models,Pilot,ViewModel} from './scene/pilot.js'
+import {meleePose} from './scene/meleePose.js'
 import {Effects} from './scene/effects.js'
 import {trackAssets} from './scene/geometry.js'
 import type {CameraSide,ShadowLevel} from './controls.js'
@@ -57,6 +58,14 @@ class SceneOcclusion extends GTAOPass {
   }
 }
 
+// A compressed chase camera, a cabin and a sight transition can all report
+// "first". Only show feet for a deliberate, downward, on-foot look.
+export function showFirstPersonLegs(p:Player,v:Pick<View,'fpp'|'pitch'>,first:boolean){
+  // Below the horizon let the frustum reveal the toes continuously at any FOV.
+  return first&&v.fpp&&v.pitch<0&&p.alive&&!p.down&&!p.launched&&!p.car&&
+    p.motion==='ground'&&p.aim!=='ads'&&p.task?.kind!=='revive'&&meleePose(p)?.id!=='kick'
+}
+
 class MatchScene {
   scene=new T.Scene()
   landscape:Landscape
@@ -85,7 +94,8 @@ class MatchScene {
     for(const player of s.players){
       if(!(player.alive||player.launched)||player.motion==='plane'||player.motion==='drive')continue
       const local=player.id===p.id
-      if(first&&local)continue
+      const legsOnly=first&&local
+      if(legsOnly&&!showFirstPersonLegs(player,v,first))continue
       const range=camera.position.distanceTo(player)
       if(range>=v.distance||!local&&!this.pilotVisibility.needed(player))continue
       let pilot=this.people.get(player.id)
@@ -95,7 +105,7 @@ class MatchScene {
         this.scene.add(pilot.root)
       }
       pilot.root.visible=true
-      pilot.update(player,dt,s.time,range*perspective,s)
+      pilot.update(player,dt,s.time,range*perspective,s,legsOnly)
     }
   }
   dispose() {

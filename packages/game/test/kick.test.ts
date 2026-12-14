@@ -103,14 +103,69 @@ test('the solid sweep stops a kick on dry footing above the deep-water threshold
   assert.equal(target.launched,undefined)
 })
 
-test('a voluntary sprint jump permits a kick, not a punch or a mid-air item throw',()=>{
+test('a voluntary sprint jump permits a punch or a kick, not a mid-air item throw',()=>{
   for(const action of ['kick','readyThrow','punch']){
     const {p,tick}=fixture()
     if(action==='readyThrow'){p.slot=4;p.slots[4]=weapon('pan')}
     tick({sprint:true,moveZ:1,actions:['jump']})
     assert.equal(p.jumping,true)
     tick({sprint:true,moveZ:1,actions:action==='kick'?['kick']:action==='readyThrow'?['readyThrow']:[],fire:action==='punch'})
-    assert.equal(p.melee?.id,action==='kick'?'kick':undefined)
+    assert.equal(p.melee?.id,action==='readyThrow'?undefined:action)
+    assert.equal(!!p.melee?.airborne,action!=='readyThrow')
     assert.equal(p.task,null)
+  }
+})
+
+test('a jump punch is predicted, replicated and accepted once on takeoff, at the apex or on descent',()=>{
+  for(const delay of [0,8,15]){
+    const {s,p,target,tick}=fixture()
+    if(delay){tick({actions:['jump']});tick({},delay-1)}
+    const input:Input={...neutral(),actions:delay?[]:['jump'],fire:true}
+    const before=structuredClone(s),local=structuredClone(p)
+    predict(s,local,input,dt)
+    assert.deepEqual(s,before)
+    tick(input)
+    assert.equal(p.motion,'air')
+    assert.equal(p.melee?.id,'punch')
+    assert.equal(p.melee?.airborne,true)
+    assert.equal(p.melee?.side,'right')
+    assert.deepEqual(local.melee,p.melee)
+    const echo=applyDelta(before,JSON.parse(JSON.stringify(makeDelta(before,s))))
+    assert.deepEqual(echo.players[0].melee,p.melee)
+    assert.ok(target.hp<100)
+    assert.equal(target.launched,undefined)
+    tick({fire:true},25)
+    assert.equal(p.motion,'ground')
+    assert.equal(p.melee,undefined)
+    assert.equal(s.events.filter(e=>e.kind==='melee'&&e.item==='punch').length,1)
+    tick()
+    tick({fire:true})
+    assert.equal(s.players[0].melee?.side,'left')
+  }
+})
+
+test('a jump punch never snaps to a distant target or crosses a closed door',()=>{
+  for(const blocked of [false,true]){
+    const {p,target,tick}=fixture()
+    if(blocked){
+      const door=world('training').boxes.find(b=>b.kind==='door')!
+      Object.assign(p,{x:door.x,z:door.z+.66})
+      Object.assign(target,{x:door.x,z:door.z-.66})
+    }else target.z=p.z-2.5
+    tick({actions:['jump'],fire:true})
+    assert.equal(p.melee?.airborne,true)
+    assert.equal(target.hp,100)
+  }
+})
+
+test('a fall, cut chute, launch or held item cannot start an airborne punch or swing',()=>{
+  for(const flags of [{jumping:undefined},{chuteReleased:true},{launched:.38},{slot:4}] as Partial<Player>[]){
+    const {s,p}=fixture()
+    p.slots[4]=weapon('pan')
+    Object.assign(p,{motion:'air',jumping:true},flags)
+    fire(s,p,{...neutral(),fire:true})
+    assert.equal(p.melee,undefined)
+    assert.equal(p.nextPunch,undefined)
+    assert.equal(s.events.length,0)
   }
 })

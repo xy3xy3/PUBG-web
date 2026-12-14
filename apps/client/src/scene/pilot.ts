@@ -488,9 +488,10 @@ export class ViewModel {
     // Keep the return arc low, and let the other sleeve swing into the frame.
     const handWidth=min(1,.78*aspect)
     const held=slot===4&&model.visible&&!p.wallPose
-    // Empty hands have no prop mesh: their visibility must follow locomotion.
-    const free=slot===0&&stepping&&!p.wallPose&&!p.down&&!task
     const gesture=meleePose(p)
+    // Keep both wrists on the free-arm rig for a jump punch, even when
+    // the walking cycle is suspended. Ordinary falls still hide the rig.
+    const free=slot===0&&(stepping||gesture?.id==='punch')&&!p.wallPose&&!p.down&&!task
     const unarmed=free&&(!gesture||gesture.id==='punch')
     this.freeArms.update(speed,side,p.melee?.id==='punch'&&p.melee.time>0,resumed||!unarmed,dt)
     const run=T.MathUtils.smoothstep(speed,1.6,3.6)

@@ -529,7 +529,10 @@ export class BodyMotion {
     const hipShift=lean.hip*(1-.8*hinge)
     this.hip.set(-.032*sway*(1-.75*tuck)+hipShift-.044*this.slide,height,.083*this.crouch+.18*proneBody)
     chest.position.copy(this.hip)
-    const twist=.13*this.armed-.05*this.shoulder-.18*strafe-.44*this.slide
+    // The lead shoulder follows the replicated hand through takeoff and
+    // recovery, without rotating the camera or either foot.
+    const turn=this.gesture?.jumpPunch?this.gesture.hand*this.gesture.weight*(.43*this.gesture.press-.14):0
+    const twist=.13*this.armed-.05*this.shoulder-.18*strafe-.44*this.slide+turn
       +this.swing*this.front*(.09+.079*this.run+.12*this.sprint)*(1-.73*this.shoulder)
     const travelTilt=this.front*(.104*this.run+.187*this.sprint)
     const tilt=-.082-travelTilt-.23*this.landing-.42*this.mantle-.13*this.healing

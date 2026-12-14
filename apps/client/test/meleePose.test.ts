@@ -136,6 +136,44 @@ test('both perspectives mirror the lead and guard and keep each thumb curled inw
   }
 })
 
+test('jump punches alternate raised and extended gloves in both views, including touchdown',()=>{
+  for(const first of [false,true])for(const side of ['left','right'] as const){
+    const {p,parts,lib,pose}=fixture('punch')
+    const view=first?new ViewModel(lib):undefined
+    const body=first?undefined:new BodyMotion(lib,new T.Group(),'training')
+    const chest=new T.Mesh(),lead=side==='left'?0:1
+    const frame=(t:number)=>{
+      pose(t)
+      Object.assign(p.melee!,{airborne:true,side})
+      body?.update(p,1/60,3,chest,new T.Mesh(),false)
+      body?.reach(p,chest,new T.Group(),new T.Group(),false,0)
+      view?.render({clearDepth(){},render(){}},p,16/9,0,1/60,3)
+      assert.ok(parts.glove.every(h=>h.visible))
+      return parts.glove[lead].position.clone()
+    }
+    p.motion='air'
+    p.jumping=true
+    const raised=frame(.16),extended=frame(.39)
+    assert.ok(raised.y>extended.y+.06)
+    assert.ok(extended.z<parts.glove[1-lead].position.z-.21)
+    if(view){
+      for(const point of [raised,extended]){
+        const projected=point.clone().project(view.camera)
+        assert.ok(Math.abs(projected.x)<1&&Math.abs(projected.y)<1)
+      }
+      assert.equal(parts.boot[0].visible,false)
+    }else assert.ok(chest.rotation.y*(lead?1:-1)>.22)
+    for(const change of [{jumping:undefined},{chuteReleased:true},{launched:.2},{motion:'fall'}] as Partial<Player>[]){
+      assert.equal(meleePose({...p,...change}),undefined)
+    }
+    p.motion='ground'
+    delete p.jumping
+    assert.ok(meleePose(p)?.jumpPunch)
+    p.melee!.time=0
+    assert.equal(meleePose(p),undefined)
+  }
+})
+
 test('the airborne kick survives touchdown, not a fall, launch, or expired snapshot',()=>{
   const {p,parts,lib,pose}=fixture('kick')
   const view=new ViewModel(lib)

@@ -28,7 +28,7 @@ export { validSetup, defaultMods, canPractice, defaultKit, validKit, startingMed
 export { trace, solids, eye, canSee, chassis, carPoint, seatPose } from './collision.js'
 export * from './balance.js'
 export {handPose,panSweep,panBowl,bowlOffset,type PanCover} from './panCover.js'
-export { trajectory, throwOrigin, panCover } from './combat.js'
+export { trajectory, throwOrigin, panCover, jumpingUnarmed } from './combat.js'
 export { promptFor, predict, rangeReserve } from './controller.js'
 export { previewMotion } from './movement.js'
 export { step, createGame, forfeit, arenaRanks, SCORE_LIMIT, pointsToWin, timeLimit, zonePlan } from './simulation.js'

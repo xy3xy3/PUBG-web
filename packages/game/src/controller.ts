@@ -13,7 +13,7 @@ import {hasSidearm,remainingAir,submerged,surfaceSidearm} from './swim.js'
 import { command, consume, setSlot, startUse, medicineOutcome, vehicleMedicineAllowed, take, refillTraining, practice, nearbyForAutoPickup } from './inventory.js'
 import { magSize, guns, needsCycle, throwables, nearby, items, reloadPlan, MEDICINE_IDS } from './items.js'
 import {zoomRange} from './optics.js'
-import { fire, prepareThrow, release, handleToolThrow } from './combat.js'
+import { fire, prepareThrow, release, handleToolThrow, jumpingUnarmed } from './combat.js'
 import { move, drive, ride, exitDamage, exitPoint } from './movement.js'
 import { reachable, overlapsCar, obstructed, touchesCar } from './collision.js'
 import {recover} from './balance.js'
@@ -358,7 +358,7 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     if(!a.includes('cancel'))prepareThrow(s,p,i.fire&&!p.trigger,a.includes('reload'),predicted)
     return
   }
-  if (p.sprint&&!(p.jumping&&!p.slot&&a.includes('kick'))) {
+  if (p.sprint&&!jumpingUnarmed(p)) {
     if(canSprintFire(p))fire(s,p,i,predicted)
     else p.burst=0
     return
@@ -383,7 +383,7 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   fire(s,p,i,predicted)
 }
 
-const gesturePose=(p:Player)=>p.motion==='ground'||p.motion==='air'&&p.jumping&&p.melee?.airborne
+const gesturePose=(p:Player)=>p.motion==='ground'||jumpingUnarmed(p)&&p.melee?.airborne
 
 export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
   if(!predicted&&travelTraining(s,p,i))return

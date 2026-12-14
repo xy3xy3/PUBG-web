@@ -1,5 +1,5 @@
 import {canUseMedicine,zoomRange,needsCycle,MEDICINE_IDS,neutral,throwables,type Action,type Command,type Input,type Car,type Player} from '@rift/game'
-import {seatMount,serviceTool} from '@rift/game'
+import {jumpingUnarmed,seatMount,serviceTool} from '@rift/game'
 import {defaultFrameLimit,isFrameLimit,type FrameLimit} from './frameLimit.js'
 import {motionModes,type MotionMode} from './motion.js'
 import {focusZoom} from './focusZoom.js'
@@ -369,7 +369,7 @@ export class Controls{
         }
         if(p&&(p.slot===0||p.slot===4)){
           if(down&&p.alive&&!p.down&&!p.car&&!p.launched){
-            if(!p.slot&&!p.task&&(p.motion==='ground'||p.motion==='air'&&p.jumping&&!p.chuteReleased))this.queue.push('kick')
+            if(!p.slot&&!p.task&&(p.motion==='ground'||jumpingUnarmed(p)))this.queue.push('kick')
             if(p.slot===4&&p.motion==='ground'&&p.slots[4]&&(!p.task||p.task.kind==='meleeThrow'))this.queue.push('readyThrow')
           }
           continue

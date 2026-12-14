@@ -615,7 +615,7 @@ test('online fourth-slot ready survives a brief gap, cancels on timeout, and rel
   assert.equal(state.loot.at(-1)?.item,'pan')
 })
 
-test('a duplicate online jump kick is acknowledged once and returns to neutral on landing', {timeout:6000},async t=>{
+for(const gesture of ['kick','punch'] as const)test(`a duplicate online jump ${gesture} is acknowledged once and returns to neutral on landing`, {timeout:6000},async t=>{
   const client=await (await start(t))()
   client.send({type:'quick',name:'Pilot',config:{...config,mode:'training',teamSize:1}})
   let {state}=await client.read('state')
@@ -627,14 +627,16 @@ test('a duplicate online jump kick is acknowledged once and returns to neutral o
   }
   client.send({type:'input',seq:1,input:{...neutral(),actions:['holster']}})
   while(actor().slot||actor().task)await update()
-  for(let i=0;i<2;i++)client.send({type:'input',seq:2,input:{...neutral(),actions:['jump','kick','kick']}})
+  const input:Input={...neutral(),actions:gesture==='kick'?['jump','kick','kick']:['jump'],fire:gesture==='punch'}
+  for(let i=0;i<2;i++)client.send({type:'input',seq:2,input})
   while(await update()<2){}
   assert.ok(actor().jumping)
+  assert.equal(actor().melee?.id,gesture)
   assert.equal(actor().melee?.airborne,true)
   while(actor().melee||actor().jumping)await update()
   assert.equal(actor().motion,'ground')
   assert.equal(actor().aim,'hip')
-  assert.equal(state.events.filter(e=>e.kind==='melee'&&e.item==='kick').length,1)
+  assert.equal(state.events.filter(e=>e.kind==='melee'&&e.item===gesture).length,1)
 })
 
 test('tactical intent is sanitized; no client target, item, path array or sender is trusted',()=>{

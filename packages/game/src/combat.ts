@@ -215,12 +215,17 @@ const hands={
   kick:{damage:36,interval:.7,speed:0}
 }
 
+// Only a deliberate empty-handed jump carries a gesture into the air.
+// Walking off an edge, a cut chute and an involuntary launch are not jumps.
+export const jumpingUnarmed=(p:Player)=>
+  p.slot===0&&p.motion==='air'&&!!p.jumping&&!p.chuteReleased&&!p.launched
+
 // One contact per button edge. Resolve it in the same simulation tick, not
 // through a frame-rate-dependent moving projectile. Only the authority touches
 // the world; prediction owns the short-lived gesture and recovery clock.
 function swing(s:State,p:Player,i:Input,predicted:boolean){
   const kick=p.slot===0&&i.actions.includes('kick')
-  const airborne=kick&&p.motion==='air'&&p.jumping&&!p.chuteReleased
+  const airborne=jumpingUnarmed(p)
   if(!airborne&&(p.motion!=='ground'||p.sprint)||p.car||p.down||p.launched||!p.alive||p.task||p.cooldown>0||p.melee)return
   if(!kick&&(!i.fire||p.trigger))return
   const id=p.slot===0?(kick?'kick':'punch'):p.slot===4?MELEE_IDS.find(id=>id===p.slots[4]?.id):undefined
@@ -242,8 +247,15 @@ function swing(s:State,p:Player,i:Input,predicted:boolean){
   // Match the boot animation instead of sweeping from eye height above
   // the other avatar when a jump reaches the top of its arc.
   if(kick)start.y=p.y+height(p)*.37
-  const horizontal=reach*Math.cos(p.pitch)
-  const end={x:start.x+Math.sin(p.yaw)*horizontal,y:start.y+Math.sin(p.pitch)*reach,z:start.z-Math.cos(p.yaw)*horizontal}
+  // The jump punch arcs down from the shoulder. Keep the normal reach and
+  // trace one segment, including scenery; no target search or extra hit.
+  let pitch=p.pitch
+  if(id==='punch'&&airborne){
+    start.y=p.y+height(p)*.74
+    pitch=Math.max(-1.5,pitch-.46)
+  }
+  const horizontal=reach*Math.cos(pitch)
+  const end={x:start.x+Math.sin(p.yaw)*horizontal,y:start.y+Math.sin(pitch)*reach,z:start.z-Math.cos(p.yaw)*horizontal}
   effect(s,'melee',p.id,start,{item:id,end,value:stats.interval})
   impact(s,{...start,kind:id,owner:p.id,vx:0,vy:0,vz:0,time:0,lag:kick?0:clamp(i.lag??0,0,.25)},end)
 }

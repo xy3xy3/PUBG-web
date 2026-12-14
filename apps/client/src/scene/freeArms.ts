@@ -46,23 +46,24 @@ export class FreeArms {
     elbow.set((side*(.346-.019*arc)+shift)*width,-.37+.028*arc-.01*bounce,-.115-.035*arc)
     if(gesture?.id!=='punch')return rise>.004||guard>.002
 
-    const {press,weight,hand}=gesture
+    const {press,weight,hand,jumpPunch}=gesture
     const lead=side===hand
     const load=sin(PI*smoothstep(t,0,.24))
     const fold=sin(PI*smoothstep(t,.4,.92))
     // Distinct launch and recovery arcs, with a smaller counter-motion on
     // the resting side. The elbow follows so the sleeve does not telescope.
+    const lift=jumpPunch?.12*load-.10*press:0
     const goal=lead
       ?new T.Vector3(side*(.193-.147*press+.026*load-.023*fold)*width,
-        -.178+.093*press-.025*load+.016*fold,-.45-.302*press+.034*load+.036*fold)
+        -.178+.093*press-.025*load+.016*fold+lift,-.45-.302*press+.034*load+.036*fold)
       :new T.Vector3(side*(.198+.022*press-.009*load)*width,-.18-.038*press+.013*load,-.465+.026*press)
     const turn=lead
-      ?new T.Euler(-.55+.28*press-.13*fold,side*(.38-.1*press+.06*load),side*(-.13+.31*press))
+      ?new T.Euler(-.55+.28*press-.13*fold+lift*2,side*(.38-.1*press+.06*load),side*(-.13+.31*press))
       :new T.Euler(-.56-.08*press,side*.36,-side*.17)
     target.lerp(goal,weight)
     rotation.slerp(new T.Quaternion().setFromEuler(turn),weight)
     elbow.lerp(new T.Vector3(side*(lead?.31-.075*press:.34)*width,
-      lead?-.353+.042*press:-.37,lead?-.127-.212*press:-.112),weight)
+      lead?-.353+.042*press+.45*lift:-.37,lead?-.127-.212*press:-.112),weight)
     return true
   }
 }

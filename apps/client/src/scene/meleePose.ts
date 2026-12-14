@@ -1,5 +1,5 @@
 import {MathUtils} from 'three'
-import {panSweep,type Player} from '@rift/game'
+import {jumpingUnarmed,panSweep,type Player} from '@rift/game'
 
 const {smoothstep}=MathUtils
 // A single, reversible sample of the replicated action clock. Drawing a frame
@@ -9,7 +9,8 @@ export function meleePose(p:Player){
   const m=p.melee
   if(!m||!p.alive||p.down||p.car||p.task||p.wallPose||p.launched)return
   const jumpKick=m.id==='kick'&&m.airborne===true
-  if(p.motion!=='ground'&&!(jumpKick&&p.motion==='air'&&p.jumping&&!p.chuteReleased))return
+  const jumpPunch=m.id==='punch'&&m.airborne===true
+  if(p.motion!=='ground'&&!(m.airborne&&jumpingUnarmed(p)))return
   const {id}=m
   if(id==='kick'||id==='punch'?p.slot!==0:p.slot!==4||p.slots[4]?.id!==id)return
   const t=1-m.time/m.duration
@@ -22,10 +23,12 @@ export function meleePose(p:Player){
   // Handedness is replicated, never toggled while rendering. Older snapshots
   // and every one-handed prop keep the original right-handed pose.
   const hand=id==='punch'&&m.side==='left'?-1:1
-  const base={id,weight,press,hand,jumpKick}
+  const base={id,weight,press,hand,jumpKick,jumpPunch}
   switch(id){
     case 'kick':return {...base,x:.26,y:-.07,z:-.23,tilt:-.65,roll:.32}
-    case 'punch':return {...base,x:.18-.14*press,y:-.035+.06*press,z:-.29-.35*press,tilt:-.31,roll:.15}
+    case 'punch':
+      if(jumpPunch)return {...base,x:.21-.15*press,y:.12-.36*press,z:-.23-.35*press,tilt:-.31-.32*press,roll:.15}
+      return {...base,x:.18-.14*press,y:-.035+.06*press,z:-.29-.35*press,tilt:-.31,roll:.15}
     case 'pan':return {...base,...panSweep(sweep)}
     case 'crowbar':return {...base,x:.29-.34*sweep,y:-.22+.41*arc,z:-.21-.34*press,tilt:-.92+.52*arc,roll:-.65+1.19*sweep}
     case 'pickaxe':return {...base,x:.18-.13*sweep,y:.26-.53*sweep,z:-.22-.34*arc,tilt:.14-1.78*sweep,roll:-.28+.4*sweep}

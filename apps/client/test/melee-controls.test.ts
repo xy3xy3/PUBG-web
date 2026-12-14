@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,weapon} from '@rift/game'
+import {createGame,step,weapon} from '@rift/game'
 import {Controls,preferences,aimStyles} from '../src/controls.js'
 
 function setup(){
@@ -9,8 +9,23 @@ function setup(){
   p.slots[4]=weapon('pan')
   c.player=()=>p
   const tap=(code:string)=>{c.route(code,true,10);c.route(code,false,40);return c.sample(false,60)}
-  return {c,p,tap}
+  return {c,p,s,tap}
 }
+
+test('short mouse and touch presses reach empty hands during a sprint jump without turning into a kick',()=>{
+  for(const key of ['Mouse0','touch:fire']){
+    const {c,p,s,tap}=setup()
+    p.slot=0
+    c.route('KeyW',true)
+    c.route('ShiftLeft',true)
+    step(s,{p:tap('Space')},1/30)
+    assert.ok(p.jumping)
+    step(s,{p:tap(key)},1/30)
+    assert.equal(p.melee?.id,'punch')
+    assert.equal(p.melee?.airborne,true)
+    assert.equal(c.sample().fire,false)
+  }
+})
 
 test('secondary click chooses a single kick only with hands, not the sight or throw bindings',()=>{
   for(const style of aimStyles){

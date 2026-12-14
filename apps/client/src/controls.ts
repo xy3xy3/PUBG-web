@@ -94,7 +94,8 @@ export const share=(a:Key,b:Key)=>a==='expandMap'&&b==='next'||a==='next'&&b==='
   a==='jump'&&b==='vault'||a==='vault'&&b==='jump'||
   seatKeys.includes(a)&&seatShared.includes(b)||seatKeys.includes(b)&&seatShared.includes(a)||
   drivingKeys.includes(a)&&footKeys.includes(b)||drivingKeys.includes(b)&&footKeys.includes(a)||
-  a==='walk'&&b==='dive'||a==='dive'&&b==='walk'
+  a==='walk'&&b==='dive'||a==='dive'&&b==='walk'||
+  a==='vault'&&b==='dive'||a==='dive'&&b==='vault'
 export function assign(p:Prefs,k:Key,n:number,code:string){
   const conflicts:Key[]=[]
   if(code)for(const other of keys){
@@ -338,6 +339,9 @@ export class Controls{
       if(down&&this.following&&footKeys.includes(k)&&!(this.cycling&&k==='jump'))continue
       if(down&&!this.driving&&drivingKeys.includes(k))continue
       if(down&&(k==='walk'&&swimming || k==='dive'&&!swimming&&(current||code!=='touch:dive')))continue
+      // The optional PC preset shares Ctrl for climbing and swimming.
+      // The swimming action takes precedence when both use this key.
+      if(down&&swimming&&k==='vault'&&this.prefs.bind.dive.keys.includes(code))continue
       if(!down&&!this.downAt.has(k)&&!this.sharedAim)continue
       if(down&&(k==='forward'||k==='back'))this.autoRunning=false
       if(k==='fire'&&down)this.meleePress=false

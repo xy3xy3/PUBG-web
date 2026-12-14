@@ -77,7 +77,7 @@ Match bots look for nearby solid cover, then try to regain sight after a short p
 
 Each island match has its own flight plan. The dashed route and aircraft on the tactical map follow the same path used by the transport and bots. A marked landing point shows the estimated time to the aircraft's closest pass, not a guaranteed landing time.
 
-Jump with F or Space. In freefall, hold W and look up to carry farther or look down to dive. Hold Alt to look around independently. Press F or Space again to open the wing early; automatic deployment accounts for speed and terrain ahead. Under canopy, hold A or D to bank through a turn, then release to swing back. W drives forward, Shift boosts speed, and S or Ctrl brakes. The right-hand gauges show clearance above the surface beneath you (m), altitude above sea level (m) and downward speed (km/h), including after release. Larger screens also show horizontal speed separately. With the wing fully open, the **Cut chute** prompt appears within 5.5 m of the surface. Press Interact (F) to release early. The wing will not reopen: a hard landing can cost health and takes longer to recover from.
+Jump with F or Space. In freefall, hold W and look up to carry farther or look down to dive. Hold Alt to look around independently. Press F or Space again to open the wing early; automatic deployment accounts for speed and terrain ahead. Under canopy, hold A or D to bank through a turn, then release to swing back. W drives forward, Shift boosts speed, and S or Ctrl brakes. The left ruler shows altitude above sea level; the right ruler shows downward speed. The HUD still tracks clearance above the landing surface and horizontal speed separately. The open canopy banks as a single rig with the pilot, who tucks their legs just before reaching the ground, a rooftop, or another landing surface. With the wing fully open, the **Cut chute** prompt appears within 5.5 m of the surface. Press Interact (F) to release early. The wing will not reopen: a hard landing can cost health and takes longer to recover from.
 
 Open the map with M and click or tap to place your waypoint. Use the wheel or plus/minus buttons to zoom and drag to pan. Right-click the map or use the remove button to clear your waypoint. Only your team receives your marker. The server retains it during the reconnect window and clears it on elimination. AI squadmates can steer toward a marked landing.
 
@@ -131,6 +131,8 @@ On level ground with the starting kit, forward movement tops out at 3 m/s, straf
 ## Verification
 
 `pnpm test` runs deterministic gameplay, controls, bot, protocol and live socket tests. The [full-match bot sampler](docs/bot-matches.md) measures existing difficulty bands without changing bot behavior. For renderer options and checks, see [match frame pacing](docs/match-frame-pacing.md). `pnpm build` type-checks the workspace before building the client, offline manifest and server.
+
+`node scripts/capture-descent.mjs [output-directory]` captures the real parachute rig, follow camera and HUD on a lightweight reference stage without loading the entire game world. It writes six screenshots and a JSON file with the measured framing. Set `CHROME_PATH` to use a specific Chromium executable.
 
 `pnpm playtest handling` checks the default tap and hold controls, crosshair changes, lean, recoil recovery and sprinting on the training ground.
 

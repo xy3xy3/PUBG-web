@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
-import {isBrMap,ground,roadDistance,beltProfile,localRoads,inletBridge,world,type MapId,type State} from '@rift/game'
+import {isBrMap,ground,roadDistance,beltProfile,localRoads,inletBridge,world,monsoonWildSurface,type MapId,type State} from '@rift/game'
 import {texture} from './geometry.js'
 import {bootcampYard} from './monsoon.js'
 import {Foliage} from './foliage.js'
@@ -16,11 +16,12 @@ function surfaceMap(mode:MapId) {
   const step=2*radius/n
   for(let i=0;i<n*n;i++){
     const x=(i%n+.5)*step-radius,z=(Math.floor(i/n)+.5)*step-radius
-    channels[4*i]=T.MathUtils.clamp(128+ground(mode,x,z)*20,0,255)
+    const y=ground(mode,x,z)
+    channels[4*i]=T.MathUtils.clamp(128+y*20,0,255)
     // Keep the winding gravel lanes continuous on coarse LODs. Distance
     // shares the unused blue channel so this needs no extra texture fetch.
     if(mode==='sanhok')channels[4*i+2]=Math.min(255,roadDistance(mode,x,z)*25.5)
-    channels[4*i+3]=255
+    channels[4*i+3]=mode==='sanhok'?y>1?Math.round(255*monsoonWildSurface(x,z)):0:255
   }
   for(const t of boxes){
     if(t.kind!=='pine')continue
@@ -156,7 +157,8 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
         dirt=mix(dirt,mix(limestone,gravel*vec3(1.3,1.15,.87),.34),chalk*.85);
         vec2 yardEdge=abs(worldXZ-vec2(${bootcampYard.x}.0,${bootcampYard.z}.0))-vec2(${bootcampYard.halfWidth}.0,${bootcampYard.halfLength}.0);
         float court=1.-smoothstep(-1.5,${bootcampYard.edge}.0,max(yardEdge.x,yardEdge.y)+(gravel.g-.25)*1.1);
-        grass*=1.-court;
+        grass*=1.-max(court,surfaceData.a*.94);
+        dirt=mix(dirt,gravel*vec3(1.36,.98,.66),surfaceData.a*(1.-asphalt));
         dirt=mix(dirt,mix(gravel,field,.15)*vec3(1.54,1.03,.68),court*(1.-asphalt));
       #else
         dirt+=mix(vec3(.39,.33,.23)*edge,vec3(.73,.41,.09),center)*smoothstep(.012,.125,gravel.r);

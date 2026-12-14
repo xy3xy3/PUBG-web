@@ -144,3 +144,21 @@ scale or circle authority, or include original game assets.
   and the [comparison's classic view](https://youtu.be/LAiGX94U3ME?t=75)
   complement one another. The latter shows garden rocks; the resulting
   small stone groups keep the central courtyard and both side gates free.
+
+## Unnamed countryside compounds
+
+Use the [2018 north-up PC game map](https://github.com/pubg/api-assets/blob/0897aa56f68a3745fb6a76f380f01d01f6ecfe25/Assets/Maps/Sanhok_Main_No_Text_Low_Res.jpg)
+and the [classic map restored in 2022](https://pubg.com/en/news/1715) for
+relative position. Video supplies ground-level architecture and surroundings
+where visible. The playable island's roads and coast are compressed, so the
+houses are original interpretations, not exact measurements. None of these
+yards gets a location label, a team spawn or a final-circle destination.
+
+| Area | Reference used |
+| --- | --- |
+| Quarry east ridge | [Nico de Poel, 15:01](https://youtu.be/K7378x54q2c?t=901), author identifies an unnamed compound east of Quarry. Lower hillside foliage is visible later in the clip. |
+| Ha Tinh southeast, west bank | [Merriam, 00:20](https://youtu.be/YTbFYfdYiaw?t=20) map position; 00:38–00:46 road, grass slope and low wooden houses. |
+| Northwest coast | [Inven's 2018 minimap](https://static.inven.co.kr/column/2018/08/29/news/i15167521224.jpg) and [coast screenshot](https://static.inven.co.kr/column/2018/08/29/news/i15165237269.jpg): separate coastal houses and timber platforms. |
+| North of Na Kham | [2018 B/C minimap](https://static.inven.co.kr/column/2018/10/16/news/i14112826905.jpg), [B roadside view](https://static.inven.co.kr/column/2018/10/16/news/i14115112850.jpg), [C housing view](https://static.inven.co.kr/column/2018/10/16/news/i14172757429.jpg). The compressed island places the two stops along the existing southwest bend. |
+| East of Paradise Resort | [su1t, 00:50](https://youtu.be/r33foaipe84?t=50) illustrates the paved road, timber house and yard; the north-up image supplies the approximate group location, not a verified match to each house. |
+| Khao–Mongnai north fork; quarry west hamlet | Roof groupings from the north-up PC map. No confirmed footage for these exact footprints. |

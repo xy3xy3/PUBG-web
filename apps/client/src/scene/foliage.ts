@@ -2,7 +2,7 @@ import {rainCrown,leafSpray,inBootcampYard} from './monsoon.js'
 import {onMovementTrail} from './movementPaint.js'
 import {mownPracticeAreas} from './trainingPaint.js'
 import * as T from 'three'
-import {isBrMap,ground,inletBridge,roadDistance,world,type MapId,type Box,type State} from '@rift/game'
+import {isBrMap,ground,inletBridge,roadDistance,world,monsoonWildSurface,type MapId,type Box,type State} from '@rift/game'
 import {random,painted,texture,Tau} from './geometry.js'
 import {cutsNear,cutVersion} from './terrainCuts.js'
 
@@ -403,7 +403,7 @@ export function plantField(cover:Cover,cx:number,cz:number,high:boolean,cuts:Ret
     const rng=random(Math.imul(i+cx*1.5,12809711)^Math.imul(j+cz*1.5,5299499))
     const x=cx+(i+rng())/1.5,z=cz+(j+rng())/1.5
     if(mode==='foundry'&&Math.max(Math.abs(x),Math.abs(z))<46)continue
-    if(mode==='sanhok'&&inBootcampYard(x,z))continue
+    if(mode==='sanhok'&&(inBootcampYard(x,z)||monsoonWildSurface(x,z)>.62))continue
     if(mown?.(x,z)||mode==='training'&&onMovementTrail(x,z))continue
     // Interleaved swathes rather than raising every lawn uniformly. Mown
     // gaps sit below a prone eye; a dense stand can break that sightline.

@@ -1,3 +1,4 @@
+import {buildMonsoonWild,insideMonsoonWild} from './monsoonWild.js'
 import {buildMonsoonMinor,insideMonsoonMinor,monsoonMinorSites} from './monsoonMinor.js'
 import {buildBhan} from './monsoonBhan.js'
 import {buildSouth,buildDocks,insideSouth} from './monsoonSouth.js'
@@ -404,6 +405,7 @@ export function world(mode:MapId):World {
     buildCave(landmark)
     buildDocks(landmark)
     buildMonsoonMinor(landmark)
+    buildMonsoonWild(landmark)
   } else if (mode==='foundry') {
     map.places=[
       {x:0,z:-34,name:'Twin Stacks'}, {x:0,z:0,name:'Gantry'},
@@ -547,7 +549,7 @@ export function world(mode:MapId):World {
     if (ground(mode,x,z)<.7 || roadDistance(mode,x,z)<6) continue
     if (island) {
       const towns=mode==='sanhok'?sanhokSites:sites
-      if(mode==='sanhok'&&(insideMonsoonMinor(x,z)||insidePaiNan(x,z)||inQuarry(x,z)||insideCave(x,z)||insideSouth(x,z)||Math.hypot(x-docksPad.x,z-docksPad.z)<docksPad.radius+2))continue
+      if(mode==='sanhok'&&(insideMonsoonWild(x,z)||insideMonsoonMinor(x,z)||insidePaiNan(x,z)||inQuarry(x,z)||insideCave(x,z)||insideSouth(x,z)||Math.hypot(x-docksPad.x,z-docksPad.z)<docksPad.radius+2))continue
       if (towns.some(s=>(s.x-x)**2+(s.z-z)**2<(s.radius+2)**2)) continue
     } else if (mode==='foundry' ? abs(x)<50 && abs(z)<49 :
        mode==='tdm' ? abs(x)<49 && abs(z)<41 :

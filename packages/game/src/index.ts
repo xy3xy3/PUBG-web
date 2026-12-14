@@ -6,6 +6,7 @@ export { canUseMedicine, medicineOutcome, trainingKitFor, validTrainingKit } fro
 export { MAX_AIR, SUBMERGED_Y, submerged, hasSidearm, surfaceSidearm } from './swim.js'
 export { reviverFor } from './revive.js'
 export * from './world.js'
+export {monsoonWildSurface} from './monsoonWild.js'
 export * from './indoorRange.js'
 export {terrainHeight,terrainOffset,terrainRoadHeight} from './terrain.js'
 export * from './vehicles.js'

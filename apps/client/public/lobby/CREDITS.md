@@ -2,4 +2,4 @@
 
 [Mountain background](https://images.unsplash.com/photo-1464822759023-fed622ff2c3b) via [Unsplash License](https://unsplash.com/license).
 
-The map previews (br.jpg, tdm.jpg, training.jpg, foundry.jpg) are original in-engine views of Riftfall maps, rendered by scripts/capture-maps.mjs using the [environment assets](../art/LICENSE.md).
+The map previews (br.jpg, sanhok.jpg, tdm.jpg, training.jpg, foundry.jpg) are original in-engine views of Riftfall maps, rendered by scripts/capture-maps.mjs using the [environment assets](../art/LICENSE.md).

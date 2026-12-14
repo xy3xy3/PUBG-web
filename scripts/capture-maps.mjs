@@ -1,4 +1,4 @@
-// Run from the workspace root: node scripts/capture-maps.mjs [br|tdm|foundry|training]
+// Run from the workspace root: node scripts/capture-maps.mjs [br|sanhok|tdm|foundry|training]
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {existsSync} from 'node:fs'
@@ -6,6 +6,7 @@ import {resolve} from 'node:path'
 
 const views={
   br:{from:[-151,138,26],to:[-122,118,-3],fov:37,plane:[-124,120,0]},
+  sanhok:{from:[-158,137,176],to:[-12,0,24],fov:46},
   tdm:{from:[-18,9,7],to:[-3,5.5,-14],fov:41},
   foundry:{from:[18,13.6,25],to:[0,15,-12],fov:48},
   training:{from:[-19,6.6,13],to:[-9,3.8,21],fov:38}
@@ -33,8 +34,8 @@ try{
     const canvas=document.querySelector('canvas')
     window.capture=async (map,view)=>{
       const {from,to,fov,plane}=view
-      const mode=map==='foundry'?'tdm':map
-      const config={mode,arena:map==='foundry'?'foundry':'switchyard',teamSize:1,bots:false,difficulty:'normal',seed:11}
+      const mode=map==='foundry'?'tdm':map==='sanhok'?'br':map
+      const config={mode,brMap:map==='sanhok'?'sanhok':'br',arena:map==='foundry'?'foundry':'switchyard',teamSize:1,bots:false,difficulty:'normal',seed:11}
       const state=createGame(config,[{id:'camera',name:'View',team:0}])
       const observer=state.players[0]
       const renderer=new Renderer(canvas)

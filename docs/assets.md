@@ -14,7 +14,7 @@ Paths below are relative to `apps/client`.
 | `public/art/*.{jpg,webp}` | Poly Haven, CC0. Includes two locally baked tree atlases and tone-mapped panoramas. Per-asset links and conversion notes: `public/art/LICENSE.md`. |
 | `public/lobby/pilot.glb` | Damaged Helmet by theblueturtle_ (CC BY-NC 4.0); ctxwing conversion (CC BY 4.0). **Noncommercial**. Full attribution and source: `public/lobby/CREDITS.md`. |
 | `public/lobby/peak.jpg` | Unsplash License. Source link: `public/lobby/CREDITS.md`. |
-| `public/lobby/{br,foundry,tdm,training}.jpg` | Local map captures via `scripts/capture-maps.mjs`, including the environment materials above. |
+| `public/lobby/{br,foundry,sanhok,tdm,training}.jpg` | Local map captures via `scripts/capture-maps.mjs`, including the environment materials above. |
 | `public/kits/*.webp` | In-engine kit previews; see `scripts/capture-kits.mjs`. |
 | `src/art/inventory-pilot.webp` | Local Pilot/Outfit layer atlas per `src/inventoryCharacter.ts`. No separate license stated. |
 | `src/shots.mp3` | **License unverified**. `scripts/pack-shots.py` names a local `gun_sound_v2.zip`; the archive, creator and redistribution permission are not established by this repository. Obtain permission or replace before redistribution. Runtime-generated cues in `docs/field-audio.md` do not establish rights to this older recording. |

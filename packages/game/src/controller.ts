@@ -1,15 +1,15 @@
 import {canSprintFire} from './sprintCarry.js'
 import {travelTraining} from './trainingTravel.js'
 import {portableAction} from './portableVehicles.js'
-import {mapId,type State,type Input,type Player} from './types.js'
+import {mapId,type State,type Input,type Player,type Car} from './types.js'
 import { world } from './world.js'
 import { rearSeatAllowed } from './motorcycle.js'
 import { vehicleSpec, watercraft } from './vehicles.js'
 import { task, effect, distance, clamp } from './events.js'
 import {canRevive,rescueTarget} from './revive.js'
 import {hasSidearm,remainingAir,submerged,surfaceSidearm} from './swim.js'
-import { command, consume, setSlot, startUse, take, refillTraining, practice, nearbyForAutoPickup } from './inventory.js'
-import { magSize, guns, needsCycle, throwables, nearby, items, reloadPlan } from './items.js'
+import { command, consume, setSlot, startUse, vehicleMedicineAllowed, take, refillTraining, practice, nearbyForAutoPickup } from './inventory.js'
+import { magSize, guns, needsCycle, throwables, nearby, items, reloadPlan, MEDICINE_IDS } from './items.js'
 import {zoomRange} from './optics.js'
 import { fire, prepareThrow, release, handleToolThrow } from './combat.js'
 import { move, drive, ride, exitPoint } from './movement.js'
@@ -117,6 +117,43 @@ function finish(s:State,p:Player,predicted:boolean) {
       effect(s,'revive',p.id,ally,{target:ally.id})
     }
   }
+}
+
+function medicineChoices(p:Player,i:Input){
+  return i.actions.includes('heal') ? p.hp<49?['aid','med','bandage']:['bandage','aid','med']
+    : i.actions.includes('boost')?['drink','pain','stim']:[]
+}
+
+type MedicineId=(typeof MEDICINE_IDS)[number]
+const isMedicine=(id:string):id is MedicineId=>MEDICINE_IDS.includes(id as MedicineId)
+const medicineTask=(p:Player)=>p.task?.kind==='heal'||p.task?.kind==='boost'
+const medicineCommand=(c:Input['commands'][number])=>c.trunk===undefined&&c.op==='use'&&isMedicine(c.id)
+export function vehicleMedicinePending(p:Player,i:Input){
+  return medicineTask(p)||i.actions.includes('heal')||i.actions.includes('boost')||i.commands.some(medicineCommand)
+}
+
+// The authoritative tick runs after all cars move: a rear passenger cannot
+// finish a parked-only item on the very tick the driver pulls away.
+export function tickVehicleMedicine(s:State,p:Player,car:Car,i:Input,dt:number,predicted=false){
+  const interrupted=i.fire||i.actions.some(a=>a==='cancel'||a==='interact'||a==='holster'||/^slot[1-5]$/.test(a))
+  if(medicineTask(p)){
+    const current=p.task!
+    if(interrupted||!p.alive||p.down||p.launched||!current.target||
+       !vehicleMedicineAllowed(p,current.target,car,i.moveX)){
+      p.task=null
+      return
+    }
+    current.time=Math.max(0,current.time-dt)
+    if(current.time<=.00001)finish(s,p,predicted)
+    return
+  }
+  if(p.task||interrupted)return
+  const choice=i.commands.find(medicineCommand)
+  if(choice){
+    if(!predicted)startUse(p,choice.id,car,i.moveX)
+    return
+  }
+  for(const id of medicineChoices(p,i))startUse(p,id,car,i.moveX)
 }
 
 function applyCommands(s:State,p:Player,i:Input) {
@@ -302,8 +339,7 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   }
   if (p.task) { p.burst=0; return }
   if (a.includes('heal') || a.includes('boost')) {
-    const choice=a.includes('heal') ? p.hp<49?['aid','med','bandage']:['bandage','aid','med'] : ['drink','pain','stim']
-    for(const id of choice) startUse(p,id)
+    for(const id of medicineChoices(p,i)) startUse(p,id)
     return
   }
   if (p.slot===5) {
@@ -402,13 +438,14 @@ export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
     return vehicle
   }
   if(!predicted&&vehicle&&i.commands.length)vehicleInventory(s,p,vehicle,i.commands)
-  if(previous==='drive'&&vehicle&&p.seat&&!vehicle.flip&&!vehicle.flooded&&!p.down&&p.alive){
+  if(previous==='drive'&&vehicle&&p.seat&&!medicineTask(p)&&!vehicle.flip&&!vehicle.flooded&&!p.down&&p.alive){
     const allowed=rearSeatAllowed(vehicle,p)
     const passenger={...i,fire:allowed&&p.aim!=='hip'&&i.fire,actions:i.actions.filter(a=>
       !['interact','slot4','slot5','cycle','heal','boost','toss'].includes(a)&&(allowed||a!=='reload')),commands:[]}
     if(p.aim==='hip'||!allowed)p.burst=0
     actions(s,p,passenger,dt,predicted)
   }
+  if(predicted&&vehicle&&vehicleMedicinePending(p,i))tickVehicleMedicine(s,p,vehicle,i,dt,true)
   if (!p.launched&&p.alive && !p.down && previous!=='drive' && previous!=='vault' && (p.motion==='ground' || p.motion==='air'))
     actions(s,p,i,dt,predicted)
   // The server advances a freshly boarded launch at the end of this same

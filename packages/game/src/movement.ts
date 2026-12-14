@@ -361,7 +361,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
 
 export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
   const current=s.cars.find(c=>c.id===p.car)
-  if (!current) { p.car=''; p.motion='ground';p.seat=0;p.aim='hip'; return }
+  if (!current) { p.car=''; p.motion='ground';p.seat=0;p.aim='hip';p.task=null; return }
   const c=predict?{...current}:current
   // Latch controls before changing seats so a simultaneous park + exit sticks.
   if(!p.seat&&c.hp&&!c.flip&&!c.flooded&&!c.airborne){

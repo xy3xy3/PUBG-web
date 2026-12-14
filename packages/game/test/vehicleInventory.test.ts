@@ -46,8 +46,8 @@ test('a driver can discard equipment without leaving a stuck switch or unlocking
   const {p,c,s}=setup()
   const w=p.slots[1]!
   const before=s.loot.length
-  p.hp=40
-  run(s,{commands:[{op:'drop',id:w.id,slot:1},{op:'use',id:'bandage'},{op:'practice',id:w.id}]})
+  p.bag.frag=1
+  run(s,{commands:[{op:'drop',id:w.id,slot:1},{op:'use',id:'frag'},{op:'practice',id:w.id}]})
   assert.equal(p.slot,0)
   assert.equal(p.slots[1],null)
   assert.equal(p.task,null)

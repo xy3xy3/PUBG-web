@@ -10,7 +10,7 @@ import {flightReadout,showFlightHud} from './flightHud.js'
 import {FrameRate} from './diagnostics.js'
 import {repairHint} from './repairHud.js'
 import {reviverFor,MAX_AIR,SUBMERGED_Y,hasSidearm,surfaceSidearm} from '@rift/game'
-import {short,wheelItems,wheelAvailable} from './controls.js'
+import {short,wheelItems} from './controls.js'
 import {arenaRanks,SCORE_LIMIT,vehicleSpec,rearSeatAllowed} from '@rift/game'
 import {vehicleMeters} from './vehicleMeters.js'
 import {itemArt} from './itemArt.js'
@@ -243,13 +243,13 @@ function throwHud(p:Player){
     if(ring.dataset.kind!==wheel.kind)ring.dataset.kind=wheel.kind
     const sectors=ids.map((id,index)=>{
       const angle=360*index/ids.length
-      const available=wheelAvailable(p,wheel.kind,id)
+      const available=controls.wheelAvailable(p,wheel.kind,id)
       return `<div data-item="${id}" class="sector${selected===id?' selected':''}${available?'':' depleted'}" style="--angle:${angle}deg">
         <div>${itemArt(id)}<b>${p.bag[id]||0}</b></div></div>`
     })
     const label=selected?items[selected].name:wheel.kind==='healWheel'?'Medicine wheel':'Throwable'
     const hint=!selected?wheel.code.startsWith('touch:')?'Drag to choose':'Move or scroll':
-      !wheelAvailable(p,wheel.kind,selected)?'Cannot use':wheel.latched?'Click to use':'Release to use'
+      !controls.wheelAvailable(p,wheel.kind,selected)?'Cannot use':wheel.latched?'Click to use':'Release to use'
     html('throwWheel',sectors.join('')+`<strong>${t(label)}${wheel.kind==='healWheel'?'<small>'+t(hint)+'</small>':''}</strong>`)
   }
   const timer=el('throwTimer'),task=p.task

@@ -1,4 +1,4 @@
-import type { State, Vec, Player, Loot, Command, Weapon, StartingKit, StartingGear } from './types.js'
+import type { State, Vec, Player, Car, Loot, Command, Weapon, StartingKit, StartingGear } from './types.js'
 import { items, guns, isStarter, weight, capacity, packRoom, packCapacity, magSize, maxZoom, fits, weapon, throwables, MEDICINE_IDS, nearby, attachmentTarget, drawTime, stowTime } from './items.js'
 import {gearMax} from './balance.js'
 import {twoSlotKit} from './kitProfiles.js'
@@ -210,18 +210,28 @@ export function dropAll(s:State,p:Player) {
 
 // The wheel, quick keys and authoritative inventory command share one gate.
 // The task only reserves time; finish() rechecks the cap and spends one item.
-export function canUseMedicine(p:Player,id:string):boolean {
-  if (!p.alive || p.down || p.launched || p.task || (p.motion!=='ground' && p.motion!=='air')) return false
+// Near-zero speeds count as parked; never count an airborne glider as parked.
+const PARKED_SPEED=.25 // m/s
+export function vehicleMedicineAllowed(p:Player,id:string,car?:Car,steer=0):boolean {
+  if(!car||p.motion!=='drive'||p.car!==car.id||car.hp<=0||car.flip||car.flooded)return false
+  if(id==='aid'||id==='med')return !car.airborne&&Math.abs(car.speed)<=PARKED_SPEED
+  return p.seat!==0||Math.abs(steer)<=.02
+}
+
+export function canUseMedicine(p:Player,id:string,car?:Car,steer=0):boolean {
+  if (!p.alive || p.down || p.launched || p.task) return false
+  if (p.motion==='drive' ? !vehicleMedicineAllowed(p,id,car,steer) : p.motion!=='ground' && p.motion!=='air') return false
   const it=items[id]
   if (!it || (it.kind!=='heal' && it.kind!=='boost') || !it.duration || !it.cap || !(p.bag[id]>=1)) return false
   return (it.kind==='heal'?p.hp:p.boost)<it.cap
 }
 
-export function startUse(p:Player,id:string) {
-  if (!canUseMedicine(p,id)) return
+export function startUse(p:Player,id:string,car?:Car,steer=0) {
+  if (!canUseMedicine(p,id,car,steer)) return
   const it=items[id]
   p.sprint=false
   p.burst=0
+  if(p.motion==='drive')p.aim='hip'
   task(p,it.kind,it.duration!,id)
 }
 

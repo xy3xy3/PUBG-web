@@ -19,7 +19,7 @@ import { defaultMods, loadout, spawnLoot, defaultKit, validKit, startingMedicine
 import {gearMax} from './balance.js'
 import { remember, damage, ordnance, eliminatePlayer } from './combat.js'
 import { botInput } from './ai.js'
-import { control } from './controller.js'
+import { control, tickVehicleMedicine, vehicleMedicinePending } from './controller.js'
 import { settleVehicles,advanceLaunch,exitPoint } from './movement.js'
 import { clamp, effect } from './events.js'
 import { reviverFor } from './revive.js'
@@ -389,6 +389,7 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
   const blueDps=mode==='br'?island(s,dt):0
   remember(s)
   const trainingTeam=mode==='training'?s.players.filter(p=>p.team===1):[]
+  const vehicleMedicines:Parameters<typeof tickVehicleMedicine>[]=[]
   for(const p of s.players) {
     const input=inputs[p.id]
     if (input && isArena(mode)) for(const c of input.commands) if (c.op==='loadout') loadout(p,c.id)
@@ -416,9 +417,11 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
       continue
     }
     const i=p.bot?botInput(s,p,dt):input || {...neutral(),yaw:p.yaw,pitch:p.pitch}
-    control(s,p,i,dt)
+    const car=control(s,p,i,dt)
+    if(car&&vehicleMedicinePending(p,i))vehicleMedicines.push([s,p,car,i,dt])
   }
   settleVehicles(s,inputs,dt)
+  for(const use of vehicleMedicines)tickVehicleMedicine(...use)
   ordnance(s,dt)
   settleRaftWrecks(s,dt,exitPoint)
   settleRefueling(s)

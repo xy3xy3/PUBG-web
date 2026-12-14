@@ -47,6 +47,10 @@ const resolution=new AdaptiveResolution()
 const me=()=>state!.players.find(p=>p.id===playerId)!
 const localPlayer=()=>({name:profile.name,id:'local',team:0,kit:matchKit(profile.kit)})
 controls.player=()=>state&&me()
+controls.vehicle=()=>{
+  const car=controls.player()?.car
+  return car?state?.cars.find(c=>c.id===car):undefined
+}
 const playing=()=>view==='match'
 const inGame=()=>playing()||view==='spectating'
 let resetTouch:(()=>void)|undefined

@@ -459,3 +459,44 @@ test('canopy pulse does not leak to freefall, landing, through pause or override
   p.motion='ground'
   assert.equal(c.sample(false,165).moveX,0)
 })
+
+test('medicine wheel and per-item key respect the vehicle seat, speed and steering input',()=>{
+  const c=new Controls(preferences())
+  const s=createGame({mode:'training',seed:1,bots:false,difficulty:'easy',teamSize:1},[{id:'p',name:'P',team:0}])
+  const p=s.players[0],car=s.cars[0]
+  Object.assign(p,{motion:'drive',car:car.id,seat:0,hp:40,bag:{aid:1,bandage:1,pain:1}})
+  c.player=()=>p
+  c.vehicle=()=>car
+  c.prefs.bind.usePain.keys[0]='KeyK'
+  car.speed=5
+  c.route('KeyA',true,0)
+  c.route('KeyK',true,1)
+  assert.deepEqual(c.sample().commands,[])
+  c.route('KeyK',false,2)
+  c.route('KeyA',false,3)
+  c.route('KeyK',true,4)
+  assert.deepEqual(c.sample().commands,[{op:'use',id:'pain'}])
+  c.route('KeyK',false,5)
+  c.route('Backquote',true,10)
+  c.route('Backquote',false,30)
+  assert.ok(c.wheel?.latched)
+  assert.equal(c.wheelAvailable(p,'healWheel','aid'),false)
+  c.route('WheelDown',true,40)
+  c.route('WheelDown',false,41)
+  c.route('Mouse0',true,50)
+  c.route('Mouse0',false,51)
+  assert.deepEqual(c.sample().commands,[{op:'use',id:'bandage'}])
+  assert.ok(!c.on('fire'))
+  p.seat=1
+  c.route('KeyA',true,60)
+  assert.equal(c.wheelAvailable(p,'healWheel','pain'),true)
+  car.speed=0
+  c.route('touch:healWheel',true,70)
+  assert.equal(c.wheel?.kind,'healWheel')
+  c.route('WheelDown',true,80)
+  c.route('WheelDown',false,81)
+  c.route('touch:healWheel',false,500)
+  assert.deepEqual(c.sample().commands,[{op:'use',id:'aid'}])
+  c.route('KeyG',true,600)
+  assert.equal(c.wheel,undefined,'no throwable wheel regression for vehicles')
+})

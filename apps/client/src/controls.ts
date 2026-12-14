@@ -60,7 +60,11 @@ export const defaultAim: AimStyle='tapADS'
 export const holdMs=190
 type WheelKind='cycle'|'healWheel'
 export const wheelItems=(kind:WheelKind):readonly string[]=>kind==='healWheel'?MEDICINE_IDS:throwables
-export const wheelAvailable=(p:Player,kind:WheelKind,id:string)=>kind==='healWheel'?canUseMedicine(p,id):!!p.bag[id]
+export const wheelAvailable=(p:Player,kind:WheelKind,id:string,car?:Car,steer=0)=>
+  kind==='healWheel'?canUseMedicine(p,id,car,steer):!!p.bag[id]
+const canOpenWheel=(p:Player|undefined,kind:WheelKind):p is Player=>
+  !!p?.alive&&!p.down&&!p.launched&&(p.motion==='ground'||p.motion==='air'||
+    kind==='healWheel'&&p.motion==='drive'&&!!p.car)
 export function preferences(){
   return {bind:defaults(),values:Object.fromEntries(Object.entries(ranges).map(([k,v])=>[k,v[3]])) as Record<Range,number>,
     diveVersion:1,frameLimit:defaultFrameLimit as FrameLimit,adaptiveResolution:false,motion:'system' as MotionMode,
@@ -169,6 +173,11 @@ export class Controls{
   private heading=0
   commands:Command[]=[]
   player:()=>Player|undefined=()=>undefined
+  vehicle:()=>Car|undefined=()=>undefined
+  steeringInput(){return this.stick.x||Number(this.on('right'))-Number(this.on('left'))}
+  wheelAvailable(p:Player,kind:WheelKind,id:string){
+    return wheelAvailable(p,kind,id,this.vehicle(),this.steeringInput())
+  }
   wheel?:{kind:WheelKind;code:string;start:number;x:number;y:number;index:number;latched?:boolean}
   waypoint:Input['waypoint']
   private marks:NonNullable<Input['tactical']>[]=[]
@@ -259,7 +268,7 @@ export class Controls{
   private selectWheel(t:number,click=false){
     const wheel=this.wheel,p=this.player()
     this.wheel=undefined
-    if(!wheel||!p?.alive||p.down||p.car)return
+    if(!wheel||!canOpenWheel(p,wheel.kind))return
     // A tap opens the menu, never spends an item. A touch hold has
     // already passed the threshold before opening the wheel.
     const tap=!click&&t-wheel.start<holdMs
@@ -268,7 +277,7 @@ export class Controls{
       return
     }
     const id=wheelItems(wheel.kind)[wheel.index]
-    if(id&&wheelAvailable(p,wheel.kind,id)){
+    if(id&&this.wheelAvailable(p,wheel.kind,id)){
       this.commands.push({op:wheel.kind==='healWheel'?'use':'equip',id})
     }else if(wheel.kind==='cycle'&&!id&&tap)this.queue.push('cycle')
   }
@@ -280,7 +289,7 @@ export class Controls{
     const start=wheel.index>=0?wheel.index:initial
     for(let i=1;i<=n;i++){
       const index=(start+i*step+n)%n
-      if(wheelAvailable(p,wheel.kind,ids[index])){
+      if(this.wheelAvailable(p,wheel.kind,ids[index])){
         wheel.index=index
         wheel.x=40*Math.sin(index*2*Math.PI/n)
         wheel.y=-40*Math.cos(index*2*Math.PI/n)
@@ -384,7 +393,7 @@ export class Controls{
         this.downAt.delete(k)
       }else if(k==='cycle'||k==='healWheel'){
         const p=this.player()
-        if(!this.wheel&&p?.alive&&!p.down&&!p.car&&!p.launched&&(p.motion==='ground'||p.motion==='air')){
+        if(!this.wheel&&canOpenWheel(p,k)){
           this.wheel={kind:k,code,start:t,x:0,y:0,index:-1}
         }
       }else if(b.continuous){
@@ -412,7 +421,7 @@ export class Controls{
       else {
         const item=medical(k)
         const throwable=directThrowable(k)
-        if(item){const p=this.player();if(p&&canUseMedicine(p,item))this.commands.push({op:'use',id:item})}
+        if(item){const p=this.player();if(p&&this.wheelAvailable(p,'healWheel',item))this.commands.push({op:'use',id:item})}
         else if(throwable){if(this.player()?.bag[throwable])this.commands.push({op:'equip',id:throwable})}
         else this.queue.push(k as Action)
       }
@@ -511,7 +520,7 @@ export class Controls{
     i.crouch=this.on('crouch')
     i.prone=this.on('prone')
     if(paused!==true){
-      i.moveX=this.stick.x||Number(this.on('right'))-Number(this.on('left'))
+      i.moveX=this.steeringInput()
       if(current&&(!current.alive||current.down||current.car||current.motion==='swim'||
         current.motion==='plane'||current.motion==='fall'||current.motion==='chute'))this.autoRunning=false
       i.moveZ=this.stick.z||Number(this.on('forward')||this.autoRunning)-Number(this.on('back'))
@@ -541,7 +550,7 @@ export class Controls{
     if(paused!==true&&p?.alive&&p.motion==='chute'&&!this.stick.x&&this.canopyTap)
       i.moveX=this.canopyTap
     this.canopyTap=0
-    if(this.wheel&&(paused||!p?.alive||p.down||p.car||p.launched||p.motion!=='ground'&&p.motion!=='air'))this.wheel=undefined
+    if(this.wheel&&(paused||!canOpenWheel(p,this.wheel.kind)))this.wheel=undefined
     const held=p?.slots[p.slot]
     if(p&&held&&needsCycle(held.id)&&p.cooldown>0&&(!p.scopeHold||!this.on('fire'))){
       this.active.delete('ads')

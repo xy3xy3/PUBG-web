@@ -23,6 +23,8 @@ HuskyBleh's [original comparison](https://www.bilibili.com/video/BV1pb1oYJEpz/) 
 
 Keep the later S12K and DMR scores rather than rolling back [34.1](https://pubg.com/en/news/8170), [37.1](https://pubg.com/en/news/9002) and [40.1](https://pubg.com/en/news/9690). The video’s weighted aggregate is not a per-event score. These checks don't modify camera response, cadence or animation.
 
+The [1:35–1:55 class and gear tables](https://www.youtube.com/watch?v=Qt__SkanDEg&t=95s) supply the head and neutral torso multipliers for Assault, SMG and LMG only. For those classes the remaining score under intact gear is 70%, 60% or 45% for tiers 1–3. In the [3:00 comparison](https://www.youtube.com/watch?v=Qt__SkanDEg&t=180s), Forge's tier-2 values are 62.04 and 26.4. Riftfall's shared preview and match calculations test both values. The original five contact zones cannot distinguish subregions like upper and lower arm. Keep the local limb and abdomen coefficients, distance curve and remaining durability limit. Other classes and area effects retain their existing gear rules.
+
 ## Island supply deck
 
 Each scheduled island drop gives one card from a shuffled four-card deck. Three drops mean three different cards, even if a team empties an earlier crate. The usual protection, optics and medical item stay in each package, and one still includes a Rift bloom. The deck has no effect on ordinary world loot, bot starting kits or starting-loadout menus.

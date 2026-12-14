@@ -397,7 +397,7 @@ test('walls block inventory reach and high-speed throws, gear mitigates damage u
   const hp=p.hp
   p.helmet={level:3,hp:6}
   damage(s,p,20,s.players[1].id,'pulse','head')
-  assert.equal(p.hp,hp-30)
+  assert.equal(p.hp,hp-(20*2.35-6)) // only the remaining six points can be absorbed
   assert.equal(p.helmet.level,0)
   assert.equal(p.armor.hp,50)
 })

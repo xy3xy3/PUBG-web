@@ -10,7 +10,7 @@ import { dropAll, consume, landTool, setSlot } from './inventory.js'
 import { architecture, world } from './world.js'
 import {carveTerrain,terrainHeight} from './terrain.js'
 import {disperseSmokeFromBlast,expireSmokeGaps,smokeClearedAt,SMOKE_RADIUS,SMOKE_SECONDS} from './smoke.js'
-import {damageFactor,gearReduction,handling,impulse,protection} from './balance.js'
+import {damageFactor,gearSaved,handling,impulse,protection} from './balance.js'
 import { leanPose } from './lean.js'
 import {panDistance,panMount,type PanCover} from './panCover.js'
 import {wallPose,wallPitch} from './clearance.js'
@@ -84,7 +84,7 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
     const covered=protection(zone)
     const part=covered&&p[covered]
     if (part&&part.hp>0) {
-      const saved=Math.min(part.hp,amount*gearReduction[part.level])
+      const saved=gearSaved(item,amount,part.level,part.hp)
       coveredHit=saved>0
       part.hp-=saved
       if (part.hp<=0) part.level=0

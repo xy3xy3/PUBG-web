@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {createGame,gearMax,magSize,neutral,previewDamage,reloadTime,tuning,fits,weapon,guns,items,step,predict,weight,capacity,type HitZone} from '../src/index.js'
 import {command,spawnLoot,take} from '../src/inventory.js'
-import {fire,ordnance} from '../src/combat.js'
+import {damage,fire,ordnance} from '../src/combat.js'
 
 const range=()=>createGame({mode:'training',teamSize:1,bots:false,difficulty:'normal',seed:321},[{id:'test',team:0,name:'Test'}])
 
@@ -11,6 +11,30 @@ test('use the later PC score when a newer patch supersedes a reference row',()=>
   for(const [id,score] of Object.entries(scores))assert.equal(guns[id].damage,score,id)
   // Do not import the reference's pre-rebalance DMR or old S12K rows.
   assert.deepEqual(['prism','relay','arc','dragon','frost'].map(id=>guns[id].damage),[42,43,49,53,23])
+})
+
+test('reference score examples agree in the bench, live HP and consumed gear',()=>{
+  // 31.2 example at 3:00 for Beryl; Helix and Flux use revised base scores.
+  const examples:[string,HitZone,number,number][]=[
+    ['forge','head',2,62.04],['forge','chest',2,26.4],
+    ['helix','head',1,65.8],['helix','chest',3,18],
+    ['flux','head',2,40.32],['flux','chest',0,33.6],
+    ['storm','head',3,42.435],['atlas','chest',2,27.09],
+    ['prism','chest',2,27.3],['pan','chest',2,46.8]
+  ]
+  for(const [id,zone,level,expected] of examples){
+    const s=range(),[a,b]=s.players
+    const gear=zone==='head'?'helmet':'armor'
+    b[gear]={level,hp:gearMax(level)}
+    damage(s,b,guns[id].damage,a.id,id,zone,5)
+    assert.ok(Math.abs(previewDamage(id,zone,5,level)-expected)<1e-6,id)
+    assert.ok(Math.abs(b.hp-(100-expected))<1e-6,id)
+    assert.ok(Math.abs(gearMax(level)-b[gear].hp+expected-previewDamage(id,zone,5,0))<1e-6,id)
+  }
+  const s=range(),[a,b]=s.players
+  b.armor={level:2,hp:100}
+  damage(s,b,40,a.id,'frag')
+  assert.equal(b.hp,74) // area damage still uses the local curve
 })
 
 test('range loot covers the full catalog including all tiers and attachments',()=>{

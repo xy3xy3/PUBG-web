@@ -12,17 +12,25 @@ function curve(start:number,end:number,floor:number,head:number,chest:number,abd
   return {start,end,floor,zones:{head,chest,abdomen,arm,leg}}
 }
 const curves:Record<Family,Curve>={
-  Assault:curve(42,174,.58,1.8,1,.92,.68,.63),
+  Assault:curve(42,174,.58,2.35,1,.92,.68,.63),
   DMR:curve(68,240,.69,1.96,1,.94,.62,.58),
   Sniper:curve(94,340,.76,2.08,1,.89,.57,.52),
-  SMG:curve(19,94,.43,1.67,1,.95,.81,.76),
-  LMG:curve(47,187,.62,1.73,1,.9,.7,.64),
+  SMG:curve(19,94,.43,2.1,1.05,.95,.81,.76),
+  LMG:curve(47,187,.62,2.3,1.05,.9,.7,.64),
   Shotgun:curve(8,48,.21,1.35,1,.91,.78,.74),
   Pistol:curve(16,84,.42,1.64,1,.92,.75,.7),
   Melee:curve(0,1,1,1.4,1,1,.86,.86),
   Utility:curve(0,1,1,0,0,0,0,0)
 }
+// Three families use the reference's head, neutral torso and gear rows.
+// Other zones remain Riftfall approximations; see docs/gunplay.md.
 export const gearReduction=[0,.235,.35,.465]
+const referenceReduction=[0,.3,.4,.55]
+export function gearSaved(id:string,raw:number,level:number,hp:number){
+  const family=guns[id]?.category
+  const reduction=family==='Assault'||family==='LMG'||family==='SMG'?referenceReduction:gearReduction
+  return Math.min(hp,raw*reduction[level])
+}
 export const gearMax=(level:number)=>level*50
 export const protection=(zone:HitZone)=>zone==='head'?'helmet':zone==='chest'||zone==='abdomen'?'armor':null
 export function damageFactor(id:string,zone:HitZone,travel:number){
@@ -32,7 +40,7 @@ export function damageFactor(id:string,zone:HitZone,travel:number){
 }
 export function previewDamage(id:string,zone:HitZone,travel:number,level:number){
   const raw=guns[id].damage*damageFactor(id,zone,travel)
-  return raw-(protection(zone)?Math.min(gearMax(level),raw*gearReduction[level]):0)
+  return raw-(protection(zone)?gearSaved(id,raw,level,gearMax(level)):0)
 }
 
 const baseline={vertical:1,horizontal:1,first:1,recovery:1,ads:1,shake:1,sway:1,spread:1,hipSpread:1}

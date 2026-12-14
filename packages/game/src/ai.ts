@@ -58,6 +58,13 @@ class Memory {
 }
 const memories = new WeakMap<Player, Memory>()
 
+// Only the local sandbox factory calls this for a newly created NPC. Keep
+// its difficulty in the same per-actor memory as ordinary bots, not in a
+// shared config, serializable player field or input command.
+export function initializeSandboxBot(s:State,p:Player,difficulty:State['config']['difficulty']){
+  memories.set(p,new Memory(botSkill(difficulty,s.config.seed,p.id)))
+}
+
 // Decks, eaves and upstairs furniture cannot obstruct a route on the ground.
 function flatRoute(s: State, p: Point, goal: Point, floor?:number): Point[] {
   const r = 22

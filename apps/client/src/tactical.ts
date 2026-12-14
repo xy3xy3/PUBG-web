@@ -1,5 +1,5 @@
 import {MAX_WAYPOINTS,canTravelTraining,aircraftAt,closestPass,mapId,mapNames,world,type State,type Player,type Point} from '@rift/game'
-import {el,esc,icon,modal,tool} from './ui.js'
+import {el,esc,icon,modal,tool,toast} from './ui.js'
 import {t} from './i18n.js'
 import {MapCamera} from './mapCamera.js'
 import {mapRouteModifier,short} from './controls.js'
@@ -49,6 +49,7 @@ export function openTactical(s:State,p:Player){
     if(action==='travel'&&s.config.mode==='training'&&target?.dataset.course&&canTravelTraining(controls.player()??p)){
       controls.commands.push({op:'practice',id:target.dataset.course})
       controls.ui('map')
+      if(target.dataset.course==='station:duel-hall')toast('To invite a friend, open Lobby → Rooms → Private 1v1.')
       return
     }
     if(action==='mapIn')camera.zoom(1.5)

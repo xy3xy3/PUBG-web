@@ -105,6 +105,7 @@ const chinese:Record<string,string>={
   Easy:'简单',Normal:'普通',Hard:'困难',easy:'简单',normal:'普通',hard:'困难','Starting loadout':'初始装备','Set TDM loadout':'设为团队竞技初始装备',
   Damage:'伤害',Rate:'射速',Capacity:'容量',Connected:'已连接','Loading terrain':'加载地形',Loading:'加载中',deployed:'人已加入',
   'Match assets unavailable':'无法加载对局资源','Match menu':'对局菜单',Paused:'暂停',Resume:'继续游戏',Scoreboard:'记分板','Leave match':'离开对局','Next loadout selected':'已选择下次重生装备',
+  'To invite a friend, open Lobby → Rooms → Private 1v1.':'邀请好友：返回大厅 → 房间 → 1v1 私人对练。',
   'Private 1v1':'1v1 私人对练','Duel Hall · First two play, next two watch. First to 5 or 4 minutes.':'对练馆 · 前两位参赛，另有两个观战席。先得 5 分或满 4 分钟结束。',
   'Duel settings are fixed':'对练馆不支持更改人数或公开房间','Duels need a private server room':'请在私人房间创建对练',
   'Room invitation':'房间邀请','Room code or link':'房间码或邀请链接',Join:'加入','Public rooms':'公开房间','Game mode':'游戏模式','All modes':'所有模式',

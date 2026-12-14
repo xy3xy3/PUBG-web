@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {createGame,forfeit,type Config} from '@rift/game'
-import {canReport,Observer,record,result,spectators,updateRecord} from '../src/standings.js'
+import {createGame,forfeit,type Config,type Room} from '@rift/game'
+import {canReport,canWatchPack,galleryViewer,Observer,record,result,spectators,updateRecord} from '../src/standings.js'
 
 const config:Config={mode:'br',bots:false,difficulty:'normal',teamSize:4,seed:229}
 function squad(){
@@ -62,4 +62,29 @@ test('a whole-team forfeit has an explicit reason even at tied score',()=>{
   assert.equal(s.endReason,'forfeit')
   assert.equal(result(s,s.players[0]).outcome,'Victory')
   assert.equal(s.scores[0],s.scores[1])
+})
+
+test('private training gallery follows either competitor without adding a third player or exposing packs',()=>{
+  const duel:Config={...config,mode:'ffa',arena:'duel',teamSize:1}
+  const members=[0,1,2,3].map(team=>({id:String(team),name:'Pilot '+team,team,connected:true,ready:team<2}))
+  const room:Room={code:'4TEST',members,config:duel,host:'0',private:true,capacity:4,managed:true,countdown:null}
+  const s=createGame(duel,members)
+  const view=galleryViewer(s,'2',room)!
+  assert.equal(galleryViewer(s,'1',room),undefined)
+  assert.equal(galleryViewer(s,'2',null),undefined)
+  assert.equal(galleryViewer(squad(),'2',room),undefined)
+  assert.equal(view.id,'2')
+  assert.equal(view.alive,false)
+  assert.equal(s.players.length,2)
+  const observer=new Observer()
+  const [a,b]=s.players
+  assert.equal(observer.follow(s,view),a)
+  assert.equal(observer.follow(s,view,1),b)
+  assert.equal(observer.follow(s,view,-1),a)
+  assert.equal(canWatchPack(s,view,a),false)
+  assert.equal(canWatchPack(s,view,b),false)
+  assert.deepEqual(spectators(s,a),[])
+  forfeit(s,a)
+  assert.equal(canReport(s,view),true)
+  assert.deepEqual(spectators(s,view),[])
 })

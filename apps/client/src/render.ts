@@ -11,6 +11,7 @@ import {Landscape} from './scene/landscape.js'
 import {cameraEye,cameraReach,compressedView,coverContact,coverMarker,followArm,leftShoulderWeight,fitPivot,rememberShoulder,type ShoulderHistory} from './camera.js'
 import {graphicsInfo} from './diagnostics.js'
 import {Sites} from './scene/sites.js'
+import {duelPaint} from './scene/duelPaint.js'
 import {Rides,cabinView,cabinLook,clipsBuggy} from './scene/rides.js'
 import {Models,Pilot,ViewModel} from './scene/pilot.js'
 import {meleePose} from './scene/meleePose.js'
@@ -84,6 +85,7 @@ class MatchScene {
   constructor(readonly mode:MapId) {
     this.landscape=new Landscape(this.scene,mode)
     this.sites=new Sites(this.scene,mode)
+    if(mode==='training')this.scene.add(duelPaint())
     this.rides=new Rides(this.scene,this.lib)
     this.effects=new Effects(this.scene,this.lib)
   }

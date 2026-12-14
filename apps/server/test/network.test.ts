@@ -399,7 +399,8 @@ test('validated vehicle controls and snapshot deltas keep moving seats and rollo
     assert.equal(remote.players[0].car,p.car)
   }
   update({actions:['interact']})
-  for(let k=0;k<7;k++)update({sprint:true,moveZ:1})
+  // Give the progressive launch enough speed to coast through both brakes.
+  for(let k=0;k<15;k++)update({sprint:true,moveZ:1})
   const boosted=c.speed
   update({brake:true,moveZ:1})
   assert.ok(c.speed<boosted)
@@ -550,13 +551,13 @@ test('vehicle prediction replays each pending input without mutating the baselin
   const local=structuredClone(base.players[0])
   let vehicle=base.cars[0]
   const input={...neutral(),moveZ:1,moveX:.2}
-  for(let n=0;n<10;n++){
+  for(let n=0;n<21;n++){
     step(authoritative,{test:input},1/30)
     vehicle=predict({...base,cars:[vehicle]},local,input,1/30)!
+    assert.deepEqual(vehicle,authoritative.cars[0])
   }
   assert.equal(base.cars[0].speed,0)
   assert(vehicle.speed>3)
-  assert.deepEqual(vehicle,authoritative.cars[0])
   assert.equal(local.z,authoritative.players[0].z)
 })
 

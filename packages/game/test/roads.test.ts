@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {beltRadius,createGame,ground,localRoads,neutral,roadDistance,roadHeight,world} from '../src/index.js'
+import {beltRadius,createGame,fleet,ground,localRoads,neutral,roadDistance,roadHeight,roadSteeringGain,world} from '../src/index.js'
 import {obstructed} from '../src/collision.js'
 import {ride,settleVehicles} from '../src/movement.js'
 
@@ -19,7 +19,8 @@ for(const dir of [-1,1]) test('Skeld: drive a full lap of the coastal bypass in 
     const target=at(angle+dir*10/lane(angle))
     const desired=Math.atan2(target.x-car.x,car.z-target.z)
     const turn=Math.atan2(Math.sin(desired-car.yaw),Math.cos(desired-car.yaw))
-    const steer=Math.max(-1,Math.min(1,turn*.54*(1+.006*car.speed**2)/.64))
+    const lock=fleet.rover.steer*roadSteeringGain(car.speed)
+    const steer=Math.max(-1,Math.min(1,turn*.54/lock))
     settleVehicles(s,{p:{...neutral(),moveX:steer,moveZ:car.speed>21?0:1}},1/30)
     const next=Math.atan2(car.z,car.x)
     travel+=dir*Math.atan2(Math.sin(next-angle),Math.cos(next-angle))

@@ -1,3 +1,4 @@
+import {pedalLaunchDrive,steeringStep} from './roadResponse.js'
 import {clear,obstructed,touchesCar} from './collision.js'
 import {terrainHeight,terrainRoadHeight} from './terrain.js'
 import {mapId,type Car,type Player,type Input,type State} from './types.js'
@@ -46,12 +47,12 @@ export function advanceBike(s:State,c:Car,driver:Player|undefined,i:Input|undefi
     const drag=brake?12:driver?1.05+.018*speed*speed:4.5
     c.speed+=clamp(-c.speed,-drag*dt,drag*dt)
   }else{
-    const accel=(c.boosting?spec.boost:spec.drive)-grade*5*Math.sign(target)
+    const accel=(c.boosting?spec.boost:spec.drive)*pedalLaunchDrive(speed)-grade*5*Math.sign(target)
     c.speed+=clamp(target*limit-c.speed,-Math.max(1,accel)*dt,Math.max(1,accel)*dt)
   }
-  const steering=clamp(i?.moveX??0,-1,1)*.56
-  c.steer=(c.steer??0)+(steering-(c.steer??0))*(1-Math.exp(-dt*11))
-  if(Math.abs(c.steer)<.001)c.steer=0
+  const steerInput=clamp(i?.moveX??0,-1,1)
+  const lock=.56/(1+(Math.abs(c.speed)/9.5)**2)
+  c.steer=clamp(steeringStep(c.steer??0,steerInput*lock,Math.abs(c.speed),dt,Math.abs(steerInput)>.02),-lock,lock)
   const turn=spec.steer*c.steer/.56*clamp(c.speed/3.8,-1,1)
   const lean=-clamp(turn*c.speed*.019,-.32,.32)
   const roll=(c.roll??0)+(lean-(c.roll??0))*(1-Math.exp(-dt*7))

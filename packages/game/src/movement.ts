@@ -1,3 +1,4 @@
+import {roadLaunchDrive,roadSteeringGain,steeringStep} from './roadResponse.js'
 import {CROUCH_CARRY_SECONDS,CROUCH_PAIR_SECONDS,SPRINT_STOP_SECONDS,resetStride} from './sprintCarry.js'
 import {advanceStance,changeStance} from './stance.js'
 import {mapId,type State,type Player,type Input,type Car,type Box,type Vec} from './types.js'
@@ -246,10 +247,15 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   const spec=vehicleSpec(c)
   const {flats,front,pull}=tireGrip(c)
   const narrow=c.kind==='motorcycle',wheelbase=narrow?2*motoShape.hub:2.62
-  const target=(i?.moveX || 0)*(spec.steer/(1+(narrow?.009:.006)*speed**2))*(1-.13*front)+
-    pull*Math.min(1,speed/3)/(1+.002*speed**2)
-  c.steer=(c.steer||0)+(target-(c.steer||0))*(1-Math.exp(-dt*8))
-  if(Math.abs(c.steer)<.001) c.steer=0
+  const steerInput=i?.moveX??0
+  const gain=roadSteeringGain(speed,narrow)
+  const tirePull=pull*Math.min(1,speed/3)/(1+.002*speed**2)
+  const stop=spec.steer*gain*(1-.13*front)
+  const target=steerInput*stop+tirePull
+  // The lower high-speed lock takes effect even if previous wheel lock
+  // was requested at lower speed. Within that limit, retain steering inertia.
+  const steer=steeringStep(c.steer??0,target,speed,dt,Math.abs(steerInput)>.02)
+  c.steer=clamp(steer,-stop+Math.min(0,tirePull),stop+Math.max(0,tirePull))
   if (braking || !throttle) {
     // An empty driver's seat leaves the vehicle coasting, including on slopes.
     const coasting=!driver&&!braking
@@ -262,8 +268,16 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     const verge=spec.offroad===1?0:clamp((roadDistance(mapId(s.config),c.x,c.z)-3)/3,0,1)
     const traction=1-verge*(1-spec.offroad)
     const drive=throttle>0?(c.boosting?spec.boost:spec.drive)*traction:7
+    const nominal=drive*throttle*(1-.17*flats)
+    const grade=7*Math.sin(c.pitch||0)
+    const load=Math.max(0,grade)+flats*(.65+.098*speed)
+    // Soften available acceleration, not the effort needed to overcome
+    // grade and rolling resistance. A damaged car can still crawl if it
+    // had enough drive for the slope before the response change.
+    const assistFloor=Math.min(nominal,load+Math.max(0,nominal-load)*.26)
+    const engine=throttle>0?Math.max(nominal*roadLaunchDrive(speed),assistFloor):nominal
     spendFuel(c,throttle,dt)
-    const acceleration=drive*throttle*(1-.17*flats)-.011*c.speed*speed-7*Math.sin(c.pitch||0)
+    const acceleration=engine-.011*c.speed*speed-grade
     c.speed=clamp(c.speed+acceleration*dt,-10,c.boosting?spec.max:Math.max(spec.cruise,c.speed-3*dt))
   }
   // Lost tires add rolling resistance, not an instantaneous velocity clamp.
@@ -275,7 +289,10 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     const bank=-clamp(lateral*.024,-.4,.4)
     c.roll=c.speed?(c.roll??0)+(bank-(c.roll??0))*(1-Math.exp(-8*dt)):0
   }
-  c.tiltTime=Math.abs(lateral)>spec.tip&&speed>23?(c.tiltTime??0)+dt:0
+  // Preserve severe full-lock rollover risk across the new steering
+  // envelope. This does not touch the independent crash-roll threshold.
+  const tip=spec.tip*gain*(1+(narrow?.009:.006)*speed**2)
+  c.tiltTime=Math.abs(lateral)>tip&&speed>23?(c.tiltTime??0)+dt:0
   if(c.tiltTime>.24){
     rollover(c,lateral)
     if(!predicted)effect(s,'crash',driver?.id??'',c,{item:'vehicle',value:speed})

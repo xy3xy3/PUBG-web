@@ -40,3 +40,5 @@ export {STANCE_SECONDS,stanceBlend,blendStance,type Posture,type StanceWeights} 
 export {clearanceStance} from './stanceClearance.js'
 
 export {sprintCarry,canSprintFire} from './sprintCarry.js'
+
+export {roadSteeringGain} from './roadResponse.js'

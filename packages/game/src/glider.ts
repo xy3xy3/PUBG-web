@@ -60,18 +60,26 @@ export function flyGlider(s:State,c:Car,input:Input|undefined,dt:number){
   if(stopped)c.speed=0
   else if(brake)c.speed=Math.max(0,speed-dt*22)
   else if(airborne)c.speed=ease(speed,Math.max(10,target),1.1,dt)
-  else c.speed=speed<target?Math.min(target,speed+dt*fleet.glider.drive):Math.max(target,speed-dt*6)
+  else {
+    // Build thrust with the lever instead of getting full acceleration on
+    // its first tick. Both launch paths still fit the short island strips.
+    const thrust=fleet.glider.drive*(.38+.36*c.power)
+    c.speed=speed<target?Math.min(target,speed+dt*thrust):Math.max(target,speed-dt*6)
+  }
   // A pull can lift off a little earlier than the hands-off assist.
   const launch=!airborne&&c.power>.6&&c.speed>=(lift>.3?15:18)&&lift>-.2
   if(launch){c.airborne=true;c.climb=3.4;c.handbrake=false}
   const air=!!c.airborne
-  c.steer=air?0:steer*.45
+  // Ground turns follow the wheel, air turns follow the bank. Both are
+  // replicated already, so release and reversal need no local input history.
+  c.steer=ease(c.steer??0,air?0:steer*.45,5.5,dt)
+  if((air||!steer)&&Math.abs(c.steer)<.001)c.steer=0
   const clearance=clamp((c.y-terrainRoadHeight(s,c.x,c.z))/3,0,1)
-  c.roll=ease(c.roll??0,air?-steer*(.13+.43*clearance):0,5.5,dt)
+  c.roll=ease(c.roll??0,air?-steer*(.13+.43*clearance):0,3.7,dt)
   const powered=c.power>.48&&c.speed>13
   const pitch=air?(powered?.34*lift+.09*(1-clearance):Math.min(-.12,.28*lift)):0
   c.pitch=ease(c.pitch??0,pitch,6,dt)
-  const turn=air?-c.roll*2.4:steer*Math.min(1.35,c.speed*.28)
+  const turn=(air?-c.roll*2.1:c.steer*Math.min(2.6,c.speed*.54))/(1+.0011*c.speed**2)
   if(air){
     const descent=powered?0:2.6
     c.climb=ease(c.climb??0,c.pitch*c.speed-descent,5.8,dt)

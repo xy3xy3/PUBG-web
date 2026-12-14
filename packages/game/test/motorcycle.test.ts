@@ -42,15 +42,16 @@ test('two seats, stable banking, coasting and braking stay in sync through previ
   assert.ok(!ride(s,q,c,0)&&!ride(s,q,c,2)&&ride(s,q,c,1))
   assert.ok(p.x>q.x&&p.y<q.y)
   const before=structuredClone(s),fuel=c.fuel!
-  for(let k=0;k<70;k++){
-    const i={...neutral(),sprint:true,moveZ:k<31?1:0,moveX:k>=24&&k<=30?-1:0,brake:k>=33}
+  const launch=39
+  for(let k=0;k<launch+39;k++){
+    const i={...neutral(),sprint:true,moveZ:k<launch?1:0,moveX:k>=launch-7&&k<launch?-1:0,brake:k>=launch+2}
     const old={...c},predicted=predict(s,local,i,dt),frame=previewMotion(s,p,i,dt,c)
     assert.deepEqual(c,old)
     step(s,{a:i,b:{...neutral(),moveZ:-1,brake:true}},dt)
     assert.deepEqual(c,predicted)
     assert.deepEqual(c,frame.car)
     assert.equal(p.vx,q.vx)
-    if(k===30)assert.ok(c.roll!>.1&&c.yaw<Math.PI/2&&c.speed>15)
+    if(k===launch-1)assert.ok(c.roll!>.1&&c.yaw<Math.PI/2&&c.speed>15)
   }
   assert.ok(c.fuel!<fuel&&!c.speed&&!c.roll&&!c.flip)
   const after=applyDelta(before,JSON.parse(JSON.stringify(makeDelta(before,s))))

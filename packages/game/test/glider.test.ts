@@ -50,17 +50,21 @@ test('pilot and pillion share takeoff, banking, approach and landing; preview, p
   const before=structuredClone(s),fuel=c.fuel!
   p.bag.gasCan=1
   assert.equal(refuelTarget(s,p),c)
-  for(let k=0;k<108;k++){
-    const i={...neutral(),sprint:k<30,walk:k>=60&&k<78,brake:k>=78,moveX:k>=54&&k<60?1:0,
-      moveZ:k<30?0:k<54?-1:k<60?0:1}
+  // Keep the original one-second throttle pulse. Let the craft roll for
+  // another 0.8 s before running the same bank and landing sequence.
+  const pull=54,bank=pull+24,approach=bank+6,brake=approach+18
+  for(let k=0;k<brake+30;k++){
+    const i={...neutral(),sprint:k<30,walk:k>=approach&&k<brake,brake:k>=brake,moveX:k>=bank&&k<approach?1:0,
+      moveZ:k<pull?0:k<bank?-1:k<approach?0:1}
     const old={...c},predicted=predict(s,local,i,dt),frame=previewMotion(s,p,i,dt,c)
     assert.deepEqual(c,old)
     step(s,{a:i,b:{...neutral(),sprint:true,moveX:-1}},dt)
     assert.deepEqual(c,predicted)
     assert.deepEqual(c,frame.car)
     assert.equal(q.vy,c.climb)
-    if(k===29)assert.ok(c.speed>8&&!c.airborne)
-    if(k===59){
+    if(k===29)assert.ok(c.speed>5&&c.speed<7&&!c.airborne)
+    if(k===pull-1)assert.ok(c.speed>8&&!c.airborne)
+    if(k===approach-1){
       assert.ok(c.airborne&&c.roll!<-.1&&c.y>5&&c.yaw>Math.PI/2)
       assert.equal(promptFor(s,p),'Land to exit')
       assert.equal(exitPoint(s,p,c),undefined)
@@ -74,6 +78,44 @@ test('pilot and pillion share takeoff, banking, approach and landing; preview, p
   step(s,{a:boarding,b:boarding},dt)
   assert.equal(p.car,'')
   assert.equal(q.car,'')
+})
+
+test('manual and assisted departures both fit inside the island clearings',()=>{
+  const {s,craft}=scene('br')
+  for(const glider of craft)for(const lift of [0,1]){
+    const c={...glider}
+    let ticks=0
+    while(!c.airborne&&ticks<90){
+      flyGlider(s,c,{...neutral(),sprint:true,moveZ:-lift},dt)
+      ticks++
+    }
+    assert.ok(c.airborne&&ticks>60)
+    assert.ok(Math.hypot(c.x-glider.x,c.z-glider.z)<44)
+  }
+})
+
+test('wheel and bank ease into and out of a turn, and steer less sharply at speed',()=>{
+  const {s,c:glider}=scene()
+  for(const airborne of [false,true]){
+    const turn=(speed:number)=>{
+      const c={...glider,airborne,y:airborne?40:glider.y,speed,power:speed/fleet.glider.max}
+      const tick=(moveX:number)=>{
+        const yaw=c.yaw
+        flyGlider(s,c,{...neutral(),moveX},dt)
+        assert.equal(c.airborne,airborne)
+        return c.yaw-yaw
+      }
+      const first=tick(1)
+      for(let n=0;n<8;n++)tick(1)
+      const held=tick(1),released=tick(0)
+      assert.ok(first>0&&first<held*.4&&released>0&&released<held)
+      assert.ok(tick(-1)>0)
+      for(let n=0;n<12;n++)tick(-1)
+      assert.ok(tick(-1)<0)
+      return held
+    }
+    assert.ok(turn(airborne?26:14)<turn(airborne?15:6))
+  }
 })
 
 test('power is bounded; empty, unattended or boundary-blocked craft descend instead of hovering',()=>{

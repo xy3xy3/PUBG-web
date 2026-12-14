@@ -1,4 +1,5 @@
 import {clamp} from './events.js'
+import {world} from './world.js'
 
 // Compact island rules; PUBG 42.1 is the pacing/exposure reference, not a literal timing port.
 export const BLUE_ZONE_REVEAL_TIME=16
@@ -16,6 +17,41 @@ export const BLUE_ZONE_PHASES:ReadonlyArray<Readonly<{radius:number;wait:number;
 const ends=BLUE_ZONE_PHASES.reduce<number[]>((all,p)=>[...all,(all.at(-1)??BLUE_ZONE_REVEAL_TIME)+p.wait+p.shrink],[])
 export const BLUE_ZONE_CLOSE_TIME=ends.at(-1)!
 const INITIAL_RADIUS=450, FINAL_DPS=24
+// These stretches of the graded north/south and east/west roads complement
+// the open crossroads on every town pad. No terrain/solid scans in the HUD.
+const lanes=[{x:-150,z:0},{x:150,z:0},{x:0,z:-150},{x:0,z:150}]
+const STREET_RADIUS=57
+function zoneRoute(seed:number){
+  const towns=world('br').places
+  let n=Math.imul(seed^0x2746b5c3,0x9e3779b1)
+  n^=n>>>16
+  const roll=()=>((n=Math.imul(n,1664525)+1013904223)>>>0)/4294967296
+  const i=Math.floor(roll()*(towns.length+lanes.length))
+  const town=towns[i], {x,z}=town??lanes[i-towns.length]
+  // The port's north alley has a cargo gantry; use its east/west lane.
+  const alongX=town?town.name==='Cinder Port'||roll()<.5:x!==0
+  const along=(roll()*2-1)*24, across=(roll()*2-1)*1.5
+  const bendX=(roll()*2-1)*56, bendZ=(roll()*2-1)*56
+  return (radius:number)=>{
+    // The early curve has slope <= (296 + 56*sqrt(2))/(450-57) < 1.
+    // On the last street the shift is <= hypot(24,1.5)/57 < 1 per m
+    // of shrink. Even intermediate circles thus stay nested.
+    if(radius>STREET_RADIUS){
+      const t=(INITIAL_RADIUS-radius)/(INITIAL_RADIUS-STREET_RADIUS)
+      // Drift lies across the fjord. Take the east bank rather than
+      // sending the shrinking center (and bots following it) into water.
+      // Its two legs total 380 m, shorter than the 393 m shrink budget.
+      if(town?.name==='Drift'){
+        const travel=t*(x+z)
+        return {x:Math.min(x,travel),z:Math.max(0,travel-x),radius}
+      }
+      const bend=t*(1-t)
+      return {x:x*t+bendX*bend,z:z*t+bendZ*bend,radius}
+    }
+    const t=1-radius/STREET_RADIUS
+    return {x:x+t*(alongX?along:across),z:z+t*(alongX?across:along),radius}
+  }
+}
 export function zonePlan(seed:number,time:number){
   const clamped=Math.max(0,time)
   const second=Math.round(clamped)
@@ -23,15 +59,12 @@ export function zonePlan(seed:number,time:number){
   const elapsed=Math.abs(clamped-second)<1e-8?second:clamped
   const found=ends.findIndex(end=>elapsed<end)
   const phase=found<0?BLUE_ZONE_PHASES.length:found
-  const circle=(radius:number)=>{
-    const drift=(1-radius/INITIAL_RADIUS)*36
-    return {x:drift*Math.sin(seed),z:drift*Math.cos(seed),radius}
-  }
   if(elapsed<BLUE_ZONE_REVEAL_TIME){
-    const current=circle(INITIAL_RADIUS)
+    const current={x:0,z:0,radius:INITIAL_RADIUS}
     return {phase,closing:false,done:false,pending:true,current,next:current,
       seconds:Math.ceil(BLUE_ZONE_REVEAL_TIME-elapsed),dps:BLUE_ZONE_PHASES[0].dps}
   }
+  const circle=zoneRoute(seed)
   const p=BLUE_ZONE_PHASES[phase]
   if(!p){
     const final=circle(0)

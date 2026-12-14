@@ -233,17 +233,32 @@ export function createGame(config:Config,humans:Human[]):State {
   return s
 }
 
+// Keep the original bearing when playable. Otherwise sweep the ring in
+// jumps of 5/16 turn (a full permutation), without consuming the match RNG.
+function dropPoint(s:State,mark:number){
+  const distance=s.zone.radius*.42
+  for(let i=0;i<16;i++){
+    const angle=s.config.seed+mark+i*5*Math.PI/8
+    const x=s.zone.x+Math.sin(angle)*distance,z=s.zone.z+Math.cos(angle)*distance
+    const y=terrainHeight(s,x,z)
+    if(y<1||!clear(s,x,y,z,100-y,.85))continue
+    if(Math.abs(terrainHeight(s,x-1,z)-y)>.6||Math.abs(terrainHeight(s,x+1,z)-y)>.6||
+       Math.abs(terrainHeight(s,x,z-1)-y)>.6||Math.abs(terrainHeight(s,x,z+1)-y)>.6)continue
+    return {x,z,y:100}
+  }
+  // The final street is always dry and inside every announced circle.
+  const {x,z}=zonePlan(s.config.seed,BLUE_ZONE_CLOSE_TIME).current
+  return {x,z,y:100}
+}
+
 function island(s:State,dt:number) {
   const elapsed=s.time
   if(elapsed<s.flight.duration+1)s.plane=aircraftAt(s.flight,elapsed)
   const plan=zonePlan(s.config.seed,elapsed)
   s.zone=plan.current
-  const radius=s.zone.radius
   const drops=[60,135,200]
   for(const mark of drops) if (elapsed>=mark && elapsed-dt<mark) {
-    const angle=s.config.seed+mark
-    const x=s.zone.x+Math.sin(angle)*radius*.42,z=s.zone.z+Math.cos(angle)*radius*.42
-    const point={x,z,y:100}
+    const point=dropPoint(s,mark)
     const id='drop'+mark
     const prize=supplyOrder(s.config.seed)[drops.indexOf(mark)]
     for(const item of [prize,'scope','helmet3','armor3','med'])spawnLoot(s,point,item,1,id)

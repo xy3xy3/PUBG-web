@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {createGame,step,zonePlan} from '../src/simulation.js'
 import {BLUE_ZONE_CLOSE_TIME,BLUE_ZONE_PHASES,BLUE_ZONE_REVEAL_TIME,zoneDamage,zoneMultiplier} from '../src/zone.js'
-import {ground} from '../src/world.js'
+import {ground,world} from '../src/world.js'
+import {clear} from '../src/collision.js'
 import {makeDelta,applyDelta} from '../src/protocol.js'
 import {damage} from '../src/combat.js'
 
@@ -117,5 +118,59 @@ test('server tick accumulation does not delay a phase or countdown by one frame'
   for(let tick=0;tick<=300*30;tick++){
     if(tick%30===0)assert.deepEqual(zonePlan(31,time),zonePlan(31,tick/30))
     time+=1/30
+  }
+})
+
+test('seeded circles reach all districts and inland roads, with dry walkable final approaches',()=>{
+  const s=match()
+  const districts=new Set<string>(),endpoints=new Set<string>()
+  for(let seed=0;seed<1024;seed++){
+    let time=BLUE_ZONE_REVEAL_TIME
+    for(const p of BLUE_ZONE_PHASES){
+      const start=zonePlan(seed,time)
+      time+=p.wait+p.shrink
+      const mid=zonePlan(seed,time-p.shrink/2).current
+      const end=zonePlan(seed,time).current
+      assert.deepEqual(end,start.next)
+      let last=start.current
+      for(const c of [mid,end]){
+        const {x,z,radius}=c
+        assert.ok(Math.hypot(x-last.x,z-last.z)+radius<=last.radius+1e-8)
+        last=c
+        const y=ground('br',x,z)
+        assert.ok(y>=1,'circle center should not cross the fjord')
+        if(radius>57)continue
+        assert.ok(clear(s,x,y,z,1.82,.75),'late center obstructed for seed '+seed)
+        for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+          assert.ok(Math.abs(ground('br',x+dx,z+dz)-y)<.25)
+        }
+      }
+      if(end.radius===57)districts.add(end.x+','+end.z)
+      if(end.radius===0)endpoints.add(Math.round(end.x)+','+Math.round(end.z))
+    }
+  }
+  for(const p of world('br').places)assert.ok(districts.has(p.x+','+p.z),p.name)
+  assert.equal(districts.size,world('br').places.length+4)
+  assert.ok(endpoints.size>600,'the last circle should vary even within a district')
+})
+
+test('seeded air drops use the same open dry spot for the crate and announcement, inside the current zone',()=>{
+  const s=match(),dt=1/30
+  for(let seed=0;seed<128;seed++){
+    s.config.seed=seed
+    for(const mark of [60,135,200]){
+      s.time=mark-dt
+      s.loot=[]
+      s.events=[]
+      for(const p of s.players)p.hp=100
+      step(s,{},dt)
+      const event=s.events.find(e=>e.kind==='drop'&&e.target==='drop'+mark)
+      assert.ok(event)
+      const {x,z}=event, y=ground('br',x,z)
+      assert.ok(Math.hypot(x-s.zone.x,z-s.zone.z)<s.zone.radius)
+      assert.ok(y>=1&&clear(s,x,y,z,100-y,.85),'obstructed air drop for seed '+seed)
+      const items=s.loot.filter(l=>l.container===event.target)
+      assert.ok(items.length>0&&items.every(l=>l.x===x&&l.z===z))
+    }
   }
 })

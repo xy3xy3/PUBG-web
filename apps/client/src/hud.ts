@@ -18,6 +18,7 @@ import {itemArt} from './itemArt.js'
 import {showScope} from './scopeOverlay.js'
 import {approach,drawRoute,mapView,markerReadout} from './tactical.js'
 import {drawTraining} from './trainingMap.js'
+import {drawMiniDistricts} from './miniDistricts.js'
 import {keysWithFallback} from './controls.js'
 import {focusHud,idleLungs,oxygenHud} from './focusHud.js'
 import {activeHud,bloomDial,slotHud,touchSlots,wornHud} from './fieldHud.js'
@@ -78,6 +79,7 @@ export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,s
   ctx.translate(half-center.x*zoom,half-center.z*zoom)
   ctx.scale(zoom,zoom)
   ctx.drawImage(atlas(m),-r,-r,2*r,2*r)
+  if(!full&&m==='br'&&p.motion!=='plane')drawMiniDistricts(ctx,world(m),center,half/zoom,px)
   if(m==='br'){
     ctx.beginPath()
     ctx.arc(s.zone.x,s.zone.z,s.zone.radius,0,2*Math.PI)

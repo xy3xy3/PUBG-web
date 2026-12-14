@@ -18,7 +18,7 @@ import { move, drive, ride, exitDamage, exitPoint } from './movement.js'
 import { reachable, overlapsCar, obstructed, touchesCar } from './collision.js'
 import {recover} from './balance.js'
 import {remainingBoost} from './boost.js'
-import {canCutChute} from './flight.js'
+import {canCutChute,canDeployEmergency} from './flight.js'
 import {hasPendingPickup,queuePickup,updatePickups} from './pickup.js'
 import {sighted,updateFocus} from './focus.js'
 import {vehicleInventory} from './vehicleInventory.js'
@@ -28,11 +28,12 @@ import {transferTrunk} from './trunk.js'
 
 function interaction(s:State,p:Player,perform=false,predicted=false):string {
   if (p.motion==='plane') return 'Jump'
-  if (p.motion==='fall') return 'Deploy chute'
+  if (p.motion==='fall'||canDeployEmergency(s,p)) return 'Deploy chute'
   if (canCutChute(s,p)) return 'Cut chute'
   if (p.motion==='drive') {
     const c=s.cars.find(v=>v.id===p.car)
     if(!c) return ''
+    if(c.airborne&&c.kind==='glider')return exitPoint(s,p,c)?'Exit glider':'Exit blocked'
     if(c.airborne)return 'Land to exit'
     if(!c.flooded&&c.flip&&Math.abs(c.flip)<Math.PI)return 'Rolling'
     const cost=exitDamage(c)

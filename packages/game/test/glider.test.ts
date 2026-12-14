@@ -66,8 +66,8 @@ test('pilot and pillion share takeoff, banking, approach and landing; preview, p
     if(k===pull-1)assert.ok(c.speed>8&&!c.airborne)
     if(k===approach-1){
       assert.ok(c.airborne&&c.roll!<-.1&&c.y>5&&c.yaw>Math.PI/2)
-      assert.equal(promptFor(s,p),'Land to exit')
-      assert.equal(exitPoint(s,p,c),undefined)
+      assert.equal(promptFor(s,p),'Exit glider')
+      assert.equal(exitPoint(s,p,c)?.y,c.y)
       assert.equal(refuelTarget(s,p),undefined)
     }
   }

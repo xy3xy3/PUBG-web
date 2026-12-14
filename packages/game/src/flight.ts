@@ -9,6 +9,15 @@ export function landingHeight(s:State,x:number,z:number,below=Infinity) {
   return Math.max(0,floor(s,x,z,below))
 }
 
+export const EMERGENCY_CHUTE_HEIGHT=9
+// Unlike the transport jump, an ordinary fall never opens automatically.
+// Once the player has cleared a drop, a ridge or a late press must not
+// take the prompt away. Landing, cutting or a new life ends this grace.
+export function canDeployEmergency(s:State,p:Player){
+  return p.motion==='air'&&p.alive&&!p.down&&!p.launched&&!p.car&&!p.chuteReleased&&
+    (p.emergencyChute||p.y-landingHeight(s,p.x,p.z,p.y)>=EMERGENCY_CHUTE_HEIGHT)
+}
+
 // Detach only after inflation and near the first surface *beneath* the
 // pilot. The deployment look-ahead can see overhead roofs and is unsuitable
 // for deciding whether it's safe to offer this interaction.
@@ -84,7 +93,9 @@ function flyCanopy(p:Player,i:Input,altitude:number,dt:number){
   }
   p.vy+=(-target-p.vy)*(1-Math.exp(-dt*drag))
   // A newly encountered roof edge may leave less room than a full deployment.
-  p.vy=Math.max(p.vy,-5-3*Math.max(0,altitude))
+  // Only the transport wing gets the automatic roof-edge safety net.
+  // A late emergency opening must still carry speed into the landing.
+  if(!p.emergencyChute||u>=1)p.vy=Math.max(p.vy,-5-3*Math.max(0,altitude))
 }
 
 export function endFlight(p:Player){
@@ -92,13 +103,14 @@ export function endFlight(p:Player){
   p.yaw+=p.wing?.turn??0
   delete p.wing
   delete p.deploy
+  delete p.emergencyChute
 }
 
 // Steer through airspeed, so turning does not rotate the existing momentum.
 // Look ahead while descending to start inflation before crossing a rising ridge.
 export function steerFlight(s:State,p:Player,i:Input,dt:number,manual:boolean) {
   p.sprint=i.sprint&&!i.walk
-  const altitude=p.y-landingHeight(s,p.x,p.z)
+  const altitude=p.y-landingHeight(s,p.x,p.z,p.emergencyChute?p.y:Infinity)
   const opening=43+Math.max(0,-p.vy-20)*.42
   if(p.motion==='fall' && (manual || altitude<=opening ||
     p.y-landingHeight(s,p.x+p.vx*.55,p.z+p.vz*.55)<=opening)) {

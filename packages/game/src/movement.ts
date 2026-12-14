@@ -18,7 +18,7 @@ import {fuelLevel,spendFuel} from './fuel.js'
 import { beam, hitBox, clear, clearLean, floor, height, solids, obstructed, trace, touchesCar, roadContactWeight, carPoint, seatPose } from './collision.js'
 import { clamp, task, point, effect, distance } from './events.js'
 import { damage, release } from './combat.js'
-import { canCutChute,endFlight,steerFlight } from './flight.js'
+import { EMERGENCY_CHUTE_HEIGHT,canCutChute,canDeployEmergency,endFlight,steerFlight } from './flight.js'
 import { guns } from './items.js'
 import { MAX_AIR, hasSidearm, remainingAir, submerged } from './swim.js'
 import {boostPerks,remainingBoost} from './boost.js'
@@ -148,7 +148,25 @@ export function exitDamage(c:Car) {
   return Math.max(1,Math.round(91*fraction*fraction))
 }
 
+// Leave sideways through the open cockpit, clear of the banked hull.
+// Test both sides in seat order, never snapping a pilot to the terrain.
+function airborneExit(s:State,p:Player,c:Car){
+  if(!p.alive||p.down||p.car!==c.id||!c.hp||c.flip||c.flooded)return
+  const side=p.seat?1:-1, row=seatMount(p.seat,c.kind).forward
+  const from=carPoint(c,0,1,row)
+  for(const sign of [side,-side]){
+    const {x,z}=offset(c,sign*2.45,row)
+    const y=c.y
+    if(Math.max(Math.abs(x),Math.abs(z))>world(mapId(s.config)).radius-.35||
+       terrainHeight(s,x,z)>y||!clear(s,x,y,z,1.82))continue
+    if(s.players.some(v=>v.id!==p.id&&v.alive&&!v.car&&Math.abs(v.y-y)<1.82&&Math.hypot(v.x-x,v.z-z)<.68))continue
+    const to={x,y:y+1,z}
+    if(trace(s,from,to,.32)>=distance(from,to)-.001)return {x,y,z}
+  }
+}
+
 export function exitPoint(s:State,p:Player,c:Car) {
+  if(c.kind==='glider'&&c.airborne)return airborneExit(s,p,c)
   if(c.airborne||exitDamage(c)===undefined)return
   if(!c.flooded&&c.flip&&Math.abs(c.flip)<Math.PI)return
   const side=p.seat%2?1:-1, row=seatMount(p.seat,c.kind).forward
@@ -454,6 +472,16 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
       p.seat=0
       p.aim='hip'
       p.task=null
+      if(c.kind==='glider'&&c.airborne){
+        p.motion='air'
+        p.vx=Math.sin(c.yaw)*c.speed
+        p.vz=-Math.cos(c.yaw)*c.speed
+        p.vy=c.climb??0
+        p.burst=0
+        if(canDeployEmergency(s,p))p.emergencyChute=true
+        if(!predict)effect(s,'jump',p.id,p)
+        return // this interact edge only exits; a second press opens the wing
+      }
       p.motion=exit.y<=-1.22&&terrainHeight(s,p.x,p.z)<-1.25?'swim':'ground'
       p.vx=p.vy=p.vz=0
       // Prediction replays the dismount only; damage and events arrive in the snapshot.
@@ -641,7 +669,18 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   // must not cut it. Ordinary airborne physics retain inertia and cannot
   // trigger the initial drop's automatic deployment a second time.
   if(p.chuteReleased&&p.motion!=='air')delete p.chuteReleased
-  if(interact&&canCutChute(s,p)){
+  if(p.emergencyChute&&p.motion!=='air'&&p.motion!=='chute')delete p.emergencyChute
+  if(canDeployEmergency(s,p)){
+    p.emergencyChute=true
+    if(interact){
+      if(p.task?.kind==='cook')release(s,p,true,predicted)
+      p.task=null
+      p.burst=0
+      p.stance='stand'
+      p.motion='chute'
+      p.deploy=0
+    }
+  }else if(interact&&canCutChute(s,p)){
     endFlight(p)
     p.chuteReleased=true
     p.motion='air'
@@ -767,7 +806,10 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   }
   slide(s,p,dt,glide)
   const base=floor(s,p.x,p.z,p.y+(p.motion==='ground'?.34:0))
-  const aerial=glide||p.chuteReleased
+  // Latch before the first downward step as the avatar leaves a ledge.
+  if(!p.emergencyChute&&(p.motion==='air'||p.motion==='ground')&&
+      p.y-Math.max(0,base)>=EMERGENCY_CHUTE_HEIGHT&&!p.down&&!p.chuteReleased)p.emergencyChute=true
+  const aerial=glide||p.chuteReleased||p.emergencyChute
   if (base<-1.25 && (swim || p.y+Math.min(0,p.vy)*dt<=(aerial?0:-1))) {
     if(aerial) {
       delete p.chuteReleased
@@ -792,6 +834,7 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   if (p.vy>0 && !clear(s,p.x,y,p.z,height(p))) { y=p.y; p.vy=0 }
   if (y<=base) {
     const fall=p.vy
+    const unprotected=!glide||p.emergencyChute&&(p.deploy??0)<1
     p.y=base
     p.vy=0
     p.motion='ground'
@@ -805,7 +848,7 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
       task(p,'land',.24+.53*clamp((-fall-2)/10,0,1),aerial?'chute':undefined)
       if (!predicted) {
         effect(s,'land',p.id,p)
-        if (!glide && fall<-11) damage(s,p,(-11-fall)*7,'','fall')
+        if (unprotected && fall<-11) damage(s,p,(-11-fall)*7,'','fall')
       }
     }
   } else p.y=y

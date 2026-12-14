@@ -369,6 +369,10 @@ function respawn(s:State,p:Player) {
   delete p.impactCar
   delete p.launched
   delete p.jumping
+  delete p.emergencyChute
+  delete p.chuteReleased
+  delete p.deploy
+  delete p.wing
   resetStride(p)
   delete p.stanceTransition
   delete p.pickupAt

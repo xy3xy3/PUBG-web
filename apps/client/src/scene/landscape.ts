@@ -421,14 +421,14 @@ export class Landscape {
     }
     this.scene.environment=active?this.reflections?.texture??null:null
   }
-  animate(eye:T.Vector3,clock:number,shadows:boolean,distance:number,high:boolean,seed:number,level:ShadowLevel|undefined,s:State) {
+  animate(eye:T.Vector3,clock:number,shadows:boolean,distance:number,high:boolean,seed:number,level:ShadowLevel|undefined,s:State,foliageAnchor?:{x:number;z:number}) {
     this.weather.animate(eye,clock,seed)
     const cover=this.weather.cloud.value
     this.sun.intensity=(this.dusk?4.57:3.72)-cover*2.96
     this.scene.environmentIntensity=(this.dusk?.55:.7)*(1.-.42*cover)
     this.ambient.intensity=(this.scene.environment?1.32:1.83)-cover*.31
     this.terrain.update(eye,high?310:220,s)
-    this.foliage.update(eye,clock,high,this.weather.wetness.value,s.terrainCuts)
+    this.foliage.update(eye,clock,high,this.weather.wetness.value,s.terrainCuts,foliageAnchor)
     this.sea.material.uniforms.time.value=clock
     this.dome.position.copy(eye)
     this.dome.material.uniforms.time.value=clock

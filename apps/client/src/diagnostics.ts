@@ -16,23 +16,32 @@ export function graphicsInfo(gl:WebGLRenderingContext|WebGL2RenderingContext|nul
 
 export class FrameRate{
   private start?:number
-  private intervals=0
+  private previous?:number
+  private intervals:number[]=[]
+  /** 95th-percentile frame interval. Not a simulation tick or a ping. */
+  slowFrameMs?:number
   reset(){
     this.start=undefined
-    this.intervals=0
+    this.previous=undefined
+    this.intervals.length=0
+    this.slowFrameMs=undefined
   }
   // Use real frame timestamps, including stalls that the simulation clamps.
   sample(now:number){
     if(this.start===undefined){
-      this.start=now
+      this.start=this.previous=now
       return
     }
+    if(now<=this.previous!)return
+    this.intervals.push(now-this.previous!)
+    this.previous=now
     const elapsed=now-this.start
-    this.intervals++
     if(elapsed<500)return
-    const fps=this.intervals*1000/elapsed
+    const fps=this.intervals.length*1000/elapsed
+    this.intervals.sort((a,b)=>a-b)
+    this.slowFrameMs=this.intervals[Math.ceil(this.intervals.length*.95)-1]
     this.start=now
-    this.intervals=0
+    this.intervals.length=0
     return fps
   }
 }

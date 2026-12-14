@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {InstancedMesh,MeshBasicMaterial,PlaneGeometry} from 'three'
+import {InstancedMesh,MeshBasicMaterial,PlaneGeometry,Vector3} from 'three'
 import {inletBridge,roadDistance,type Box,type MapId} from '@rift/game'
-import {plantField} from '../src/scene/foliage.js'
+import {Foliage,plantField} from '../src/scene/foliage.js'
 import {cutsNear} from '../src/scene/terrainCuts.js'
 
 const flat=()=>10
@@ -65,4 +65,23 @@ test('the pre-existing low lawn remains in compact arenas and training',()=>{
     const field=stems(grow(48,16,false,flat,[],[],map).field)
     assert.ok(field.length>0&&field.every(b=>b.h<.451))
   }
+})
+
+
+test('a stationary training player can orbit the camera without reuploading the grass patch',()=>{
+  const cover=grow(0,20,false,flat,[],[],'training')
+  const foliage=Object.assign(Object.create(Foliage.prototype),cover,{
+    previous:'',time:{value:0},wet:{value:0},trees:[],trunks:batch(1),stems:batch(1),needles:batch(1)
+  }) as Foliage
+  const player={x:0,z:22}
+  foliage.update(new Vector3(0,5,24.55),0,false,0,[],player)
+  const version=cover.field.instanceMatrix.version
+  assert.ok(version>0)
+  for(let i=1;i<=36;i++){
+    const a=i*Math.PI/18
+    foliage.update(new Vector3(Math.sin(a)*2.55,5,22+Math.cos(a)*2.55),i/36,false,0,[],player)
+  }
+  assert.equal(cover.field.instanceMatrix.version,version)
+  foliage.update(new Vector3(4,5,24.55),1.1,false,0,[],{x:4,z:22})
+  assert.equal(cover.field.instanceMatrix.version,version+1)
 })

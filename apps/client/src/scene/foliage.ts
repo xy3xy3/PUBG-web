@@ -313,10 +313,14 @@ export class Foliage{
     this.scree=batch(scene,new T.DodecahedronGeometry(.5),
       new T.MeshStandardMaterial({map:texture('rocky_terrain_02_diff_1k'),roughness:1}),500)
   }
-  update(eye:T.Vector3,time:number,high:boolean,wetness=0,cuts?:State['terrainCuts']){
+  update(eye:T.Vector3,time:number,high:boolean,wetness=0,cuts?:State['terrainCuts'],anchor?:{x:number;z:number}){
     this.time.value=time
     this.wet.value=wetness
-    const cx=Math.round(eye.x/4)*4,cz=Math.round(eye.z/4)*4
+    // An on-foot chase camera can sweep several metres around a stationary
+    // player. Keep the training grass tiles centered on the player, not on
+    // the orbit, so a mouse turn can't regenerate thousands of instances.
+    const center=anchor??eye
+    const cx=Math.round(center.x/4)*4,cz=Math.round(center.z/4)*4
     const airborne=eye.y>ground(this.mode,cx,cz)+33
     const nearby=airborne?[]:cutsNear(cuts,cx,cz,36)
     const key=[cx,cz,high,airborne,cutVersion(nearby)].join(':')

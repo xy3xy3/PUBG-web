@@ -64,11 +64,11 @@ function atlas(mode:MapId){
   atlases.set(mode,c)
   return c
 }
-export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,signals=teamSignals(s,p)){
+export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,signals=teamSignals(s,p),cssWidth=canvas.clientWidth){
   const ctx=canvas.getContext('2d')!,m=mapId(s.config),r=world(m).radius
   const half=canvas.width/2
   const zoom=full?half/mapView().halfSpan:p.motion==='plane'?half/r:half/(m==='br'?90:31)
-  const px=canvas.width/Math.max(1,canvas.clientWidth)/zoom
+  const px=canvas.width/Math.max(1,cssWidth)/zoom
   const center=full?mapView().center:p.motion==='plane'?{x:0,z:0}:p
   ctx.fillStyle='#132e3b'
   ctx.fillRect(0,0,half*2,half*2)
@@ -179,30 +179,44 @@ export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,s
 const clock=(n:number)=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')
 const frameRate=new FrameRate()
 let fpsLabel:HTMLElement
+let frameLabel:HTMLElement
+let miniAt=-Infinity,miniActor='',miniMode:MapId|undefined
+let compassStep=NaN,compassBearing=NaN
 function resetFps(){
   frameRate.reset()
   fpsLabel.textContent='-- FPS'
+  frameLabel.textContent=''
 }
 function updateFps(now:number){
   const hidden=!controls.prefs.showFps
   if(fpsLabel.hidden!==hidden){
-    fpsLabel.hidden=hidden
+    fpsLabel.hidden=frameLabel.hidden=hidden
     resetFps()
     // The initial synchronous draw still includes loading and shader compilation.
     return
   }
   if(hidden)return
   const fps=frameRate.sample(now)
-  if(fps!==undefined)fpsLabel.textContent=(fps<1?'<1':Math.round(fps))+' FPS'
+  if(fps!==undefined){
+    const rate=(fps<1?'<1':Math.round(fps))+' FPS'
+    const frame=Math.round(frameRate.slowFrameMs??0)+' ms P95'
+    if(fpsLabel.textContent!==rate)fpsLabel.textContent=rate
+    if(frameLabel.textContent!==frame)frameLabel.textContent=frame
+  }
 }
 export function initHud(){
-  el('hud').innerHTML=`<div id="compass"></div><div id="status"></div><div id="feed"></div><canvas id="mini" width="300" height="300"></canvas><div id="zone"></div><div id="roster"></div><div id="loadoutRail"></div>
+  miniAt=-Infinity
+  compassStep=compassBearing=NaN
+  el('hud').innerHTML=`<div id="compass"><div>${'<span></span>'.repeat(11)}</div><b></b></div><div id="status"></div><div id="feed"></div><canvas id="mini" width="300" height="300"></canvas><div id="zone"></div><div id="roster"></div><div id="loadoutRail"></div>
     <div id="vitals"><div class="readout"><div id="wornHud"></div><div id="ammo"></div><div id="condition"></div></div><div id="meters"></div></div><div id="prompt"></div><div id="marks"></div><div id="reticle"></div><div id="coverDot" hidden></div><div id="notice"></div><div id="personalNotice" role="status" aria-live="polite"></div><div id="combatHints"><div id="hitLabel"></div><div id="reloadNotice"></div></div><div id="damage"></div><div id="flash"></div>`
   el('hud').insertAdjacentHTML('beforeend','<div id="throwWheel" hidden></div><div id="throwTimer" hidden></div>')
   el('flash').insertAdjacentHTML('beforebegin','<div id="exposure"></div><canvas id="afterimage" width="480" height="270"></canvas>')
-  el('hud').insertAdjacentHTML('beforeend','<div id="metrics"><span id="fps" hidden></span><span id="ping"></span></div>')
+  el('hud').insertAdjacentHTML('beforeend','<div id="metrics"><span id="fps" hidden></span><span id="frameMs" hidden></span><span id="ping"></span></div>')
   el('exposure').insertAdjacentHTML('beforebegin','<div id="flightHud" hidden></div>')
   fpsLabel=el('fps')
+  frameLabel=el('frameMs')
+  frameLabel.title=t('95th-percentile frame time')
+  resetFps()
   document.addEventListener('visibilitychange',resetFps)
 }
 function exposure(s:State,p:Player){
@@ -272,20 +286,33 @@ function html(id:string,v:string){
   e.innerHTML=v
 }
 export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>{x:number;z:number}|null,viewYaw:number,focalLength:number,now:number,contact:{x:number;z:number}|null){
-  const mode=s.config.mode
+  const mode=s.config.mode,map=mapId(s.config),mini=el<HTMLCanvasElement>('mini'),full=el<HTMLCanvasElement>('fullmap')
+  const showMap=controls.prefs.showMap
+  const paintMini=showMap&&(now-miniAt>=32||p.id!==miniActor||map!==miniMode)
+  // Read geometry before the compass and other HUD writes in this frame.
+  const miniWidth=paintMini?(mini.clientWidth||mini.width):0,fullWidth=full?.clientWidth
   updateFps(now)
   el('compass').hidden=!controls.prefs.showCompass
   el('feed').hidden=!controls.prefs.showFeed
-  el('mini').hidden=!controls.prefs.showMap
+  mini.hidden=!showMap
   const w=p.slots[p.slot]
   const g=w?guns[w.id]:null
   const bearing=(Math.round(viewYaw*180/Math.PI)%360+360)%360
-  let ticks=''
-  for(let i=-5;i<=5;i++){
-    const d=(Math.round(bearing/15)*15+i*15+360)%360
-    ticks+=`<span class="${d%45===0?'direction':''}">${['N','NE','E','SE','S','SW','W','NW'][d/45]||d}</span>`
+  if(controls.prefs.showCompass&&bearing!==compassBearing){
+    const root=el('compass'),rail=root.firstElementChild as HTMLElement
+    const center=Math.round(bearing/15)*15
+    if(center%360!==compassStep){
+      compassStep=center%360
+      for(let i=-5;i<=5;i++){
+        const d=(center+i*15+360)%360,mark=rail.children[i+5]!
+        mark.classList.toggle('direction',d%45===0)
+        mark.textContent=['N','NE','E','SE','S','SW','W','NW'][d/45]||String(d)
+      }
+    }
+    compassBearing=bearing
+    rail.style.transform=`translateX(${(center-bearing)*3}px)`
+    root.lastElementChild!.textContent=String(bearing)
   }
-  html('compass',`<div style="transform:translateX(${(Math.round(bearing/15)*15-bearing)*3}px)">${ticks}</div><b>${bearing}</b>`)
   const alive=s.players.filter(v=>v.alive)
   if(mode==='br'){
     const {closing,done,pending,seconds,phase}=zonePlan(s.config.seed,s.time)
@@ -307,9 +334,17 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   html('feed',recent.filter(e=>e.kind==='kill'||e.kind==='down'||e.kind==='drop').slice(-5).map(e=>e.kind==='drop'?`<div>${t('Supply drop')}</div>`:`<div>${name(e.owner)} ${icon(e.kind==='kill'?'Skull':'Minus',14)} ${name(e.target)}</div>`).join(''))
   ownNotices(s,p,me)
   const signals=teamSignals(s,p)
-  if(controls.prefs.showMap)mapDraw(el('mini'),s,p,false,signals)
-  if(el('fullmap')){
-    mapDraw(el('fullmap'),s,p,true,signals)
+  // A peripheral map does not need hundreds of 2D repaints per second.
+  // Aim, nearby prompts and the interactive full map still update each frame.
+  if(!showMap)miniAt=-Infinity
+  else if(paintMini){
+    miniActor=p.id
+    miniMode=map
+    miniAt=now
+    mapDraw(mini,s,p,false,signals,miniWidth)
+  }
+  if(full){
+    mapDraw(full,s,p,true,signals,fullWidth)
     markerReadout(s,p,signals)
   }
   const team=s.players.filter(q=>q.team===p.team&&q.id!==p.id)

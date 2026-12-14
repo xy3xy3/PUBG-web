@@ -46,6 +46,22 @@ test('FPS counts completed frame intervals, includes stalls and can restart afte
   assert.equal(rate.sample(30500),4)
 })
 
+test('tail frame time reveals a visible hitch even when mean FPS looks reasonable',()=>{
+  const rate=new FrameRate()
+  rate.sample(0)
+  rate.sample(0) // an identical timestamp is not another delivered frame
+  for(let i=1;i<=28;i++)rate.sample(i*16)
+  assert.equal(rate.sample(552),29000/552)
+  assert.ok(rate.slowFrameMs!==undefined&&rate.slowFrameMs===16)
+  // Two long frames in the next sample window now hit the p95 tail.
+  for(let i=1;i<=22;i++)rate.sample(552+i*16)
+  rate.sample(994)
+  assert.ok(rate.sample(1084)!>40)
+  assert.equal(rate.slowFrameMs,90)
+  rate.reset()
+  assert.equal(rate.slowFrameMs,undefined)
+})
+
 test('FPS display defaults on for legacy settings and preserves an explicit opt-out',()=>{
   const {showFps,...legacy}=preferences()
   assert.equal(showFps,true)

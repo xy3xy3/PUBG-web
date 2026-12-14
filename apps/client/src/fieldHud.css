@@ -28,6 +28,7 @@
   left:var(--inset-l);top:max(env(safe-area-inset-top),3%);display:flex;gap:8px;
   font-size:14px;line-height:21px;color:#a7eee4;font-variant-numeric:tabular-nums
 }
+#frameMs{color:#d4dadd}
 #ping{color:white}
 #roster{bottom:var(--floor);left:var(--inset-l);width:clamp(134px,12vw,220px)}
 #roster>div{

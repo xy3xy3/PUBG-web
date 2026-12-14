@@ -83,7 +83,8 @@ class MatchScene {
     this.effects=new Effects(this.scene,this.lib)
   }
   update(s:State,camera:T.PerspectiveCamera,p:Player,first:boolean,v:View,dt:number) {
-    this.landscape.animate(camera.position,s.time,v.shadows,v.distance,v.quality==='high',s.config.seed,v.shadowLevel,s)
+    this.landscape.animate(camera.position,s.time,v.shadows,v.distance,v.quality==='high',s.config.seed,v.shadowLevel,s,
+      this.mode==='training'&&p.motion==='ground'?p:undefined)
     this.sites.animate(s,camera.position,dt,v.distance)
     this.rides.update(s,camera,dt,p.id,first)
     this.effects.update(s,camera,p)

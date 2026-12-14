@@ -487,7 +487,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     const instruction=car.airborne
       ? touch?t('Pitch / Bank'):`${binding('forward')}/${binding('back')} ${t('Pitch')} · ${binding('left')}/${binding('right')} ${t('Bank')}`
       : touch?'↓ '+t('Lift'):`${binding('back')} ${t('Lift')} · ${binding('brake')} ${t('Brake')}`
-    html('prompt',`<small>${lever} ${t('Throttle')} · ${instruction}</small>${!car.airborne&&Math.abs(car.speed)<=8?'<br>'+prompt:''}`)
+    html('prompt',`<small>${lever} ${t('Throttle')} · ${instruction}</small>${prompt&&(interact==='Exit glider'||!car.airborne&&Math.abs(car.speed)<=8)?'<br>'+prompt:''}`)
   }else html('prompt',task?.kind==='reload'?'':prompt)
   html('reloadNotice',task?.kind==='reload'?prompt:'')
   const warning=mode==='br'&&p.alive&&!!p.zoneExposure

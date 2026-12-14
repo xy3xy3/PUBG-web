@@ -301,6 +301,7 @@ export class Pilot {
       this.upper.add(this.canopy.root)
     }
     this.canopy?.update(p,this.root.rotation.x)
+    body.rollOnLanding(p,this.root,this.chest,this.helmet)
   }
 }
 

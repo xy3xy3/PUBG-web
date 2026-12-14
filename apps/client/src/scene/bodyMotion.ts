@@ -178,6 +178,10 @@ class Leg extends Chain {
       // Blend the trailing leg back to its plant as the jump settles.
       foot.lerp(hipJoint.clone().add(new V(-.08,-.46,.27)),body.gesture.weight*jump)
     }
+    if(body.rollTuck){
+      foot.lerp(hipJoint.clone().add(new V(.05*s,-.305,-.142+.05*s)),body.rollTuck)
+      pole.lerp(new V(.29*s,.24,-1),body.rollTuck)
+    }
     this.solve(hipJoint,foot,pole,trailing*(1-extend)**2*(1-(kick?.weight??0)))
     const boot=slope+lerp(toe,-1.33,extend)+(kick?kick.weight*(.25+.9*kick.press):0)-.38*jump-lerp(.31,.06,brace)*chute-1.14*swimming
     this.tip.rotation.set(lerp(boot,-1.22+.62*tuck,falling),
@@ -266,6 +270,10 @@ class Arm extends Chain {
       pole.lerp(new V(s*.5,-1,.25),weight)
     }
     if(cast)reach.lerp(grip.point,cast)
+    if(body.rollTuck){
+      reach.lerp(body.rollGrip(s),body.rollTuck)
+      pole.lerp(new V(.5*s,.3,-1),body.rollTuck)
+    }
     this.solve(shoulder,reach,pole)
     this.upper.scale.y=this.lower.scale.y=1
     // In an extreme stance or during a correction the animated shoulder can
@@ -362,6 +370,7 @@ export class BodyMotion {
   lean=0
   shoulder=0
   landing=0
+  rollTuck=0
   approach=0
   private previousTime=-99
   private sampledStance=false
@@ -380,6 +389,30 @@ export class BodyMotion {
     this.arms=[new Arm(lib,-1),new Arm(lib,1)]
     for(const limb of this.legs)root.add(limb.upper,limb.lower,limb.tip)
     for(const limb of this.arms)upper.add(limb.upper,limb.lower,limb.tip)
+  }
+  rollGrip(side:number){
+    return this.hip.clone().add(new V(.19*side,.02,-.55))
+  }
+  // Rotate the solved third-person rig around the tucked body, not the feet.
+  // The lowest joint (including the helmet) follows the surface under the
+  // avatar. Use local space: no traversal of meshes or scene-wide raycasts.
+  rollOnLanding(p:Player,root:T.Group,chest:T.Mesh,head:T.Mesh){
+    if(!this.rollTuck)return
+    const t=actionTime(p)
+    root.rotateX(-2*PI*smoothstep(t,.12,.88))
+    const axis=up.clone().applyQuaternion(root.quaternion.clone().invert())
+    const helmet=head.position.clone().applyQuaternion(chest.quaternion).add(chest.position)
+    let bottom=min(this.hip.dot(axis)-.16,helmet.dot(axis)-.164,
+      transformPoint(chest,0,.36,.04).dot(axis)-.205)
+    for(const pair of [this.arms,this.legs])for(const limb of pair){
+      bottom=min(bottom,limb.upper.position.dot(axis)-.105,limb.lower.position.dot(axis)-.1,
+        limb.tip.position.dot(axis)-.113)
+    }
+    // The tread projects in front of the ankle when the soles turn over.
+    for(const leg of this.legs)bottom=min(bottom,transformPoint(leg.tip,0,-.051,-.15).dot(axis)-.056)
+    const centre=new V(0,this.hip.y+.04,-.2).applyQuaternion(root.quaternion)
+    root.position.addScaledVector(centre,-this.rollTuck)
+    root.position.y=p.y-bottom*smoothstep(this.rollTuck,0,.18)
   }
   // The canopy reads the solved wrists in pilot space, including the opening blend.
   get risers(){return [this.arms[0].tip.position,this.arms[1].tip.position] as const}
@@ -401,6 +434,10 @@ export class BodyMotion {
     const brace=task?.kind==='land'?(.28+.68*smoothstep(task.duration,.24,.77))*
       (1-smoothstep(actionTime(p),.3,1)):0
     this.landing=blend(this.landing,brace,brace>this.landing?16:7)
+    // The server's recovery clock distinguishes gentle flares from hard
+    // parachute arrivals. No new timers, movement impulses or camera spin.
+    this.rollTuck=!legsOnly&&motion==='ground'&&p.alive&&!prone&&!p.launched&&
+      task?.kind==='land'&&task.target==='chute'&&task.duration>=.56?envelope(actionTime(p),.25):0
     // Sample below the feet, not sea level or an overhead deck. Damping
     // keeps the pose continuous as we cross a roof edge or cut the lines.
     const clearance=motion==='chute'&&state?p.y-landingHeight(state,p.x,p.z,p.y):Infinity
@@ -529,6 +566,10 @@ export class BodyMotion {
     if(state&&stepping)fitHead(state,p,chest,head,lean.head)
     const look=.066+p.pitch*.81+.16*this.crouch+.69*travelTilt+.94*lowBody-.21*this.healing
     head.rotation.set(lerp(look,.79-.32*this.dive,this.falling),-twist,-roll*.48)
+    if(this.rollTuck){
+      chest.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(-1.32,.15,.12)),this.rollTuck)
+      head.rotation.x=lerp(head.rotation.x,-.64,this.rollTuck)
+    }
     if(!this.neck.parent)chest.add(this.neck)
     const axis=this.neckAxis.set(0,-.052,.014).applyQuaternion(head.quaternion).add(head.position).sub(this.neck.position)
     this.neck.scale.y=axis.length()

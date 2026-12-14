@@ -783,7 +783,7 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     if (aerial || fall<-9) {
       if(p.task?.kind==='cook')release(s,p,true,predicted)
       // Brace longer for hard landings, including a premature release.
-      task(p,'land',.24+.53*clamp((-fall-2)/10,0,1))
+      task(p,'land',.24+.53*clamp((-fall-2)/10,0,1),aerial?'chute':undefined)
       if (!predicted) {
         effect(s,'land',p.id,p)
         if (!glide && fall<-11) damage(s,p,(-11-fall)*7,'','fall')

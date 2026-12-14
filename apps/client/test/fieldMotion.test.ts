@@ -76,3 +76,15 @@ test('empty hands counter the boots, fold higher at speed and stay near the shou
     assert.ok(lifts[0]<lifts[1]&&lifts[1]<lifts[2]&&lifts[2]>-.18)
   }
 })
+
+test('both idle banks bring the jacket collar up instead of stretching the neck',()=>{
+  for(const slot of [0,1,5])for(const lean of [-1,1]){
+    const {p,parts,tick}=rig(slot,60)
+    p.lean=lean
+    for(let i=0;i<180;i++){
+      tick()
+      const span=parts.neck[0].scale.y
+      assert.ok(span>.135&&span<.175,'idle collar gap '+span)
+    }
+  }
+})

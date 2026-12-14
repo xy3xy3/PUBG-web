@@ -615,10 +615,14 @@ export class BodyMotion {
       const local=transformPoint(chest,0,.731,-.034)
       local.x=lerp(local.x,lean.head,smoothstep(abs(this.lean),0,.45))
       local.y=lerp(local.y,eyeY,abs(this.lean))
-      if(tuck){
+      // Even at rest both banks must carry the collar to the head.
+      // Keep the existing head target and planted hips, moving only the
+      // upper jacket along the gap that the visible neck would otherwise fill.
+      const lift=hinge?max(tuck,this.lean*(1-smoothstep(this.walk,.06,.5))):tuck
+      if(lift){
         const collar=transformPoint(chest,0,.535,0)
         const span=collar.distanceTo(local)
-        if(span>.217)chest.position.addScaledVector(local.clone().sub(collar),tuck*(1-.217/span))
+        if(span>.217)chest.position.addScaledVector(local.clone().sub(collar),lift*(1-.217/span))
       }
       head.position.copy(local.sub(chest.position).applyQuaternion(chest.quaternion.clone().invert()))
     }

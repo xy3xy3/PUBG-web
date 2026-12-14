@@ -6,7 +6,7 @@ import { isArena, mapId, neutral, type Input, type Player, type Point, type Stat
 import { clamp, distance, point } from './events.js'
 import { guns, items, magSize, type Family } from './items.js'
 import { canSee, eye, height, reachable, solids, trace } from './collision.js'
-import { architecture, ground, inletBridge, roadHeight, world, type Building } from './world.js'
+import { architecture, ground, inletBridge, sanhokBridges, roadHeight, world, type Building } from './world.js'
 
 const horizontal = (a: Point, b: Point) => Math.hypot(a.x-b.x, a.z-b.z)
 const direction = (a: Point, b: Point) => Math.atan2(b.x-a.x, a.z-b.z)
@@ -146,8 +146,7 @@ function route(s:State,p:Player,goal:Goal): Waypoint[] {
 
 // The inlet is longer than the local pathfinder's horizon. Route via its
 // banks, but leave lane choice and obstacles to the normal occupancy grid.
-function inletWaypoint(p: Player,goal: Goal): Goal {
-  const b=inletBridge
+function bridgeWaypoint(p: Player,goal: Goal,b:Vec & {length:number;width:number}): Goal {
   const dx=p.x-b.x, dz=Math.abs(p.z-b.z)
   const half=b.length/2, clearance=b.width/2-1
   const onDeck=Math.abs(dx)<=half && dz<b.width/2 && p.y>=b.y-.4
@@ -170,7 +169,14 @@ function inletWaypoint(p: Player,goal: Goal): Goal {
 }
 
 function move(s: State, p: Player, m: Memory, goal: Goal, i: Input, dt: number, watch=false) {
-  if (s.config.mode==='br') goal=inletWaypoint(p,goal)
+  const layout=mapId(s.config)
+  if(layout==='br') goal=bridgeWaypoint(p,goal,inletBridge)
+  else if(layout==='sanhok'){
+    for(const span of sanhokBridges){
+      const crossing=bridgeWaypoint(p,goal,span)
+      if(crossing!==goal){goal=crossing;break}
+    }
+  }
   if (horizontal(p,goal)<.6 && !m.route[0]?.stair &&
       (goal.y===undefined || Math.abs(p.y-goal.y)<1.6)) return
   if (s.time>=m.checkStuck) {
@@ -435,7 +441,7 @@ function patrol(s: State,p: Player,m: Memory): Goal {
     }
   }
   if (br && !goal && s.time<50) {
-    const site=world('br').places.find(v=>horizontal(p,v)<65 && horizontal(v,s.zone)+32<s.zone.radius)
+    const site=world(mapId(s.config)).places.find(v=>horizontal(p,v)<65 && horizontal(v,s.zone)+32<s.zone.radius)
     if (site) goal={x:site.x+jitter(24),z:site.z+jitter(24)}
   }
   if (!br) {
@@ -508,10 +514,10 @@ const districts=new WeakMap<State,Point[]>()
 function approaches(s:State){
   const cached=districts.get(s)
   if(cached)return cached
-  const entrances=architecture('br').map(b=>({x:b.x,z:b.z+b.front*(b.d/2+2.5)}))
+  const entrances=architecture(mapId(s.config)).map(b=>({x:b.x,z:b.z+b.front*(b.d/2+2.5)}))
     .filter(a=>horizontal(a,aircraftAt(s.flight,closestPass(s.flight,a)))<238)
   const result:Point[]=[]
-  if(!entrances.length)return world('br').places
+  if(!entrances.length)return world(mapId(s.config)).places
   let index=Math.abs(Math.floor(s.config.seed))%entrances.length
   const nearest=entrances.map(()=>Infinity)
   while(entrances.length){
@@ -544,10 +550,11 @@ function dropPlan(s:State,p:Player):DropPlan {
 }
 
 function landingSite(s:State,p:Player,plan:DropPlan,goal:Point):Point {
+  const layout=mapId(s.config)
   let {x,z}=goal
   const d=Math.hypot(x-p.x,z-p.z)
   if (p.motion!=='plane' && d>15) {
-    const range=Math.max(6,(p.y-ground('br',x,z))*1.96)
+    const range=Math.max(6,(p.y-ground(layout,x,z))*1.96)
     if (d>range) {
       x=p.x+(x-p.x)*range/d
       z=p.z+(z-p.z)*range/d
@@ -556,10 +563,10 @@ function landingSite(s:State,p:Player,plan:DropPlan,goal:Point):Point {
   for(let n=0;n<70;n++) {
     const radius=Math.sqrt(n)*2.2,theta=n*2.4
     const u=x+Math.cos(theta)*radius,v=z+Math.sin(theta)*radius
-    const y=ground('br',u,v)
+    const y=ground(layout,u,v)
     if(y<1.5 || solids(s,u,v,1.8).length || s.cars.some(c=>Math.hypot(c.x-u,c.z-v)<4)) continue
-    if(Math.abs(ground('br',u+1,v)-ground('br',u-1,v))>1.8 ||
-       Math.abs(ground('br',u,v+1)-ground('br',u,v-1))>1.8) continue
+    if(Math.abs(ground(layout,u+1,v)-ground(layout,u-1,v))>1.8 ||
+       Math.abs(ground(layout,u,v+1)-ground(layout,u,v-1))>1.8) continue
     if(s.players.some(a=>a!==p && a.team===p.team && horizontal(drops.get(a)?.landing??a,{x:u,z:v})<3.6)) continue
     return {x:u,z:v}
   }
@@ -567,6 +574,7 @@ function landingSite(s:State,p:Player,plan:DropPlan,goal:Point):Point {
 }
 
 function descend(s: State,p: Player,i: Input,dt:number) {
+  const layout=mapId(s.config)
   let plan=drops.get(p)
   if (!plan) { plan=dropPlan(s,p); drops.set(p,plan) }
   const leader=s.players.find(v=>!v.bot && v.team===p.team && v.alive)
@@ -575,7 +583,7 @@ function descend(s: State,p: Player,i: Input,dt:number) {
   const inPlane=p.motion==='plane'
   const follow=leader && leader.motion!=='plane' && !marker
   if (plan.review===-Infinity || marker!==plan.marker ||
-      (!inPlane && s.time>=plan.review && p.y-ground('br',p.x,p.z)>8)) {
+      (!inPlane && s.time>=plan.review && p.y-ground(layout,p.x,p.z)>8)) {
     const rallyPoint=marker ?? (follow ? leader : undefined)
     const aim=rallyPoint?{x:rallyPoint.x+plan.offset.x,z:rallyPoint.z+plan.offset.z}:plan.district
     plan.landing=landingSite(s,p,plan,aim)
@@ -588,14 +596,14 @@ function descend(s: State,p: Player,i: Input,dt:number) {
     return
   }
   const d=horizontal(p,plan.landing)
-  const height=Math.max(0,Math.min(p.y-ground('br',plan.landing.x,plan.landing.z),p.y-landingHeight(s,p.x,p.z)))
+  const height=Math.max(0,Math.min(p.y-ground(layout,plan.landing.x,plan.landing.z),p.y-landingHeight(s,p.x,p.z)))
   const side=Number(p.id.replace(/^bot/,''))%2===0?1:-1
   if(p.motion==='fall'){
     // Keep an inbound lane available after deployment. A freefall aimed
     // straight at the final spot used to finish the entire horizontal leg.
     plan.entryYaw??=d>21?direction(plan.landing,p):s.flight.yaw+side*Math.PI*.63
     const x=plan.landing.x+Math.sin(plan.entryYaw)*39,z=plan.landing.z-Math.cos(plan.entryYaw)*39
-    const entry=ground('br',x,z)>0?{x,z}:plan.landing
+    const entry=ground(layout,x,z)>0?{x,z}:plan.landing
     const toEntry=horizontal(p,entry)
     const early=(d>75&&d>height*1.16)||(follow&&leader.motion==='chute'&&d>height*.8)
     const heading=early?direction(p,plan.landing):toEntry>.5?direction(p,entry):p.yaw

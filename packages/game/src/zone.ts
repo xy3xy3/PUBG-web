@@ -1,4 +1,5 @@
 import {clamp} from './events.js'
+import type {BrMap} from './types.js'
 import {world} from './world.js'
 
 // Compact island rules; PUBG 42.1 is the pacing/exposure reference, not a literal timing port.
@@ -21,21 +22,24 @@ const INITIAL_RADIUS=450, FINAL_DPS=24
 // the open crossroads on every town pad. No terrain/solid scans in the HUD.
 const lanes=[{x:-150,z:0},{x:150,z:0},{x:0,z:-150},{x:0,z:150}]
 const STREET_RADIUS=57
-function zoneRoute(seed:number){
-  const towns=world('br').places
+function zoneRoute(seed:number,map:BrMap){
+  const towns=world(map).places
+  const monsoon=map==='sanhok'
   let n=Math.imul(seed^0x2746b5c3,0x9e3779b1)
   n^=n>>>16
   const roll=()=>((n=Math.imul(n,1664525)+1013904223)>>>0)/4294967296
-  const i=Math.floor(roll()*(towns.length+lanes.length))
+  const i=Math.floor(roll()*(towns.length+(monsoon?0:lanes.length)))
   const town=towns[i], {x,z}=town??lanes[i-towns.length]
   // The port's north alley has a cargo gantry; use its east/west lane.
   const alongX=town?town.name==='Cinder Port'||roll()<.5:x!==0
-  const along=(roll()*2-1)*24, across=(roll()*2-1)*1.5
-  const bendX=(roll()*2-1)*56, bendZ=(roll()*2-1)*56
+  const along=(roll()*2-1)*(monsoon?20:24), across=(roll()*2-1)*1.5
+  const arc=monsoon?40:56
+  const bendX=(roll()*2-1)*arc, bendZ=(roll()*2-1)*arc
   return (radius:number)=>{
-    // The early curve has slope <= (296 + 56*sqrt(2))/(450-57) < 1.
-    // On the last street the shift is <= hypot(24,1.5)/57 < 1 per m
-    // of shrink. Even intermediate circles thus stay nested.
+    // Maximum early travel is 296 + 56*sqrt(2) on Skeld and 323 +
+    // 40*sqrt(2) on Monsoon, both below the 393 m shrink budget.
+    // The final street shifts by <= hypot(24,1.5) over the last 57 m.
+    // Even intermediate circles thus stay nested.
     if(radius>STREET_RADIUS){
       const t=(INITIAL_RADIUS-radius)/(INITIAL_RADIUS-STREET_RADIUS)
       // Drift lies across the fjord. Take the east bank rather than
@@ -52,7 +56,7 @@ function zoneRoute(seed:number){
     return {x:x+t*(alongX?along:across),z:z+t*(alongX?across:along),radius}
   }
 }
-export function zonePlan(seed:number,time:number){
+export function zonePlan(seed:number,time:number,map:BrMap='br'){
   const clamped=Math.max(0,time)
   const second=Math.round(clamped)
   // Match server accumulator ticks to exact authored second boundaries.
@@ -64,7 +68,7 @@ export function zonePlan(seed:number,time:number){
     return {phase,closing:false,done:false,pending:true,current,next:current,
       seconds:Math.ceil(BLUE_ZONE_REVEAL_TIME-elapsed),dps:BLUE_ZONE_PHASES[0].dps}
   }
-  const circle=zoneRoute(seed)
+  const circle=zoneRoute(seed,map)
   const p=BLUE_ZONE_PHASES[phase]
   if(!p){
     const final=circle(0)

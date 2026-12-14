@@ -22,6 +22,12 @@ export function spawnPortables(s:State){
   if(m==='training'){
     drop('bike',-9,22)
     drop('raft',0,51.5)
+  }else if(m==='sanhok'){
+    for(const {x,z} of world(m).places)drop('bike',x-4,z-18)
+    // A dry bank near each of the eight moorings; keep boats and loose
+    // rafts out of each other's footprints and clear of the town garages.
+    for(const [x,z] of [[-103,-296],[-120,-110],[-40,138],[-81,310],
+      [-231,-55],[331,30],[42,351],[-340,-35]])drop('raft',x,z)
   }else if(m==='br'){
     for(const site of world(m).places)drop('bike',site.x,site.z-24)
     for(const [x,z] of [[186.2,-322.6],[325.6,-188],[326.9,188.7],[189.5,328.2],

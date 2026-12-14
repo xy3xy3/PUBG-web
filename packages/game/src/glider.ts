@@ -1,5 +1,5 @@
 import {mapId,type Car,type Input,type State} from './types.js'
-import {world} from './world.js'
+import {sanhokGliderSpawn,world} from './world.js'
 import {terrainRoadHeight} from './terrain.js'
 import {fleet} from './vehicles.js'
 import {carPoint,obstructed,trace,touchesCar} from './collision.js'
@@ -18,8 +18,11 @@ export function spawnGliders(s:State){
   if(!practice&&s.config.mode!=='br')return
   const {start,yaw}=s.flight,dx=Math.cos(yaw),dz=Math.sin(yaw)
   let count=0
-  for(const [x,z,dir] of practice?[[-27,31,1]]:pads){
-    if(!practice&&Math.min(...[0,44].map(d=>Math.abs((x+dir*d-start.x)*dx+(z-start.z)*dz)))<52)continue
+  // Monsoon has one dedicated eastbound strip, not Skeld's random clearings.
+  const strip=mapId(s.config)==='sanhok'
+  const starts=practice?[[-27,31,1]]:strip?[[sanhokGliderSpawn.x,sanhokGliderSpawn.z,1]]:pads
+  for(const [x,z,dir] of starts){
+    if(!practice&&!strip&&Math.min(...[0,44].map(d=>Math.abs((x+dir*d-start.x)*dx+(z-start.z)*dz)))<52)continue
     if(s.cars.some(c=>Math.abs(c.z-z)<8&&Math.abs(c.x-x-dir*21)<30))continue
     const c:Car={kind:'glider',id:'glider'+count,x,z,y:terrainRoadHeight(s,x,z),yaw:dir*Math.PI/2,
       hp:fleet.glider.hp,speed:0,power:0,airborne:false,climb:0,fuel:practice?80:initialFuel(s.config.seed,90+count)}

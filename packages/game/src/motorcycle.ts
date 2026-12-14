@@ -1,4 +1,5 @@
 import {mapId,type State,type Car,type Player} from './types.js'
+import {sanhokBikeSpawns} from './world.js'
 import {fleet} from './vehicles.js'
 import {initialFuel} from './fuel.js'
 import {terrainRoadHeight} from './terrain.js'
@@ -18,7 +19,8 @@ export function rearSeatAllowed(c:Car,p:Player){
 export function spawnMotorcycles(s:State){
   if(s.config.mode!=='training'&&s.config.mode!=='br')return
   const practice=mapId(s.config)==='training'
-  const spots=practice?[[-32,26]]:[[-258,5],[299,5],[-195,-193],[-214,172]]
+  const spots=practice?[[-32,26]]:mapId(s.config)==='sanhok'
+    ?sanhokBikeSpawns.map(({x,z})=>[x,z]):[[-258,5],[299,5],[-195,-193],[-214,172]]
   for(const [n,[x,z]] of spots.entries()){
     const c:Car={kind:'motorcycle',id:'moto'+n,x,z,y:terrainRoadHeight(s,x,z),yaw:Math.PI/2,
       speed:0,hp:fleet.motorcycle.hp,fuel:practice?80:initialFuel(s.config.seed,100+n)}

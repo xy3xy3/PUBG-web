@@ -1,22 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, step } from '../src/simulation.js'
-import { inletBridge as bridge, roadHeight } from '../src/world.js'
-import type { Player } from '../src/types.js'
+import { inletBridge as bridge, roadHeight, sanhokBridges } from '../src/world.js'
+import type { BrMap, Player } from '../src/types.js'
 
-function place(p:Player,x:number,z:number) {
-  Object.assign(p,{x,z,y:roadHeight('br',x,z),motion:'ground'})
+function place(p:Player,x:number,z:number,map:BrMap='br') {
+  Object.assign(p,{x,z,y:roadHeight(map,x,z),motion:'ground'})
 }
 
-function squad() {
-  const state=createGame({mode:'br',teamSize:2,bots:false,seed:37,difficulty:'normal'},[
+function squad(brMap:BrMap='br') {
+  const state=createGame({mode:'br',brMap,teamSize:2,bots:false,seed:37,difficulty:'normal'},[
     {id:'lead',team:0,name:'Lead'},{id:'bot',team:0,name:'Partner'},{id:'other',team:1,name:'Distant'}
   ])
   state.time=0
   state.phase='playing'
   state.loot=[]
   const [lead,bot,rival]=state.players
-  place(rival,-245,0)
+  if(brMap==='sanhok')place(rival,249,182,brMap)
+  else place(rival,-245,0)
   bot.bot=true
   return {state,lead,bot}
 }
@@ -60,4 +61,24 @@ test('a bot already on the same bank does not detour to the bridge',()=>{
     if (Math.hypot(bot.x-lead.x,bot.z-lead.z)<9) return
   }
   assert.fail('failed to regroup on the west bank')
+})
+
+test('Monsoon squad members approach both river crossings from either bank',t=>{
+  let seed=51
+  t.mock.method(Math,'random',()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+  for(const {x,z,y,length,width} of sanhokBridges)for(const dir of [-1,1]){
+    const {state,lead,bot}=squad('sanhok')
+    place(lead,x+dir*(length/2+17),z-9,'sanhok')
+    place(bot,x-dir*(length/2+17),z-9,'sanhok')
+    let crossed=false
+    for(let n=0;n<30*25&&Math.hypot(bot.x-lead.x,bot.z-lead.z)>9;n++){
+      step(state,{},1/30)
+      assert.notEqual(bot.motion,'swim')
+      if(Math.abs(bot.x-x)<1){
+        assert(Math.abs(bot.z-z)<width/2&&Math.abs(bot.y-y)<.02)
+        crossed=true
+      }
+    }
+    assert(crossed&&Math.hypot(bot.x-lead.x,bot.z-lead.z)<=9,'crossing '+x+','+z+' dir '+dir)
+  }
 })

@@ -129,7 +129,7 @@ export function createGame(config:Config,humans:Human[]):State {
   const layout=mapId(config)
   const map=world(layout)
   const training=mode==='training', br=mode==='br'
-  const flight=flightPlan(config.seed)
+  const flight=flightPlan(config.seed,br?config.brMap:undefined)
   const s:State={
     matchId:globalThis.crypto?.randomUUID?.() ?? MathUtils.generateUUID(),
     config,time:training?0:-3,remaining:timeLimit(mode),phase:training?'playing':'countdown',winner:null,
@@ -254,14 +254,14 @@ function dropPoint(s:State,mark:number){
     return {x,z,y:100}
   }
   // The final street is always dry and inside every announced circle.
-  const {x,z}=zonePlan(s.config.seed,BLUE_ZONE_CLOSE_TIME).current
+  const {x,z}=zonePlan(s.config.seed,BLUE_ZONE_CLOSE_TIME,s.config.brMap).current
   return {x,z,y:100}
 }
 
 function island(s:State,dt:number) {
   const elapsed=s.time
   if(elapsed<s.flight.duration+1)s.plane=aircraftAt(s.flight,elapsed)
-  const plan=zonePlan(s.config.seed,elapsed)
+  const plan=zonePlan(s.config.seed,elapsed,s.config.brMap)
   s.zone=plan.current
   const drops=[60,135,200]
   for(const mark of drops) if (elapsed>=mark && elapsed-dt<mark) {

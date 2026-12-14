@@ -1,5 +1,5 @@
 import {Ray,Vector3} from 'three'
-import type {Car,Input,Player,State,Task,Weapon} from './types.js'
+import {mapId,type Car,type Input,type Player,type State,type Task,type Weapon} from './types.js'
 import {distance,point} from './events.js'
 import {clear,eye,height,hitBox,trace} from './collision.js'
 import {smokeHorizon} from './smoke.js'
@@ -19,12 +19,13 @@ export function spawnRepairKits(s:State){
     for(const [x,z] of [[3.4,18.15],[-19,21]])spawnLoot(s,{x,z,y:ground('training',x,z)},'repairKit')
     spawnLoot(s,{x:-18,y:ground('training',-18,20),z:20},'spareTire',1,undefined,weapon('spareTire'))
   }else if(s.config.mode==='br'){
-    const map=world('br')
+    const layout=mapId(s.config)
+    const map=world(layout)
     for(const [i,place] of map.places.entries()){
-      const rooms=map.loot.filter(a=>Math.hypot(a.x-place.x,a.z-place.z)<55&&clear(s,a.x,ground('br',a.x,a.z),a.z,1.82,.22))
+      const rooms=map.loot.filter(a=>Math.hypot(a.x-place.x,a.z-place.z)<55&&clear(s,a.x,ground(layout,a.x,a.z),a.z,1.82,.22))
       if(!rooms.length)continue
       const at=rooms[((s.config.seed^Math.imul(i+1,0x468c))>>>0)%rooms.length]
-      spawnLoot(s,{...at,y:ground('br',at.x,at.z)},'repairKit')
+      spawnLoot(s,{...at,y:ground(layout,at.x,at.z)},'repairKit')
     }
   }
 }

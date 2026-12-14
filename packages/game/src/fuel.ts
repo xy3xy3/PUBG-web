@@ -1,4 +1,4 @@
-import type {Car,Input,Player,State} from './types.js'
+import {mapId,type Car,type Input,type Player,type State} from './types.js'
 import {hasMotor} from './vehicles.js'
 import {distance,task} from './events.js'
 import {consume,spawnLoot} from './inventory.js'
@@ -22,9 +22,11 @@ export function spawnGasCans(s:State){
     return
   }
   if(s.config.mode!=='br')return
-  const buildings=architecture('br')
-  for(const [n,site] of world('br').places.entries()){
-    const rooms=buildings.filter(b=>Math.hypot(b.x-site.x,b.z-site.z)<30&&clear(s,b.x,b.y,b.z,1.82,.22))
+  const layout=mapId(s.config)
+  const buildings=architecture(layout)
+  const reach=layout==='sanhok'?34:30 // Bell Court rooms surround a wider plaza.
+  for(const [n,site] of world(layout).places.entries()){
+    const rooms=buildings.filter(b=>Math.hypot(b.x-site.x,b.z-site.z)<reach&&clear(s,b.x,b.y,b.z,1.82,.22))
     if(rooms.length)spawnLoot(s,rooms[roll(s.config.seed^0x391a,n)%rooms.length],'gasCan')
   }
 }

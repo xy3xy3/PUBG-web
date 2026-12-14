@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {createGame,NETWORK_HZ,predict,sprintCarry,step} from '@rift/game'
+import {canSprintFire,createGame,handling,NETWORK_HZ,predict,sprintCarry,step,weapon} from '@rift/game'
 import {parseInput} from '../../server/src/validation.js'
 import {assign,Controls,preferences} from '../src/controls.js'
 
@@ -22,8 +22,86 @@ function lane(){
         assert.equal(local[k],p[k],k)
     }
   }
-  return {p,local,keys,key,tap,tick}
+  return {s,p,local,keys,key,tap,tick}
 }
+
+test('a brief sprint release gets its own tick without letting go of W or stopping',()=>{
+  for(const code of ['ShiftLeft','KeyJ']){
+    const {p,keys,key,tick}=lane()
+    if(code!=='ShiftLeft')assign(keys.prefs,'sprint',0,code)
+    key('KeyW');key(code);tick(30)
+    assert.ok(p.sprint)
+    for(let n=0;n<3;n++){
+      const start=p.z
+      key(code,false);key(code) // release and re-press before the next simulation tick
+      tick()
+      assert.equal(p.sprint,false)
+      assert.ok(p.z<start&&-p.vz>3&&sprintCarry(p))
+      tick()
+      assert.equal(p.sprint,true)
+    }
+    key(code,false);tick(12)
+    assert.ok(!p.sprint&&!sprintCarry(p)&&-p.vz>=3)
+  }
+})
+
+test('a sprinting hip action uses the widened game spread, including client prediction',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  const {s,p,local,key,tap,tick}=lane()
+  key('KeyW');key('ShiftLeft');tick(30)
+  const initial=p.slots[1]!.ammo
+  tap('Mouse0');tick()
+  assert.ok(p.sprint&&p.trigger&&canSprintFire(p)&&-p.vz>5)
+  assert.equal(p.aim,'hip')
+  assert.equal(p.slots[1]!.ammo,initial-1)
+  assert.equal(local.slots[1]!.ammo,p.slots[1]!.ammo)
+  assert.equal(local.cooldown,p.cooldown)
+  const events=s.events.filter(e=>e.kind==='shot'&&e.owner===p.id)
+  assert.equal(events.length,1)
+  const spread=handling(p).spread
+  assert.ok(spread>handling({...p,sprint:false}).spread)
+  assert.ok(Math.abs(Math.hypot(events[0].aimX!,events[0].aimY!)-spread*Math.SQRT1_2)<1e-6)
+})
+
+test('sprint fire does not bypass reload, airborne or utility restrictions',()=>{
+  for(const action of ['reload','jump','mist','orb']){
+    const {s,p,local,key,tap,tick}=lane()
+    for(const actor of [p,local]){
+      if(action==='reload')actor.slots[1]!.ammo--
+      if(action==='mist'||action==='orb'){
+        actor.slot=action==='mist'?3:1
+        actor.slots[actor.slot]=weapon(action)
+      }
+    }
+    key('KeyW');key('ShiftLeft');tick(30)
+    const ammo=p.slots[p.slot]!.ammo
+    if(action==='jump')tap('Space')
+    tap(action==='reload'?'KeyR':'Mouse0');tick()
+    assert.equal(p.sprint,true)
+    if(action==='jump')assert.equal(p.motion,'air')
+    if(action!=='reload')assert.equal(canSprintFire(p),false)
+    assert.equal(p.task,null)
+    assert.equal(p.slots[p.slot]!.ammo,ammo)
+    assert.equal(local.slots[local.slot]!.ammo,ammo)
+    assert.equal(s.projectiles.length,0)
+  }
+})
+
+test('sprint release retains momentum before and through a quick crouch pair, without adding speed',()=>{
+  const {p,key,tap,tick}=lane()
+  key('KeyW');key('ShiftLeft');tick(30)
+  const speed=-p.vz
+  key('KeyW',false);key('ShiftLeft',false);tick()
+  assert.ok(-p.vz>5&&-p.vz<speed)
+  tap('KeyC');tick()
+  assert.equal(p.stance,'crouch')
+  tap('KeyC');tick(4)
+  assert.equal(p.stance,'stand')
+  const carry=-p.vz
+  assert.ok(carry>4&&carry<speed)
+  key('KeyW');tick()
+  assert.ok(-p.vz>4&&-p.vz<=carry)
+})
 
 test('releasing W coasts briefly after sprinting but braking after a normal step stays short',()=>{
   for(const sprint of [false,true]){

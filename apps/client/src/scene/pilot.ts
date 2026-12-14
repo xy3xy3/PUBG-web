@@ -13,13 +13,15 @@ import {handProp} from './handProps.js'
 import type {State} from '@rift/game'
 import {throwPose,foregroundGrip} from './throwVisual.js'
 import {meleePose} from './meleePose.js'
-import {handPose,panCover,stanceBlend,clearanceStance} from '@rift/game'
+import {canSprintFire,handPose,panCover,stanceBlend,clearanceStance} from '@rift/game'
 import {foregroundPan} from './panView.js'
 import {FreeArms} from './freeArms.js'
 import {PilotGroup} from './pilotVisibility.js'
 
 const lining=0x181e22, edge=0x555b5b, steel=0x818889
 const {sin,cos,min,PI}=Math, {damp,lerp}=T.MathUtils
+// Ease the prop out of the diagonal carry, not the avatar out of its stride.
+const sprintLift=(p:Player)=>p.trigger&&canSprintFire(p)?.78:0
 export const podColors:Record<string,number>={frag:0xfb8231,flash:0xffeaa8,smoke:0xe2dcc6,fire:0xff3309,rift:0x34bfff}
 
 function item(id:string,mods:string[],separate=false) {
@@ -164,6 +166,7 @@ export class Pilot {
   private toss=0
   private hold=0
   private lifted=0
+  private runLift=0
   constructor(private lib:Models,mode:MapId='training') {
     this.chest=lib.get('jacket',suit.jacket)
     this.helmet=lib.get('hood',hood)
@@ -222,21 +225,23 @@ export class Pilot {
     const cycle=reloading&&task.rounds?(progress*task.rounds)%1:progress
     this.reload=damp(this.reload,reloading?envelope(progress)*(.55+.45*envelope(cycle,.4)):0,20,dt)
     this.lifted=damp(this.lifted,p.recoil>.0006||p.aim!=='hip'||p.slot===5?1:0,12,dt)
+    this.runLift=damp(this.runLift,sprintLift(p),16,dt)
     this.toss=damp(this.toss,task?.kind==='throw'?sin(progress*Math.PI):0,36,dt)
     this.hold=damp(this.hold,task?.kind==='cook'?1:0,17,dt)
     const {toss,reload}=this
     const hold=this.hold*(p.lowToss?-.38:1)
     const roll=(.052+.081*sprint)*walk*sin(phase*Math.PI*2)*(1-.8*shoulder)*this.tool.sway
     const reach=.269+.029*shoulder-.056*reload+.186*toss-.188*hold
-    const height=.369+.073*this.lifted+.107*shoulder-.136*reload-.11*sprint-.18*swap+.32*hold+.16*toss
-    const pitch=p.pitch*(1-body.healing)-.096+.113*this.lifted-.32*sprint+.23*reload+.78*hold+.22*toss+min(.14,p.recoil)
+    const lowered=sprint*(1-this.runLift)
+    const height=.369+.073*this.lifted+.107*shoulder-.136*reload-.11*lowered-.18*swap+.32*hold+.16*toss
+    const pitch=p.pitch*(1-body.healing)-.096+.113*this.lifted-.32*lowered+.23*reload+.78*hold+.22*toss+min(.14,p.recoil)
     // Hold the active item in actor space; the shoulder solver takes up the difference.
     const shoulderJoint=transformPoint(this.chest,.127,.489,0)
     tool.position.set(.016-.059*shoulder+.093*hold+roll*.36,height-.489-.18*(1-armed),-reach)
       .applyAxisAngle(X,pitch*.72).add(shoulderJoint)
     tool.position.z-=.046*prone
     tool.position.y+=.143*prone
-    tool.rotation.set(pitch,.18*reload+.68*sprint+.12*swap,roll+leanPose(lean).roll-.91*reload)
+    tool.rotation.set(pitch,.18*reload+.68*lowered+.12*swap,roll+leanPose(lean).roll-.91*reload)
     if(slot===1||slot===2){
       // Both hands stay on the same moving prop; easing out for deliberate actions
       // leaves aiming, reload and the near-wall pose on their existing tracks.
@@ -331,6 +336,7 @@ export class ViewModel {
   private elbows=[new T.Vector3(),new T.Vector3()]
   private gait=0
   private carry=0
+  private runLift=0
   private step=0
   private reload=0
   private throwWind=0
@@ -382,6 +388,7 @@ export class ViewModel {
     const speed=Math.hypot(p.vx,p.vz)
     const stepping=motion==='ground'
     this.carry=settle(this.carry,stepping?T.MathUtils.smoothstep(speed,3.8,6.3):0,12)
+    this.runLift=settle(this.runLift,sprintLift(p),16)
     this.step=settle(this.step,stepping?min(1,speed*.48):0,17)
     this.throwWind=settle(this.throwWind,task?.kind==='cook'?1:0,17)
     const turn=Math.atan2(sin(p.yaw-this.heading),cos(p.yaw-this.heading))
@@ -436,8 +443,9 @@ export class ViewModel {
     model.position.set(((restX+(.016*walk-this.turn*.64)*sway+.049*throwWind-.073*toss)*lateral)*(1-ads)+lift*(.067-.047*width),
       lerp(restY,centerY,ads)-.49*use-(bob+.09*landing+air)*(1-ads)+.083*reload+.128*toss+.11*throwWind-.172*swap+.003*pulse,
       lerp(restZ,z+.046,ads)+.066*use-.23*toss+.13*throwWind+.018*walk*sway+kickBack)
-    model.rotation.set(.036*(1-ads)+.34*reload-.13*carry+kickPitch+.18*throwWind-.33*swap,
-      (.205-.031*framedWeight-.042*shoulder)*width*(1-ads)-.036*lift*width+.64*carry,-.038*(1-ads)-.72*reload-.084*carry)
+    const lowered=carry*(1-this.runLift)
+    model.rotation.set(.036*(1-ads)+.34*reload-.13*lowered+kickPitch+.18*throwWind-.33*swap,
+      (.205-.031*framedWeight-.042*shoulder)*width*(1-ads)-.036*lift*width+.64*lowered,-.038*(1-ads)-.72*reload-.084*lowered)
     // The lower carry follows the chest half a beat behind the hands.
     // Keep this small and local to sprinting; never offset the sight plane.
     if(framed&&stepping&&p.aim==='hip'&&!task&&!p.wallPose){

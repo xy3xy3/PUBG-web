@@ -1,3 +1,4 @@
+import {canSprintFire} from './sprintCarry.js'
 import {guns,modType,type Family} from './items.js'
 import type {HitZone,Player,Weapon} from './types.js'
 import {clamp} from './events.js'
@@ -150,7 +151,11 @@ export function response(w:Weapon,p:Pose){
 }
 export function handling(p:Player){
   const w=p.slots[p.slot]
-  return w?response(w,p):{kick:0,spread:0,side:0}
+  if(!w)return {kick:0,spread:0,side:0}
+  const h=response(w,p)
+  // Wide hip spread is a balance choice for the fictional sprint state.
+  if(canSprintFire(p))h.spread*=2.25
+  return h
 }
 
 type Kick=Pick<Player,'recoil'|'drift'|'sinceShot'|'chain'>

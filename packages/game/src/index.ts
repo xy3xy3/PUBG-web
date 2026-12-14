@@ -39,4 +39,4 @@ export {canTravelTraining,stationId} from './trainingTravel.js'
 export {STANCE_SECONDS,stanceBlend,blendStance,type Posture,type StanceWeights} from './stance.js'
 export {clearanceStance} from './stanceClearance.js'
 
-export {sprintCarry} from './sprintCarry.js'
+export {sprintCarry,canSprintFire} from './sprintCarry.js'

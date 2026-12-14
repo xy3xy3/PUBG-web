@@ -1,4 +1,4 @@
-import {resetStride} from './sprintCarry.js'
+import {canSprintFire,resetStride} from './sprintCarry.js'
 import {fragRadius,fragDamage,zoneSeconds,throwableZoneRadius,fireSeconds,fireStartRadius,flameRadius} from './throwableArea.js'
 import { Ray,Vector3 } from 'three'
 import {isArena,mapId,type State,type Player,type Vec,type Projectile,type Input,type HitZone} from './types.js'
@@ -122,7 +122,7 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
 export function fire(s:State,p:Player,i:Input,predicted=false) {
   if(p.slot===0||p.slot===4)return swing(s,p,i,predicted)
   const w=p.slots[p.slot]
-  if(!w||p.sprint||p.task)return
+  if(!w||p.sprint&&!canSprintFire(p)||p.task)return
   if(w.id==='orb')return castBloom(s,p,i,predicted,damage)
   if(!guns[w.id].mag)return
   const pose=wallPose(s,p,w)

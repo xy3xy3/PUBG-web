@@ -1,5 +1,5 @@
 import {allyColors,drawSignals,teamSignals} from './mapSignals.js'
-import {boostPerks,sprintCarry} from '@rift/game'
+import {boostPerks,canSprintFire,sprintCarry} from '@rift/game'
 import {mapId,ground,roadHeight,terrainRoadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,zoneMultiplier,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {PersonalNotices} from './combatNotice.js'
 import {icon,el,esc,modes} from './ui.js'
@@ -428,8 +428,11 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const bloom=w?.id==='orb'&&!p.task&&!p.down&&p.motion==='ground'
   if(bloom)reticle.className='dot'
   html('reticle',bloom?bloomDial(w.mode):p.wallPose?icon('ChevronDown',21):'')
+  // Show the moving hip gap on the first coasting frame, or while a valid
+  // trigger is held. Body carry may still be settling in either case.
+  const lowered=p.sprint&&sprintCarry(p)&&!(p.trigger&&canSprintFire(p))
   reticle.hidden=['plane','fall','chute'].includes(p.motion)||p.motion==='swim'&&!surfaceSidearm(p)||
-    !!car&&p.aim==='hip'||!p.alive||sprintCarry(p)
+    !!car&&p.aim==='hip'||!p.alive||lowered
   showScope(reticle,w,p.zoom)
   const dot=el('coverDot')
   dot.hidden=reticle.hidden||!contact

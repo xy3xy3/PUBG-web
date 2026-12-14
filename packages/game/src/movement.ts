@@ -568,7 +568,7 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     const momentum=p.vx*sin-p.vz*cos
     const unlocked=p.motion==='ground'&&!p.down&&!p.task&&!i.walk&&i.aim==='hip'
     const straight=unlocked&&i.moveZ>=0&&Math.abs(i.moveX)<.12
-    if(!straight||p.sprint||p.stance!=='stand'||momentum<2.85)delete p.sprintStop
+    if(!straight||p.sprint||p.stance==='prone'||momentum<2.85)delete p.sprintStop
     else if(wasSprinting&&momentum>3.35)p.sprintStop=SPRINT_STOP_SECONDS
     else if(p.sprintStop){
       p.sprintStop-=dt
@@ -605,8 +605,12 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     const reversing=p.vx*targetX+p.vz*targetZ<0
     const settling=p.stanceShift&&momentum>forward*scale&&!i.moveX?p.stanceShift:0
     let response=p.motion==='air'?4:swim?24:!moving?9.5-7.5*settling:reversing?4.6:p.sprint?5.6:6.1-4.5*settling
-    if(p.sprintStop&&!moving)response=Math.min(response,5.6)
-    if(p.crouchCarry&&momentum>forward*scale)response=Math.min(response,1.75)
+    if(p.sprintStop&&momentum>=forward*scale){
+      // A soft initial step gives the player time to enter the crouch pair;
+      // without a crouch the next steps brake sooner so normal stops end.
+      response=Math.min(response,p.crouchWindow?1.05:p.sprintStop>=.15?2.05:5.6)
+    }
+    if(p.crouchCarry&&momentum>forward*scale)response=Math.min(response,p.sprintStop||momentum>3.35?1:1.75)
     const blend=1-Math.exp(-dt*response)
     p.vx+=(targetX-p.vx)*blend
     p.vz+=(targetZ-p.vz)*blend

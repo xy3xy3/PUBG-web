@@ -149,6 +149,7 @@ export class Controls{
   private downAt=new Map<Key,number>()
   private queue:Action[]=[]
   private crouchEdges:(boolean|null)[]=[]
+  private sprintEdges:boolean[]=[]
   seatRequest?:number
   private meleePress=false
   private autoRunning=false
@@ -185,6 +186,7 @@ export class Controls{
     const binding=this.prefs.bind[k]
     if(binding.keys.some(code=>this.held.has(code)))return
     if(binding.behavior==='hold')this.active.delete(k)
+    if(k==='sprint')this.sprintEdges=[]
     this.impulses.delete(k)
     if(k==='fire'&&this.player()?.task?.kind==='meleeThrow')this.queue.push('cancel')
     this.last.delete(k)
@@ -214,13 +216,22 @@ export class Controls{
     for(const k of this.downAt.keys())if(!keepMovement||!keep.includes(k))this.downAt.delete(k)
     // A focus loss can clear a held button without opening an overlay.
     this.crouchEdges=[]
+    this.sprintEdges=[]
     this.queue=this.player()?.task?.kind==='meleeThrow'?['cancel']:[]
     this.seatRequest=undefined
     this.stick.x=this.stick.z=0
     this.offsetX=this.offsetY=0
   }
+  private markSprint(active:boolean){
+    const p=this.player()
+    if(p?.motion==='ground'&&!p.car&&!this.piloting&&this.sprintEdges.length<6)this.sprintEdges.push(active)
+  }
   private toggle(k:Key){
-    if(this.active.delete(k))return
+    if(this.active.delete(k)){
+      if(k==='sprint')this.markSprint(false)
+      return
+    }
+    if(k==='sprint')this.markSprint(true)
     if(k==='crouch'||k==='prone')this.active.delete(k==='crouch'?'prone':'crouch')
     if(k==='shoulder'||k==='ads')this.active.delete(k==='shoulder'?'ads':'shoulder')
     this.active.add(k)
@@ -343,7 +354,7 @@ export class Controls{
       if(!down){
         if(b.behavior==='hold'){
           if(this.held.has('touch:'+k)||b.keys.some(c=>this.held.has(c)))continue
-          this.active.delete(k)
+          if(this.active.delete(k)&&k==='sprint')this.markSprint(false)
         }
         if(b.behavior==='tap'&&b.continuous&&t-(this.downAt.get(k)??-Infinity)<230){
           if(k==='fire'||k==='forward'||k==='left'||k==='right'||k==='back')this.impulses.add(k)
@@ -527,6 +538,10 @@ export class Controls{
       i.waypoint=this.waypoint
       this.waypoint=undefined
     }
+    if(!paused&&p?.motion==='ground'&&!p.car&&!this.piloting&&this.sprintEdges.length){
+      i.sprint=this.sprintEdges.shift()!
+      if(i.sprint)i.focusKey??=false
+    }else this.sprintEdges=[]
     if(!paused||paused==='inventory')i.autoPickup=this.prefs.autoPickup
     if(paused==='map'&&this.driving&&this.queue.includes('handbrake'))i.actions.push('handbrake')
     if(paused==='inventory'||paused==='map'){this.queue=[];this.crouchEdges=[]}

@@ -1,3 +1,4 @@
+import {canSprintFire} from './sprintCarry.js'
 import {travelTraining} from './trainingTravel.js'
 import {portableAction} from './portableVehicles.js'
 import {mapId,type State,type Input,type Player} from './types.js'
@@ -309,7 +310,11 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     if(!a.includes('cancel'))prepareThrow(s,p,i.fire&&!p.trigger,a.includes('reload'),predicted)
     return
   }
-  if (p.sprint&&!(p.jumping&&!p.slot&&a.includes('kick'))) { p.burst=0; return }
+  if (p.sprint&&!(p.jumping&&!p.slot&&a.includes('kick'))) {
+    if(canSprintFire(p))fire(s,p,i,predicted)
+    else p.burst=0
+    return
+  }
   if(p.slot===0||p.slot===4){
     if(slot<0&&!a.includes('cancel')&&!i.commands.length){
       if(p.slot===4&&a.includes('readyThrow'))handleToolThrow(s,p,i,predicted)

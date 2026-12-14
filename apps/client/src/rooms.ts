@@ -1,7 +1,7 @@
 import {duelObserver,isArena,isDuel,mapId,mapNames,type Config,type Room} from '@rift/game'
 import {esc,el,icon,modal,tool,modes,toast,choices} from './ui.js'
 import {t} from './i18n.js'
-import {kitPicker,profile} from './lobby.js'
+import {kitPicker,mapTitle,profile} from './lobby.js'
 import './rooms.css'
 
 const size=(config:Config)=>config.mode==='tdm'?'5 vs 5':config.mode==='training'?'Practice':
@@ -144,6 +144,7 @@ export function party(room:Room,id:string,peer?:PeerRoomLabel|null){
   if(!member)return
   const {config}=room, map=mapId(config)
   const duel=isDuel(config),watching=duelObserver(config,member.team)
+  mapTitle(config)
   const entrants=room.members.filter(m=>!duelObserver(config,m.team))
   const connected=entrants.every(m=>m.connected)&&profile.connected
   const needTeams=!config.bots&&config.mode!=='training'&&new Set(entrants.map(m=>m.team)).size<2

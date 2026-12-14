@@ -8,7 +8,7 @@ import {chromium} from 'playwright'
 import {createArena} from '../apps/server/src/http.js'
 
 assert(existsSync('apps/client/dist/offline.js'),'Run pnpm build first')
-const maps=['br','training','tdm','foundry']
+const maps=['br','sanhok','training','tdm','foundry']
 const selected=process.argv.slice(2)
 assert(selected.every(id=>maps.includes(id)),'Unknown map. Choose from '+maps.join(', '))
 const chrome='/usr/bin/google-chrome'
@@ -126,7 +126,13 @@ try{
     await click('tab:Graphics')
     await click('quality:low')
     await click('close')
-    await click('mode:'+(map==='foundry'?'tdm':map))
+    const island=map==='br'||map==='sanhok'
+    await click('mode:'+(island?'br':map==='foundry'?'tdm':map))
+    if(island){
+      await click('quickMap:'+map)
+      await click('quickSize:2')
+      assert.equal(await p.locator('.dropMaps [aria-pressed=true]').getAttribute('data-do'),'quickMap:'+map)
+    }
     if(map==='foundry'){
       await click('options')
       await click('arena:foundry')
@@ -138,7 +144,7 @@ try{
     await loading
     await p.waitForSelector('#vitals b')
     await p.waitForSelector('#notice:empty',{state:'attached',timeout:20000})
-    if(map==='br'){
+    if(island){
       await p.keyboard.press('f')
       await p.waitForSelector('#vitals:has-text("fall")')
     }else{

@@ -10,7 +10,7 @@ import './game.css'
 import './inventoryMobile.css'
 import './fieldHud.css'
 import './touchHud.css'
-import {lobby,profile,config,matchConfig,options,connection} from './lobby.js'
+import {lobby,profile,config,matchConfig,pickDrop,mapTitle,options,connection} from './lobby.js'
 import {armory} from './armory.js'
 import {trainingHelper} from './trainingHelper.js'
 import {RangeDrill,type DrillMode} from './rangeDrill.js'
@@ -86,6 +86,7 @@ function resume(){
   if(!state){
     sound.stop()
     setView('home')
+    mapTitle()
     if(net.room||net.hosted){net.leave()}
     return
   }
@@ -208,6 +209,7 @@ async function start(s:State,id:string){
   el('home').hidden=true
   setView('loading')
   const layout=mapId(s.config)
+  mapTitle(s.config)
   el('overlay').hidden=false
   el('overlay').style.setProperty('--preview',`url('/lobby/${layout}.jpg')`)
   el('overlay').innerHTML=`<section class="loading" role="status">
@@ -439,22 +441,22 @@ document.addEventListener('click',e=>{
       break
     case 'options':case 'create':case 'createHosted':
       creating=act!=='options';creatingHosted=act==='createHosted'
-      if(creatingHosted&&config.mode==='training')config.mode='br'
+      if(creatingHosted&&config.mode==='training'){config.mode='br';lobby()}
       options(creating,creatingHosted);break
-    case 'game':case 'privacy':case 'bots':case 'level':case 'size':case 'online':case 'arena':
+    case 'quickMap':case 'quickSize':case 'brMap':case 'size':pickDrop(act,arg);break
+    case 'game':case 'privacy':case 'bots':case 'level':case 'online':case 'arena':
       if(act==='game')config.mode=arg as Config['mode']
       if(act==='arena')config.arena=arg as Config['arena']
       if(act==='privacy')profile.private=arg==='true'
       if(act==='bots')profile.bots=arg==='true'
       if(act==='level')config.difficulty=arg as Config['difficulty']
-      if(act==='size')config.teamSize=+arg
       if(act==='online')profile.online=arg==='true'
       lobby();options(creating,creatingHosted);break
     case 'armory':armory();break
     case 'testSetup':
       if(state)break
       sound.start()
-      start(createGame({...matchConfig(),mode:'training',teamSize:1,bots:true},[localPlayer()]),'local')
+      start(createGame({...matchConfig('training'),bots:true},[localPlayer()]),'local')
       if(arg)controls.commands.push({op:'practice',id:arg})
       break
     case 'trainingHelper':openTrainingHelper();break
@@ -484,7 +486,7 @@ document.addEventListener('click',e=>{
     case 'rooms':browse();break
     case 'duel':
       if(!state&&!net.room&&!net.hosted)
-        net.create(profile.name,{...matchConfig(),mode:'ffa',arena:'duel',teamSize:1,bots:false},true)
+        net.create(profile.name,{...matchConfig('ffa'),arena:'duel',bots:false},true)
       break
     case 'refresh':net.list();break
     case 'createHostedNow':openHosted();break
@@ -671,6 +673,7 @@ document.addEventListener('change',e=>{
   setLanguage(field.value==='zh-CN'?'zh-CN':'en')
   el('toast').textContent=''
   lobby()
+  if(state)mapTitle(state.config)
   syncFullscreen()
   if(view==='settings')settings()
   if(state){

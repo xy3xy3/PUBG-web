@@ -1,10 +1,12 @@
 import {esc, el, tool, icon, modes, modal, choices, languagePicker} from './ui.js'
 import {t} from './i18n.js'
 import {fullscreenTool} from './fullscreen.js'
-import type {Config} from '@rift/game'
-import {guns,isStarter,isArena,mapId,mapNames} from '@rift/game'
+import type {BrMap,Config} from '@rift/game'
+import {guns,isStarter,isArena,isDuel,mapId,mapNames} from '@rift/game'
 import {loadStartingKit} from './presets.js'
-export const config:Config={mode:'br',teamSize:1,bots:true,seed:1,difficulty:'normal'}
+const islands:BrMap[]=['br','sanhok']
+const parties=[{size:1,label:'Solo'},{size:2,label:'Duo'},{size:4,label:'Squad'}]
+export const config:Config={mode:'br',brMap:'br',teamSize:1,bots:true,seed:1,difficulty:'normal'}
 const kits=Object.keys(guns).filter(isStarter)
 export const profile={
   ping:0,
@@ -17,13 +19,51 @@ export function kitPicker(){
     `<button data-do="kit:${id}" aria-pressed="${id===profile.kit.primary}">${t(guns[id].name)}</button>`).join('')}</div>
     <label>${t('Primary II')} &middot; ${t(guns[profile.kit.secondary].name)}</label>`
 }
-export function matchConfig():Config{
-  return {...config,seed:Math.floor(Math.random()*1e8),bots:!profile.online||profile.bots,teamSize:config.mode==='br'?config.teamSize:config.mode==='tdm'?5:1}
+export function mapTitle(current:Config=config){
+  const title='Riftfall | '+t(isDuel(current)?'Duel Hall':mapNames[mapId(current)])
+  if(document.title!==title)document.title=title
+}
+export function matchConfig(mode=config.mode):Config{
+  const {brMap,arena,difficulty,teamSize}=config
+  const base={mode,difficulty,seed:Math.floor(Math.random()*1e8),bots:!profile.online||profile.bots}
+  if(mode==='br')return {...base,brMap,teamSize}
+  return {...base,...(isArena(mode)?{arena}:{}),teamSize:mode==='tdm'?5:1}
+}
+function dropPicker(inline=false){
+  const mapAction=inline?'quickMap':'brMap',sizeAction=inline?'quickSize':'size'
+  return `<div class="dropPicker">
+    <div role="group" aria-label="${t('Map')}" class="dropMaps">${islands.map(id=>
+      `<button data-do="${mapAction}:${id}" aria-pressed="${id===config.brMap}" style="--photo:url('/lobby/${id}.jpg')">
+        ${t(mapNames[id])}${icon('Check',16)}</button>`).join('')}</div>
+    <div role="group" aria-label="${t('Team size')}" class="dropSizes">${parties.map(({size,label})=>
+      `<button data-do="${sizeAction}:${size}" aria-pressed="${size===config.teamSize}"><span>${size}</span>${t(label)}</button>`).join('')}</div>
+  </div>`
+}
+// Keep both pickers in sync without replacing the focused control or moving a scrolled room dialog.
+export function pickDrop(action:'quickMap'|'brMap'|'quickSize'|'size',value:string){
+  if(config.mode!=='br')return
+  const mapChoice=action==='quickMap'||action==='brMap'
+  if(mapChoice){
+    const map=islands.find(id=>id===value)
+    if(!map)return
+    config.brMap=map
+    el('dropMap').textContent=t(mapNames[map])
+    mapTitle()
+  }else{
+    const party=parties.find(p=>String(p.size)===value)
+    if(!party)return
+    config.teamSize=party.size
+    el('dropSize').textContent=t(party.label)
+  }
+  for(const button of document.querySelectorAll<HTMLButtonElement>(mapChoice?'.dropMaps button':'.dropSizes button'))
+    button.setAttribute('aria-pressed',String(button.dataset.do?.split(':')[1]===value))
 }
 export function lobby(){
   const {mode}=config
   const p=profile
-  const solo=['','Solo','Duo','','Squad'][config.teamSize]
+  const map=t(mapNames[mapId(config)])
+  mapTitle()
+  const size=mode==='br'?parties.find(p=>p.size===config.teamSize)?.label??'Solo':mode==='tdm'?'5 vs 5':mode==='ffa'?'10 players':'Practice'
   el('lobby').innerHTML=`
     <header>
       <div class="brand"><svg width="47" height="43" viewBox="0 0 48 42" aria-label="Riftfall">
@@ -42,9 +82,10 @@ export function lobby(){
     <section class="deploy">
       <div class="eyebrow"><i></i>${t('Season 01')} <span>/</span> ${t('Cold Front')}</div>
       <h1>${modes[mode].title}</h1>
-      <div class="details">${icon('MapPin',17)} ${isArena(mode)?`<button class="mapChoice" data-do="options" title="${t('Change arena')}">${t(mapNames[mapId(config)])} ${icon('ChevronDown',16)}</button>`:t(mapNames[mapId(config)])} <b></b> ${icon(mode==='training'?'Crosshair':'Users',18)}
-        ${t(mode==='br'?solo:mode==='tdm'?'5 vs 5':mode==='ffa'?'10 players':'Practice')} <b></b> ${icon(p.online?'Globe':'Bot',18)} ${t(!p.online?'Local AI':p.bots?'Online + AI':'Online')}</div>
+      <div class="details">${icon('MapPin',17)} ${isArena(mode)?`<button class="mapChoice" data-do="options" title="${t('Change arena')}">${map} ${icon('ChevronDown',16)}</button>`:`<span id="dropMap">${map}</span>`} <b></b> ${icon(mode==='training'?'Crosshair':'Users',18)}
+        <span id="dropSize">${t(size)}</span> <b></b> ${icon(p.online?'Globe':'Bot',18)} ${t(!p.online?'Local AI':p.bots?'Online + AI':'Online')}</div>
       <div class="mode-list">${Object.entries(modes).map(([id,m])=>`<button data-do="mode:${id}" aria-pressed="${id===mode}" class="mode ${id}">${icon(m.icon,32)}<strong>${m.title}</strong></button>`).join('')}</div>
+      ${mode==='br'?dropPicker(true):''}
       <div class="launch"><button class="primary" data-do="deploy">${t(p.online?'Find match':'Deploy')} ${icon('ChevronsRight',30)}</button>
         <button class="options" data-do="options">${icon('SlidersHorizontal',18)} ${t('Match settings')}</button></div>
     </section>
@@ -61,7 +102,7 @@ export function options(create=false,hosted=false){
     ${hosted?`<p class="peerNote">${t('Private room for up to four people. Direct peers may see each other’s IP addresses. Keep the host tab open.')}</p>`:
     `<label>${t('Visibility')}</label>${choices('privacy',String(profile.private),['false','true'],['Public','Private'])}`}`:
     `<label>${t('Connection')}</label>${choices('online',String(profile.online),['false','true'],['Local match','Online matchmaking'])}`}
-    ${config.mode==='br'?`<label>${t('Team size')}</label>${choices('size',String(config.teamSize),['1','2','4'],['Solo','Duo','Squad'])}`:''}
+    ${config.mode==='br'?`<label>${t('Map')} · ${t('Team size')}</label>${dropPicker()}`:''}
     ${isArena(config.mode)?`<label>${t('Arena')}</label>${choices('arena',config.arena??'switchyard',['switchyard','foundry'],[mapNames.tdm,mapNames.foundry])}${kitPicker()}`:''}
     ${profile.online||create?`<label>${t('Roster')}</label>${choices('bots',String(profile.bots),['true','false'],['Fill with AI','Players only'])}`:''}
     ${!profile.online&&!create||profile.bots?`<label>${t('AI difficulty')}</label>${choices('level',config.difficulty,['easy','normal','hard'],['Easy','Normal','Hard'])}`:''}

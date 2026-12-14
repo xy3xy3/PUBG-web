@@ -12,6 +12,18 @@ const {sin,cos,min,max}=Math
 const infer=(id:string,container?:string)=>container ? container.startsWith('drop')?'air':'crate':
   items[id]?.kind==='portable'||items[id]?.kind==='gear'||guns[id]||podColors[id]||id==='mistPod'?id:items[id]?.kind
 
+const billboardAxis=new T.Vector3(0,0,1)
+const flatShadow=new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,0,0))
+
+// Each pass rewrites a contiguous prefix. Clear even if the renderer skipped
+// the last frame, so pending ranges don't grow while the tab is hidden.
+function upload(attribute:T.InstancedBufferAttribute,count:number){
+  attribute.clearUpdateRanges()
+  if(!count)return
+  attribute.addUpdateRange(0,count*attribute.itemSize)
+  attribute.needsUpdate=true
+}
+
 export class Effects {
   private fields=new T.InstancedMesh(new T.SphereGeometry(1,48,24),new T.ShaderMaterial({
     transparent:true,side:T.DoubleSide,depthWrite:false,uniforms:{clock:{value:0}},
@@ -45,7 +57,12 @@ export class Effects {
   private active=new Map<string,T.Mesh>()
   private cache=new Map<string,T.Mesh>()
   private sprites=new Map<string,T.InstancedMesh>()
-  private point=new T.Object3D()
+  private center=new T.Vector3()
+  private size=new T.Vector3()
+  private facing=new T.Quaternion()
+  private spin=new T.Quaternion()
+  private matrix=new T.Matrix4()
+  private groups=new T.InstancedBufferAttribute(new Float32Array(384),1).setUsage(T.DynamicDrawUsage)
   private disc=radial()
   private marks=new ImpactMarks()
   private smokeGaps={value:Array.from({length:32},()=>new T.Vector4())}
@@ -53,6 +70,7 @@ export class Effects {
   private smokeCount={value:0}
   constructor(private scene:T.Scene,private library:Models) {
     this.fields.frustumCulled=false
+    this.fields.instanceMatrix.setUsage(T.DynamicDrawUsage)
     scene.add(this.blue,this.marks.mesh,this.fields)
     const vapor=plume(),flame=plume(true),burst=flare()
     for(const [key,tint,opacity,map,additive] of [
@@ -69,7 +87,7 @@ export class Effects {
         blending:additive?T.AdditiveBlending:T.NormalBlending})
       const geometry=key==='case'?tube:key==='smoke'?quad.clone():quad
       if(key==='smoke'){
-        geometry.setAttribute('smokeGroup',new T.InstancedBufferAttribute(new Float32Array(384),1))
+        geometry.setAttribute('smokeGroup',this.groups)
         material.onBeforeCompile=shader=>{
           shader.uniforms.smokeGaps=this.smokeGaps
           shader.uniforms.smokeOwners=this.smokeOwners
@@ -104,17 +122,13 @@ export class Effects {
   private draw(kind:string,x:number,y:number,z:number,w:number,h=w,r=0,smokeGroup=0) {
     const set=this.sprites.get(kind)!
     if(set.count>=set.instanceMatrix.count)return
-    const o=this.point
-    o.position.set(x,y,z)
-    if(kind==='shadow')o.rotation.set(-Math.PI/2,0,0)
-    else {
-      o.quaternion.copy(this.camera.quaternion)
-      if(r)o.rotateZ(r)
-    }
-    o.scale.set(w,h,w)
-    o.updateMatrix()
-    if(kind==='smoke')set.geometry.getAttribute('smokeGroup').setX(set.count,smokeGroup)
-    set.setMatrixAt(set.count++,o.matrix)
+    // Compose directly: an Object3D would also convert every billboard
+    // rotation back to Euler angles, which the instance buffer never uses.
+    let rotation=kind==='shadow'?flatShadow:this.camera.quaternion
+    if(r&&kind!=='shadow')rotation=this.facing.multiplyQuaternions(rotation,this.spin.setFromAxisAngle(billboardAxis,r))
+    this.matrix.compose(this.center.set(x,y,z),rotation,this.size.set(w,h,w))
+    if(kind==='smoke')this.groups.setX(set.count,smokeGroup)
+    set.setMatrixAt(set.count++,this.matrix)
   }
   private camera!:T.PerspectiveCamera
   private loot(key:string,type:string,pos:Vec,j:number,spin=0,thrown=false,w?:Weapon) {
@@ -143,17 +157,27 @@ export class Effects {
     obj.visible=true
     const {x,y,z}=pos
     if(thrown){
+      obj.matrixAutoUpdate=true
+      obj.userData.pose=undefined
       obj.position.copy(pos)
       obj.rotation.set(spin,spin*.7,0)
       return
     }
-    const r=j?.375*Math.sqrt(j):0
-    const offset=podColors[type]?.085:obj.userData.lift??0
-    const front=items[type]?.kind==='gear'&&!type.startsWith('pack')?Math.PI+.34:0
-    const yaw=guns[type]?Math.PI*.5-j*2.4:front+j*1.12
-    const center=obj.userData.centerZ??0
-    obj.position.set(x+sin(j*2.4)*r-sin(yaw)*center,y+.015+offset,z+cos(j*2.4)*r-cos(yaw)*center)
-    obj.rotation.set(0,yaw,guns[type]?Math.PI*.5:0,'YXZ')
+    // A snapshot may replace every object or mutate one stack in place.
+    // The pose depends on coordinates and current fan order, not identity.
+    const pose=obj.userData.pose
+    if(!pose||pose.x!==x||pose.y!==y||pose.z!==z||pose.index!==j){
+      const r=j?.375*Math.sqrt(j):0
+      const offset=podColors[type]?.085:obj.userData.lift??0
+      const front=items[type]?.kind==='gear'&&!type.startsWith('pack')?Math.PI+.34:0
+      const yaw=guns[type]?Math.PI*.5-j*2.4:front+j*1.12
+      const center=obj.userData.centerZ??0
+      obj.position.set(x+sin(j*2.4)*r-sin(yaw)*center,y+.015+offset,z+cos(j*2.4)*r-cos(yaw)*center)
+      obj.rotation.set(0,yaw,guns[type]?Math.PI*.5:0,'YXZ')
+      obj.matrixAutoUpdate=false
+      obj.updateMatrix()
+      obj.userData.pose={x,y,z,index:j}
+    }
     if(type==='canopy')return
     const width=type==='air'?2.9:type==='crate'?1.24:.59
     this.draw('shadow',obj.position.x,y+.035,obj.position.z,width,width*.91)
@@ -170,8 +194,10 @@ export class Effects {
     const count=new Map<string,number>()
     for(const l of s.loot){
       const drop=l.container?.startsWith('drop')
-      const range=camera.position.distanceTo(l)
-      if(!drop&&range>(l.container?54:34))continue
+      const limit=l.container?54:34
+      if(!drop&&(Math.abs(l.x-camera.position.x)>limit||Math.abs(l.z-camera.position.z)>limit))continue
+      const range=drop?0:camera.position.distanceTo(l)
+      if(range>limit)continue
       const key=l.container||l.id
       if(this.active.get(key)?.visible)continue
       const site=l.x+','+l.z
@@ -241,11 +267,8 @@ export class Effects {
         this.smokeCount.value++
       }
       if(kind==='rift'&&radius>0&&this.fields.count<this.fields.instanceMatrix.count){
-        this.point.position.copy(a)
-        this.point.quaternion.identity()
-        this.point.scale.setScalar(radius)
-        this.point.updateMatrix()
-        this.fields.setMatrixAt(this.fields.count++,this.point.matrix)
+        this.matrix.makeScale(radius,radius,radius).setPosition(x,y,z)
+        this.fields.setMatrixAt(this.fields.count++,this.matrix)
       }
       const wait=min(1,a.time*1.4)
       const density=range>48?18:kind==='smoke'?34:64
@@ -279,9 +302,9 @@ export class Effects {
         }
       }
     }
-    this.sprites.get('smoke')!.geometry.getAttribute('smokeGroup').needsUpdate=true
+    upload(this.groups,this.sprites.get('smoke')!.count)
     this.fields.visible=this.fields.count>0
-    if(this.fields.visible)this.fields.instanceMatrix.needsUpdate=true
+    upload(this.fields.instanceMatrix,this.fields.count)
     for(const e of s.events){
       const t=s.time-e.time
       if(t<0||t>1.3)continue
@@ -350,7 +373,7 @@ export class Effects {
     }
     for(const set of this.sprites.values()){
       set.visible=set.count>0
-      if(set.visible)set.instanceMatrix.needsUpdate=true
+      upload(set.instanceMatrix,set.count)
     }
   }
 }

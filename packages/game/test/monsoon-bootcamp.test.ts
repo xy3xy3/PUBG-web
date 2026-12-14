@@ -35,6 +35,33 @@ test('Ember Yard: walk one outside stair, cross the upper concourse and descend 
   go(-26,13,1);go(-20.5,13,1);go(-20.5,18.35,1);go(-31,18.35,0)
 })
 
+test('Ember Yard: climb each wing from outside, loop around its open roof stair and walk back down',()=>{
+  for(const side of [-1,1]){
+    const go=walker(-31,side*18.35)
+    go(-20.5,side*18.35,1);go(-20.5,side*13,1);go(-11,side*13,2)
+    go(-11,side*10.5,2);go(-21,side*10.5,2)
+    go(-21,side*15.5,2);go(-11,side*15.5,2)
+    go(-11,side*13,2);go(-20.5,side*13,1)
+    go(-20.5,side*18.35,1);go(-31,side*18.35,0)
+  }
+})
+
+test('Ember Yard: both flanking bays are open at ground level and allow a drop from upstairs',()=>{
+  const s=createGame({mode:'br',brMap:'sanhok',bots:false,seed:1,teamSize:1,difficulty:'normal'},
+    [{id:'guest',name:'Guest',team:0}])
+  const p=s.players[0],y=ground('sanhok',-24,0)
+  s.phase='playing'
+  for(const z of [-5.5,5.5])for(const [level,dir] of [[0,-1],[0,1],[1,1]]){
+    const yaw=dir*Math.PI/2
+    Object.assign(p,{x:-24-dir*1.15,y:y+level*3.25,z,yaw,motion:'ground',stance:'stand',vx:0,vy:0,vz:0,task:null})
+    predict(s,p,{...neutral(),yaw,moveZ:1,actions:['vault']},1/30)
+    assert.equal(p.motion,'vault')
+    for(let i=0;i<55;i++)predict(s,p,{...neutral(),yaw},1/30)
+    assert.equal(p.motion,'ground')
+    assert.ok((p.x+24)*dir>.45&&Math.abs(p.y-y)<.01)
+  }
+})
+
 test('Ember Yard: both hooked end rooms open onto the inner court and the outer yard',()=>{
   for(const side of [-1,1]){
     const go=walker(-18,4*side)

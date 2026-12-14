@@ -289,7 +289,10 @@ export class Arena {
         user = this.hello(socket, msg.token)
         return
       }
-      if (user.socket !== socket || (msg.type !== 'input' && ++controls > 12)) return
+      if (user.socket !== socket) return
+      // Leaving after a burst of placement clicks must still release the
+      // sandbox seat. Other controls and the total packet cap stay intact.
+      if (msg.type !== 'input' && ++controls > 12 && !(msg.type==='leave' && user.match?.sandbox)) return
       this.action(user, msg)
     })
     socket.on('close', () => {

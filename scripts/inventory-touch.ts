@@ -24,18 +24,21 @@ async function fixture(page:Page){
       import '/src/style.css?import'
       import '/src/game.css?import'
       import '/src/inventoryMobile.css?import'
+      import '/src/fieldHud.css?import'
+      import '/src/touchHud.css?import'
       import {inventory} from '/src/panels.ts'
       import {controls} from '/src/settings.ts'
       import {hud,initHud} from '/src/hud.ts'
       import {hide} from '/src/ui.ts'
       initHud()
       controls.prefs.showMap=false
+      if(navigator.maxTouchPoints)document.querySelector('#hud').insertAdjacentHTML('beforeend','<div id="stick" hidden></div>')
       window.openPack=s=>{window.game=s;inventory(s,s.players[0])}
       window.closePack=hide
-      window.drawTask=task=>{
+      window.drawTask=(task,spectating=false)=>{
         const s=window.game,p=s.players[0]
         p.task=task
-        hud(s,p,p,'Local match',()=>null,0,100,performance.now(),null)
+        hud(s,p,spectating?{...p,id:'viewer',alive:false}:p,'Local match',()=>null,0,100,performance.now(),null)
       }
       window.readCommands=()=>controls.commands.splice(0)
     </script>`}))
@@ -61,21 +64,50 @@ async function checkMedicine(page:Page){
     node.style.pointerEvents='auto'
     const onTop=node.contains(document.elementFromPoint(x,y))
     node.style.removeProperty('pointer-events')
-    return through&&onTop&&box.left>=0&&box.right<=innerWidth&&box.top>=0&&
-      box.bottom<=document.querySelector('.inventory')!.getBoundingClientRect().top
+    return through&&onTop&&Math.abs(x-innerWidth/2)<1&&Math.abs(y-innerHeight/2)<1&&
+      Math.abs(box.width-box.height)<1&&box.top>=0&&box.bottom<=innerHeight
   }))
   await page.evaluate('drawTask({kind:"heal",target:"aid",time:1.5,duration:6})')
   assert.equal(await meter.getAttribute('aria-valuenow'),'75')
-  assert.equal(await meter.locator('b').textContent(),'1.5 s')
+  assert.equal(await meter.locator('b').textContent(),'1.5')
+  assert.equal(await meter.locator('circle[pathLength]').count(),1)
+  const node=await meter.elementHandle(),position=await meter.boundingBox()
+  assert.ok(node&&position)
+  assert.equal(await page.locator('#reticle').isVisible(),false)
   await page.evaluate('closePack()')
-  assert.equal(await meter.count(),0)
-  assert.equal(await page.locator('#prompt').isVisible(),true)
+  assert.equal(await meter.count(),1)
+  assert.equal(await meter.isVisible(),true)
+  assert.equal(await page.locator('#prompt').isVisible(),false)
+  assert.deepEqual(await meter.boundingBox(),position)
+  assert.equal(await meter.locator('b').textContent(),'1.5')
+  const touch=await page.evaluate(()=>!!navigator.maxTouchPoints)
+  assert.equal(await meter.locator('kbd').isVisible(),!touch)
+  if(!touch)assert.equal(await meter.locator('kbd').textContent(),'Backspace')
+  await page.evaluate('drawTask({kind:"heal",target:"aid",time:.9,duration:6});openPack(game);openPack(game)')
+  assert.ok(await node.evaluate(n=>n===document.querySelector('#inventoryMedicine')))
+  assert.deepEqual(await meter.boundingBox(),position)
+  assert.equal(await meter.locator('b').textContent(),'0.9')
+  await page.evaluate('closePack();drawTask({kind:"heal",target:"aid",time:0,duration:6})')
+  assert.equal(await meter.isVisible(),false)
+  assert.equal(await page.locator('#reticle').isVisible(),true)
   await page.evaluate('drawTask({kind:"boost",target:"drink",time:2,duration:4});openPack(game)')
   assert.equal(await meter.getAttribute('aria-label'),'Energy drink')
+  assert.deepEqual(await meter.boundingBox(),position)
+  assert.equal(await page.locator('.boost-gauge .medicine-preview').count(),1)
+  await page.evaluate('document.querySelector("#hud").hidden=true')
+  assert.equal(await meter.isVisible(),false)
+  await page.evaluate('document.querySelector("#hud").hidden=false')
+  await page.evaluate('closePack();document.querySelector("#overlay").hidden=false')
+  assert.equal(await meter.isVisible(),false)
+  await page.evaluate('openPack(game)')
   assert.equal(await meter.isVisible(),true)
+  await page.evaluate('drawTask({kind:"boost",target:"drink",time:1,duration:4},true)')
+  assert.equal(await meter.isVisible(),false)
   await page.evaluate('drawTask(null)')
   assert.equal(await meter.isVisible(),false)
-  await page.evaluate('drawTask({kind:"reload",time:2,duration:4})')
+  await page.evaluate('closePack();drawTask({kind:"reload",time:2,duration:4})')
+  assert.equal(await page.locator('#reloadNotice').isVisible(),true)
+  await page.evaluate('openPack(game)')
   assert.equal(await meter.isVisible(),false)
   await page.evaluate('drawTask(null)')
 }

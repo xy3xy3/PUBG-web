@@ -5,7 +5,6 @@ import {controls} from './settings.js'
 import {itemArt} from './itemArt.js'
 import {inventoryDrag} from './inventoryDrag.js'
 import {inventoryCharacter} from './inventoryCharacter.js'
-import {medicineTimer,updateInventoryMedicine} from './inventoryMedicine.js'
 import {accessibleTrunk,packRoom,trunkRoom,refuelTarget,foldableBike,portablePlacement} from '@rift/game'
 import {reserveLabel} from './fieldHud.js'
 import {trunkPanel} from './trunk.js'
@@ -107,8 +106,7 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
       <div class="slot-list">${slots}</div>
       ${isArena(s.config.mode)?loadouts(p):''}
     </section></div>`,true,
-    medicineTimer+(training?`<button data-do="bench">${icon('SlidersHorizontal',16)} ${t('Range bench')}</button>`:''))
-  updateInventoryMedicine(p)
+    training?`<button data-do="bench">${icon('SlidersHorizontal',16)} ${t('Range bench')}</button>`:'')
   sections.forEach((id,i)=>el(id).scrollTop=old[i])
   const panel=document.querySelector<HTMLElement>('.inventory')!
   const store=panel.querySelector<HTMLButtonElement>('#storeMode')

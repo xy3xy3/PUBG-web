@@ -11,7 +11,7 @@ import {flightLookAvailable} from './aerialCamera.js'
 import {flightReadout,showFlightHud} from './flightHud.js'
 import {FrameRate} from './diagnostics.js'
 import {repairHint} from './repairHud.js'
-import {updateInventoryMedicine} from './inventoryMedicine.js'
+import {initMedicineTimer,updateInventoryMedicine} from './inventoryMedicine.js'
 import {reviverFor,MAX_AIR,SUBMERGED_Y,hasSidearm,surfaceSidearm} from '@rift/game'
 import {short,wheelItems} from './controls.js'
 import {arenaRanks,isDuel,pointsToWin,SCORE_LIMIT,hasRoadEngine,vehicleSpec,rearSeatAllowed} from '@rift/game'
@@ -237,6 +237,7 @@ function updateFps(now:number){
   }
 }
 export function initHud(){
+  initMedicineTimer()
   miniAt=-Infinity
   compassStep=compassBearing=NaN
   el('hud').innerHTML=`<div id="compass"><div>${'<span></span>'.repeat(11)}</div><b></b></div><div id="status"></div><div id="feed"></div><canvas id="mini" width="300" height="300"></canvas><div id="zone"></div><div id="roster"></div><div id="loadoutRail"></div>
@@ -421,7 +422,8 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   html('loadoutRail',rail)
   html('wornHud',wornHud(p,motion))
   html('condition',`${activePace?`<span class="boost-pace" title="${t('Boost')} +${pace}%">${icon('Zap',13)} +${pace}%</span>`:''}${breath||(!auxiliary&&p.alive&&!p.down?idleLungs:'')}<b>${Math.ceil(p.hp)}</b>`)
-  updateInventoryMedicine(me)
+  const cancel=touch?undefined:controls.prefs.bind.cancel.keys.find(Boolean)
+  const usingMedicine=updateInventoryMedicine(p===me?me:undefined,cancel?short(cancel):'')
   const medicine=p===me&&p.alive&&!p.down&&p.task?.target&&(p.task.kind==='heal'||p.task.kind==='boost')?
     medicineOutcome(p,p.task.target):undefined
   const preview=(stat:'hp'|'boost')=>medicine?.stat===stat?medicine.value:undefined
@@ -479,7 +481,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     task?.kind==='switch'&&task.stow!==undefined?(task.duration-task.time<task.stow?'Stow':'Drawing weapon'):task?.kind
   const service=p===me&&!controls.wheel?esc(repairHint(s,p,short(controls.prefs.bind.ads.keys.find(Boolean)||''),touch)):''
   const label=task?.kind==='repair'&&service?service:task?.kind==='revive'?t(phase!,name(rescuer?.id??task.target)):t(phase??'')
-  const standard=['cook','meleeThrow'].includes(task?.kind??'')||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`${touch?'':'<kbd>'+esc(key)+'</kbd> '}${esc(promptLabel(interact))}`:''
+  const standard=usingMedicine||['cook','meleeThrow'].includes(task?.kind??'')||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`${touch?'':'<kbd>'+esc(key)+'</kbd> '}${esc(promptLabel(interact))}`:''
   const prompt=service&&!task?service+(standard?'<br><small>'+standard+'</small>':''):standard
   if(piloting&&!task){
     const binding=(id:'sprint'|'walk'|'forward'|'back'|'left'|'right'|'brake')=>esc(short(controls.prefs.bind[id].keys.find(Boolean)||''))
@@ -516,7 +518,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   // Show the moving hip gap on the first coasting frame, or while a valid
   // trigger is held. Body carry may still be settling in either case.
   const lowered=p.sprint&&sprintCarry(p)&&!(p.trigger&&canSprintFire(p))
-  reticle.hidden=['plane','fall','chute'].includes(p.motion)||p.motion==='swim'&&!surfaceSidearm(p)||
+  reticle.hidden=usingMedicine||['plane','fall','chute'].includes(p.motion)||p.motion==='swim'&&!surfaceSidearm(p)||
     !!car&&p.aim==='hip'||!p.alive||lowered
   showScope(reticle,w,p.zoom)
   const dot=el('coverDot')

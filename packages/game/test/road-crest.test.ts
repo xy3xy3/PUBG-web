@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {createGame,ground,neutral,predict,previewMotion,step,type Car,type Input} from '../src/index.js'
+import {applyDelta,createGame,ground,makeDelta,neutral,predict,previewMotion,step,type Car,type Input} from '../src/index.js'
 import {ride} from '../src/movement.js'
+import {carPoint} from '../src/collision.js'
 
 const dt=1/30
 function runAt(x:number,z:number,yaw:number){
@@ -12,8 +13,8 @@ function runAt(x:number,z:number,yaw:number){
   s.cars=[c]
   s.players=[p]
   assert.ok(ride(s,p,c,0))
-  function tick(moveZ=0){
-    const i:Input={...neutral(),moveZ}
+  function tick(moveZ=0,moveX=0,brake=false){
+    const i:Input={...neutral(),moveZ,moveX,brake}
     const before=structuredClone(c)
     const replay=predict(s,structuredClone(p),i,dt)
     const preview=previewMotion(s,p,i,dt,c)
@@ -107,4 +108,89 @@ test('the actual ignition input starts early recovery, but only for the driver',
   assert.equal(passenger.c.recovering,undefined)
   assert.equal(passenger.c.engineOff,undefined)
   assert.ok(passenger.c.flip!>1.1)
+})
+
+test('the driver can recover toward the low side early or reverse away when propped',()=>{
+  for(const side of [-1,1])for(const direction of [1,-1]){
+    const {c,tick}=runAt(96,26,0)
+    Object.assign(c,{flip:side*(direction>0?.82:1.64),tiltTime:.3,speed:0,hp:199})
+    // Check the low side against the actual rendered hull orientation.
+    const low=carPoint(c,1,0,0).y<carPoint(c,-1,0,0).y?1:-1
+    for(let k=0;k<40&&c.flip;k++){
+      const angle=side*c.flip
+      tick(direction*.7,low*direction*.7)
+      assert.ok(side*c.flip>=0&&side*c.flip<angle&&angle-side*c.flip<.11)
+      assert.ok(!c.engineOff&&!c.speed&&c.x===96&&c.z===26&&c.hp===199)
+      if(c.flip)assert.equal(c.rollAssist,direction)
+    }
+    assert.equal(c.flip,0)
+    assert.equal(c.rollAssist,undefined)
+    assert.ok(c.fuel!<75&&!c.recovering&&!c.tiltTime)
+  }
+})
+
+test('powered correction needs the right window, steering, power and free space',()=>{
+  for(const [flip,z,x,flags] of [
+    [.6,1,1,{}],[.6,-1,1,{}],[1.55,1,-1,{}],[1.55,-1,-1,{}],
+    [1.95,-1,1,{}],[Math.PI,-1,1,{}],
+    [.6,1,0,{}],[.6,1,-.08,{}],[.6,1,-1,{engineOff:true}],
+    [.6,1,-1,{missingTires:5}],[1.55,-1,1,{missingTires:15}],
+    [.6,1,-1,{fuel:0}],[.6,1,-1,{handbrake:true}],[.6,1,-1,{kind:'motorcycle'}],
+  ] as const){
+    const {c,tick}=runAt(96,26,0)
+    Object.assign(c,{speed:0,flip},flags)
+    tick(z,x)
+    assert.equal(c.rollAssist,undefined)
+    assert.ok(flip===Math.PI?c.flip===Math.PI:c.flip!>flip)
+  }
+  const {s,c,tick}=runAt(96,26,0)
+  Object.assign(c,{speed:0,flip:.6})
+  s.cars.push({...c,id:'blocked',flip:0,x:97.9})
+  tick(1,-1)
+  assert.ok(!c.rollAssist&&c.flip!>.6)
+})
+
+test('release, braking or a missing driver stops powered recovery, and Z remains separate',()=>{
+  for(const brake of [false,true]){
+    const {c,tick}=runAt(96,26,0)
+    Object.assign(c,{speed:0,flip:1.45})
+    tick(-1,1)
+    assert.equal(c.rollAssist,-1)
+    const before=c.flip!
+    tick(-1,brake?1:0,brake)
+    assert.ok(!c.rollAssist&&c.flip!>before)
+  }
+  const {s,c}=runAt(96,26,0)
+  assert.ok(ride(s,s.players[0],c,1))
+  Object.assign(c,{speed:0,flip:.6})
+  step(s,{p:{...neutral(),moveZ:1,moveX:-1}},dt)
+  assert.ok(!c.rollAssist&&c.flip!>.6)
+
+  const driver=runAt(96,26,0)
+  Object.assign(driver.c,{speed:0,flip:.7})
+  driver.tick(1,-1)
+  assert.equal(driver.c.rollAssist,1)
+  step(driver.s,{p:{...neutral(),moveZ:1,moveX:-1,actions:['engine']}},dt)
+  assert.ok(!driver.c.rollAssist&&driver.c.engineOff&&driver.c.recovering)
+})
+
+test('powered recovery never skips the crash and survives a network snapshot',()=>{
+  const {s,c}=runAt(9,18,Math.PI/2)
+  c.speed=30
+  const gas={...neutral(),moveZ:1,sprint:true}
+  for(let k=0;k<20&&(c.flip??0)<1.4;k++)step(s,{p:gas},dt)
+  const {x,z,hp}=c
+  assert.ok(c.flip&&c.flip>=1.4&&c.speed===0&&hp>0&&hp<375)
+  const before=structuredClone(s)
+  const recover={...neutral(),moveZ:-1,moveX:1}
+  for(let k=0;k<6;k++)step(s,{p:recover},dt)
+  const replay=applyDelta(before,JSON.parse(JSON.stringify(makeDelta(before,s))))
+  assert.ok(replay.cars[0].flip!<1.1&&replay.cars[0].rollAssist===-1)
+  for(let k=0;k<30&&c.flip;k++){
+    const next=predict(replay,structuredClone(replay.players[0]),recover,dt)
+    step(s,{p:recover},dt)
+    assert.deepEqual(next,c)
+    step(replay,{p:recover},dt)
+  }
+  assert.ok(!c.flip&&!c.rollAssist&&!c.speed&&c.x===x&&c.z===z&&c.hp===hp)
 })

@@ -1,6 +1,6 @@
 import {clamp} from './events.js'
 import {hasRoadTires} from './vehicles.js'
-import type {Car} from './types.js'
+import type {Car,Input} from './types.js'
 
 const ease=(x:number)=>{
   const t=clamp(x,0,1)
@@ -37,17 +37,43 @@ export function steeringStep(from:number,target:number,speed:number,dt:number,en
   return target===0&&Math.abs(next)<.001?0:next
 }
 
-// Only a deliberate cut during the first part of a rollover can reverse
-// it. Coasting with the engine off before impact is not a recovery.
-export function stepRoadRoll(c:Car,dt:number){
+// Positive local Z rotation drops the left side. Forward presses toward
+// the falling side; reverse presses away when already propped up on it.
+// Keep the chosen direction valid on the way back through the other band,
+// but never turn a released key or a settled roof into a powered rescue.
+const earlyTip=.2,sideTip=1.12,pastSide=1.9
+function rollInput(c:Car,i:Input|undefined,angle:number){
+  const amount=Math.abs(angle)
+  if(!i||i.brake||c.handbrake||c.engineOff||amount>=pastSide)return
+  // At least one low-side hub must still carry a wheel (FL/FR/RL/RR).
+  const lowSide=angle>0?0b0101:0b1010
+  if(((c.missingTires??0)&lowSide)===lowSide)return
+  const toward=-Math.sign(angle)*i.moveX
+  if(i.moveZ>.45&&toward>.45&&amount<sideTip&&(amount>=earlyTip||c.rollAssist===1))return 1
+  if(i.moveZ<-.45&&toward<-.45&&(amount>=sideTip||c.rollAssist===-1))return -1
+}
+
+export function stepRoadRoll(c:Car,dt:number,input?:Input){
   const angle=c.flip??0,amount=Math.abs(angle)
-  if(c.recovering&&c.engineOff&&hasRoadTires(c)&&amount<Math.PI/2){
+  const wide=hasRoadTires(c)
+  // Only a deliberate cut before reaching the side; coasting is not a save.
+  const cut=wide&&c.recovering&&c.engineOff&&amount<Math.PI/2
+  const assist=wide&&rollInput(c,input,angle)
+  if(!cut)delete c.recovering
+  if(assist)c.rollAssist=assist
+  else delete c.rollAssist
+  if(cut||assist){
     const rest=Math.max(0,amount-dt*Math.min(3.1,.18+amount*6))
     if(rest){c.flip=Math.sign(angle)*rest;return}
     c.flip=0
     c.tiltTime=0
-  }else c.flip=Math.sign(angle)*Math.min(Math.PI,amount+dt*3.65)
-  delete c.recovering
+    delete c.recovering
+    delete c.rollAssist
+  }else{
+    // Briefly ease onto the side, then commit to the normal rollover.
+    const rate=wide&&amount>=sideTip&&amount<pastSide?2.5:3.65
+    c.flip=Math.sign(angle)*Math.min(Math.PI,amount+dt*rate)
+  }
 }
 
 // A short application of the service brake before a crest still settles

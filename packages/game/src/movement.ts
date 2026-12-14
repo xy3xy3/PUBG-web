@@ -202,6 +202,7 @@ function terrain(s:State,c:Car) {
 
 function rollover(c:Car,direction:number){
   delete c.crestBrake
+  delete c.rollAssist
   delete c.recovering
   c.flip=Math.sign(direction||1)*.01
   c.boosting=false
@@ -283,7 +284,16 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   if(c.flooded||floodedAt(s,c)){sink(s,c,dt);return}
   if(c.flip){
     clearRoadStart(c)
-    stepRoadRoll(c,dt)
+    // Turning over never moves the hull or refunds crash damage. Check
+    // the space the upright car will occupy before applying powered input.
+    let assist:Input|undefined
+    if(driver&&driver.alive&&!driver.down&&i?.moveX&&i.moveZ&&!c.airborne&&
+       hasRoadTires(c)&&!c.engineOff&&fuelLevel(c)>0&&Math.abs(c.flip)<Math.PI){
+      const upright={...c,flip:0}
+      if(!obstructed(s,upright)&&!s.players.some(p=>p.alive&&touchesCar(upright,p)))assist=i
+    }
+    stepRoadRoll(c,dt,assist)
+    if(c.rollAssist)spendFuel(c,c.rollAssist,dt)
     return
   }
   tickRoadStart(c,driver,i,dt)

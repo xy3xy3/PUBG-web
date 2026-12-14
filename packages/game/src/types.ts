@@ -95,6 +95,7 @@ export type Car = Vec & {
   bikeHop?:number; bikeJumpHeld?:boolean // seconds through flight + recovery; fresh edges only
   flooded?:boolean
   trunk?:Loot[]; trunkSequence?:number
+  rollAssist?:1|-1 // held forward/reverse recovery input during a road rollover
   fuel?:number // percent
   missingTires?:number // bit set for each vacant hub, not a flat
   tires?:import('./tires.js').Tires // FL, FR, RL, RR; older snapshots start intact

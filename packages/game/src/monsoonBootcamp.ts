@@ -7,12 +7,13 @@ import type {MonsoonLayout} from './monsoonLayout.js'
 // reach the roof. All dimensions below refer to the same solid geometry.
 export function buildBootcamp(a:MonsoonLayout){
   const rise=3.25,slab=.25
+  const wallAt=(level:number)=>level===0?'poi-concrete':'poi-brick'
   type Orientation='x'|'z'
   // A facade runs along the named axis. Cut out the opening instead of
   // drawing a dark pane over a solid wall. No sill = walk-in portal.
   function facade(axis:Orientation,line:number,from:number,to:number,base:number,
     middle=(from+to)/2,span=3,sill=1.06){
-    const panel=(lo:number,hi:number,h:number,y:number,kind='poi-brick')=>{
+    const panel=(lo:number,hi:number,h:number,y:number,kind=wallAt(base))=>{
       const mid=(lo+hi)/2
       if(axis==='x')a.box(kind,mid,line,hi-lo,.3,h,y)
       else a.box(kind,line,mid,.3,hi-lo,h,y)
@@ -46,7 +47,7 @@ export function buildBootcamp(a:MonsoonLayout){
       facade('x',side*9,-46,-35,base)
       // Two separate passages between the central concourse and each
       // gallery, with a small room off the side of each gallery.
-      a.box('poi-brick',-30,side*9,5,.3,rise-slab,base)
+      a.box(wallAt(base),-30,side*9,5,.3,rise-slab,base)
       facade('x',side*9,-24,-9,base,-18,3.2,level?1.06:0)
       facade('z',-35,side*13-4,side*13+4,base)
       facade('x',side*17,-35,-24,base,-30,3.6,level?1.06:0)
@@ -56,7 +57,7 @@ export function buildBootcamp(a:MonsoonLayout){
       facade('z',-9,side*19.5-3.5,side*19.5+3.5,base,side*19.5,2.7,level?1.06:0)
       facade('z',-9,side*12.5-3.5,side*12.5+3.5,base)
       facade('z',-22,side*13-4,side*13+4,base,side*13,3,0)
-      a.box('poi-brick',-12,side*17,6,.3,rise-slab,base)
+      a.box(wallAt(base),-12,side*17,6,.3,rise-slab,base)
       a.box(kind,-22,side*13,26,8,slab,at)
       a.box(kind,-13.5,side*20,9,6,slab,at)
       a.box('crate',-25.8,side*14.8,2.2,1.5,1.15,base)
@@ -94,6 +95,19 @@ export function buildBootcamp(a:MonsoonLayout){
       [-14,11],[-12,20],[-16,21],[-16,5],[-33,27],[30,27],[8,7]])a.loot(x,z*side)
     a.spawn(8*side,0)
   }
+  // Classic courtyard radio lattice. The legs are solid, but the space
+  // between them and the route from the yard to the hall remain open.
+  const tower={x:-9.5,z:6.6,span:2.15}
+  a.box('poi-concrete',tower.x,tower.z,2.9,2.9,.28)
+  for(const u of [-1,1])for(const v of [-1,1])
+    a.box(u===-1&&v===-1?'poi-mast-anchor':'poi-mast-leg',tower.x+u*tower.span/2,tower.z+v*tower.span/2,.19,.19,17,.28)
+  // Keep equipment away from the exterior stairs and central roof landing.
+  for(const [x,z] of [[-30,-7.45],[-30,7.45],[-25,12.65],[-35,-4.6],[-13,20.7]]){
+    a.box('poi-concrete',x,z,1.2,1.24,.67,2*rise)
+    a.box('poi-metal',x,z,1.32,1.36,.15,2*rise+.67)
+  }
+  for(const x of [-15,-13])a.box('crate',x,-8.35,1.56,1.55,1.12)
+  a.box('crate',-15,-8.35,1.46,1.45,.92,1.12)
   // Silhouette marker above the west service yard.
   for(const dx of [-1,1])for(const dz of [-1,1])
     a.box('poi-concrete',-43+dx*1.5,-21+dz*1.5,.45,.45,9)

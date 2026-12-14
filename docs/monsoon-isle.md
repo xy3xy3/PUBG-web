@@ -106,3 +106,15 @@ west of Tat Mok instead of east. The registry retains the original estimates.
 classic-era context, not evidence for exact small-building footprints.
 For unnamed clusters, use a north-up map anchor before matching any building
 from a clip; avoid mixing PC remaster or Mobile geometry into this edition.
+
+## Hot-drop walkthrough pass
+
+The landing clips are cross-checks for circulation and silhouettes. This
+pass does not infer building dimensions from perspective video, change world
+scale or circle authority, or include original game assets.
+
+- **Bootcamp:** [WackyJacky101's 2019 approach](https://www.youtube.com/watch?v=OlZQPWf_2TY)
+  and the [classic PC before/after aerial](https://pubg.com/en/news/1715) provide
+  separate views of the compound. The existing split stair routes and roof
+  landing stay open; the center courtyard now has the classic lattice mast,
+  grouped crates, and roof equipment on top of a pale lower/red upper facade.

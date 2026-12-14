@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {createGame,ground,neutral,predict} from '../src/index.js'
+import {createGame,ground,neutral,predict,world} from '../src/index.js'
 
 // A continuous walk catches a blocked last tread, a full-width invisible
 // floor above a staircase, and gates that have no actual outside approach.
@@ -40,4 +40,14 @@ test('Ember Yard: both hooked end rooms open onto the inner court and the outer 
     const go=walker(-18,4*side)
     go(-18,13*side,0);go(-16.5,13*side,0);go(-16.5,19.5*side,0);go(-6,19.5*side,0)
   }
+})
+
+test('Classic Bootcamp: radio tower marks the yard without closing the central approach',()=>{
+  const map=world('sanhok')
+  const poles=map.boxes.filter(b=>b.kind==='poi-mast-leg'||b.kind==='poi-mast-anchor')
+  assert.equal(poles.length,4)
+  assert.equal(poles.filter(b=>b.kind==='poi-mast-anchor').length,1)
+  assert.ok(poles.every(b=>b.h>=16&&b.w<.25))
+  const go=walker(-3,0)
+  go(-38,0,0);go(-3,0,0)
 })

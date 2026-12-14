@@ -45,6 +45,7 @@ async function pixel(p:Page,selector:string){
 }
 async function open(){
   const p=await b.newPage({viewport:{width:960,height:660}})
+  if(process.argv[2]==='island-selection')p.setDefaultTimeout(90000)
   await p.addInitScript('window.__name = value => value')
   p.on('pageerror',err=>{errors.push(String(err));console.error(err)})
   await p.goto(host)
@@ -1253,6 +1254,61 @@ async function glide(p:Page){
   assert.equal(await p.evaluate('rift.me.wing'),undefined)
   await leave(p)
 }
+// Run sequentially in one page: changing islands must not reuse the previous
+// scene, terrain atlas, flight or squad. No injected game state or teleports.
+async function islandSelection(p:Page){
+  await click(p,'mode:br')
+  const charts:number[][]=[]
+  for(const [id,size] of [['sanhok',4],['br',1]] as const){
+    await click(p,'quickMap:'+id)
+    await click(p,'quickSize:'+size)
+    const name=await p.locator('#dropMap').textContent()
+    assert(name)
+    await click(p,'options')
+    for(const action of ['brMap:'+id,'size:'+size])
+      assert.equal(await p.locator('[data-do="'+action+'"]').getAttribute('aria-pressed'),'true')
+    await click(p,'close')
+    await click(p,'deploy')
+    await p.waitForFunction('rift.view==="match"&&rift.me.motion==="plane"',null,{timeout:120000})
+    assert.deepEqual(await p.evaluate('[rift.state.config.brMap,rift.state.players.length,rift.state.players.filter(q=>q.team===rift.me.team).length]'),[id,24,size])
+    await p.keyboard.press('m')
+    await p.locator('.flightTime').waitFor()
+    assert.equal(await p.locator('.heading h2').textContent(),name)
+    const chart=p.locator('#fullmap')
+    await pixel(p,'#fullmap')
+    charts.push(await chart.evaluate(el=>{
+      const c=document.createElement('canvas')
+      c.width=c.height=20
+      const ctx=c.getContext('2d')!
+      ctx.drawImage(el as HTMLCanvasElement,0,0,20,20)
+      return [...ctx.getImageData(0,0,20,20).data]
+    }))
+    const rect=await chart.boundingBox()
+    assert(rect)
+    await chart.click({button:'right',position:{x:rect.width*.64,y:rect.height*.39}})
+    await wait(p,'rift.state.markers[rift.me.id]')
+    const pin=await p.evaluate('rift.state.markers[rift.me.id]') as {x:number;z:number}
+    assert(Math.abs(pin.x-126)<3&&Math.abs(pin.z+99)<3)
+    await snap(p,'select-'+id+'-map')
+    await p.keyboard.press('m')
+    if(id==='sanhok'){
+      await wait(p,'rift.view==="match"&&rift.state.time>.2')
+      await p.keyboard.press('f')
+      await wait(p,'rift.me.motion==="fall"')
+      await snap(p,'select-'+id+'-fall')
+      await wait(p,'rift.me.motion==="chute"')
+      await p.waitForFunction('["swim","ground"].includes(rift.me.motion)',null,{timeout:120000})
+      await p.locator('#flightHud').waitFor({state:'hidden'})
+      await pixel(p,'#mini')
+      await snap(p,'select-'+id+'-land')
+    }
+    await leave(p)
+  }
+  // A moving aircraft, markers and a new flight line should not be enough
+  // to distinguish otherwise identical charts.
+  const changed=charts[0].filter((value,i)=>Math.abs(value-charts[1][i])>12).length
+  assert(changed>charts[0].length*.1,'Both islands rendered the same atlas')
+}
 async function island(p:Page){
   await click(p,'mode:br')
   await click(p,'deploy')
@@ -1626,6 +1682,7 @@ try{
   if(!which||which==='materials')await materials(p)
   if(!which||which==='graphics')await graphics(p)
   if(!which||which==='tactical')await tactical(p)
+  if(which==='island-selection')await islandSelection(p)
   if(!which||which==='island')await island(p)
   if(!which||which==='glide')await glide(p)
   if(!which||which==='bridge')await bridge(p)

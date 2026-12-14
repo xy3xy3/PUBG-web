@@ -19,9 +19,12 @@ function material(id:Finish){
   const [source,roughness,metalness,gain,width,height]=finishes[id==='stucco'?'plaster':id]
   const map=texture(source+'_diff_1k'),normalMap=texture(source+'_nor_gl_1k',false)
   for(const tex of [map,normalMap])tex.repeat.set(1/width,1/height)
-  const strength=id==='stucco'?.27:id==='sheet'?.79:id==='granite'?1.15:.57
+  const strength=id==='stucco'?.41:id==='sheet'?.79:id==='granite'?1.15:.57
   const m=new T.MeshStandardMaterial({
-    color:new T.Color().setScalar(gain),vertexColors:true,normalMap,map,
+    // Neutralise the warm cast already baked into the plaster photo;
+    // the facade tint, not the source lighting, sets the paint colour.
+    color:new T.Color(id==='plaster'||id==='stucco'?0xd2dff6:0xffffff).multiplyScalar(gain),
+    vertexColors:true,normalMap,map,
     normalScale:new T.Vector2(strength,strength),roughness,metalness,
   })
   if(id==='granite')return m
@@ -37,21 +40,28 @@ function material(id:Finish){
     shader.fragmentShader='varying vec4 vRoom;varying vec3 vStory;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       // Limewash leaves part of the underlying plaster grain visible.
-      ${id==='stucco'?'diffuseColor.rgb=mix(diffuseColor.rgb,vColor.rgb,.43);':''}
+      ${id==='stucco'?'diffuseColor.rgb=mix(diffuseColor.rgb,vColor.rgb*.82,.32);':''}
       vec2 margin=vRoom.zw-abs(vRoom.xy);
       float wallDistance=min(margin.x,margin.y);
       float inside=1.-smoothstep(-.3,.5,vStory.z);
       float height=mod(vStory.x+.01,vStory.y);
-      float edge=min(height,vStory.y-height);
-      float grime=texture2D(map,vMapUv*vec2(1.71,.29)).r;
-      float drip=1.-smoothstep(.0,.39,edge+.19*grime);
-      float corner=1.-smoothstep(.03,.52,max(margin.x,margin.y));
-      float ao=1.-.47*drip-.27*corner;
-      float horizontal=1.-smoothstep(.01,.09,abs(vStory.z));
-      ao*=1.-.46*horizontal*(1.-smoothstep(.11,.66,wallDistance));
-      vec3 bounce=mix(vec3(.81,.85,.89),vec3(.62,.65,.71),smoothstep(.3,3.,wallDistance));
+      // Stretch a second projection of the same local material along
+      // gravity. Runoff gathers below the eaves and at the foot of walls;
+      // keep it off horizontal floors and out of the room centre.
+      float grit=texture2D(map,vMapUv*vec2(1.71,.29)).r;
+      float vertical=smoothstep(.01,.09,abs(vStory.z));
+      float runoff=1.-smoothstep(.06,.53,grit);
+      float cove=1.-smoothstep(.08,.78,vStory.y-height);
+      float splash=1.-smoothstep(.04,.95+runoff*.45,vStory.x);
+      float corner=1.-smoothstep(.03,.72,max(margin.x,margin.y));
+      float joint=1.-smoothstep(.0,.34,min(height,vStory.y-height)+.13*grit);
+      float ao=1.-.35*joint-.26*corner;
+      ao*=1.-.48*(1.-vertical)*(1.-smoothstep(.11,.8,wallDistance));
+      float stain=vertical*(cove*(.23+.22*runoff)+splash*(.38+.34*runoff));
+      diffuseColor.rgb*=1.-stain*vec3(.88,.94,1.);
+      vec3 bounce=mix(vec3(.63,.67,.72),vec3(.46,.5,.58),smoothstep(.3,3.,wallDistance));
       float pool=exp(-.095*dot(vRoom.xy,vRoom.xy*vec2(1.,.32)));
-      bounce+=vec3(.45,.36,.25)*pool;
+      bounce+=vec3(.39,.32,.22)*pool;
       diffuseColor.rgb*=max(.19,ao)*mix(vec3(1.),bounce,inside);
     `)
   }

@@ -1,14 +1,14 @@
 import * as T from 'three'
 import {windowOpening,type Box,type Building} from '@rift/game'
 import type {DistrictBatch} from './architecture.js'
-import {Batch,painted,tube} from './geometry.js'
+import {Batch,painted,random,tube} from './geometry.js'
 import {windowTrim} from './windowTrim.js'
 import {havenShop,shopPaint,shopRoof,shopAwning} from './havenShop.js'
 
 // Original residential kit. Gameplay still owns every solid, stair and opening.
 // The palette mixes faded painted render with natural clay and slate roofs.
 const dark=0x343735,stone=0xe3dac5,zinc=0x637272,wood=0x584537
-const clay=[0xb84e35,0xcc6540,0xa54a34,0xba593c]
+const clay=[0xa4533d,0xb56947,0x874839,0x995941]
 const shutters=[0x486959,0x5d756e,0x435f78,0x7e5241]
 const sides=[-1,1]
 export function homePaint(b:Building){
@@ -26,11 +26,12 @@ export function homePaint(b:Building){
 // vary per house. No extra mesh per tile or per tile row.
 export function roofMaterial(){
   const map=painted(256,256,ctx=>{
+    const rng=random(9124)
     ctx.scale(.5,.5)
     ctx.fillStyle='#858585';ctx.fillRect(0,0,512,512)
     for(let j=0;j<8;j++)for(let i=-1;i<8;i++){
       const x=i*64+j%2*32,y=j*64
-      const light=210+((i+17)*(j+15)*17%42)
+      const light=188+Math.round(rng()*60)
       const wave=ctx.createLinearGradient(x,y,x+64,y)
       for(const [u,t] of [[0,.6],[.1,1],[.19,.91],[.26,.76],[.83,.94],[1,.66]]){
         const c=Math.round(light*t)
@@ -39,6 +40,16 @@ export function roofMaterial(){
       ctx.fillStyle=wave;ctx.fillRect(x,y,64,61)
       ctx.fillStyle='rgba(255,255,255,.46)';ctx.fillRect(x,y+58,64,3)
       ctx.fillStyle='rgba(0,0,0,.21)';ctx.fillRect(x,y,64,6)
+      // Dust on the rolled edge, chips and aged patches stay in the baked
+      // albedo. No extra textures, projected geometry or per-frame work.
+      for(let k=0;k<40;k++){
+        ctx.fillStyle=k%4?'rgba(53,45,36,.21)':'rgba(232,235,213,.34)'
+        ctx.fillRect(x+rng()*58,y+rng()*58,1+rng()*5,1+rng()*4)
+      }
+      if(rng()<.26){
+        ctx.fillStyle='rgba(71,74,60,.34)'
+        ctx.fillRect(x+8+rng()*36,y+58,5+rng()*11,4)
+      }
     }
   })
   map.wrapS=map.wrapT=T.RepeatWrapping
@@ -108,8 +119,11 @@ export function facadeWindow(b:Building,sill:Box,site:DistrictBatch,accent:numbe
     frame(stone,dir*(span/2+.077),height/2,.135,height,.067)
     if(!isSide&&!apartment&&normal===b.front&&!awning){
       const panel=dir*(span/2+.353)
-      frame(accent,panel,height/2,.392,height,.084)
-      for(let n=1;n<=6;n++)frame(dark,panel,height*n/7,.32,.031,.095)
+      frame(dark,panel,height/2,.392,height,.073)
+      // Replace the six flat stripes with bevelled louvres in the same
+      // fittings batch. The outer lip is entirely outside the opening.
+      for(let n=1;n<=6;n++)
+        f.box(accent,x+panel,y+h+height*n/7,z+normal*.24,.345,height*.133,.044,-normal*.29)
     }
   }
 }

@@ -96,7 +96,7 @@ export class DistrictBatch {
     const rng=random(b.seed)
     const masonry=style==='station'||style==='barracks'
     const paint=b.home&&!heavy?homePaint(b):undefined
-    const base=paint?.base??(masonry?0xfff7ea:heavy?0xcad8dd:[0xffe4d4,0xffecce,0xf9efdb,0xc8e7dc,0xa4c9d5][b.seed%5])
+    const base=paint?.base??(masonry?0xfff7ea:heavy?0xcad8dd:[0xe4cfbd,0xe5d9bd,0xe2ded0,0xc5dacc,0xb2c7ce][b.seed%5])
     const accent=paint?.accent??[0x6a8677,0xad5e3f,0xb48953,0x506e79,0x905241,0x415561][b.seed%6]
     const top=y+levels*h,face=z+front*d/2
     this.count++
@@ -151,8 +151,8 @@ export class DistrictBatch {
             const exterior=k+front*.2
             for (const sign of [-1,1]) {
               const shutter=a+sign*(u/2+.257)
-              m.box(accent,shutter,j+t+.8,exterior,.4,1.64,.087)
-              for(let i=0;i<6;i++) f.box(slate,shutter,j+t+.19+i*.22,exterior+front*.041,.3,.046,.024)
+              m.box(slate,shutter,j+t+.8,exterior,.4,1.64,.087)
+              for(let i=0;i<6;i++) f.box(accent,shutter,j+t+.215+i*.232,exterior+front*.066,.348,.206,.045,-front*.29)
             }
           }
         }

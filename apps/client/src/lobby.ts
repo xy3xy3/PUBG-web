@@ -1,8 +1,9 @@
-import {esc, el, tool, icon, modes, modal, choices, languagePicker} from './ui.js'
+import {esc, el, tool, icon, modes, modal, hide, toast, choices, languagePicker} from './ui.js'
 import {t} from './i18n.js'
 import {fullscreenTool} from './fullscreen.js'
-import type {BrMap,Config} from '@rift/game'
+import type {Appearance,BrMap,Config} from '@rift/game'
 import {guns,isStarter,isArena,isDuel,mapId,mapNames} from '@rift/game'
+import {inventoryCharacter} from './inventoryCharacter.js'
 import {loadStartingKit} from './presets.js'
 const islands:BrMap[]=['br','sanhok']
 const parties=[{size:1,label:'Solo'},{size:2,label:'Duo'},{size:4,label:'Squad'}]
@@ -11,9 +12,44 @@ const kits=Object.keys(guns).filter(isStarter)
 export const profile={
   ping:0,
   name:localStorage.getItem('callsign')||'Vanguard',
+  appearance:(localStorage.getItem('riftfall.appearance')==='female'?'female':'male') as Appearance,
   kit:loadStartingKit(),
   online:false, connected:false, bots:true, private:false, muted:false, offlineReady:false
 }
+// Reuse the depth-masked inventory atlas, without a second renderer in the lobby.
+function portrait(appearance:Appearance){
+  const empty={level:0,hp:0}
+  const actor={appearance,pack:0,armor:empty,helmet:empty}
+  return `<span class="identityPortrait" aria-hidden="true">${inventoryCharacter(actor)}</span>`
+}
+
+export function editProfile(){
+  const choice=(id:Appearance)=>`<label>
+    <input type="radio" name="appearance" value="${id}" ${profile.appearance===id?'checked':''}>
+    ${portrait(id)}<span>${t(id==='female'?'Female':'Male')}${icon('Check',18)}</span>
+  </label>`
+  modal('Player profile',`<form id="identityForm">
+    <fieldset>
+      <legend>${t('Appearance')}</legend>
+      <div>${choice('male')}${choice('female')}</div>
+    </fieldset>
+    <label for="name">${t('Callsign')}</label>
+    <input id="name" maxlength="16" autocomplete="off" value="${esc(profile.name)}">
+    <button type="submit" class="primary">${t('Save')}${icon('Check',20)}</button>
+  </form>`)
+  el<HTMLFormElement>('identityForm').onsubmit=e=>{
+    e.preventDefault()
+    profile.name=el<HTMLInputElement>('name').value.trim()||'Vanguard'
+    profile.appearance=new FormData(e.currentTarget as HTMLFormElement).get('appearance')==='female'?'female':'male'
+    try{
+      localStorage.setItem('callsign',profile.name)
+      localStorage.setItem('riftfall.appearance',profile.appearance)
+    }catch{toast('Save failed')}
+    lobby()
+    hide()
+  }
+}
+
 export function kitPicker(){
   return `<label>${t('Primary I')}</label><div class="kitList">${kits.map(id=>
     `<button data-do="kit:${id}" aria-pressed="${id===profile.kit.primary}">${t(guns[id].name)}</button>`).join('')}</div>
@@ -76,7 +112,7 @@ export function lobby(){
       <button data-do="career">${t('Career')}</button>
       </nav>
       <div class="spacer"></div>
-      <button class="user" data-do="name" title="${t('Edit callsign')}"><span class="badge">${icon('UserRound',19)}</span><span>${esc(p.name)}</span>${icon('Pencil',13)}</button>
+      <button class="user" data-do="name" title="${t('Edit player profile')}" aria-label="${t('Edit player profile')} · ${esc(p.name)}"><span class="badge">${portrait(p.appearance)}</span><span>${esc(p.name)}</span>${icon('Pencil',13)}</button>
       ${tool('audio',p.muted?'VolumeX':'Volume2',p.muted?'Unmute':'Mute')}${fullscreenTool()}${tool('settings','Settings','Settings')}
     </header>
     <section class="deploy">

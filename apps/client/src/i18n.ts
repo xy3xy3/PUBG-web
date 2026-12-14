@@ -77,6 +77,7 @@ const chinese:Record<string,string>={
   head:'头部',chest:'胸部',abdomen:'腹部',arm:'手臂',leg:'腿部',Helmet:'头盔',Armor:'护甲',Durability:'耐久','Gear level':'装备等级','All classes':'全部类别',
   'Loadout equipped':'配装已应用','Range unavailable':'请结束当前动作后再配装','Shots':'发','Grip comparison':'握把对比','Hip fire':'腰射','Moving':'移动中','Stationary':'静止',
   Language:'语言',Play:'开始游戏',Rooms:'房间',Armory:'装备库',Career:'战绩',Settings:'设置',Close:'关闭',Done:'完成',Save:'保存',Cancel:'取消',Confirm:'确认',
+  'Edit player profile':'编辑角色资料','Player profile':'角色资料',Appearance:'角色外观',Male:'男性',Female:'女性',
   'Edit callsign':'编辑昵称',Callsign:'昵称',Mute:'静音',Unmute:'取消静音','Season 01':'第 01 赛季','Cold Front':'寒锋',
   'Enter fullscreen':'进入全屏','Exit fullscreen':'退出全屏','Fullscreen unavailable':'当前无法切换全屏',
   'Battle Royale':'生存竞技','Team Deathmatch':'团队竞技','Training Ground':'训练场','Skeld Island':'斯凯尔德岛','Monsoon Isle':'潮雨岛',Switchyard:'调车场',Breakwater:'防波堤',Foundry:'铸造厂',

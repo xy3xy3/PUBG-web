@@ -32,6 +32,26 @@ nav button.selected{color:var(--accent)}
 nav button.selected:after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:3px;background:var(--accent)}
 .user{font:600 15px Barlow;text-transform:none;padding-right:20px;height:40px;border-right:1px solid var(--line);overflow-wrap:anywhere}
 .badge{height:31px;width:31px;border:1px solid #ffffff60;background:#151d24aa;display:grid;place-items:center}
+.identityPortrait{display:block;position:relative;width:100%;height:100%;overflow:hidden}
+.identityPortrait .pilot-sheet{position:absolute;width:auto;aspect-ratio:12/25;left:50%;transform:translateX(-50%);top:-6%;height:345%}
+.badge .identityPortrait .pilot-sheet{top:-5%;height:467%}
+#identityForm fieldset{border:0;min-width:0;margin:0;padding:0}
+#identityForm legend{font:700 16px var(--fit);text-transform:uppercase;color:var(--faded);margin-bottom:8px;padding:0}
+#identityForm fieldset>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#identityForm fieldset label{margin:0;position:relative;cursor:pointer;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 64%,#647073,#222d33 88%);color:var(--paper)}
+#identityForm fieldset input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+#identityForm fieldset label:has(:checked){border-color:var(--accent);color:var(--accent)}
+#identityForm fieldset label:has(:focus-visible){outline:2px solid white;outline-offset:2px}
+#identityForm .identityPortrait{height:clamp(84px,22dvh,164px);pointer-events:none}
+#identityForm label>span:last-child{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#0e171ee6}
+#identityForm input:not(:checked)~span svg{visibility:hidden}
+#identityForm #name{width:100%}
+@media(max-height:460px){
+  .modal:has(#identityForm) .heading{margin-bottom:8px;padding-bottom:4px}
+  #identityForm .identityPortrait{height:68px}
+  #identityForm label[for=name]{margin:8px 0 4px}
+  #identityForm .primary{margin-top:10px;height:40px}
+}
 .deploy{margin:0 0 0 6%;width:min(88%,540px);text-transform:uppercase}
 .eyebrow{font:700 18px var(--fit);gap:12px;color:var(--accent)}
 .eyebrow span{opacity:.6}
@@ -73,7 +93,7 @@ footer svg{color:#81e2c8}
 .languagePicker option{background:var(--sheet)}
 :root:lang(zh){--fit:'Barlow Condensed','PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif;--poster:Anton,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif}
 :lang(zh):is(h1,h2,h3,.matchArt h3){font-weight:900}
-:lang(zh) .user span:not(.badge){max-width:134px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+:lang(zh) .user>span:not(.badge){max-width:134px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 @media(max-width:440px){
   footer .languagePicker,footer #server{font-size:12px;gap:4px}
   .languagePicker select{padding:0}
@@ -106,7 +126,7 @@ meter::-webkit-meter-optimum-value{background:var(--accent)}
   .mode,.options{font-size:16px}
 }
 @media(max-width:900px){
-  header{height:68px}.user span:not(.badge),.user>svg{display:none}
+  header{height:68px}.user>span:not(.badge),.user>svg{display:none}
   .user{padding:0 6px}.brand{font-size:24px}.brand svg{width:32px}
   nav button{font-size:16px;padding:0 6px}
   .deploy{width:400px}

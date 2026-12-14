@@ -10,7 +10,7 @@ import './game.css'
 import './inventoryMobile.css'
 import './fieldHud.css'
 import './touchHud.css'
-import {lobby,profile,config,matchConfig,pickDrop,mapTitle,options,connection} from './lobby.js'
+import {editProfile,lobby,profile,config,matchConfig,pickDrop,mapTitle,options,connection} from './lobby.js'
 import {armory} from './armory.js'
 import {trainingHelper} from './trainingHelper.js'
 import {RangeDrill,type DrillMode} from './rangeDrill.js'
@@ -19,7 +19,7 @@ import {indoorMenu,indoorHud} from './indoorPanel.js'
 import {drillMenu,drillHud,finishDrill} from './drillPanel.js'
 import {matchKit,saveStartingKit,tdmKit} from './presets.js'
 import {rooms,listings,party,copyInvite,inviteCode,peerInviteCode,peerConnecting,management,clearRoomUI} from './rooms.js'
-import {el,modal,hide,icon,toast,esc,modes} from './ui.js'
+import {el,modal,hide,icon,toast,modes} from './ui.js'
 import {preferredLanguage,setLanguage,t} from './i18n.js'
 import {Network} from './network.js'
 import {capture,controls,settingsAction,settings,saveSettings} from './settings.js'
@@ -55,7 +55,8 @@ const matchFrames=new FrameLimiter()
 const resolution=new AdaptiveResolution()
 let gallery:Player|undefined
 const me=()=>gallery??state!.players.find(p=>p.id===playerId)!
-const localPlayer=()=>({name:profile.name,id:'local',team:0,kit:matchKit(profile.kit)})
+const deploymentKit=()=>({...matchKit(profile.kit),appearance:profile.appearance})
+const localPlayer=()=>({name:profile.name,id:'local',team:0,kit:deploymentKit()})
 controls.player=()=>state&&me()
 controls.vehicle=()=>{
   const car=controls.player()?.car
@@ -387,8 +388,8 @@ function openHosted(code?:string){
   net.unlist()
   setView('hostedPending')
   peerConnecting(!code)
-  if(code)net.joinHosted(profile.name,code,matchKit(profile.kit))
-  else net.host(profile.name,{...matchConfig(),bots:profile.bots},matchKit(profile.kit))
+  if(code)net.joinHosted(profile.name,code,deploymentKit())
+  else net.host(profile.name,{...matchConfig(),bots:profile.bots},deploymentKit())
 }
 function invitation(){
   const code=peerInviteCode(location.hash)||inviteCode(location.hash)
@@ -425,18 +426,11 @@ document.addEventListener('click',e=>{
     case 'play':case 'close':resume();break
     case 'leave':leave();break
     case 'settings':panel('settings');settingsAction(act,arg,n,b);break
-    case 'name':
-      modal('Callsign',`<input id="name" maxlength="16" value="${esc(profile.name)}"><button data-do="save" class="primary">${t('Save')}</button>`)
-      el<HTMLInputElement>('name').select()
-      break
-    case 'save':
-      profile.name=el<HTMLInputElement>('name').value.trim()||'Vanguard'
-      localStorage.setItem('callsign',profile.name)
-      lobby();hide();break
+    case 'name':editProfile();break
     case 'mode':config.mode=arg as Config['mode'];lobby();break
     case 'deploy':
       sound.start()
-      if(profile.online)net.quick(profile.name,matchConfig(),matchKit(profile.kit))
+      if(profile.online)net.quick(profile.name,matchConfig(),deploymentKit())
       else start(createGame(matchConfig(),[localPlayer()]),'local')
       break
     case 'options':case 'create':case 'createHosted':
@@ -465,7 +459,7 @@ document.addEventListener('click',e=>{
       profile.kit.primary=arg
       if(!saveStartingKit(profile.kit))toast('Save failed')
       if(net.room){
-        if(net.room.members.find(m=>m.id===net.id)?.ready)net.ready(true,matchKit(profile.kit))
+        if(net.room.members.find(m=>m.id===net.id)?.ready)net.ready(true,deploymentKit())
         party(net.room,net.id,net.hosted)
       }
       else options(creating,creatingHosted)
@@ -520,7 +514,7 @@ document.addEventListener('click',e=>{
     case 'roster':if(net.room)net.roster(arg==='true',net.room.config.difficulty);break
     case 'difficulty':if(net.room)net.roster(net.room.config.bots,arg as Config['difficulty']);break
     case 'team':net.team(+arg);break
-    case 'ready':sound.start();net.ready(!net.room?.members.find(m=>m.id===net.id)?.ready,matchKit(profile.kit));break
+    case 'ready':sound.start();net.ready(!net.room?.members.find(m=>m.id===net.id)?.ready,deploymentKit());break
     case 'scores':controls.ui('scores');break
     case 'loadout':
       controls.commands.push({op:'loadout',id:tdmKit(arg)})

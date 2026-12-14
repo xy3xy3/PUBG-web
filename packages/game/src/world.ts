@@ -1,3 +1,8 @@
+import type {MonsoonLayout} from './monsoonLayout.js'
+import {buildBootcamp} from './monsoonBootcamp.js'
+import {buildParadise} from './resort.js'
+import {buildPaiNan,insidePaiNan} from './monsoonPaiNan.js'
+import {buildQuarry,inQuarry,quarryLabel,quarryTrackDistance} from './monsoonQuarry.js'
 import {sanhokSites,sanhokBridges,sanhokGround,sanhokRoadDistance} from './sanhok.js'
 export {sanhokRoads,sanhokBridges,sanhokBoatSpawns,sanhokGliderSpawn,sanhokBikeSpawns} from './sanhok.js'
 import {indoorRange} from './indoorRange.js'
@@ -72,7 +77,7 @@ export const trainingRanges=[
   {pad:{name:'Coastal Range',x:-165,z:150},lanes:[[-177,150],[-165,200],[-153,300]]}
 ] as const
 export function roadDistance(mode:MapId,x:number,z:number) {
-  if(mode==='sanhok')return sanhokRoadDistance(x,z)
+  if(mode==='sanhok')return min(sanhokRoadDistance(x,z),quarryTrackDistance(x,z))
   if (mode==='foundry') return min(abs(z+17),abs(z-17),abs(abs(x)-41),abs(x))
   if (mode==='training'){
     // The tactical chart samples this 960² times. Compare squared distances
@@ -342,9 +347,13 @@ export function world(mode:MapId):World {
     }
   } else if(mode==='sanhok'){
     map.places=sanhokSites.map(({x,z,name})=>({x,z,name}))
+    // These are visual map labels, separate from the authoritative district/circle list.
+    map.landmarks=[{x:-110,z:90,name:'Pai Nan'},{...quarryLabel,name:'Quarry'}]
+    const part=(kind:string,x:number,y:number,z:number,w:number,h:number,d:number)=>
+      boxes.push({kind,x,y,z,w,h,d,id:String(boxes.length)})
+    const landmark:MonsoonLayout={box,part,building,loot:(x,z)=>{loot.push({x,z})},
+      spawn:(x,z)=>{spawns.push({x,z})},vehicle:(x,z)=>{vehicles.push({x,z})}}
     for(const {x,z,y,width,length} of sanhokBridges){
-      const part=(kind:string,x:number,y:number,z:number,w:number,h:number,d:number)=>
-        boxes.push({kind,x,y,z,w,h,d,id:String(boxes.length)})
       part('bridge',x,y-.7,z,length,.7,width)
       for(const side of [-1,1]){
         part('parapet',x,y,z+side*(width/2-.16),length,1,.32)
@@ -354,19 +363,12 @@ export function world(mode:MapId):World {
     // Build each district around an open cross street. Preserve clear
     // cardinal approaches for final circles, vehicles and squad drops.
     for(const {x,z,kind} of sanhokSites){
+      if(kind==='camp'){buildBootcamp(landmark);continue}
+      if(kind==='resort'){buildParadise(landmark);continue}
       for(const dx of [-1,1])for(const dz of [-1,1]){
         const lot=(u:number,v:number,w:number,d:number,style:Style,levels=1)=>
           building(x+dx*u,z+dz*v,w,d,-dz,style,levels)
-        if(kind==='camp'){
-          lot(17,16,14,12,dx===dz?'station':'barracks',dx===dz?3:2)
-          lot(38,15,16,13,dz<0?'works':'depot')
-          lot(17,36,16,11,dx<0?'barracks':'lodge',2)
-          box('fence',x+dx*36,z+dz*33,15,.3,1.4)
-        }else if(kind==='resort'){
-          lot(16,17,14,12,'lodge',dz<0?3:2)
-          lot(33,15,10,10,'lodge')
-          box('fence',x+dx*20,z+dz*27,21,.3,1.15)
-        }else if(kind==='court'){
+        if(kind==='court'){
           lot(23,21,13,11,dx===dz?'station':'lodge',dx===dz?2:1)
           box('fence',x+dx*14,z+dz*12,11,.32,1.8)
           box('fence',x+dx*11,z+dz*20,.32,9,1.25)
@@ -391,6 +393,8 @@ export function world(mode:MapId):World {
       spawns.push({x:x-8,z},{x:x+8,z})
       vehicles.push({x:x+5,z:z+16})
     }
+    buildPaiNan(landmark)
+    buildQuarry(landmark)
   } else if (mode==='foundry') {
     map.places=[
       {x:0,z:-34,name:'Twin Stacks'}, {x:0,z:0,name:'Gantry'},
@@ -534,6 +538,7 @@ export function world(mode:MapId):World {
     if (ground(mode,x,z)<.7 || roadDistance(mode,x,z)<6) continue
     if (island) {
       const towns=mode==='sanhok'?sanhokSites:sites
+      if(mode==='sanhok'&&(insidePaiNan(x,z)||inQuarry(x,z)))continue
       if (towns.some(s=>(s.x-x)**2+(s.z-z)**2<(s.radius+2)**2)) continue
     } else if (mode==='foundry' ? abs(x)<50 && abs(z)<49 :
        mode==='tdm' ? abs(x)<49 && abs(z)<41 :

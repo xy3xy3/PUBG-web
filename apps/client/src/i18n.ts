@@ -82,6 +82,7 @@ const chinese:Record<string,string>={
   'Battle Royale':'生存竞技','Team Deathmatch':'团队竞技','Training Ground':'训练场','Skeld Island':'斯凯尔德岛','Monsoon Isle':'潮雨岛',Switchyard:'调车场',Breakwater:'防波堤',Foundry:'铸造厂',
   'Free for All':'个人战','10 players':'10 人','Top score':'最高分',
   'Relay City':'中继城','Fen Station':'沼泽车站','Cinder Port':'烬港','Crown Camp':'王冠营地',Slipway:'船台','North Array':'北方阵列',Haven:'避风港','West Yard':'西部货场',Drift:'漂流镇',
+  'Bootcamp':'自闭城','Paradise Resort':'天堂度假村','Pai Nan':'派南','Quarry':'采石场',
   'Ember Yard':'烬火营地','Lotus Springs':'莲泉山庄','Tide Gate':'潮汐关',Ironwood:'铁木岭','Star Falls':'星瀑','Salt Pier':'盐栈',
   'Bell Court':'古钟庭','Reed Bay':'芦苇湾','Rain Mill':'雨林工坊','Arrow Point':'箭岬','Pearl Docks':'珍珠港埠','Shell Market':'贝市',
   'Twin Stacks':'双烟囱',Gantry:'高架桥',Condensers:'冷凝区','Turbine Hall':'涡轮大厅',Dispatch:'调度室',Depot:'仓库',Range:'靶场',Vaults:'翻越区',Garage:'车库',

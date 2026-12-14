@@ -1,11 +1,13 @@
+import {gradePaiNan} from './monsoonPaiNan.js'
+import {quarryGround} from './monsoonQuarry.js'
 import type {Point} from './types.js'
 
 // Monsoon Isle is an original, deterministic 900 m theatre. "sanhok" is
 // the layout key, not a downloaded height map. All distances are metres;
 // keep Skeld's five-minute flight, circle and simulation scale.
 export const sanhokSites=[
-  {name:'Ember Yard',   x:   0,z:   0,elevation:10,radius:56,kind:'camp'},
-  {name:'Lotus Springs',x: 152,z:-132,elevation:12,radius:49,kind:'resort'},
+  {name:'Bootcamp',   x:   0,z:   0,elevation:10,radius:56,kind:'camp'},
+  {name:'Paradise Resort',x: 152,z:-132,elevation:12,radius:49,kind:'resort'},
   {name:'Bell Court',   x:-201,z:  90,elevation:12,radius:47,kind:'court'},
   {name:'Ironwood',     x:-195,z:-179,elevation: 9,radius:38,kind:'ridge'},
   {name:'Salt Pier',    x:-302,z:-111,elevation: 5,radius:40,kind:'port'},
@@ -108,7 +110,7 @@ export function sanhokGround(x:number,z:number){
   const road=sanhokRoadDistance(x,z)
   const hills=hill(x+236,z+235,109,100,41)+hill(x-81,z+180,103,110,26)+
     hill(x-217,z+53,95,103,36)+hill(x+123,z-148,96,96,31)+
-    hill(x-104,z-216,115,110,28)+hill(x-237,z-49,102,91,21)
+    hill(x-104,z-216,115,110,8)+hill(x-237,z-49,102,91,21)
   const folds=2*sin(x*.047+z*.032)+1.4*cos(x*.025-z*.085)+.55*sin(.12*x)*cos(.13*z)
   let y=-8+inland*(16+hills+folds)
   // A constant grade at junctions avoids abrupt wheel height changes
@@ -128,5 +130,5 @@ export function sanhokGround(x:number,z:number){
     const bed=b.y-(b.y+8)*fade((xIn-3)/16)
     y+=(bed-y)*fade((27-verge)/21)*fade((xIn+10)/10)
   }
-  return y
+  return quarryGround(x,z,gradePaiNan(x,z,y))
 }

@@ -8,6 +8,8 @@ import {homePaint,homeDoor} from './homes.js'
 import {Foundry} from './foundry.js'
 import {InletBridge} from './bridge.js'
 import {estuarySpan} from './monsoon.js'
+import {monsoonLandmark} from './monsoonLandmarks.js'
+import {resortPart} from './resort.js'
 import {SiteMaterials} from './surfaces.js'
 import {siteBox,shutter,Freight,slideShutter} from './industry.js'
 import {Outcrops} from './outcrops.js'
@@ -39,8 +41,10 @@ export class Sites {
       return patches.get(key)!
     }
     const frontDoors=new Map<string,number>()
+    const architectureParts=new Set<string>()
     for(const b of architecture(mode)){
       patchAt(b.x,b.z).building(b)
+      if(mode==='sanhok')for(const part of b.parts)architectureParts.add(part.id)
       if(b.home&&b.home!=='warehouse'){
         for(const part of b.parts)if(part.kind==='door')frontDoors.set(part.id,homePaint(b).accent)
       }
@@ -65,6 +69,10 @@ export class Sites {
         scene.add(m)
       } else if(mode==='sanhok'&&['bridge','parapet','pier'].includes(b.kind)){
         estuarySpan(b,patchAt(b.x,b.z))
+      } else if(mode==='sanhok'&&b.kind.startsWith('resort')){
+        resortPart(b,patchAt(b.x,b.z))
+      } else if(mode==='sanhok'&& !architectureParts.has(b.id) && (b.kind.startsWith('poi-')||['wall','roof','deck','stair','sill'].includes(b.kind))) {
+        monsoonLandmark(b,patchAt(b.x,b.z))
       } else if(mode==='br' && ['gantry','rail','post','stair'].includes(b.kind)) {
         arrayWalk(b,patchAt(b.x,b.z))
       } else if (b.kind==='crate' || b.kind==='cargo' || b.kind==='fence') {

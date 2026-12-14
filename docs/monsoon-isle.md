@@ -21,8 +21,8 @@ total number of players. A room fixes the island and team size before launch.
 Monsoon Isle uses original procedural terrain and original settlement graphics,
 not PUBG textures, geometry, extracted heightfields or map tiles. The island
 fits Riftfall's compact five-minute rules inside a 900 × 900 metre play boundary,
-including surrounding water. The central Ember Yard, Lotus Springs to the
-northeast and Bell Court across the river are original districts. Two bridges
+including surrounding water. Bootcamp and Paradise Resort occupy the earlier central and northeast district
+pads. Bell Court remains an original district across the river. Two bridges
 carry road vehicles while leaving a separate channel under their decks. The
 large tactical map, minimap and ground collision use the same terrain source.
 
@@ -31,3 +31,25 @@ both islands and all three team sizes. A private room accepts only the island
 selected by its host; changing your own lobby preference does not override it.
 Press **M** after joining to see the selected island, its place names and the
 flight line.
+
+## Classic landmarks
+
+The four classic locations are remade as original, playable scenes, not
+imported meshes. The plan view is referenced to the [official Sanhok map](https://pubg.com/en/game-info/maps/sanhok).
+[Update 17.1's comparison images](https://www.pubg.com/en/news/1715) and its
+[official PC patch report](https://www.youtube.com/watch?v=T5j0e9zCDVY) are
+references for the restored version rather than a claim of frame-perfect
+reproduction. The [PUBGMAPS Sanhok chart](https://pubgmaps.gg/zh/map/sanhok)
+was also used as a 2D/3D orientation reference, not a source of tiles or assets.
+The original site's [Steam launch announcement](https://store.steampowered.com/news/posts/?appids=578080&enddate=1529427871)
+is a second reference for the resort's courtyard and galleries.
+
+| M map label | What to look for |
+| --- | --- |
+| Bootcamp / 自闭城 | Connected red-brick main block, open yard and several levels. |
+| Pai Nan / 派南 | Houses on both riverbanks, with a vehicle crossing and a pedestrian crossing. |
+| Quarry / 采石场 | Cut rock benches, flooded pockets and graded dry approaches. |
+| Paradise Resort / 天堂度假村 | Distinct lodge wings, covered galleries and a palm courtyard. |
+
+The new Pai Nan and Quarry labels are informational. They do not change the
+safe-circle center candidates or automatically generate supplies in water.

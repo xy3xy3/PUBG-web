@@ -1,3 +1,4 @@
+import {landmarkLabels} from './landmarkLabels.js'
 import {updateMovementCourse} from './movementCourseHud.js'
 import {allyColors,drawSignals,teamSignals} from './mapSignals.js'
 import {boostPerks,canSprintFire,sprintCarry,medicineOutcome} from '@rift/game'
@@ -55,6 +56,12 @@ function atlas(mode:MapId){
         pixels.data[i]=y<0?20+39*shore:road?239:50+hill+108*shore
         pixels.data[i+1]=y<0?118+28*shore+5*y:road?199:90+hill+63*shore
         pixels.data[i+2]=y<0?132+24*shore+4*y:road?120:56+hill*.7+41*shore
+        const chalk=Math.max(0,Math.min(1,(62-Math.hypot(x-113,(z-212)*1.14))/19))
+        if(y>=0&&!road&&chalk>0){
+          pixels.data[i]=pixels.data[i]*(1-chalk)+(176+shade*3)*chalk
+          pixels.data[i+1]=pixels.data[i+1]*(1-chalk)+(155+shade*3)*chalk
+          pixels.data[i+2]=pixels.data[i+2]*(1-chalk)+(115+shade*3)*chalk
+        }
       }else{
         pixels.data[i]=y<0?30+y:road?196:65+hill
         pixels.data[i+1]=y<0?101+y*3:road?184:83+hill
@@ -143,7 +150,13 @@ export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,s
     ctx.lineJoin='round'
     const extent=half/zoom
     if(m==='training')drawTraining(ctx,center,extent,px,p)
-    else for(const place of world(m).places){
+    else if(m==='sanhok'){
+      const map=world(m)
+      for(const {x,z,name} of landmarkLabels([...map.places,...(map.landmarks??[])],center,extent,font,n=>ctx.measureText(t(n)).width)){
+        ctx.strokeText(t(name),x,z)
+        ctx.fillText(t(name),x,z)
+      }
+    }else for(const place of world(m).places){
       if(Math.abs(place.x-center.x)>extent||Math.abs(place.z-center.z)>extent)continue
       const width=ctx.measureText(t(place.name)).width*.5+4*px
       const x=center.x+Math.max(width-extent,Math.min(extent-width,place.x-center.x))

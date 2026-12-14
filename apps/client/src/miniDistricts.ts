@@ -33,7 +33,7 @@ export function drawMiniDistricts(ctx:CanvasRenderingContext2D,map:World,center:
   ctx.fillStyle='#f8fffcd9'
   let label='',x=0,z=0,best=Infinity
   const limit=extent*1.42,offset=32 // meters south of each district center
-  for(const place of places){
+  for(const place of [...places,...(map.landmarks??[])]){
     const dx=Math.abs(place.x-center.x),dz=Math.abs(place.z+offset-center.z)
     if(dx>=extent||dz+font*.6>=extent)continue
     const distance=dx*dx+(place.z-center.z)**2

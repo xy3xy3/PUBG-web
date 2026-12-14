@@ -8,7 +8,7 @@ import { vehicleSpec, watercraft } from './vehicles.js'
 import { task, effect, distance, clamp } from './events.js'
 import {canRevive,rescueTarget} from './revive.js'
 import {hasSidearm,remainingAir,submerged,surfaceSidearm} from './swim.js'
-import { command, consume, setSlot, startUse, vehicleMedicineAllowed, take, refillTraining, practice, nearbyForAutoPickup } from './inventory.js'
+import { command, consume, setSlot, startUse, medicineOutcome, vehicleMedicineAllowed, take, refillTraining, practice, nearbyForAutoPickup } from './inventory.js'
 import { magSize, guns, needsCycle, throwables, nearby, items, reloadPlan, MEDICINE_IDS } from './items.js'
 import {zoomRange} from './optics.js'
 import { fire, prepareThrow, release, handleToolThrow } from './combat.js'
@@ -104,9 +104,8 @@ function finish(s:State,p:Player,predicted:boolean) {
   if (kind==='reload') {
     if(!rounds)replenish(p,target)
   } else if (target && (kind==='heal' || kind==='boost')) {
-    const def=items[target]
-    const stat=kind==='heal'?'hp':'boost'
-    if (p[stat]<def.cap! && consume(p,target)) p[stat]=Math.min(def.cap!,p[stat]+def.amount!)
+    const next=medicineOutcome(p,target)
+    if(next?.kind===kind&&consume(p,target))p[next.stat]=next.value
   } else if (kind==='revive' && !predicted) {
     const ally=s.players.find(v=>v.id===target && canRevive(s,p,v))
     if (ally) {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { canUseMedicine, createGame, items, neutral, predict, step, type Input } from '../src/index.js'
+import { canUseMedicine, createGame, items, medicineOutcome, neutral, predict, step, type Input } from '../src/index.js'
 import { command } from '../src/inventory.js'
 
 const dt=1/30
@@ -78,4 +78,31 @@ test('cancel or reaching the HP cap while using a medicine does not consume it',
   assert.equal(p.task,null)
   assert.equal(p.hp,75)
   assert.equal(p.bag.aid,1)
+})
+
+test('medicine preview shares actual capped completion values without modifying health or boost',()=>{
+  for(const [id,hp,boost,stat,value] of [
+    ['bandage',40,0,'hp',55],['bandage',70,0,'hp',75],['aid',40,0,'hp',75],['med',85,0,'hp',100],
+    ['drink',40,0,'boost',40],['pain',40,70,'boost',100],['stim',40,0,'boost',100]
+  ] as const){
+    const {p,tick}=setup()
+    p.hp=hp
+    p.boost=boost
+    p.bag[id]=1
+    const before=structuredClone(p)
+    assert.deepEqual(medicineOutcome(p,id),{kind:stat==='hp'?'heal':'boost',stat,value})
+    assert.deepEqual(p,before)
+    if(boost===0){
+      tick({commands:[{op:'use',id}]})
+      for(let n=0;n<Math.round(items[id].duration!/dt);n++)tick()
+      assert.equal(p[stat],value)
+      assert.equal(medicineOutcome(p,id),undefined)
+      if(stat==='boost')assert.equal(p.hp,hp)
+    }
+  }
+  const {p}=setup()
+  p.hp=75
+  p.bag.bandage=1
+  assert.equal(medicineOutcome(p,'bandage'),undefined)
+  assert.equal(medicineOutcome(p,'__proto__'),undefined)
 })

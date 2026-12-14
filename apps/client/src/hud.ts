@@ -1,5 +1,5 @@
 import {allyColors,drawSignals,teamSignals} from './mapSignals.js'
-import {boostPerks,canSprintFire,sprintCarry} from '@rift/game'
+import {boostPerks,canSprintFire,sprintCarry,medicineOutcome} from '@rift/game'
 import {mapId,ground,roadHeight,terrainRoadHeight,roadDistance,landingHeight,world,promptFor,handling,items,guns,zonePlan,zoneMultiplier,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {PersonalNotices} from './combatNotice.js'
 import {icon,el,esc,modes} from './ui.js'
@@ -384,7 +384,14 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   html('loadoutRail',rail)
   html('wornHud',wornHud(p,motion))
   html('condition',`${activePace?`<span class="boost-pace" title="${t('Boost')} +${pace}%">${icon('Zap',13)} +${pace}%</span>`:''}${breath||(!auxiliary&&p.alive&&!p.down?idleLungs:'')}<b>${Math.ceil(p.hp)}</b>`)
-  html('meters',`<div class="bar energy boost-gauge" role="meter" aria-label="${t('Boost')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${energy}"><i style="width:${p.boost}%"></i></div><div class="bar"><i style="width:${p.hp}%;background:${p.hp<35?'#ff522c':'white'}"></i></div>`)
+  const medicine=p===me&&p.alive&&!p.down&&p.task?.target&&(p.task.kind==='heal'||p.task.kind==='boost')?
+    medicineOutcome(p,p.task.target):undefined
+  const preview=(stat:'hp'|'boost')=>medicine?.stat===stat?medicine.value:undefined
+  const pending=(current:number,expected?:number)=>expected===undefined?'':`<span class="medicine-preview" aria-hidden="true" style="left:${current}%;width:${expected-current}%"></span>`
+  const health=Math.ceil(p.hp),expectedHp=preview('hp'),expectedBoost=preview('boost')
+  const description=(current:number,expected?:number)=>expected===undefined?'':` aria-valuetext="${esc(t('{0}, expected after use: {1}',current,Math.ceil(expected)))}"`
+  html('meters',`<div class="bar energy boost-gauge" role="meter" aria-label="${t('Boost')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${energy}"${description(energy,expectedBoost)}><i style="width:${p.boost}%"></i>${pending(p.boost,expectedBoost)}</div>
+    <div class="bar health-gauge" role="meter" aria-label="${t('Health')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${health}"${description(health,expectedHp)}><i style="width:${p.hp}%;background:${p.hp<35?'#ff522c':'white'}"></i>${pending(p.hp,expectedHp)}</div>`)
   if(car){
     const spec=vehicleSpec(car)
     const occupied=new Set(s.players.filter(a=>a.alive&&a.car===car.id).map(a=>a.seat))

@@ -58,7 +58,9 @@ th{color:var(--faded)}
 .bar i{display:block;background:#6ee8f6;height:100%}
 .bar.energy{height:5px;margin:4px 0}
 .bar.energy i{background:var(--accent)}
-.boost-gauge{position:relative}
+.boost-gauge,.health-gauge{position:relative;overflow:hidden}
+.medicine-preview{position:absolute;top:0;bottom:0;pointer-events:none;background:rgba(231,246,249,.5)}
+.boost-gauge .medicine-preview{background:rgba(255,215,132,.5)}
 .boost-gauge::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 0 calc(20% - 1px),#161a17 20% calc(20% + 1px),transparent calc(20% + 1px) calc(60% - 1px),#161a17 60% calc(60% + 1px),transparent calc(60% + 1px) calc(90% - 1px),#161a17 90% calc(90% + 1px),transparent calc(90% + 1px) 100%)}
 #notice,#compass,#prompt{left:50%;transform:translateX(-50%);text-align:center}
 #compass{top:3%}

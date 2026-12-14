@@ -208,8 +208,6 @@ export function dropAll(s:State,p:Player) {
   p.armor={hp:0,level:0}
 }
 
-// The wheel, quick keys and authoritative inventory command share one gate.
-// The task only reserves time; finish() rechecks the cap and spends one item.
 // Near-zero speeds count as parked; never count an airborne glider as parked.
 const PARKED_SPEED=.25 // m/s
 export function vehicleMedicineAllowed(p:Player,id:string,car?:Car,steer=0):boolean {
@@ -218,12 +216,20 @@ export function vehicleMedicineAllowed(p:Player,id:string,car?:Car,steer=0):bool
   return p.seat!==0||Math.abs(steer)<=.02
 }
 
+// Use the same cap calculation for the final debit and for the HUD preview.
+export function medicineOutcome(p:Player,id:string){
+  const it=items[id]
+  if(!it||(it.kind!=='heal'&&it.kind!=='boost')||!it.duration||!it.cap||!it.amount||!(p.bag[id]>=1))return
+  const stat=it.kind==='heal'?'hp':'boost'
+  if(p[stat]>=it.cap)return
+  return {kind:it.kind,stat,value:Math.min(it.cap,p[stat]+it.amount)} as const
+}
+
+// The task only reserves time; finish() rechecks the cap and spends one item.
 export function canUseMedicine(p:Player,id:string,car?:Car,steer=0):boolean {
   if (!p.alive || p.down || p.launched || p.task) return false
   if (p.motion==='drive' ? !vehicleMedicineAllowed(p,id,car,steer) : p.motion!=='ground' && p.motion!=='air') return false
-  const it=items[id]
-  if (!it || (it.kind!=='heal' && it.kind!=='boost') || !it.duration || !it.cap || !(p.bag[id]>=1)) return false
-  return (it.kind==='heal'?p.hp:p.boost)<it.cap
+  return !!medicineOutcome(p,id)
 }
 
 export function startUse(p:Player,id:string,car?:Car,steer=0) {

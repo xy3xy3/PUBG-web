@@ -26,16 +26,20 @@ function grip(b:Batch,paint:number){
 export function handProp(id:string):Batch|undefined{
   const b=new Batch()
   if(id==='repairKit'){
-    // Yellow field case with a recessed handle, two latches and striped badge.
+    // Moulded dampers, a recessed handle and a contrasting tool-case badge.
     b.part(soft,ink,0,.008,0,.155,.027,.035)
-    for(const x of [-.065,.065]){
-      b.part(soft,slate,x,.043,0,.021,.068,.026)
-        .part(soft,steel,x,.125,.056,.032,.053,.015)
+      .part(soft,0xb16c2e,0,.16,0,.25,.18,.112)
+      .box(ink,0,.131,0,.254,.018,.114)
+      .box(ink,0,.192,.057,.097,.05,.006)
+    for(const s of [-1,1]){
+      b.box(slate,s*.065,.043,0,.021,.068,.026)
+        .box(steel,s*.065,.125,.056,.032,.053,.015)
+        .box(ink,s*.065,.115,.065,.022,.012,.005)
+        .box(slate,s*.102,.092,0,.033,.03,.111)
+        .box(slate,s*.102,.227,0,.033,.031,.111)
+        .box(0x8c5025,s*.081,.189,0,.01,.074,.115)
     }
-    b.part(soft,orange,0,.16,0,.25,.18,.112)
-      .part(soft,ink,0,.131,0,.254,.018,.114)
-      .part(soft,ink,0,.192,.057,.097,.05,.006)
-    for(const x of [-.024,0,.024])b.part(soft,light,x,.192,.061,.012,.037,.004,0,0,.36)
+    for(const x of [-.024,0,.024])b.box(light,x,.192,.061,.012,.037,.004,0,0,.36)
   }else if(id==='spareTire'){
     const rubber=new T.TorusGeometry(.133,.045,10,30)
     b.part(rubber,ink,0,.134,0)
@@ -43,9 +47,17 @@ export function handProp(id:string):Batch|undefined{
       .part(tube,slate,0,.134,0,.15,.061,.15,Math.PI/2)
       .part(tube,steel,0,.134,0,.05,.074,.05,Math.PI/2)
     rubber.dispose()
-    for(let i=0;i<22;i++){
-      const a=i*Math.PI/11
-      b.part(soft,slate,.175*Math.cos(a),.134+.175*Math.sin(a),0,.009,.035,.048,.18,0,a)
+    // Paired tread blocks replace the expensive rounded cubes on the sidewall.
+    for(const s of [-1,1]){
+      for(let i=0;i<24;i++){
+        const a=(i+s*.17)*Math.PI/12
+        b.box(0x2e3536,.171*Math.cos(a),.134+.171*Math.sin(a),s*.013,.011,.035,.026,0,0,a)
+      }
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3
+        b.box(ink,.056*Math.cos(a),.134+.056*Math.sin(a),.031*s,.021,.022,.005,0,0,a)
+        b.box(steel,.034*Math.cos(a),.134+.034*Math.sin(a),.032*s,.009,.009,.008,0,0,a)
+      }
     }
   }else if(id==='pan'){
     grip(b,orange)

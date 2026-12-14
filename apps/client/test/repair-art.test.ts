@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {MeshBasicMaterial} from 'three'
 import {createGame,weapon} from '@rift/game'
 import {itemArt} from '../src/itemArt.js'
 import {handProp} from '../src/scene/handProps.js'
@@ -26,4 +27,15 @@ test('utility props have local icons and hand meshes, HUD reflects charge count 
     p.slot=4;p.slots[4]=weapon('spareTire')
     assert.match(repairHint(s,p,'Mouse5',true),/缺轮处/)
   }finally{setLanguage('en')}
+})
+
+test('repair case and spare tire stay single-draw and cheaper than their original meshes',()=>{
+  const material=new MeshBasicMaterial()
+  for(const [id,budget] of [['repairKit',1188],['spareTire',3120]] as const){
+    const {geometry}=handProp(id)!.mesh(material)
+    assert.equal(geometry.groups.length,0)
+    assert.ok(geometry.index!.count/3<budget)
+    geometry.dispose()
+  }
+  material.dispose()
 })

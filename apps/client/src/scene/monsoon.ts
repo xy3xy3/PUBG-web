@@ -3,6 +3,11 @@ import type {Box} from '@rift/game'
 import type {DistrictBatch} from './architecture.js'
 import {painted,random,Tau} from './geometry.js'
 
+// Keep the clay surface and its mown perimeter aligned in both renderers.
+export const bootcampYard={x:-22,z:0,halfWidth:25,halfLength:25,edge:4} as const
+export const inBootcampYard=(x:number,z:number)=>
+  Math.abs(x-bootcampYard.x)<bootcampYard.halfWidth&&Math.abs(z-bootcampYard.z)<bootcampYard.halfLength
+
 // A bridge is a set of shared colliders, not a hard-coded point on the map.
 // Decks run east/west; edge paint and expansion joints follow their extents.
 export function estuarySpan(b:Box,{walls,trim}:Pick<DistrictBatch,'walls'|'trim'>){

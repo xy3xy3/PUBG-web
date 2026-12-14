@@ -5,7 +5,7 @@ import type {DrillTarget} from './rangeDrill.js'
 import {DrillBeacon} from './scene/drillBeacon.js'
 import {PilotVisibility} from './scene/pilotVisibility.js'
 import {CROUCH_CARRY_SECONDS,mapId,landingHeight,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
-import {focusSway,clearanceStance} from '@rift/game'
+import {focusSway,clearanceStance,trainingRanges} from '@rift/game'
 import {focusZoom} from './focusZoom.js'
 import {Landscape} from './scene/landscape.js'
 import {cameraEye,cameraReach,compressedView,coverContact,coverMarker,followArm,leftShoulderWeight,fitPivot,rememberShoulder,type ShoulderHistory} from './camera.js'
@@ -89,7 +89,16 @@ class MatchScene {
   }
   update(s:State,camera:T.PerspectiveCamera,p:Player,first:boolean,v:View,dt:number,reflecting:boolean) {
     const groundAnchor=p.motion==='ground'?p:undefined
-    this.landscape.animate(camera.position,s.time,v.shadows,v.distance,v.quality==='high',s.config.seed,v.shadowLevel,s,
+    // A low view-distance preset must not make a scheduled target disappear.
+    // Lift fog gradually near the firing lines, not in the rest of the game.
+    let targetDistance=v.distance
+    if(s.config.mode==='training')for(const {pad,lanes} of trainingRanges){
+      const edge=Math.max(Math.abs(p.x-pad.x)-20,Math.abs(p.z-pad.z)-9)
+      if(edge>=15)continue
+      const reach=lanes[lanes.length-1][1]*1.6
+      targetDistance=Math.max(targetDistance,reach*(1-T.MathUtils.smoothstep(edge,0,15)))
+    }
+    this.landscape.animate(camera.position,s.time,v.shadows,targetDistance,v.quality==='high',s.config.seed,v.shadowLevel,s,
       groundAnchor)
     this.sites.animate(s,camera.position,dt,v.distance,groundAnchor)
     this.rides.update(s,camera,dt,p.id,first)
@@ -108,7 +117,7 @@ class MatchScene {
       const legsOnly=first&&local
       if(legsOnly&&!showFirstPersonLegs(player,v,first))continue
       const range=camera.position.distanceTo(player)
-      if(range>=v.distance||!local&&!this.pilotVisibility.needed(player))continue
+      if(range>=(player.bot?targetDistance:v.distance)||!local&&!this.pilotVisibility.needed(player))continue
       let pilot=this.people.get(player.id)
       if(!pilot){
         pilot=new Pilot(this.lib,this.mode)

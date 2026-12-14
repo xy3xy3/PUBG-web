@@ -29,7 +29,8 @@ function atlas(mode:MapId){
   if(atlases.has(mode))return atlases.get(mode)!
   const c=document.createElement('canvas'),ctx=c.getContext('2d')!
   const {radius:r,boxes}=world(mode)
-  const f=mode==='br'?1:4
+  // Keep the 480 m training chart within its 960 px tactical canvas.
+  const f=mode==='br'?1:mode==='training'?2:4
   c.width=c.height=2*r*f
   // Rasterize the elevation field once, without changing the canvas paint
   // state for each of the 810,000 island samples.

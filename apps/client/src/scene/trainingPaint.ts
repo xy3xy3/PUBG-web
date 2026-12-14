@@ -1,24 +1,25 @@
 import * as T from 'three'
-import {ground,world} from '@rift/game'
+import {ground,trainingRanges,world} from '@rift/game'
 import {Batch,painted,quad,Tau} from './geometry.js'
 
 // The station numbers follow the tactical map. Ground decals need no blockers,
 // and all markings, including the aerial landing aid, share one static draw.
 const cyan='#56ded2',amber='#ffab32',ivory='#fff4ce',ink='#142e39'
+const labelOffset:Record<string,number>={'Drop Zone':15,Airstrip:2.5,Garage:-1.55,'Audio House':.4,'Indoor Range':2.5}
 const plates=()=>world('training').places.map(({name,x,z},i)=>({
-  name,x,z:z+(name==='Drop Zone'?15:name==='Airstrip'?2.5:name==='Garage'?-1.55:-3.6),
+  name,x:name==='Audio House'?-3.5:x,z:z+(labelOffset[name]??-3.6),
   number:String(i+1).padStart(2,'0')
 }))
 function lanes(){
-  const {places,spawns}=world('training')
-  const start=places.find(l=>l.name==='Long Range')!
-  return spawns.slice(6).map(({x,z})=>({x,z:start.z-1.45,distance:start.z-z}))
+  return trainingRanges.flatMap(({pad,lanes})=>lanes.map(([x,distance])=>({x,z:pad.z-1.45,distance})))
 }
 export function mownPracticeAreas(cx:number,cz:number){
   const labels=[...plates(),...lanes()].filter(l=>Math.abs(cx-l.x)<39&&Math.abs(cz-l.z)<39)
   const drop=world('training').places.find(l=>l.name==='Drop Zone')!
-  if(!labels.length&&Math.hypot(cx-drop.x,cz-drop.z)>52)return null
+  const nearHall=Math.abs(cx-166)<61&&Math.abs(cz)<58
+  if(!nearHall&&!labels.length&&Math.hypot(cx-drop.x,cz-drop.z)>52)return null
   return (x:number,z:number)=>
+    (nearHall&&Math.abs(x-166)<=25&&Math.abs(z)<=22)||
     (x-drop.x)**2+(z-drop.z)**2<16.5**2||
     labels.some(l=>Math.abs(z-l.z)<1.45&&Math.abs(x-l.x)<3.2)
 }
@@ -54,24 +55,30 @@ export function trainingPaint(){
 
     const labels=plates()
     function label(index:number,x:number,z:number,title:string,n:string,width:number){
-      const u=512+index%2*256,v=Math.floor(index/2)*64
+      // 22 slots in the right half, leaving the bottom 64 px for the runway.
+      const u=512+index%2*256,v=Math.floor(index/2)*40
       c.fillStyle=ink
-      c.fillRect(u+3,v+3,250,58)
+      c.fillRect(u+3,v+2,250,36)
       c.fillStyle=n?cyan:amber
-      c.fillRect(u+7,v+7,n?53:10,50)
+      c.fillRect(u+7,v+4,n?53:10,32)
       c.textAlign='center'
       c.textBaseline='middle'
-      c.font='900 33px Arial,sans-serif'
+      c.font='900 23px Arial,sans-serif'
       if(n){
         c.fillStyle=ink
-        c.fillText(n,u+33,v+33,49)
+        c.fillText(n,u+33,v+20,49)
       }
       c.fillStyle=ivory
-      c.fillText(title,n?u+155:u+133,v+33,n?177:218)
-      stamp(u+2,v+2,252,60,x,z,width,width*.28)
+      c.fillText(title,n?u+155:u+133,v+20,n?177:218)
+      stamp(u+2,v+1,252,38,x,z,width,width*.28)
     }
     labels.forEach(({name,x,z,number},i)=>label(i,x,z,name.toUpperCase(),number,4.6))
     lanes().forEach(({x,z,distance},i)=>label(labels.length+i,x,z,distance+' m','',3.6))
+    // Straight threshold ticks connect the far lanes to their numbered pad.
+    c.fillStyle=amber
+    c.fillRect(516,445,500,7)
+    for(const {pad,lanes} of trainingRanges)for(const [x] of lanes)
+      stamp(530,446,460,5,x,pad.z,5.2,.14)
     // Checkered timing line and inset runway threshold bands.
     for(let i=0;i<12;i++)for(let j=0;j<2;j++){
       c.fillStyle=(i+j)%2?ivory:ink

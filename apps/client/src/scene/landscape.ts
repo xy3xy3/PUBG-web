@@ -176,7 +176,7 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
       roughnessFactor=max(.21,roughnessFactor-.31*asphalt-.51*puddle);
     `)
   }
-  const count=mode==='br'?9:2, span=(world(mode).radius+10)*2/count
+  const count=mode==='br'?9:mode==='training'?4:2, span=(world(mode).radius+10)*2/count
   const pieces:TerrainPiece[]=[]
   for(let i=0;i<count;i++) for(let j=0;j<count;j++){
     const cx=span*(i+.5-count/2),cz=span*(j+.5-count/2)

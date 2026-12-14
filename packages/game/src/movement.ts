@@ -57,7 +57,7 @@ function traverse(s:State,p:Player,jumpInPlace:boolean) {
     const target=d+(thin?1.05:.74)
     const to={x:p.x+dirX*target,y:top,z:p.z+dirZ*target}
     if (thin) to.y=floor(s,to.x,to.z,top)
-    const opening=b.kind==='sill'&&s.config.mode==='br'
+    const opening=b.kind==='sill'
     // Clear the upper opening, then let normal gravity handle the descent.
     const drop=opening&&to.y<p.y-.4
     if(drop)to.y=p.y
@@ -540,9 +540,27 @@ export function advanceLaunch(s:State,p:Player,dt:number){
   }
 }
 
+// Near the apex, let a jumper draw their feet up over a narrow sill.
+// No forward snap: momentum and steering decide whether they balance,
+// retreat or pass through. Test the *whole* crouched body against the jamb.
+function tuckAtSill(s:State,p:Player,axis:'x'|'z',old:number) {
+  if(!p.jumping||p.motion!=='air'||p.down||p.launched||p.stance==='prone'||Math.abs(p.vy)>1.6)return false
+  for(const b of solids(s,p.x,p.z,.32)){
+    if(b.kind!=='sill'||standingSill(b)||b.h>1||(b.w>b.d?'z':'x')!==axis)continue
+    const top=b.y+b.h
+    if((b[axis]-old)*(p[axis]-old)<=0||top-p.y<0||top-p.y>.12)continue
+    if(!clear(s,p.x,top,p.z,1.26))return false
+    changeStance(p,'crouch')
+    p.sprint=false
+    p.y=top
+    return true
+  }
+  return false
+}
+
 function slide(s:State,p:Player,dt:number,glide:boolean) {
   const bound=world(mapId(s.config)).radius-.3
-  const h=height(p), step=p.motion==='ground'?.34:0
+  const step=p.motion==='ground'?.34:0
   for (const axis of ['x','z'] as const) {
     const v=axis==='x'?'vx':'vz'
     const travel=p[v]*dt, n=Math.ceil(Math.abs(travel)/.28)
@@ -553,7 +571,8 @@ function slide(s:State,p:Player,dt:number,glide:boolean) {
       // A hand-gesture stagger uses the vehicle sweep, but must stop at the
       // water's edge. A bridge is a solid floor even above deep water.
       const deep=p.launched&&!p.impactCar&&floor(s,p.x,p.z,p.y,.05)<-1.25
-      if (deep || !glide && y-p.y>.48 || !clear(s,p.x,y+step,p.z,h-step,.32,p.impactCar)) {
+      if (deep || !glide && y-p.y>.48 ||
+          (!clear(s,p.x,y+step,p.z,height(p)-step,.32,p.impactCar) && !tuckAtSill(s,p,axis,old))) {
         p[axis]=old
         p[v]=0
         break

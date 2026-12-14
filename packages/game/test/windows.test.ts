@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {architecture,canSee,createGame,eye,neutral,predict,previewMotion,standingSill,step,trace,windowOpening,
-  type Box,type Building,type Input,type Player} from '../src/index.js'
+  type Box,type Building,type Config,type Input,type Player} from '../src/index.js'
 import {clear,floor,height} from '../src/collision.js'
 
 const dt=1/30
-function room(){
-  const s=createGame({mode:'br',bots:false,seed:73,difficulty:'normal',teamSize:1},
+function room(mode:Config['mode']='br',arena?:Config['arena']){
+  const s=createGame({mode,arena,bots:false,seed:73,difficulty:'normal',teamSize:1},
     [{id:'host',name:'Host',team:0},{id:'other',name:'Other',team:1}])
   s.phase='playing'
   s.time=0
@@ -137,4 +137,61 @@ test('stance and leaning use the physical opening in both sight directions; soli
   predict(s,p,{...neutral(),yaw:start.yaw+Math.PI/6,moveZ:1,actions:['vault']},dt)
   assert.equal(p.motion,'ground')
   assert.equal(p.mantle,undefined)
+})
+
+test('a timed independent jump can balance on a practice sill, retreat or continue through',()=>{
+  for(const side of [-1,1])for(const exit of [-1,1]){
+    const s=room('training'),p=s.players[0],b=architecture('training')[0]
+    const sill=facade(b,false)
+    const {yaw,offset}=approach(p,b,sill,side,.78)
+    const q=structuredClone(p)
+    const pose=({x,y,z,vx,vy,vz,motion,stance}:Player)=>({x,y,z,vx,vy,vz,motion,stance})
+    for(let n=0;n<75;n++){
+      const i:Input={...neutral(),yaw,moveZ:n<14?1:n<30?0:exit,actions:n?[]:['jump']}
+      const preview=n&&previewMotion(s,p,i,dt).actor
+      predict(s,q,i,dt)
+      step(s,{host:i},dt)
+      assert.deepEqual(pose(p),pose(q))
+      if(preview)assert.deepEqual(pose(p),pose(preview))
+      assert.ok(clear(s,p.x,p.y,p.z,height(p)))
+      assert.equal(p.mantle,undefined)
+      if(n===29){
+        assert.equal(p.motion,'ground')
+        assert.equal(p.stance,'crouch')
+        assert.ok(Math.abs(p.y-sill.y-sill.h)<.001)
+      }
+    }
+    assert.ok(offset()*exit<-.5)
+    assert.equal(p.stance,'stand')
+    assert.equal(p.motion,'ground')
+  }
+})
+
+test('practice and arena sills respect jump timing, lintels, jambs and separate vault input',()=>{
+  for(const id of ['training','tdm','foundry'] as const){
+    const s=id==='foundry'?room('ffa','foundry'):room(id)
+    const p=s.players[0],b=architecture(id)[0]
+    // The left pair has a clear run-up on both sides (facade and side wall).
+    const pair=b.parts.filter(a=>a.kind==='sill'&&a.y===b.y&&a.x<b.x)
+    assert.equal(pair.length,2)
+    for(const sill of pair){
+      for(const side of [-1,1])for(const what of ['jump','early','jamb','shared','vault'] as const){
+        const label=[id,sill.id,side,what].join(' ')
+        const {yaw,offset}=approach(p,b,sill,side,what==='early'?2.4:.85)
+        if(what==='jamb'){
+          if(sill.w>sill.d)p.x+=sill.w/2-.10
+          else p.z+=sill.d/2-.10
+        }
+        const actions:Input['actions']=what==='shared'?['jump','vault']:what==='vault'?['vault']:['jump']
+        const vault=what==='shared'||what==='vault'
+        for(let n=0;n<40;n++){
+          predict(s,p,{...neutral(),yaw,actions:n?[]:actions,moveZ:what==='vault'||n>27?0:1},dt)
+          if(!n)assert.equal(p.motion,vault?'vault':'air',label)
+          if(!vault)assert.equal(p.mantle,undefined)
+          assert.ok(clear(s,p.x,p.y,p.z,height(p)),sill.id)
+        }
+        assert.ok(what==='early'||what==='jamb'?offset()>.45:offset()<-.45,label)
+      }
+    }
+  }
 })

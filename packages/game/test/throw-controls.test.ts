@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,neutral,predict,step,type Input} from '../src/index.js'
+import {createGame,eye,neutral,predict,step,throwOrigin,trajectory,world,type Input} from '../src/index.js'
 
 function setup(id='frag'){
   const s=createGame({mode:'training',bots:false,difficulty:'normal',teamSize:1,seed:9},[{id:'p',team:0,name:'Pilot'}])
@@ -12,6 +12,50 @@ function setup(id='frag'){
   }
   return {s,p,tick}
 }
+
+test('a release during a C transition uses the same cleared hand as the preview and prediction',()=>{
+  for(const descending of [false,true])for(const low of [false,true])for(const lean of [-1,0,1]){
+    const {s,p,tick}=setup('smoke')
+    p.stance=descending?'stand':'crouch'
+    p.lowToss=low
+    p.lean=lean
+    const predicted=structuredClone(p)
+    const initial=throwOrigin(s,p).y
+    for(let n=0;n<4;n++){
+      const input={...neutral(),crouch:descending,fire:n<3,lean}
+      predict(s,predicted,input,1/30)
+      tick(input)
+      assert.ok(p.stanceTransition)
+      const origin=throwOrigin(s,p)
+      assert.deepEqual(throwOrigin(s,predicted),origin)
+      if(input.fire)assert.deepEqual(trajectory(s,p)[0],origin)
+      if(n===0)assert.ok(Math.abs(origin.y-initial)<.04)
+      if(!input.fire){
+        const endpoint=throwOrigin(s,{...p,stanceTransition:undefined})
+        assert.ok(Math.abs(origin.y-initial)>.08&&Math.abs(origin.y-endpoint.y)>.08)
+        const event=s.events.find(e=>e.kind==='throw')!
+        assert.deepEqual({x:event.x,y:event.y,z:event.z},origin)
+      }
+    }
+    assert.equal(s.projectiles.length,1)
+  }
+})
+
+test('crouching at a lintel folds the hand under it and a nearby door still shortens the reach',()=>{
+  const {s,p,tick}=setup('smoke')
+  Object.assign(p,{x:-52,z:6.58,vz:-3})
+  tick({crouch:true,fire:true,moveZ:1})
+  assert.ok(p.stanceTransition)
+  assert.deepEqual(throwOrigin(s,p),throwOrigin(s,{...p,stanceTransition:undefined}))
+  const door=world('training').boxes.find(b=>b.kind==='door')!
+  const edge=door.z+door.d/2
+  Object.assign(p,{x:door.x,y:door.y,z:edge+.4,vz:0})
+  tick({crouch:true,fire:true})
+  assert.ok(p.stanceTransition)
+  const start=throwOrigin(s,p)
+  assert.ok(start.z>=edge+.1&&start.z<p.z)
+  assert.ok(start.y>eye(p).y)
+})
 
 test('holding before starting a timer makes one sound and can be cancelled at no cost',()=>{
   const {s,p,tick}=setup()

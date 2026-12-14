@@ -5,13 +5,14 @@ import {isArena,mapId,type State,type Player,type Vec,type Projectile,type Input
 import { guns, needsCycle, modType, throwables, MELEE_IDS } from './items.js'
 import { point, clamp, effect, distance, task } from './events.js'
 import {vehicleContact,hurtTire} from './tires.js'
-import { atCar, beam, eye, floor, height, hitBox, hitCar, trace, solids } from './collision.js'
+import { atCar, beam, clear, eye, floor, height, hitBox, hitCar, trace, solids } from './collision.js'
 import { dropAll, consume, landTool, setSlot } from './inventory.js'
 import { architecture, world } from './world.js'
 import {carveTerrain,terrainHeight} from './terrain.js'
 import {disperseSmokeFromBlast,expireSmokeGaps,smokeClearedAt,SMOKE_RADIUS,SMOKE_SECONDS} from './smoke.js'
 import {damageFactor,gearSaved,handling,impulse,protection} from './balance.js'
 import { leanPose } from './lean.js'
+import {clearanceStance} from './stanceClearance.js'
 import {panDistance,panMount,type PanCover} from './panCover.js'
 import {wallPose,wallPitch} from './clearance.js'
 import {focusSway} from './focus.js'
@@ -375,6 +376,17 @@ export function throwOrigin(s:State,p:Player):Vec {
   const start=eye(p)
   const tool=toolId(p)||p.task?.kind==='throw'&&MELEE_IDS.some(id=>id===p.task?.target)
   const low=!tool&&p.lowToss
+  // The collision capsule changes size on the input edge. Carry this hand
+  // through the same cleared stand/crouch transition as the torso instead.
+  // Preview and release both use this point, before the usual cover trace.
+  if(!tool&&p.slot===5&&p.motion==='ground'&&!p.car&&!p.down&&p.stance!=='prone'&&
+    (p.stanceTransition||p.stanceVisual)){
+    const pose=clearanceStance(s,p)
+    const dy=.56*(p.stance==='crouch'?pose.stand:-pose.crouch)
+    // A leaned eye can reach beyond the body clearance column.
+    if(!pose.prone&&(!p.lean||
+      clear(s,start.x,start.y+Math.min(0,dy)-.105,start.z,Math.abs(dy)+.21,.105)))start.y+=dy
+  }
   if(low)start.y=p.y+(start.y-p.y)*.55
   if(p.motion!=='ground'||p.car)return start
   const sn=Math.sin(p.yaw),cs=Math.cos(p.yaw)

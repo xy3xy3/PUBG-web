@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {createGame,eye,MELEE_IDS,throwOrigin,trajectory,weapon,type Player} from '@rift/game'
+import {createGame,eye,MELEE_IDS,step,throwOrigin,trajectory,weapon,type Player} from '@rift/game'
+import {Controls,preferences} from '../src/controls.js'
+import {LocalFrames} from '../src/frames.js'
 import {type Models,Pilot,ViewModel} from '../src/scene/pilot.js'
 import {foregroundGrip,preparingThrow,throwPose} from '../src/scene/throwVisual.js'
 
@@ -81,6 +83,55 @@ test('a ready throw keeps the elbow out and the wrist on the arc through A/D, W 
       }
     }
     assert.ok(footTravel>.12)
+  }
+})
+
+test('held props follow the jacket through Q/E reversals and C, without snapping a wrist or elbow',()=>{
+  for(const raised of [false,true])for(const pitch of [0,-1.1]){
+    const {p,s,parts,lib}=fixture()
+    p.slot=5
+    p.throwable='smoke'
+    const pilot=new Pilot(lib),frames=new LocalFrames(),keys=new Controls(preferences())
+    keys.player=()=>p
+    if(raised)keys.route('Mouse0',true)
+    let prev:T.Vector3[]=[]
+    const heads:T.Vector3[]=[]
+    for(const key of ['','KeyQ','KeyE','','KeyC','KeyQ','KeyE','','KeyC']){
+      if(key)keys.route(key,true)
+      if(key==='KeyC')keys.route(key,false)
+      for(let n=0;n<14;n++){
+        frames.capture(s)
+        step(s,{a:{...keys.sample(),pitch}},1/30)
+        for(const dt of [1/60,1/30]){
+          const state=frames.sample(s,dt,p.id),actor=state.players[0]
+          pilot.update(actor,1/60,state.time,0,state)
+          const chest=parts.jacket[0],hand=parts.glove[1],prop=parts.smoke[0]
+          if(raised){
+            assert.equal(actor.task?.kind,'cook')
+            const point=new T.Vector3().copy(throwOrigin(state,actor))
+            for(const part of [hand,prop])assert.ok(part.getWorldPosition(new T.Vector3()).distanceTo(point)<1e-7)
+          }else if(heads.length){
+            const grip=prop.parent!.localToWorld(new T.Vector3(.017,-.084,.014))
+            assert.ok(hand.getWorldPosition(new T.Vector3()).distanceTo(grip)<1e-7)
+          }
+          const joints=[...parts.arm,hand].map(m=>m.position.clone())
+          if(prev.length)for(const [i,joint] of joints.entries()){
+            assert.ok(joint.distanceTo(prev[i])<(key==='KeyC'?.08:.135),key+' joint '+i)
+          }
+          prev=joints
+          if(pitch===0){
+            const [left,right]=parts.arm.map(m=>m.position.clone().sub(chest.position).applyQuaternion(chest.quaternion.clone().invert()))
+            assert.ok(left.x<-.18&&left.x>-.34)
+            assert.ok(right.x>.2&&right.x<.445)
+          }
+        }
+      }
+      const chest=parts.jacket[0]
+      heads.push(parts.hood[0].position.clone().applyQuaternion(chest.quaternion).add(chest.position))
+      if(key&&key!=='KeyC')keys.route(key,false)
+    }
+    assert.ok(heads[2].x-heads[1].x>.8&&heads[6].x-heads[5].x>.8)
+    assert.ok(heads[3].y-heads[4].y>.45&&heads[8].y-heads[7].y>.45)
   }
 })
 

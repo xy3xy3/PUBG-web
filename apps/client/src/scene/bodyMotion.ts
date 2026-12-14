@@ -269,11 +269,28 @@ class Arm extends Chain {
       reach.lerp(target.add(shoulder),weight)
       pole.lerp(new V(s*.5,-1,.25),weight)
     }
+    // Keep the free arm beside the jacket rather than hanging in world
+    // space across the belly, and let the carry elbow bank with the torso.
+    if(p.slot===5&&body.lean&&p.motion==='ground'&&!p.down&&!p.wallPose&&!p.car&&
+      (!p.task||p.task.kind==='cook'||p.task.kind==='throw')){
+      const bank=abs(body.lean)
+      if(s<0){
+        const weight=bank*(1-body.pickup)*(1-min(1,p.flash*2))
+        reach.lerp(transformPoint(chest,-.255,-.065,-.135-.16*arc),weight)
+        pole.lerp(new V(-.3,-.42,1).applyQuaternion(chest.quaternion),weight)
+      }else if(loaded)pole.lerp(new V(.26,-1,.15).applyQuaternion(chest.quaternion),bank)
+    }
     if(cast){
       reach.lerp(grip.point,cast)
-      // A raised palm is fixed at the arc origin. The walking elbow pole
-      // can line up with that axis and flip sides as the shoulders move.
-      if(p.slot===5)pole.lerp(new V(1,-.35,.04),cast)
+      // Keep the raised elbow tucked to the jacket. For a very short
+      // forward reach (looking down or at cover), bank out of that plane
+      // before the bend pole can line up with the wrist and flip sides.
+      if(p.slot===5){
+        const bend=new V(.55,-1,.08).applyQuaternion(chest.quaternion)
+        bend.lerp(new V(1,0,.28),1-smoothstep(shoulder.z-reach.z,.1,.31))
+        if(prone)bend.lerp(new V(1,-.35,.04),prone)
+        pole.lerp(bend,cast)
+      }
     }
     if(body.rollTuck){
       reach.lerp(body.rollGrip(s),body.rollTuck)

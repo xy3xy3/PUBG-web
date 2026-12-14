@@ -39,9 +39,11 @@ export function pubgKeyboardPreset(prefs:Prefs):Prefs{
   // passenger shortcut as a secondary when it does not conflict.
   assign(p,'seat1',0,'Shift+KeyW')
   assign(p,'seat1',1,'Shift+KeyS')
+  p.bind.seat1.behavior='tap'
   for(const [action,code] of [['seat2','KeyE'],['seat3','KeyQ']] as const){
     const alternative=p.bind[action].keys.find(k=>k&&k!==code)
     assign(p,action,0,code)
+    p.bind[action].behavior='tap'
     if(alternative)assign(p,action,1,alternative)
   }
   for(const action of keys){

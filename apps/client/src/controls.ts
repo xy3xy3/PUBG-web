@@ -322,8 +322,15 @@ export class Controls{
     const aboard=!!this.following||!!current?.car
     const mod=(key:string)=>this.held.has(key+'Left')||this.held.has(key+'Right')
     const combination=modified??chord(code,mod('Control'),mod('Alt'),mod('Shift'))
-    const seat=aboard&&down&&!movingOnMap?seatKeys.find(k=>this.prefs.bind[k].keys.includes(combination))??
+    const directSeat=aboard&&down&&!movingOnMap?seatKeys.find(k=>this.prefs.bind[k].keys.includes(combination))??
       seatKeys.find(k=>this.prefs.bind[k].keys.includes(code)):undefined
+    // Complete an explicit Shift+drive chord in either key order. This
+    // supports returning to the driver seat without releasing movement.
+    const shiftEdge=down&&aboard&&!movingOnMap&&(code==='ShiftLeft'||code==='ShiftRight')
+    const forward=this.prefs.bind.forward.keys.filter(k=>this.held.has(k))
+    const back=this.prefs.bind.back.keys.filter(k=>this.held.has(k))
+    const direction=forward.length&&!back.length?forward:back.length&&!forward.length?back:[]
+    const seat=directSeat??(shiftEdge&&direction.some(k=>this.prefs.bind.seat1.keys.includes(chord(k,mod('Control'),mod('Alt'),true)))?'seat1':undefined)
     for(const k of keys){
       if(['mapClear','mapModifier','mapZoomIn','mapZoomOut','mapReset','focus','throttleUp','throttleDown'].includes(k))continue
       if(movingOnMap&&!mapMovement.includes(k))continue

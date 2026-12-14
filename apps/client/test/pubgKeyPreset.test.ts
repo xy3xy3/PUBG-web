@@ -63,7 +63,9 @@ test('tutorial number keys reach the intended game slots and inventory shortcuts
 test('vehicle-only quick seats do not change on-foot lean or prevent moving input',()=>{
   const s=createGame({mode:'training',seed:42,difficulty:'normal',bots:false,teamSize:1},[{id:'p',name:'P',team:0}])
   const p=s.players[0]
-  const c=new Controls(pubgKeyboardPreset(preferences()))
+  const prefs=preferences()
+  prefs.bind.seat1.behavior=prefs.bind.seat2.behavior=prefs.bind.seat3.behavior='double'
+  const c=new Controls(pubgKeyboardPreset(prefs))
   c.player=()=>p
   const tap=(k:string)=>{c.route(k,true,100);const i=c.sample(false,115);c.route(k,false,120);return i}
   assert.equal(tap('KeyE').lean,1)
@@ -77,4 +79,10 @@ test('vehicle-only quick seats do not change on-foot lean or prevent moving inpu
   c.route('ShiftLeft',true)
   const forward=tap('KeyW'),back=tap('KeyS')
   assert.deepEqual([forward.seatRequest,forward.moveZ,back.seatRequest,back.moveZ],[0,1,0,-1])
+  c.route('ShiftLeft',false)
+  c.route('KeyW',true)
+  assert.equal(tap('KeyQ').seatRequest,2)
+  c.route('ShiftLeft',true)
+  assert.equal(c.sample(false,140).seatRequest,0)
+  assert.equal(c.sample(false,145).seatRequest,undefined)
 })

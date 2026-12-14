@@ -16,6 +16,7 @@ function travel(s:State,p:Player,x:number,z:number) {
   for(let k=0;k<ticks && Math.hypot(x-p.x,z-p.z)>.21;k++) {
     const yaw=Math.atan2(x-p.x,p.z-z)
     predict(s,p,{...neutral(),yaw,moveZ:1,sprint:true},1/30)
+    assert.ok(s.players.every(q=>q.id===p.id||Math.hypot(q.x-p.x,q.z-p.z)>.64-1e-6))
     highest=Math.max(highest,p.y)
   }
   assert.ok(Math.hypot(x-p.x,z-p.z)<.25,'route to ('+x+', '+z+') blocked at ('+p.x+', '+p.z+')')
@@ -44,13 +45,16 @@ test('Foundry: all ten spawns reach the gantry, the upper ramp and the lower cro
     const side=actor.team===0?-1:1
     for(const lane of [-17,17]) {
       const p=structuredClone(actor)
-      travel(s,p,p.x,lane)
+      // Leave the occupied spawn row before turning across the other four players.
+      travel(s,p,44*side,p.z)
+      travel(s,p,actor.x,lane)
       travel(s,p,-p.x,lane)
       assert.ok(Math.abs(p.y-ground('foundry',p.x,p.z))<.01)
     }
     const p=structuredClone(actor)
     const z=p.z<0?-6:6
-    travel(s,p,p.x,z)
+    travel(s,p,44*side,p.z)
+    travel(s,p,actor.x,z)
     travel(s,p,36.5*side,z)
     travel(s,p,36.5*side,0)
     assert.equal(travel(s,p,-35*side,0),8)

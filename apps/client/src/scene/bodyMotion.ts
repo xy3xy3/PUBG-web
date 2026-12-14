@@ -572,6 +572,18 @@ export class BodyMotion {
     }
     if(!this.neck.parent)chest.add(this.neck)
     const axis=this.neckAxis.set(0,-.052,.014).applyQuaternion(head.quaternion).add(head.position).sub(this.neck.position)
+    // Walking lowers and rocks the torso, while a held lean keeps the
+    // head at the shared eye height. Let the upper body take up that
+    // extra reach instead of stretching the neck mesh on every step.
+    const neckLength=axis.length()
+    const support=stepping&&!legsOnly&&!p.down?
+      smoothstep(this.walk,.06,.5)*smoothstep(abs(this.lean),.15,.85):0
+    if(support&&neckLength>.186){
+      const lift=axis.clone().multiplyScalar(support*min(.112,neckLength-.186)/neckLength)
+      chest.position.add(lift.clone().applyQuaternion(chest.quaternion))
+      head.position.sub(lift) // Keep the already clearance-checked head at the same point.
+      axis.sub(lift)
+    }
     this.neck.scale.y=axis.length()
     this.neck.quaternion.setFromUnitVectors(up,axis.normalize())
     for(const leg of this.legs){

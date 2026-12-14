@@ -96,3 +96,25 @@ test('ground lean hinges the jacket from a planted pelvis to the shared eye at e
     }
   }
 })
+
+test('walking with either lean keeps the animated neck close to its resting length',()=>{
+  for(const stance of ['stand','crouch'] as const)for(const lean of [-1,1])for(const aim of ['hip','shoulder','ads'] as const){
+    const {p,parts,frame}=remote()
+    Object.assign(p,{stance,lean,aim,yaw:0,vz:stance==='stand'?-2.7:-1.4})
+    const eyeBefore=eye(p)
+    const lengths:number[]=[]
+    for(let i=0;i<110;i++){
+      frame(8)
+      if(i>60){
+        lengths.push(parts.neck[0].scale.y)
+        // The rendered hood stays on the shared eye even at the low point
+        // of a walking stride; only the torso-to-neck link can move.
+        const hood=parts.hood[0].getWorldPosition(new Vector3())
+        assert.ok(Math.abs(hood.x-eyeBefore.x)<.001&&Math.abs(hood.y-eyeBefore.y)<.001)
+      }
+    }
+    assert.deepEqual(eye(p),eyeBefore)
+    assert.ok(Math.max(...lengths)-Math.min(...lengths)<.045)
+    assert.ok(Math.max(...lengths)<.215,`${stance} ${lean} ${aim}: ${Math.min(...lengths)}–${Math.max(...lengths)}`)
+  }
+})

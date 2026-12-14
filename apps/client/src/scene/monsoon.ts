@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type {Box} from '@rift/game'
 import type {DistrictBatch} from './architecture.js'
-import {painted,random,Tau} from './geometry.js'
+import {painted,random} from './geometry.js'
 
 // Keep the clay surface and its mown perimeter aligned in both renderers.
 export const bootcampYard={x:-22,z:0,halfWidth:25,halfLength:25,edge:4} as const
@@ -34,34 +34,53 @@ export function estuarySpan(b:Box,{walls,trim}:Pick<DistrictBatch,'walls'|'trim'
 export function leafSpray(palm:boolean){
   const rng=random(palm?510:720)
   return painted(192,320,c=>{
+    // Bake individual sprays into the existing cutout. Irregular edges and
+    // gaps in the crown survive mipmapping without more leaf cards or draws.
     c.lineCap='round'
-    c.strokeStyle=palm?'#79813b':'#584724'
-    c.lineWidth=5
-    c.beginPath()
-    c.moveTo(96,320)
-    c.lineTo(96,9)
-    c.stroke()
-    const n=palm?35:15
-    for(let i=0;i<n;i++)for(const side of [-1,1]){
-      const f=(i+rng()*.7)/n,y=312-289*f
-      const r=Math.pow(Math.sin(.27+f*2.87),.67)
-      const w=(68+23*rng())*r
-      const light=23+f*11+rng()*12+(side===1?4:0)
-      c.fillStyle='hsl('+(86+rng()*27)+',43%,'+light+'%)'
+    const twig=(x:number,y:number,u:number,v:number,width:number)=>{
+      c.strokeStyle=palm?'#697040':'#544634'
+      c.lineWidth=width
       c.beginPath()
+      c.moveTo(x,y)
+      c.lineTo(u,v)
+      c.stroke()
+    }
+    twig(96,320,96,10,palm?3:4)
+    const n=palm?39:17
+    for(let i=0;i<n;i++)for(const side of [-1,1]){
+      const f=(i+rng()*.86)/n,y=310-276*f
+      const r=Math.pow(Math.sin(.32+f*2.72),.72)
+      const w=(60+27*rng())*r
+      const hue=77+rng()*21,light=19+f*8+6*rng()+(side===1?3:0)
       if(palm){
-        const tip=y-(23+rng()*41)*r
-        c.moveTo(96,y+6)
+        const tip=y-(23+rng()*43)*r
+        c.fillStyle='hsl('+hue+',33%,'+light+'%)'
+        c.beginPath()
+        c.moveTo(96,y+4)
         c.quadraticCurveTo(96+side*w*.7,y-5,96+side*w,tip)
-        c.quadraticCurveTo(96+side*w*.63,y-24,96,y-7)
+        c.quadraticCurveTo(96+side*w*.63,y-21,96,y-6)
+        c.fill()
+        if(rng()>.65)twig(96,y,96+side*w*.5,y-10,1)
       }else{
-        for(let j=0;j<3;j++){
-          const dx=side*(j+.25)*w/3,dy=(j+1)*r*15
-          c.moveTo(96+dx,y-dy)
-          c.ellipse(96+dx,y-dy,13+17*r,7+10*r,-side*(.3+rng()),0,Tau)
+        const rise=17+28*rng()
+        twig(96,y,96+side*w,y-rise,2)
+        for(let j=0;j<12;j++){
+          const t=(j+rng())/12
+          const x=96+side*t*w,v=y-rise*t
+          const l=(13+17*rng())*(1-.42*t),a=(j%2?.96:-.42)+rng()*.5
+          const tone=light+6*t+rng()*8-4
+          const g=c.createLinearGradient(x,v,x+side*l*Math.cos(a),v-l*Math.sin(a))
+          g.addColorStop(0,'hsl('+hue+',29%,'+(tone*.58)+'%)')
+          g.addColorStop(1,'hsl('+(hue-6)+',34%,'+(tone+4)+'%)')
+          c.fillStyle=g
+          c.save()
+          c.translate(x,v); c.scale(side,1); c.rotate(-a)
+          c.beginPath(); c.moveTo(0,0)
+          c.bezierCurveTo(l*.28,-l*.43,l*.61,-l*.23,l,0)
+          c.bezierCurveTo(l*.57,l*.27,l*.24,l*.26,0,0)
+          c.fill(); c.restore()
         }
       }
-      c.fill()
     }
   })
 }

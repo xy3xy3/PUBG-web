@@ -152,19 +152,30 @@ function trunkGeometry(){
 function clumps(){
   const rng=random(915)
   return painted(256,128,c=>{
-    for(let i=0;i<64;i++){
-      const x=21+rng()*214,top=7+rng()*85+.0022*(128-x)**2
-      const dx=(rng()-.48)*47+(x-128)*.2
+    // Mix splayed and upright blades in one mask. A dark root and a narrow
+    // chalky edge keep each card grounded instead of a flat yellow tuft.
+    for(let i=0;i<92;i++){
+      const x=26+rng()*203,top=5+rng()*85+.0023*(128-x)**2
+      const dx=(rng()-.46)*56+(x-128)*.23
+      const bend=(rng()-.5)*24,half=.82+1.12*rng()
+      const dry=rng()<.22
       const gradient=c.createLinearGradient(0,128,0,top)
-      gradient.addColorStop(0,'#494125')
-      gradient.addColorStop(.48,rng()>.3?'#76813d':'#91753a')
-      gradient.addColorStop(1,rng()>.15?'#c2af58':'#f2ce7d')
+      gradient.addColorStop(0,'#373522')
+      gradient.addColorStop(.52,dry?'#827146':rng()>.5?'#666b3c':'#52623d')
+      gradient.addColorStop(1,dry?'#c0a675':rng()>.5?'#95a16a':'#a8a665')
       c.fillStyle=gradient
       c.beginPath()
-      c.moveTo(x-2,128)
-      c.quadraticCurveTo(x-1,top+12,x+dx,top)
-      c.quadraticCurveTo(x+2,top+19,x+2,128)
+      c.moveTo(x-half,128)
+      c.quadraticCurveTo(x-half+bend,top+12,x+dx,top)
+      c.quadraticCurveTo(x+half+bend,top+18,x+half,128)
       c.fill()
+      if(dry&&top<30){
+        c.strokeStyle='#b29968'
+        c.lineWidth=1.65
+        c.beginPath();c.moveTo(x+dx,top)
+        c.lineTo(x+dx*1.14,Math.max(0,top-8))
+        c.stroke()
+      }
     }
   })
 }
@@ -184,7 +195,7 @@ function bracken(){
       for(let k=0;k<18;k++){
         const t=(k+1)/19
         for(const side of [-1,1]){
-          c.fillStyle=`hsl(${72+rng()*25},40%,${18+28*t+rng()*8}%)`
+          c.fillStyle=`hsl(${72+rng()*25},31%,${15+20*t+rng()*7}%)`
           const x=side*(25+8*rng())*Math.sin(t*Math.PI)**.6
           c.beginPath()
           c.ellipse(x*.5,-length*t,Math.abs(x)*.63,3.1,-side*.58,0,Tau)
@@ -304,8 +315,8 @@ export class Foliage{
         const leaves=groves[Number(coastal)]
         leaves.castShadow=true
         const width=t.h*(coastal?.78:.91)*(1+.13*Math.sin(t.x))
-        const v=1.1+.33*Math.cos(t.z*8)
-        leaves.setColorAt(leaves.count,tint.setRGB(v,v*1.1,v*1.04))
+        const v=1.03+.25*Math.cos(t.z*8)
+        leaves.setColorAt(leaves.count,tint.setRGB(v*(.94+.14*Math.sin(t.x)),v,v*1.02))
         set(leaves,t.x,t.y,t.z,width,t.h,width,t.x)
       }
     }else{
@@ -437,8 +448,8 @@ export function plantField(cover:Cover,cx:number,cz:number,high:boolean,cuts:Ret
       const slope=right-left
       const base=Math.min(y,(left+right)*.5)
       patch.setColorAt(patch.count,mode==='sanhok'
-        ?tint.setRGB(color*.65,color*(1.07+.17*density),color*.92)
-        :tint.setRGB(color*1.05,color*(.85+.18*density),color*.95))
+        ?tint.setRGB(color*(.72+.24*growth),color*(.94+.12*density),color*.99)
+        :tint.setRGB(color*(.97+.23*growth),color*(.84+.16*density),color*.9))
       set(patch,x,base-.048,z,w,height,1,a,slope)
     }
   }

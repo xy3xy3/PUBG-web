@@ -1,5 +1,6 @@
 import {mapId, submerged, eye, trace, type Effect, type Player, type State, type Vec } from '@rift/game'
 import {fakePinCues,footMaterial,hitCues,reloadCues,stepCues,toolDrawCues,type Burst} from './fieldAudio.js'
+import {stepLayer,stepTransmission,type StepLayer} from './spatialSteps.js'
 import {vehicleMix,type VehicleVoice} from './vehicleAudio.js'
 import {forecast} from './scene/weather.js'
 import {cycleCues,shotCues,spriteSeconds,supplyNotes} from './shotCues.js'
@@ -44,12 +45,59 @@ function noise(c: AudioContext, seconds: number, decay=0) {
   return buffer
 }
 
-class Mixer {
+// The practice player needs the same short cues but no weather, streaming
+// assets, ambient loops or live listener state.
+class Foley {
   readonly c=new AudioContext({latencyHint:'interactive'})
+  protected hiss=noise(this.c,2)
+
+  protected burst(out:AudioNode, time:number, duration:number, hz:number, gain:number, endHz?:number) {
+    const envelope=new GainNode(this.c,{gain:0})
+    envelope.connect(out)
+    envelope.gain.setValueAtTime(0,time)
+    envelope.gain.linearRampToValueAtTime(gain,time+.003)
+    envelope.gain.exponentialRampToValueAtTime(.0001,time+duration)
+    if (endHz) {
+      const osc=new OscillatorNode(this.c,{type:'triangle',frequency:hz})
+      osc.frequency.setValueAtTime(hz,time)
+      osc.frequency.exponentialRampToValueAtTime(endHz,time+duration)
+      osc.connect(envelope)
+      osc.start(time)
+      osc.stop(time+duration)
+    } else {
+      const src=new AudioBufferSourceNode(this.c,{buffer:this.hiss,loop:true})
+      const filter=new BiquadFilterNode(this.c,{type:'lowpass',frequency:hz})
+      src.connect(filter).connect(envelope)
+      src.start(time,Math.random())
+      src.stop(time+duration)
+    }
+  }
+
+  protected foley(out:AudioNode,time:number,cues:readonly Burst[],gain=1){
+    const speed=vary()
+    for(const a of cues)this.burst(out,time+a.at,a.seconds,a.hz*speed,a.gain*gain,a.end)
+  }
+
+  footstep(out:AudioNode,t:number,layer:StepLayer,cues:readonly Burst[],volume:number,range=0){
+    const {gain,cutoff,resonance}=stepTransmission[layer]
+    const frequency=cutoff||(range>20?Math.max(1400,125000/range):0)
+    if(frequency){
+      const low=new BiquadFilterNode(this.c,{type:'lowpass',frequency,Q:0})
+      low.connect(out)
+      out=low
+    }
+    this.foley(out,t,cues,volume*gain)
+    if(resonance){
+      const {at,seconds,hz,gain,end}=resonance
+      this.burst(out,t+at,seconds,hz*vary(),volume*gain,end)
+    }
+  }
+}
+
+class Mixer extends Foley {
   readonly master=new GainNode(this.c,{gain:0})
   private damp=new BiquadFilterNode(this.c,{type:'lowpass',frequency:19000})
   private world=new GainNode(this.c,{gain:1})
-  private hiss=noise(this.c,2)
   private ambient=new GainNode(this.c)
   private wind=this.loop(600,undefined,70,this.ambient)
   private rain=this.loop(5600,undefined,70,this.ambient)
@@ -69,6 +117,7 @@ class Mixer {
   private lastTime=-Infinity
 
   constructor() {
+    super()
     void loadShots(this.c)
     this.ambient.connect(this.damp)
     const limiter=new DynamicsCompressorNode(this.c,{threshold:-13,knee:8,ratio:10,attack:.002,release:.15})
@@ -107,15 +156,20 @@ class Mixer {
     }
   }
 
-  // Local feedback stays centred; world effects attenuate and lose treble behind geometry.
-  private at(s:State,p:Player,v:Vec,reach=5):AudioNode {
-    const origin=eye(p)
-    const d=distance(origin,v)
+  private spatial(v:Vec,reach:number) {
     const spatial=new PannerNode(this.c,{
       panningModel:'equalpower',distanceModel:'inverse',refDistance:reach,
       positionX:v.x,positionY:v.y,positionZ:v.z
     })
     spatial.connect(this.world)
+    return spatial
+  }
+
+  // Local feedback stays centred; world effects attenuate and lose treble behind geometry.
+  private at(s:State,p:Player,v:Vec,reach=5):AudioNode {
+    const origin=eye(p)
+    const d=distance(origin,v)
+    const spatial=this.spatial(v,reach)
     const blocked=d>2 && trace(s,origin,v)<d-.3
     if (blocked || d>20) {
       const low=new BiquadFilterNode(this.c,{ type:'lowpass',frequency:blocked?680:Math.max(1400,125000/d) })
@@ -123,33 +177,6 @@ class Mixer {
       return low
     }
     return spatial
-  }
-
-  private burst(out:AudioNode, time:number, duration:number, hz:number, gain:number, endHz?:number) {
-    const envelope=new GainNode(this.c,{gain:0})
-    envelope.connect(out)
-    envelope.gain.setValueAtTime(0,time)
-    envelope.gain.linearRampToValueAtTime(gain,time+.003)
-    envelope.gain.exponentialRampToValueAtTime(.0001,time+duration)
-    if (endHz) {
-      const osc=new OscillatorNode(this.c,{type:'triangle',frequency:hz})
-      osc.frequency.setValueAtTime(hz,time)
-      osc.frequency.exponentialRampToValueAtTime(endHz,time+duration)
-      osc.connect(envelope)
-      osc.start(time)
-      osc.stop(time+duration)
-    } else {
-      const src=new AudioBufferSourceNode(this.c,{buffer:this.hiss,loop:true})
-      const filter=new BiquadFilterNode(this.c,{type:'lowpass',frequency:hz})
-      src.connect(filter).connect(envelope)
-      src.start(time,Math.random())
-      src.stop(time+duration)
-    }
-  }
-
-  private foley(out:AudioNode,time:number,cues:readonly Burst[],gain=1){
-    const speed=vary()
-    for(const a of cues)this.burst(out,time+a.at,a.seconds,a.hz*speed,a.gain*gain,a.end)
   }
 
   private play(s:State,p:Player,e:Effect) {
@@ -297,9 +324,11 @@ class Mixer {
       const speed=Math.hypot(v.vx,v.vz)
       if (speed<.95 || (this.steps.get(v.id)??-1)>s.time) continue
       this.steps.set(v.id,s.time+Math.max(.24,1.56/speed))
-      const out=v===p || v.id===p.id ? this.world : this.at(s,p,v,2)
+      const local=v.id===p.id
       const vol=Math.min(1,speed/5)*(v.stance==='prone'?.45:v.stance==='crouch'?.66:1)
-      this.foley(out,this.c.currentTime,stepCues[footMaterial(s,v)],vol)
+      const cues=stepCues[footMaterial(s,v)]
+      if(local)this.foley(this.world,this.c.currentTime,cues,vol)
+      else this.footstep(this.spatial(v,2),this.c.currentTime,stepLayer(s,p,v),cues,vol,distance(eye(p),v))
     }
   }
 
@@ -355,6 +384,52 @@ class Mixer {
 
 export class Sound {
   private mixer?:Mixer
+  private preview?:AbortController
+
+  // Centre every practice example at the same apparent range. Don't move
+  // the real listener, advance the cadence, or unmute the live game bus.
+  async previewFootsteps(s:State,listener:Player,source:Player,volume:number):Promise<void>{
+    this.preview?.abort()
+    if(!(volume>0)||!Number.isFinite(volume))throw Error('Preview muted')
+    if(typeof AudioContext==='undefined')throw Error('Web Audio unavailable')
+    const live=this.mixer, voice=live??new Foley()
+    const {c}=voice
+    const bus=new GainNode(c,{gain:Math.min(1,volume)*.5,channelCount:1,channelCountMode:'explicit'})
+    const preview=this.preview=new AbortController()
+    let timeout=0
+    try{
+      await new Promise<void>((resolve,reject)=>{
+        // A browser may leave resume() pending if playback was blocked.
+        timeout=window.setTimeout(()=>reject(Error('Preview timed out')),3000)
+        preview.signal.addEventListener('abort',()=>{
+          bus.disconnect()
+          reject(Error('Preview stopped'))
+        },{once:true})
+        const schedule=()=>{
+          if(this.preview!==preview)return
+          if(c.state!=='running')throw Error('Audio context unavailable')
+          const layer=stepLayer(s,listener,source),cues=stepCues[footMaterial(s,source)]
+          bus.connect(c.destination)
+          const t=c.currentTime+.015
+          for(let i=0;i<3;i++)voice.footstep(bus,t+.38*i,layer,cues,1)
+          // Complete on the audio clock, not a wall timer racing playback.
+          const tail=new ConstantSourceNode(c,{offset:0})
+          tail.connect(bus)
+          tail.onended=()=>resolve()
+          tail.start(t)
+          tail.stop(t+1.1)
+        }
+        if(c.state==='running')schedule()
+        else void c.resume().then(schedule).catch(reject)
+      })
+    }finally{
+      window.clearTimeout(timeout)
+      bus.disconnect()
+      if(this.preview===preview)this.preview=undefined
+      if(!live&&c.state!=='closed')await c.close()
+    }
+  }
+
   start() {
     if (!window.AudioContext) return
     this.mixer ??= new Mixer()
@@ -364,6 +439,7 @@ export class Sound {
     this.mixer?.update(s,p,volume,bearing,effects,ambient)
   }
   stop() {
+    this.preview?.abort()
     if (!this.mixer) return
     const {master,c}=this.mixer
     target(master.gain,0,c.currentTime,.01)

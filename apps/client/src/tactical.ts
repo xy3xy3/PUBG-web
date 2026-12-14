@@ -1,10 +1,11 @@
-import {MAX_WAYPOINTS,aircraftAt,closestPass,mapId,mapNames,world,type State,type Player,type Point} from '@rift/game'
+import {MAX_WAYPOINTS,canTravelTraining,aircraftAt,closestPass,mapId,mapNames,world,type State,type Player,type Point} from '@rift/game'
 import {el,esc,icon,modal,tool} from './ui.js'
 import {t} from './i18n.js'
 import {MapCamera} from './mapCamera.js'
 import {controls} from './settings.js'
 import {routeLength,teamColor,type Signal} from './mapSignals.js'
 import {mapGesture} from './mapGesture.js'
+import {trainingStations} from './trainingMap.js'
 import './tacticalMap.css'
 
 let camera:MapCamera
@@ -20,6 +21,7 @@ export function openTactical(s:State,p:Player){
       <button data-do="mapRoute" aria-pressed="false">${icon('Navigation',16)}${t('Route')} <output id="routeCount"></output></button>
       <button data-do="mapClear">${icon('X',16)}${t('Clear marks')}</button>
       </div><p class="mapHint">${hint}</p>`:''}
+    ${id==='training'&&p.alive?trainingStations():''}
     <div id="mapReadout"></div></aside></div>`,true)
   const canvas=el<HTMLCanvasElement>('fullmap')
   const layout=canvas.parentElement!
@@ -37,9 +39,15 @@ export function openTactical(s:State,p:Player){
     if(!append)button?.setAttribute('aria-pressed','false')
   })
   layout.onclick=e=>{
-    const action=(e.target as Element).closest('button')?.dataset.do
+    const target=(e.target as Element).closest('button')
+    const action=target?.dataset.do
     if(!action)return
     e.stopPropagation()
+    if(action==='travel'&&id==='training'&&target?.dataset.course&&canTravelTraining(controls.player()??p)){
+      controls.commands.push({op:'practice',id:target.dataset.course})
+      controls.ui('map')
+      return
+    }
     if(action==='mapIn')camera.zoom(1.5)
     if(action==='mapOut')camera.zoom(1/1.5)
     if(action==='mapReset')camera.zoom(1/camera.factor)
@@ -62,6 +70,11 @@ export function markerReadout(s:State,p:Player,signals:Signal[]){
   const scale=el('mapScale'),panel=el('mapReadout')
   if(!scale||!panel)return
   scale.textContent=camera.factor.toFixed(1)+'x'
+  if(s.config.mode==='training'){
+    const stations=el<HTMLFieldSetElement>('trainingStations')
+    const unavailable=!canTravelTraining(p)
+    if(stations&&stations.disabled!==unavailable)stations.disabled=unavailable
+  }
   const count=el('routeCount')
   if(count){
     const n=s.tactics?.[p.id]?.path.length??0

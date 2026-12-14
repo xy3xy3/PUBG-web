@@ -1,3 +1,4 @@
+import {mownPracticeAreas} from './trainingPaint.js'
 import * as T from 'three'
 import {ground,inletBridge,roadDistance,world,type MapId,type Box,type State} from '@rift/game'
 import {random,painted,texture,Tau} from './geometry.js'
@@ -362,6 +363,7 @@ export function plantField(cover:Cover,cx:number,cz:number,high:boolean,cuts:Ret
   const {mode,field,shrubs,scree,surface}=cover
   const roofs=cover.roofs.filter(r=>Math.abs(r.x-cx)<50&&Math.abs(r.z-cz)<50)
   const map=world(mode),meadow=mode==='br'
+  const mown=mode==='training'?mownPracticeAreas(cx,cz):null
   const extent=meadow||high?51:42
   const clearance=meadow?.64:.3
   for(let i=-extent;i<=extent;i++)for(let j=-extent;j<=extent;j++){
@@ -370,6 +372,7 @@ export function plantField(cover:Cover,cx:number,cz:number,high:boolean,cuts:Ret
     const rng=random(Math.imul(i+cx*1.5,12809711)^Math.imul(j+cz*1.5,5299499))
     const x=cx+(i+rng())/1.5,z=cz+(j+rng())/1.5
     if(mode==='foundry'&&Math.max(Math.abs(x),Math.abs(z))<46)continue
+    if(mown?.(x,z))continue
     // Interleaved swathes rather than raising every lawn uniformly. Mown
     // gaps sit below a prone eye; a dense stand can break that sightline.
     const growth=meadow?T.MathUtils.clamp(.49+.24*Math.sin(x*.61+z*.23)

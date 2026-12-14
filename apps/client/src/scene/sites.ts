@@ -1,3 +1,4 @@
+import {trainingPaint} from './trainingPaint.js'
 import * as T from 'three'
 import {architecture,world,ground,type MapId,type State} from '@rift/game'
 import {radial,quad,texture,wear} from './geometry.js'
@@ -23,6 +24,7 @@ export class Sites {
     const metal=new T.MeshStandardMaterial({map:wear(),vertexColors:true,metalness:.13,roughness:.61})
     const shadow=new T.MeshBasicMaterial({transparent:true,depthWrite:false,map:radial(),opacity:.48,color:0x1c1b22})
     const all=world(mode).boxes
+    if(mode==='training')scene.add(trainingPaint())
     const freight=new Freight()
     if(mode==='foundry')this.foundry=new Foundry(scene,structure)
     if(mode==='br')this.bridge=new InletBridge(scene,all,structure,metal)

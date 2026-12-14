@@ -371,6 +371,7 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
   s.remaining=Math.max(0,timeLimit(mode)-s.time)
   const blueDps=mode==='br'?island(s,dt):0
   remember(s)
+  const trainingTeam=mode==='training'?s.players.filter(p=>p.team===1):[]
   for(const p of s.players) {
     const input=inputs[p.id]
     if (input && isArena(mode)) for(const c of input.commands) if (c.op==='loadout') loadout(p,c.id)
@@ -383,9 +384,18 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
     if (!p.alive) continue
     if (mode==='training' && p.bot) {
       if(p.launched){advanceLaunch(s,p,dt);continue}
-      const n=s.players.indexOf(p)-1
-      p.vx=n===0?0:Math.cos(s.time+n)*1.3
-      p.x+=p.vx*dt
+      const n=trainingTeam.indexOf(p), anchor=n<0?undefined:world('training').spawns[n+1]
+      const phase=s.time+n
+      if(n<5){
+        // Keep the legacy close-range stations and the fixed first dummy.
+        p.vx=n<=0?0:Math.cos(phase)*1.3
+        p.x+=p.vx*dt
+      }else if(anchor){
+        // Deterministic long lanes: a respawn cannot cause lateral drift.
+        const span=n%2===0?2.5:0
+        p.x=anchor.x+Math.sin(phase)*span
+        p.vx=Math.cos(phase)*span
+      }
       continue
     }
     const i=p.bot?botInput(s,p,dt):input || {...neutral(),yaw:p.yaw,pitch:p.pitch}

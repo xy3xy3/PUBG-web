@@ -15,6 +15,7 @@ import {vehicleMeters} from './vehicleMeters.js'
 import {itemArt} from './itemArt.js'
 import {showScope} from './scopeOverlay.js'
 import {approach,drawRoute,mapView,markerReadout} from './tactical.js'
+import {drawTraining} from './trainingMap.js'
 import {focusHud,idleLungs,oxygenHud} from './focusHud.js'
 import {activeHud,bloomDial,slotHud,touchSlots,wornHud} from './fieldHud.js'
 
@@ -123,7 +124,8 @@ export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,s
     ctx.lineWidth=3*px
     ctx.lineJoin='round'
     const extent=half/zoom
-    for(const place of world(m).places){
+    if(m==='training')drawTraining(ctx,center,extent,px,p)
+    else for(const place of world(m).places){
       if(Math.abs(place.x-center.x)>extent||Math.abs(place.z-center.z)>extent)continue
       const width=ctx.measureText(t(place.name)).width*.5+4*px
       const x=center.x+Math.max(width-extent,Math.min(extent-width,place.x-center.x))
@@ -290,6 +292,10 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     el('zone').classList.toggle('blue-exposed',!!exposure)
     const timer=done?t('Final zone'):pending?t('First zone'):closing?t('Shrinking'):t('Zone waiting')
     html('zone',`<strong>${done?'':clock(seconds)}</strong><span>${done||pending?timer:`${phase+1} · ${timer}`}</span>${exposure?`<b title="${t('Blue zone damage')}">×${zoneMultiplier(exposure).toFixed(1)}</b>`:''}`)
+  }else if(mode==='training'&&controls.prefs.showMap){
+    const key=controls.prefs.bind.map.keys.find(Boolean)
+    const touch=!!document.getElementById('stick')
+    html('zone',touch?t('Tap to travel'):key?`<b>${esc(short(key))}</b><span>${t('Fast travel')}</span>`:'')
   }else html('zone','')
   const status=mode==='ffa'?`<b>#${arenaRanks(s).findIndex(v=>v.id===me.id)+1}</b> &nbsp; ${clock(s.remaining)}`:
     mode==='tdm'?`<b>${s.scores[0]}</b> / ${s.scores[1]} &nbsp; ${clock(s.remaining)}`:mode==='br'?`${alive.length} ${t('alive')} &nbsp; &middot; &nbsp; ${icon('CircleDot',16)} ${Math.ceil(s.zone.radius)}m`:modes[mode].title

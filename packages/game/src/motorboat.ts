@@ -28,10 +28,12 @@ export function afloat(s:State,c:Car,{halfWidth,halfLength,minDepth}=launchFootp
 }
 
 export function spawnBoats(s:State){
-  if(s.config.mode!=='br')return
-  for(const [n,[x,z,a]] of docks.entries()){
+  const practice=s.config.mode==='training'
+  if(!practice&&s.config.mode!=='br')return
+  const moorings=practice?[[9,59,4]] as const:docks
+  for(const [n,[x,z,a]] of moorings.entries()){
     const c:Car={id:'boat'+n,kind:'boat',x,y:-boatDraft,z,yaw:a*Math.PI/8,speed:0,
-      hp:fleet.boat.hp,fuel:initialFuel(s.config.seed,100+n)}
+      hp:fleet.boat.hp,fuel:practice?100:initialFuel(s.config.seed,100+n)}
     if(afloat(s,c))s.cars.push(c)
   }
 }

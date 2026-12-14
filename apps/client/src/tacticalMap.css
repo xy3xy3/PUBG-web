@@ -39,3 +39,17 @@
   .modal .mapHint{margin:4px 0;font-size:12px}
   .mapActions button{font-size:13px}
 }
+/* Keep the directory and live route readout in the same scroll area. */
+.tactical aside:has(#trainingStations){overscroll-behavior:contain;scrollbar-width:thin}
+.tactical #trainingStations~#mapReadout{flex:none;overflow:visible}
+#trainingStations{border:0;margin:3px 0 8px;padding:0;min-width:0;flex:none}
+#trainingStations legend{font:700 15px var(--fit);letter-spacing:.04em;text-transform:uppercase;color:#93ebdc;padding:0;margin:0 0 5px}
+#trainingStations>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#trainingStations button{min-height:40px;font-size:14px;line-height:1.05;padding:3px 5px;gap:5px;text-align:left;justify-content:flex-start}
+#trainingStations button b{display:grid;place-items:center;background:#102932;color:#b6fff3;border:1px solid #86ebd9;border-radius:50%;font:700 11px sans-serif;min-width:18px;height:18px}
+#trainingStations [data-course=drop-course]{color:var(--accent);border-color:#e9b44e85}
+#trainingStations:enabled small{display:none}
+#trainingStations small{display:block;margin-top:5px;color:#ffd593}
+@media(orientation:portrait) and (min-width:380px){
+  #trainingStations>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

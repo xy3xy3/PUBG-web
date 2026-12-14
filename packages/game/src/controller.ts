@@ -1,3 +1,4 @@
+import {travelTraining} from './trainingTravel.js'
 import {portableAction} from './portableVehicles.js'
 import {mapId,type State,type Input,type Player} from './types.js'
 import { world } from './world.js'
@@ -332,6 +333,7 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
 const gesturePose=(p:Player)=>p.motion==='ground'||p.motion==='air'&&p.jumping&&p.melee?.airborne
 
 export function control(s:State,p:Player,i:Input,dt:number,predicted=false) {
+  if(!predicted&&travelTraining(s,p,i))return
   if(p.melee){
     if(p.melee.time<=dt+1e-7||!gesturePose(p)||p.down||p.launched||p.car)delete p.melee
     else p.melee={...p.melee,time:p.melee.time-dt}

@@ -33,8 +33,10 @@ test('BR has distinct, deterministic ocean and inlet launches with fuel, no road
     hurtTire(c,0,10)
     assert.equal(c.tires,undefined)
   }
-  const range=createGame({...s.config,mode:'training'},[{id:'a',name:'a',team:0}])
-  assert.ok(!range.cars.some(c=>c.kind==='boat'))
+  for(const mode of ['training','tdm','ffa'] as const){
+    const game=createGame({...s.config,mode,teamSize:1},[{id:'a',name:'a',team:0}])
+    assert.equal(game.cars.filter(c=>c.kind==='boat').length,mode==='training'?1:0)
+  }
 })
 
 test('swim up to board, never while underwater; seats and air survive a four-person launch and exit',()=>{

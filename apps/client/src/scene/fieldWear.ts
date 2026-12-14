@@ -50,7 +50,7 @@ export const sleeveCut:Ring[]=[
 // Most of the forearm's volume sits just below that pivot, not at the cuff.
 export const forearmCut:Ring[]=[
   [.049,.081,.09,0],[0,.123,.13,.002],[-.067,.134,.142,.003],
-  [-.137,.12,.128,.001],[-.217,.101,.105,0],[-.267,.097,.1,0],
+  [-.137,.129,.132,.001],[-.217,.101,.105,0],[-.267,.097,.1,0],
   [-.323,.078,.085,0]
 ]
 export const thighCut:Ring[]=[

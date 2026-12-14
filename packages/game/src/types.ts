@@ -77,6 +77,9 @@ export type Player = Vec & {
   focus?:{left:number;locked:boolean;holding:boolean;blend:number;time:number}
   impactCar?:string
   stanceShift?:number
+  sprintStop?:number
+  crouchWindow?:number
+  crouchCarry?:number
   stanceTransition?:import('./stance.js').StanceTransition
   stanceVisual?:import('./stance.js').StanceSample // renderer sample only
   pickupAt?:number

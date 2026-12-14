@@ -1,3 +1,4 @@
+import {resetStride} from './sprintCarry.js'
 import {fragRadius,fragDamage,zoneSeconds,throwableZoneRadius,fireSeconds,fireStartRadius,flameRadius} from './throwableArea.js'
 import { Ray,Vector3 } from 'three'
 import {isArena,mapId,type State,type Player,type Vec,type Projectile,type Input,type HitZone} from './types.js'
@@ -98,6 +99,7 @@ export function damage(s:State,p:Player,amount:number,owner:string,item:string,z
   p.hp-=taken
   if (p.hp>0) return
   delete p.stanceTransition
+  resetStride(p)
   if (p.task?.kind==='cook') release(s,p,true)
   p.task=null
   p.car=''
@@ -309,7 +311,7 @@ function kickContact(s:State,owner:string,target:Player){
   delete target.impactCar
   delete target.melee
   delete target.scopeHold
-  delete target.stanceShift
+  resetStride(target)
   target.aim='hip'
   target.lean=target.burst=0
   target.sprint=false

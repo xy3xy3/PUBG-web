@@ -69,13 +69,13 @@ test('release, reversal, sprint and coasting dispersion follow ground momentum',
   }
   assert.ok(-p.vz>5.9&&-p.vz<=5.98)
   const before=p.z
-  advance(3,{})
+  advance(6,{})
   assert.ok(p.z<before&&p.vz<0)
   assert.ok(handling(p).spread>idle&&handling(p).spread<run)
-  advance(17,{})
+  advance(18,{})
   assert.equal(p.vz,0)
   assert.equal(handling(p).spread,idle)
-  assert.ok(before-p.z>.45&&before-p.z<.65)
+  assert.ok(before-p.z>.7&&before-p.z<.95)
 })
 
 test('time 100 m from rest on the flat diagonal lane through Switchyard',()=>{

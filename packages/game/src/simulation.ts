@@ -1,3 +1,4 @@
+import {resetStride} from './sprintCarry.js'
 import {newTires} from './tires.js'
 import { MathUtils } from 'three'
 import { ARENA_CAPACITY, isArena, neutral, mapId, type Config, type Input, type State, type Player, type Mode, type StartingKit, type StartingGear } from './types.js'
@@ -346,7 +347,7 @@ function respawn(s:State,p:Player) {
   delete p.impactCar
   delete p.launched
   delete p.jumping
-  delete p.stanceShift
+  resetStride(p)
   delete p.stanceTransition
   delete p.pickupAt
   delete p.burn

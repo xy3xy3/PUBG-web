@@ -148,6 +148,7 @@ export class Controls{
   private last=new Map<Key,number>()
   private downAt=new Map<Key,number>()
   private queue:Action[]=[]
+  private crouchEdges:(boolean|null)[]=[]
   seatRequest?:number
   private meleePress=false
   private autoRunning=false
@@ -212,6 +213,7 @@ export class Controls{
     for(const k of this.last.keys())if(!keepMovement||!keep.includes(k))this.last.delete(k)
     for(const k of this.downAt.keys())if(!keepMovement||!keep.includes(k))this.downAt.delete(k)
     // A focus loss can clear a held button without opening an overlay.
+    this.crouchEdges=[]
     this.queue=this.player()?.task?.kind==='meleeThrow'?['cancel']:[]
     this.seatRequest=undefined
     this.stick.x=this.stick.z=0
@@ -344,9 +346,9 @@ export class Controls{
           this.active.delete(k)
         }
         if(b.behavior==='tap'&&b.continuous&&t-(this.downAt.get(k)??-Infinity)<230){
-          if(k==='crouch')this.queue.push('crouchPress')
           if(k==='fire'||k==='forward'||k==='left'||k==='right'||k==='back')this.impulses.add(k)
           else this.toggle(k)
+          if(k==='crouch'){this.queue.push('crouchPress');this.crouchEdges.push(this.on(k))}
         }
         this.downAt.delete(k)
         continue
@@ -367,8 +369,11 @@ export class Controls{
           this.wheel={kind:k,code,start:t,x:0,y:0,index:-1}
         }
       }else if(b.continuous){
-        if(k==='crouch'&&b.behavior!=='tap')this.queue.push('crouchPress')
         if(toggled)this.toggle(k)
+        if(k==='crouch'&&b.behavior!=='tap'){
+          this.queue.push('crouchPress')
+          this.crouchEdges.push(toggled?this.on(k):null)
+        }
         if(b.behavior==='hold'){
           if(!this.active.has(k))this.toggle(k)
           if(k==='fire'||k==='forward'&&!movingOnMap||k==='brake'||code.startsWith('Wheel'))this.impulses.add(k)
@@ -524,7 +529,7 @@ export class Controls{
     }
     if(!paused||paused==='inventory')i.autoPickup=this.prefs.autoPickup
     if(paused==='map'&&this.driving&&this.queue.includes('handbrake'))i.actions.push('handbrake')
-    if(paused==='inventory'||paused==='map')this.queue=[]
+    if(paused==='inventory'||paused==='map'){this.queue=[];this.crouchEdges=[]}
     if(paused&&(p?.task?.kind==='cook'&&p.task.held||p?.task?.kind==='meleeThrow'))i.actions.push('cancel')
     if(!paused){
       if(this.sharedAim&&t-this.sharedAim.start>=holdMs){
@@ -543,6 +548,12 @@ export class Controls{
         if(duplicate!==-1){
           this.queue.push(...i.actions.splice(duplicate))
         }
+      }
+      // Preserve the posture at a toggle edge, not merely the final
+      // keyboard state when two presses arrive in the same render frame.
+      if(i.actions.includes('crouchPress')){
+        const crouch=this.crouchEdges.shift()
+        if(crouch!=null&&!i.prone)i.crouch=crouch
       }
       i.aim=this.on('ads')?'ads':this.on('shoulder')?'shoulder':'hip'
       i.fire=this.on('fire')

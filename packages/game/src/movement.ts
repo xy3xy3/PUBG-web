@@ -1,3 +1,4 @@
+import {CROUCH_CARRY_SECONDS,CROUCH_PAIR_SECONDS,SPRINT_STOP_SECONDS,resetStride} from './sprintCarry.js'
 import {advanceStance,changeStance} from './stance.js'
 import {mapId,type State,type Player,type Input,type Car,type Box,type Vec} from './types.js'
 import { world, roadDistance, standingSill, windowOpening } from './world.js'
@@ -100,7 +101,7 @@ export function ride(s:State,p:Player,c:Car,seat:number) {
     p.pitch=0
   }
   p.motion='drive'
-  delete p.stanceShift
+  resetStride(p)
   delete p.stanceTransition
   p.task=null
   p.car=c.id
@@ -207,7 +208,7 @@ function contact(s:State,c:Car,driver:Player|undefined,predicted:boolean){
       effect(s,'bodyContact',driver?.id??'',p,{target:p.id,item:'vehicle',value:speed})
       p.impactCar=c.id
       delete p.jumping
-      delete p.stanceShift
+      resetStride(p)
       delete p.stanceTransition
       p.motion='air'
       p.task=null
@@ -473,6 +474,7 @@ export function previewMotion(s:State,p:Player,input:Input,dt:number,car?:Car){
 export function move(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   stepMotion(s,p,i,dt,predicted)
   advanceStance(p,dt)
+  if(p.motion!=='ground'||p.down||p.launched)resetStride(p)
   if(p.motion!=='air'||p.launched||p.chuteReleased)delete p.jumping
   if(p.sprint||p.down||p.stance==='prone'||p.motion!=='ground'){
     p.lean=0
@@ -527,6 +529,7 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   // In sight view the sprint key is reserved for focus, including while
   // moving forward. Keep normal movement and vehicle boost otherwise.
   const focusing=i.aim==='ads'&&p.motion==='ground'&&!p.task&&p.slot>=1&&p.slot<=3&&!!p.slots[p.slot]
+  const wasSprinting=p.sprint
   p.sprint=i.sprint && !focusing && !i.walk && moving>.1 && i.moveZ>moving*.45 && !p.down && !glide && !swim && p.stance==='stand' && !consuming && p.task?.kind!=='land'
   p.aim=p.sprint || glide || swim || p.down || p.task || !p.slots[p.slot]?'hip':i.aim
   const angle=p.yaw, sin=Math.sin(angle),cos=Math.cos(angle)
@@ -560,19 +563,50 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     const side=i.moveX*(swim?1:p.sprint?.67:.8)
     const targetX=(sin*forward+cos*side)*scale
     const targetZ=(sin*side-cos*forward)*scale
-    // A change of stance softens braking while the feet settle. It carries
-    // existing forward velocity without adding an impulse or locking steering.
+    // These are only braking windows: every new velocity is still a
+    // convex step toward ordinary input velocity, never an added impulse.
     const momentum=p.vx*sin-p.vz*cos
-    const shifting=p.motion==='ground'&&!p.down&&!p.task&&!i.walk&&momentum>.25&&
-      p.stance!=='prone'&&previousStance!=='prone'&&i.moveZ>=0
-    if(shifting&&(p.stance!==previousStance||actions.includes('crouchPress')))p.stanceShift=1
+    const unlocked=p.motion==='ground'&&!p.down&&!p.task&&!i.walk&&i.aim==='hip'
+    const straight=unlocked&&i.moveZ>=0&&Math.abs(i.moveX)<.12
+    if(!straight||p.sprint||p.stance!=='stand'||momentum<2.85)delete p.sprintStop
+    else if(wasSprinting&&momentum>3.35)p.sprintStop=SPRINT_STOP_SECONDS
+    else if(p.sprintStop){
+      p.sprintStop-=dt
+      if(p.sprintStop<=1e-6)delete p.sprintStop
+    }
+    const shifting=unlocked&&momentum>.25&&p.stance!=='prone'&&previousStance!=='prone'&&i.moveZ>=0
+    const tapped=actions.includes('crouchPress')
+    const acceptedEdge=tapped&&!i.prone&&p.stance!==previousStance&&p.stance===(i.crouch?'crouch':'stand')
+    if(shifting&&(p.stance!==previousStance||acceptedEdge))p.stanceShift=1
     else if(p.stanceShift){
       p.stanceShift*=Math.exp(-dt*6)
       if(!shifting||p.stanceShift<.01)delete p.stanceShift
     }
+    if(tapped&&!acceptedEdge)delete p.crouchWindow
+    if(!straight||!shifting||momentum<(p.crouchWindow||p.crouchCarry ? .65 : 1.25)){
+      delete p.crouchWindow
+      delete p.crouchCarry
+    }else{
+      if(p.crouchWindow){
+        p.crouchWindow-=dt
+        if(p.crouchWindow<=1e-6)delete p.crouchWindow
+      }
+      if(p.crouchCarry){
+        p.crouchCarry-=dt
+        if(p.crouchCarry<=1e-6)delete p.crouchCarry
+      }
+      if(acceptedEdge){
+        if(p.crouchWindow&&!p.crouchCarry){
+          p.crouchCarry=CROUCH_CARRY_SECONDS
+          delete p.crouchWindow
+        }else if(!p.crouchCarry)p.crouchWindow=CROUCH_PAIR_SECONDS
+      }
+    }
     const reversing=p.vx*targetX+p.vz*targetZ<0
     const settling=p.stanceShift&&momentum>forward*scale&&!i.moveX?p.stanceShift:0
-    const response=p.motion==='air'?4:swim?24:!moving?9.5-7.5*settling:reversing?4.6:p.sprint?5.6:6.1-4.5*settling
+    let response=p.motion==='air'?4:swim?24:!moving?9.5-7.5*settling:reversing?4.6:p.sprint?5.6:6.1-4.5*settling
+    if(p.sprintStop&&!moving)response=Math.min(response,5.6)
+    if(p.crouchCarry&&momentum>forward*scale)response=Math.min(response,1.75)
     const blend=1-Math.exp(-dt*response)
     p.vx+=(targetX-p.vx)*blend
     p.vz+=(targetZ-p.vz)*blend

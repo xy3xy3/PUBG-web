@@ -1,3 +1,4 @@
+import {resetStride} from './sprintCarry.js'
 import {clear} from './collision.js'
 import {updatePickups} from './pickup.js'
 import {terrainHeight} from './terrain.js'
@@ -34,6 +35,7 @@ export function travelTraining(s:State,p:Player,i:Input){
     delete p.wallPose
     delete p.focus
     delete p.stanceTransition
+    resetStride(p)
     delete p.jumping
     delete p.wing
     delete p.deploy

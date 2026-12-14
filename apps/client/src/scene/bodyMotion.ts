@@ -16,6 +16,7 @@ const {damp,lerp,clamp,smoothstep}=T.MathUtils
 const V=T.Vector3
 const down=new V(0,-1,0)
 const up=new V(0,1,0)
+const bankAxis=new V(0,0,1)
 const palmDown=new T.Quaternion().setFromEuler(new T.Euler(-.62,-.24,.36))
 
 // One cycle is two steps. Shorten the stride when side-stepping so the
@@ -194,6 +195,7 @@ type ArmGoal={point:T.Vector3;rotation:T.Quaternion;brace?:number;anchor?:T.Vect
 
 class Arm extends Chain {
   private palm?:GlideHand
+  private bank=new T.Quaternion()
   constructor(private lib:Limbs,private side:number) {
     super(lib.get('sleeve',suit.sleeve),lib.get('arm',suit.forearm),lib.get('glove',suit.glove),.304,.351)
     this.upper.scale.x=side
@@ -202,23 +204,41 @@ class Arm extends Chain {
   pose(p:Player,body:BodyMotion,chest:T.Object3D,grip:ArmGoal,loaded:boolean,carry=false,swap=0,cast=0) {
     const {walk,phase,sprint,swimming,falling,prone,mantle,chute,armed,healing}=body
     const s=this.side,cycle=phase*PI*2+(s===1?0:PI)
-    const tuckedArm=s<0?max(0,-body.lean):0
+    const free=!loaded&&!carry&&(p.slot===0||p.slot===5&&s<0)&&p.motion==='ground'&&!p.down&&!p.car&&!p.wallPose
+    const tuckedArm=s<0&&!free?max(0,-body.lean):0
     const shoulder=grip.anchor??transformPoint(chest,(.219-.075*tuckedArm)*s,.485,0)
     const {run,crouch,front,side}=body
     const swing=s*armBeat(phase*2*PI,run,sprint)*walk*body.upperStride
     const arc=swing*(front+.32*side*side)*(1-.28*crouch)
     // Shorten the pendulum at speed. The forward half curls up farther
     // than the return half; a sidestep keeps both wrists outside the hips.
-    const reach=shoulder.clone().add(new V(
+    const reach=new V(
       s*(.079+.027*run-.023*arc)+.046*side*swing,
       -.59+.109*run+.071*sprint+.045*crouch+.081*arc*arc+(.028+.088*run)*arc,
-      -.075-.073*run-(.214+.102*run+.045*sprint)*arc))
+      -.075-.073*run-(.214+.102*run+.045*sprint)*arc)
+    // Swing around the shoulder, not around world down. A bank otherwise
+    // pulls the inside wrist across the belt and fans the outside arm out.
+    // A faster stride folds the leading arm up and inward, keeping the
+    // trailing arm relaxed instead of lifting both elbows to the side.
+    const follow=free?(1-prone)*(1-body.slide):0
+    // Follow just the roll, so leaning through neutral never adds or
+    // removes the full crouch pitch in the space of a few frames.
+    const bank=follow*chest.rotation.z
+    if(bank)this.bank.setFromAxisAngle(bankAxis,bank)
+    if(follow){
+      reach.lerp(new V(
+        s*(.056-.021*run-(.018+.077*run)*arc)+.027*side*swing,
+        -.601+.148*run+.084*sprint+.055*crouch+.047*arc*arc+(.03+.155*run)*arc,
+        -.068-.117*run-(.196+.096*run+.033*sprint)*arc),follow)
+      if(bank)reach.applyQuaternion(this.bank)
+    }
+    reach.add(shoulder)
     // At rest leave a small elbow bend instead of a permanent running
     // crook. Fade to the regular stride before the first foot plants.
     if(p.slot===0&&!loaded&&!p.down&&!p.car&&p.motion==='ground'&&!p.task&&!body.gesture){
       const rest=1-smoothstep(max(walk,crouch,prone,abs(body.lean),body.launched,mantle),0,.42)
-      reach.x-=s*.01*rest
-      reach.y-=.046*rest
+      reach.x+=s*.004*rest
+      reach.y-=.035*rest
       reach.z-=.009*rest
     }
     if(carry){
@@ -264,8 +284,12 @@ class Arm extends Chain {
     const pole=new V(s*(.41+.31*sprint-.38*tuckedArm),-1,.24)
     // Swing the bend plane with the jacket. A world-down pole folds one
     // elbow through the ribs on Q and flares the other one out on E.
-    if(grip.brace)pole.lerp(new V(s<0?-.95:.34,-1,s<0?-.12:.14).applyQuaternion(chest.quaternion),grip.brace)
-    if(!loaded)pole.lerp(new V(s*(.3+.18*sprint),-.42,1),1-healing)
+    if(grip.brace)pole.lerp(new V(s<0?-1.34:.31,-1,s<0?-.36:.14).applyQuaternion(chest.quaternion),grip.brace)
+    if(!loaded){
+      const bend=new V(s*lerp(.3+.18*sprint,.185+.055*sprint,follow),-.42,1)
+      if(bank)bend.applyQuaternion(this.bank)
+      pole.lerp(bend,1-healing)
+    }
     pole.lerp(new V(s*.6,-1,.16),prone)
     pole.lerp(new V(s,-.02,.43),swimming+harness)
     if(falling)pole.lerp(new V(s*(.43+.57*tuck),tuck-1,.26+.58*sin(PI*tuck))
@@ -277,16 +301,9 @@ class Arm extends Chain {
       reach.lerp(target.add(shoulder),weight)
       pole.lerp(new V(s*.5,-1,.25),weight)
     }
-    // Keep the free arm beside the jacket rather than hanging in world
-    // space across the belly, and let the carry elbow bank with the torso.
-    if(p.slot===5&&body.lean&&p.motion==='ground'&&!p.down&&!p.wallPose&&!p.car&&
+    if(p.slot===5&&s>0&&loaded&&p.motion==='ground'&&!p.down&&!p.wallPose&&!p.car&&
       (!p.task||p.task.kind==='cook'||p.task.kind==='throw')){
-      const bank=abs(body.lean)
-      if(s<0){
-        const weight=bank*(1-body.pickup)*(1-min(1,p.flash*2))
-        reach.lerp(transformPoint(chest,-.255,-.065,-.135-.16*arc),weight)
-        pole.lerp(new V(-.3,-.42,1).applyQuaternion(chest.quaternion),weight)
-      }else if(loaded)pole.lerp(new V(.26,-1,.15).applyQuaternion(chest.quaternion),bank)
+      pole.lerp(new V(.27,-1,.15).applyQuaternion(chest.quaternion),1-prone)
     }
     if(cast){
       reach.lerp(grip.point,cast)
@@ -294,8 +311,8 @@ class Arm extends Chain {
       // forward reach (looking down or at cover), bank out of that plane
       // before the bend pole can line up with the wrist and flip sides.
       if(p.slot===5){
-        const bend=new V(.55,-1,.08).applyQuaternion(chest.quaternion)
-        bend.lerp(new V(1,0,.28),1-smoothstep(shoulder.z-reach.z,.1,.31))
+        const bend=new V(.49,-1,.025).applyQuaternion(chest.quaternion)
+        bend.lerp(new V(1,-.16,.18),1-smoothstep(shoulder.z-reach.z,.1,.31))
         if(prone)bend.lerp(new V(1,-.35,.04),prone)
         pole.lerp(bend,cast)
       }
@@ -315,6 +332,7 @@ class Arm extends Chain {
       this.tip.position.copy(reach)
     }
     this.tip.rotation.set((carry?-.83:-1.13)+.31*arc-.49*swap,s*(.25+.08*arc),s*(.11-.19*arc))
+    if(bank)this.tip.quaternion.premultiply(this.bank)
     this.tip.quaternion.slerp(grip.rotation,clamp((loaded?armed:0)+healing,0,1))
     if(gesture){
       const rotation=s===gesture.hand
@@ -658,7 +676,9 @@ export class BodyMotion {
     // Keep a little slack at the supporting elbow by translating the entire
     // visual prop, never stretching a bone or letting a palm miss its anchor.
     const paired=loaded&&(slot===1||slot===2)&&!cast&&!p.wallPose&&!p.down&&p.motion==='ground'&&!p.sprint
-    const brace=paired?smoothstep(abs(this.lean),0,.45)*this.armed*(1-this.sprint)*(1-this.healing)*
+    // The centre of a Q/E reversal is still a two-handed pose. Dropping
+    // this support there locks the elbow and briefly detaches the glove.
+    const brace=paired?(1-this.prone)*(1-this.slide)*this.armed*(1-this.sprint)*(1-this.healing)*
       (1-swap)*(1-reload)*(1-this.pickup)*(1-min(1,p.flash*2)):0
     const anchor=brace?transformPoint(chest,lerp(-.219+.075*max(0,-this.lean),-.208,brace),.485,-.022*brace):undefined
     if(anchor){

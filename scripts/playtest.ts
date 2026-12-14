@@ -727,6 +727,7 @@ async function seatBindings(p:Page){
   await p.keyboard.press('f')
   await wait(p,'rift.me.motion==="drive"')
   for(const [key,seat] of [['q',2],['Shift+KeyK',1],['Control+Digit4',3],['Control+Digit1',0]]){
+    await wait(p,'!rift.me.seatReturn?.left['+seat+']')
     await p.keyboard.press(String(key))
     await wait(p,'rift.me.seat==='+seat)
   }
@@ -966,10 +967,12 @@ async function driving(p:Page){
   console.log('cabin colors',await pixel(p,'#arena'))
   await snap(p,'cabin')
   for(const seat of [1,2,3,0]){
+    await wait(p,'!rift.me.seatReturn?.left['+seat+']')
     await p.keyboard.press('y')
     await wait(p,'rift.me.seat==='+seat)
     if(seat===2)await snap(p,'passenger')
   }
+  await wait(p,'!rift.me.seatReturn?.left[1]')
   await p.keyboard.press('Control+Digit2')
   await wait(p,'rift.me.seat===1')
   await p.mouse.down({button:'right'})
@@ -993,6 +996,7 @@ async function driving(p:Page){
   await snap(p,'window-phone')
   await p.setViewportSize({width:960,height:660})
   await tapAim(p)
+  await wait(p,'!rift.me.seatReturn?.left[0]')
   await p.keyboard.press('Control+Digit1')
   await wait(p,'rift.me.seat===0')
   await p.keyboard.press('v')

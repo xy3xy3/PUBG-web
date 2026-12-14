@@ -52,6 +52,7 @@ th{color:var(--faded)}
 .seatPlan.tandem{grid-template-columns:10px}
 .seatPlan.tandem i:last-child{transform:rotate(180deg)}
 .seatPlan i{height:13px;border:1px solid #fff9;border-radius:2px 2px 0 0;background:#16171888}
+.seatPlan .cooling{background:repeating-linear-gradient(135deg,#151719cc 0 3px,#efab69 3px 5px)}
 .seatPlan .taken{background:#8fead8}
 .seatPlan .current{background:var(--accent);border-color:var(--accent)}
 .bar{background:#131615a6;height:10px}

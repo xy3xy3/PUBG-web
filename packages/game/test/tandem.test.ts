@@ -42,7 +42,7 @@ test('buggy seat changes and passenger view turns match authority without new on
   const actor=structuredClone(p)
   for(const input of [
     {seatRequest:1},{yaw:Math.PI+.28,aim:'shoulder'},{yaw:-2.3,aim:'ads'},
-    {actions:['slot4','readyThrow']},{seatRequest:0}
+    {actions:['slot4','readyThrow']},...Array.from({length:26},()=>({})),{seatRequest:0}
   ] as Partial<Input>[]){
     const i={...neutral(),...input}
     predict(s,actor,i,dt)

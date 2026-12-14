@@ -33,10 +33,16 @@ test('boarding, cycling, direct seat selection and full cars honor actual capaci
     step(s,{p:{...neutral(),actions:['interact']}},dt)
     assert.equal(p.car,c.id)
     assert.equal(promptFor(s,p),'Exit vehicle')
-    for(let i=1;i<=seats;i++){
+    for(let i=1;i<seats;i++){
       step(s,{p:{...neutral(),actions:['seat']}},dt)
-      assert.equal(p.seat,i%seats)
+      assert.equal(p.seat,i)
     }
+    step(s,{p:{...neutral(),actions:['seat']}},dt)
+    assert.equal(p.seat,seats-1,'all other seats were just vacated')
+    for(let i=0;i<30;i++)step(s,{p:neutral()},dt)
+    assert.equal(p.seat,seats-1,'a blocked cycle is not queued')
+    step(s,{p:{...neutral(),actions:['seat']}},dt)
+    assert.equal(p.seat,0)
     for(const seatRequest of [-1,1.25,seats,3,4]){
       if(seatRequest===3&&seats===4)continue
       assert.equal(ride(s,p,c,seatRequest),false)

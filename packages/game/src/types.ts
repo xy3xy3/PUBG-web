@@ -62,6 +62,7 @@ export type Player = Vec & {
   chuteReleased?:true // detached descent; keep the landing event even for a soft touchdown
   wing?:{turn:number;bank:number;swing:number;rate:number;trim:number;load?:number}
   task:Task|null; car:string; seat:number; bag:Record<string,number>; slots:(Weapon|null)[]; slot:number; // 1-based, slots[1] = primary, slot 0 holster
+  seatReturn?:{car:string;left:number[]} // seconds per vacated seat for this rider
   holsteredSlot?:number
   melee?:{id:typeof import('./items.js').MELEE_IDS[number]|'punch'|'kick';time:number;duration:number;side?:'left'|'right';airborne?:true}
   nextPunch?:'left'|'right'

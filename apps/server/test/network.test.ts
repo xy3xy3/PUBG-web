@@ -401,6 +401,7 @@ test('validated vehicle controls and snapshot deltas keep moving seats and rollo
     remote=applyDelta(remote,JSON.parse(JSON.stringify(makeDelta(remote,s))))
     assert.deepEqual(remote.cars[0],JSON.parse(JSON.stringify(c)))
     assert.equal(remote.players[0].seat,p.seat)
+    assert.deepEqual(remote.players[0].seatReturn,p.seatReturn)
     assert.equal(remote.players[0].car,p.car)
   }
   update({actions:['interact']})
@@ -416,6 +417,10 @@ test('validated vehicle controls and snapshot deltas keep moving seats and rollo
   update({seatRequest:1})
   assert.ok(c.speed>0&&p.seat===1)
   update({seatRequest:0})
+  assert.equal(remote.players[0].seat,1)
+  for(let k=0;k<28;k++)update({})
+  update({seatRequest:0})
+  assert.equal(remote.players[0].seat,0)
   Object.assign(c,{x:9,z:18,yaw:Math.PI/2,speed:30})
   for(let k=0;k<33;k++)update({})
   assert.equal(Math.abs(remote.cars[0].flip!),Math.PI)

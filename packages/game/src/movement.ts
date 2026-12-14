@@ -8,6 +8,7 @@ import {terrainHeight,terrainRoadHeight} from './terrain.js'
 import {advanceBike} from './mountainBike.js'
 import {flyGlider} from './glider.js'
 import { rearSeatAllowed } from './motorcycle.js'
+import {acceptSeat,tickSeatReturn} from './seatReturn.js'
 import {advanceRaft,sampleCrew} from './raft.js'
 import { hasRoadEngine, hasRoadTires, motoShape, seatMount, vehicleSpec, watercraft } from './vehicles.js'
 import {advanceBoat} from './motorboat.js'
@@ -95,9 +96,11 @@ function mantle(p:Player,dt:number) {
 }
 
 export function ride(s:State,p:Player,c:Car,seat:number) {
-  if(!Number.isInteger(seat)||seat<0||seat>=vehicleSpec(c).seats||c.flip||c.flooded||!c.hp)return false
+  const capacity=vehicleSpec(c).seats
+  if(!Number.isInteger(seat)||seat<0||seat>=capacity||c.flip||c.flooded||!c.hp)return false
   if (s.players.some(v=>v.id!==p.id && v.alive && v.car===c.id && v.seat===seat)) return false
   if(c.airborne&&p.car!==c.id)return false
+  if(!acceptSeat(p,c,seat,capacity))return false
   if((c.kind==='motorcycle'||c.kind==='buggy'||c.kind==='glider'||c.kind==='bike')&&(p.car!==c.id||p.seat!==seat)){
     p.yaw=c.yaw+seatMount(seat,c.kind).facing
     p.pitch=0
@@ -414,6 +417,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
 
 export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
   const current=s.cars.find(c=>c.id===p.car)
+  tickSeatReturn(p,current,dt)
   if (!current) { p.car=''; p.motion='ground';p.seat=0;p.aim='hip';p.task=null; return }
   const c=predict?{...current}:current
   // Apply driver-only ignition and parking edges before evaluating a seat
@@ -436,6 +440,7 @@ export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
     if(exit) {
       Object.assign(p,exit)
       p.car=''
+      delete p.seatReturn
       p.seat=0
       p.aim='hip'
       p.task=null
@@ -496,6 +501,7 @@ export function settleVehicles(s:State,inputs:Record<string,Input>,dt:number) {
         if (exit) Object.assign(p,exit)
         else p.y=c.y+2
         p.car=''
+        delete p.seatReturn
         p.motion='air'
         damage(s,p,45,'','crash')
       }

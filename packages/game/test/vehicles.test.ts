@@ -151,6 +151,7 @@ test('direct seat requests respect occupancy, and only aiming passengers can fir
   }
   assert.equal(p.slots[1]?.ammo,28)
   assert.equal(c.hp,420)
+  advance(s,30,{}) // allow the previously occupied driver seat to reopen
   advance(s,1,{seatRequest:0,aim:'ads'})
   assert.equal(p.aim,'hip')
   assert.equal(p.seat,0)

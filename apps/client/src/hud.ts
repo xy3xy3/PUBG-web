@@ -399,7 +399,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     const spec=vehicleSpec(car)
     const occupied=new Set(s.players.filter(a=>a.alive&&a.car===car.id).map(a=>a.seat))
     const seats=Array.from({length:spec.seats},(_,n)=>
-      `<i class="${n===p.seat?'current':occupied.has(n)?'taken':''}"></i>`
+      `<i class="${n===p.seat?'current':occupied.has(n)?'taken':p.seatReturn?.left[n]?'cooling':''}"></i>`
     ).join('')
     const glide=car.kind==='glider'&&!car.flooded
     const height=glide?Math.max(0,Math.round(car.y-Math.max(0,terrainRoadHeight(s,car.x,car.z)))):0

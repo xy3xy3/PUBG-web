@@ -1,4 +1,4 @@
-import {architecture,ground,guns,isBrMap,mapId,roadDistance,solids,type Effect,type Player,type State} from '@rift/game'
+import {architecture,ground,guns,isBrMap,mapId,monsoonWildSurface,roadDistance,solids,type Effect,type Player,type State} from '@rift/game'
 
 export type FieldMaterial='water'|'grass'|'gravel'|'concrete'|'wood'|'metal'
 export type Burst={at:number;seconds:number;hz:number;gain:number;end?:number}
@@ -8,8 +8,19 @@ const tone=(hz:number,gain:number,seconds:number,end?:number,at=0):Burst=>({at,s
 export function footMaterial(s:State,p:Player):FieldMaterial{
   if(p.motion==='swim')return 'water'
   const map=mapId(s.config),{x,y,z}=p
-  // Bridge decks are solids, not part of the terrain beneath them.
-  if(isBrMap(map)&&solids(s,x,z,0).some(b=>b.kind==='bridge'&&Math.abs(y-b.y-b.h)<.2))return 'metal'
+  // Check the actual top face before the terrain, even where a timber
+  // landing sits flush with its bank. A deck overhead is not a footfall.
+  if(isBrMap(map))for(const b of solids(s,x,z,0)){
+    if(Math.abs(y-b.y-b.h)>=.2)continue
+    if(b.kind==='bridge')return 'metal'
+    if(map!=='sanhok')continue
+    switch(b.kind){
+      case 'poi-planks': case 'poi-wood': case 'poi-timber': return 'wood'
+      case 'rock': case 'poi-rock': case 'poi-limestone': return 'gravel'
+      case 'poi-metal': case 'cargo': return 'metal'
+      case 'poi-concrete': case 'poi-brick': case 'poi-tile': return 'concrete'
+    }
+  }
   const home=architecture(map).find(v=>Math.abs(x-v.x)<v.w/2&&Math.abs(z-v.z)<v.d/2&&
     y>=v.y-.18&&y<=v.y+v.h*v.levels+2)
   if(home){
@@ -24,8 +35,12 @@ export function footMaterial(s:State,p:Player):FieldMaterial{
       return map==='foundry'?'metal':'wood'
     if(support&&(support.kind==='crate'||support.kind==='desk'))return 'wood'
   }
+  // Wading in a flooded cut or tidal pool is still ground movement.
+  if(map==='sanhok'&&y<0)return 'water'
   if(roadDistance(map,x,z)<2.4)return 'concrete'
   if(map==='foundry'||isBrMap(map)&&y<2.35)return 'gravel'
+  // Match the vegetation-free strip painted into the countryside.
+  if(map==='sanhok'&&monsoonWildSurface(x,z)>.62)return 'gravel'
   return 'grass'
 }
 

@@ -1,9 +1,18 @@
-import {mapId,mapNames,type State,type Player,type MapId} from '@rift/game'
+import {duelObserver,mapId,mapNames,type Room,type State,type Player,type MapId} from '@rift/game'
 
 export function canReport(s:State,player:Player){
   return s.phase==='over'||(s.config.mode==='br'&&!player.alive&&player.placement!==undefined)
 }
+// Spectators occupy a room seat, not an actor in the authoritative state.
+// The local viewport still needs an identity distinct from both contestants.
+export function galleryViewer(s:State,id:string,room:Room|null):Player|undefined{
+  const m=room?.members.find(v=>v.id===id)
+  if(!m||!duelObserver(s.config,m.team)||!s.players.length)return
+  return {...s.players[0],id,name:m.name,team:m.team,alive:false,respawn:-1,slot:0,
+    bag:{},slots:[],task:null,kills:0,deaths:0,damage:0,revives:0}
+}
 export function spectators(s:State,p:Player){
+  if(duelObserver(s.config,p.team)&&s.phase!=='over')return s.players
   if(s.config.mode!=='br'||p.alive||s.phase==='over')return []
   const team=s.players.filter(v=>v.team===p.team&&v.alive)
   return team.length?team:s.players.filter(v=>v.alive)

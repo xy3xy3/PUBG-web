@@ -1,4 +1,4 @@
-import {arenaRanks,isArena,mapId,mapNames,SCORE_LIMIT,type State,type Player} from '@rift/game'
+import {arenaRanks,isArena,isDuel,duelObserver,pointsToWin,mapId,mapNames,SCORE_LIMIT,type State,type Player} from '@rift/game'
 import {el,esc,icon,modes,modal,tool} from './ui.js'
 import {t} from './i18n.js'
 import {duration,result,record,spectators,canWatchPack} from './standings.js'
@@ -10,6 +10,12 @@ function stats(p:Player){
 }
 
 function rivals(s:State,p:Player){
+  if(isDuel(s.config)){
+    const [a,b]=s.players
+    return `<div class="teamScore"><span>${esc(a.name)} <strong>${a.kills}</strong></span>
+      <small>${s.phase==='over'?t('Final'):duration(s.remaining)+' / '+t('First to {0}',pointsToWin(s.config))}</small>
+      <span><strong>${b.kills}</strong> ${esc(b.name)}</span></div>`
+  }
   const us=p.team
   if(s.config.mode==='ffa')return `<div class="teamScore"><span>${t('You')} <strong>${p.kills}</strong></span>
     <small>${s.phase==='over'?t('Final'):duration(s.remaining)+' / '+t('First to {0}',SCORE_LIMIT)}</small>
@@ -49,10 +55,15 @@ function table(s:State){
     <th>${t('K')}</th><th>${t('D')}</th><th>${t('Rev')}</th><th>${t('DMG')}</th></tr></thead><tbody id="standings"></tbody></table></div>`
 }
 export function scores(s:State,p:Player){
-  modal('Scoreboard',`<div class="boardMeta">${modes[s.config.mode].title} &nbsp; / &nbsp; ${t(mapNames[mapId(s.config)])}</div>${table(s)}`,true)
+  modal('Scoreboard',`<div class="boardMeta">${modes[s.config.mode].title} &nbsp; / &nbsp; ${t(isDuel(s.config)?'Duel Hall':mapNames[mapId(s.config)])}</div>${table(s)}`,true)
   liveScores(s,p)
 }
 export function showResult(s:State,p:Player,online:boolean,board=false){
+  if(duelObserver(s.config,p.team)){
+    modal('Duel Hall',table(s)+`<button data-do="leave">${icon('LogOut')} ${t('Lobby')}</button>`,true)
+    liveScores(s,p)
+    return
+  }
   const summary=result(s,p)
   const {outcome,seconds,placement,teams}=summary
   const title=outcome==='Defeat'&&placement&&s.config.mode==='br'?'Eliminated':outcome
@@ -67,7 +78,7 @@ export function showResult(s:State,p:Player,online:boolean,board=false){
   const overlay=el('overlay')
   overlay.hidden=false
   overlay.innerHTML=`<section class="report" role="dialog" aria-label="${t('Match results')}">
-    <div class="reportTop"><div class="eyebrow"><i></i> ${t(mapNames[summary.map])} <span>/</span> ${modes[s.config.mode].title}</div>
+    <div class="reportTop"><div class="eyebrow"><i></i> ${t(isDuel(s.config)?'Duel Hall':mapNames[summary.map])} <span>/</span> ${modes[s.config.mode].title}</div>
       <span>${t(matchStatus)}</span></div>
     <div class="reportBody">
       <div class="reportTabs"><button data-do="result:summary" aria-pressed="${!board}">${t('Summary')}</button>
@@ -84,7 +95,7 @@ export function showResult(s:State,p:Player,online:boolean,board=false){
 export function spectatorBar(s:State,p:Player,target:Player){
   const layer=el('observer')
   if(!layer)return
-  if(target===p||p.alive||s.config.mode!=='br'){
+  if(target===p||p.alive||(s.config.mode!=='br'&&!isDuel(s.config))){
     layer.hidden=true
     return
   }

@@ -23,7 +23,7 @@ import {preferredLanguage,setLanguage,t} from './i18n.js'
 import {Network} from './network.js'
 import {capture,controls,settingsAction,settings,saveSettings} from './settings.js'
 import {chord,type InputMode} from './controls.js'
-import {canPractice,canTravelTraining,createGame,step,nearby,isArena,mapId,mapNames,NETWORK_HZ,type Config,type State,type Player} from '@rift/game'
+import {canPractice,canTravelTraining,createGame,step,nearby,isArena,isDuel,mapId,mapNames,NETWORK_HZ,type Config,type State,type Player} from '@rift/game'
 import {FrameLimiter} from './frameLimit.js'
 import {AdaptiveResolution} from './adaptiveResolution.js'
 import {LocalFrames} from './frames.js'
@@ -33,7 +33,7 @@ import {accessibleTrunk,refuelTarget,foldableBike} from '@rift/game'
 import {inventory,loadouts} from './panels.js'
 import {watchPack} from './watchPack.js'
 import {opensContainer} from './lootGroups.js'
-import {Observer,canReport,record,updateRecord,result} from './standings.js'
+import {Observer,galleryViewer,canReport,record,updateRecord,result} from './standings.js'
 import {career,showResult,scores,liveScores,spectatorBar} from './scoreboard.js'
 import type {Renderer} from './render.js'
 import {Sound} from './audio.js'
@@ -52,7 +52,8 @@ let creating=false,creatingHosted=false
 let frames=new LocalFrames()
 const matchFrames=new FrameLimiter()
 const resolution=new AdaptiveResolution()
-const me=()=>state!.players.find(p=>p.id===playerId)!
+let gallery:Player|undefined
+const me=()=>gallery??state!.players.find(p=>p.id===playerId)!
 const localPlayer=()=>({name:profile.name,id:'local',team:0,kit:matchKit(profile.kit)})
 controls.player=()=>state&&me()
 controls.vehicle=()=>{
@@ -97,7 +98,7 @@ function pause(){
     ${state?.config.mode==='training'?`<button data-do="trainingHelper">${icon('Package')}${t('Training helper')}</button><button data-do="bench">${icon('SlidersHorizontal')}${t('Range bench')}</button>`:''}
     <button data-do="close">${icon('Play')}${t('Resume')}</button><button data-do="settings">${icon('Settings')}${t('Settings')}</button>
     <button data-do="scores">${icon('Trophy')}${t('Scoreboard')}</button><button data-do="leave">${icon('LogOut')}${t('Leave match')}</button>
-    </div>${state&&isArena(state.config.mode)?loadouts(me()):''}`,false,fullscreenTool())
+    </div>${state&&!gallery&&isArena(state.config.mode)?loadouts(me()):''}`,false,fullscreenTool())
 }
 let drill:RangeDrill|undefined
 let indoor:IndoorDrill|undefined
@@ -167,6 +168,7 @@ function leave(){
   clearRoomUI()
   hide()
   state=undefined
+  gallery=undefined
   renderer?.dispose()
   renderer=undefined
   arena.hidden=el('hud').hidden=true
@@ -182,6 +184,7 @@ async function start(s:State,id:string){
   online=id!=='local'
   state=s
   playerId=id
+  gallery=galleryViewer(s,id,net.room)
   controls.clear()
   controls.followWing(me())
   controls.yaw=me().yaw
@@ -189,7 +192,8 @@ async function start(s:State,id:string){
   controls.fpp=false
   carry=0
   observer=new Observer()
-  observing=reported=false
+  observing=!!gallery
+  reported=false
   frames=new LocalFrames()
   matchFrames.reset()
   resolution.reset()
@@ -207,7 +211,7 @@ async function start(s:State,id:string){
   el('overlay').style.setProperty('--preview',`url('/lobby/${layout}.jpg')`)
   el('overlay').innerHTML=`<section class="loading" role="status">
     <div class="eyebrow"><i></i> ${modes[s.config.mode].title}</div>
-    <h2>${t(mapNames[layout])}</h2><progress id="assetProgress" aria-label="${t('Loading terrain')}"></progress>
+    <h2>${t(isDuel(s.config)?'Duel Hall':mapNames[layout])}</h2><progress id="assetProgress" aria-label="${t('Loading terrain')}"></progress>
     <div class="row"><span>${t(online?'Connected':'Local match')} &nbsp; / &nbsp; ${s.players.length} ${t('deployed')}</span><strong id="assetCount">${t('Loading')}</strong></div></section>`
   if(!online)lock()
   try{
@@ -222,7 +226,7 @@ async function start(s:State,id:string){
       el('assetCount').textContent=Math.round(count/total*100)+'%'
     })
     if(state!==s)return
-    setView('match')
+    setView(observing?'spectating':'match')
     previous=performance.now()
     frame(previous)
     if(inGame())hide()
@@ -239,8 +243,10 @@ function report(s:State,p:Player,board=false){
 }
 function finish(s:State,p:Player){
   reported=true
-  const next=updateRecord(record(localStorage.getItem('career')),result(s,p))
-  localStorage.setItem('career',JSON.stringify(next))
+  if(!isDuel(s.config)){
+    const next=updateRecord(record(localStorage.getItem('career')),result(s,p))
+    localStorage.setItem('career',JSON.stringify(next))
+  }
   report(s,p,view==='result'&&!!el('standings'))
   if(s.phase==='over')sound.stop()
 }
@@ -262,7 +268,7 @@ function frame(now:number){
       inputMode='inventory'
     }
     if(online){
-      const lastTurn=net.tick(input)
+      const lastTurn=gallery?undefined:net.tick(input)
       if(lastTurn!==undefined)controls.landWing(lastTurn)
     }else {
       const underCanopy=me()?.motion==='chute'
@@ -296,7 +302,7 @@ function frame(now:number){
   if(!self){leave();return}
   if(online)controls.followWing(self)
   const displayed=online?state:frames.sample(state,carry,playerId)
-  const viewer=displayed.players.find(a=>a.id===self.id)!
+  const viewer=gallery??displayed.players.find(a=>a.id===self.id)!
   if(!observing&&!self.alive&&state.config.mode==='br'){
     observing=true
     panel('spectating')
@@ -475,6 +481,10 @@ document.addEventListener('click',e=>{
       break
     }
     case 'rooms':browse();break
+    case 'duel':
+      if(!state&&!net.room&&!net.hosted)
+        net.create(profile.name,{...matchConfig(),mode:'ffa',arena:'duel',teamSize:1,bots:false},true)
+      break
     case 'refresh':net.list();break
     case 'createHostedNow':openHosted();break
     case 'createNow':net.create(profile.name,{...matchConfig(),bots:profile.bots},profile.private);break

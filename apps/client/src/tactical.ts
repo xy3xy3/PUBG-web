@@ -23,7 +23,7 @@ export function openTactical(s:State,p:Player){
       <button data-do="mapRoute" aria-pressed="false">${icon('Navigation',16)}${t('Route')} <output id="routeCount"></output></button>
       <button data-do="mapClear">${icon('X',16)}${t('Clear marks')}</button>
       </div><p class="mapHint">${hint}</p>`:''}
-    ${id==='training'&&p.alive?trainingStations():''}
+    ${s.config.mode==='training'&&p.alive?trainingStations():''}
     <div id="mapReadout"></div></aside></div>`,true)
   const canvas=el<HTMLCanvasElement>('fullmap')
   const layout=canvas.parentElement!
@@ -45,7 +45,7 @@ export function openTactical(s:State,p:Player){
     const action=target?.dataset.do
     if(!action)return
     e.stopPropagation()
-    if(action==='travel'&&id==='training'&&target?.dataset.course&&canTravelTraining(controls.player()??p)){
+    if(action==='travel'&&s.config.mode==='training'&&target?.dataset.course&&canTravelTraining(controls.player()??p)){
       controls.commands.push({op:'practice',id:target.dataset.course})
       controls.ui('map')
       return

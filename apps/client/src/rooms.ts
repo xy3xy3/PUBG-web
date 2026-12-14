@@ -1,4 +1,4 @@
-import {isArena,mapId,mapNames,type Config,type Room} from '@rift/game'
+import {duelObserver,isArena,isDuel,mapId,mapNames,type Config,type Room} from '@rift/game'
 import {esc,el,icon,modal,tool,modes,toast,choices} from './ui.js'
 import {t} from './i18n.js'
 import {kitPicker,profile} from './lobby.js'
@@ -42,6 +42,10 @@ export function rooms(list:Room[],invite=''){
         <input id="code" autocomplete="off" spellcheck="false" placeholder="${t('Room code or link')}" aria-label="${t('Room code or link')}" value="${esc(invite)}">
         <button data-do="join">${icon('MoveRight',18)} ${t('Join')}</button>
         <button class="createRoom" data-do="create">${icon('Plus',18)} ${t('Create room')}</button>
+      </div>
+      <div class="peerRoomEntry">
+        <button data-do="duel">${icon('Swords',18)} ${t('Private 1v1')}</button>
+        <small>${t('Duel Hall · First two play, next two watch. First to 5 or 4 minutes.')}</small>
       </div>
       <div class="peerRoomEntry">
         <button data-do="createHosted">${icon('Link2',18)} ${t('Host a WebRTC room')}</button>
@@ -118,11 +122,12 @@ function members(room:Room,id:string,host:boolean,hosted:boolean){
   const sorted=room.members.slice().sort((a,b)=>Number(b.team===team)-Number(a.team===team)||a.team-b.team)
   return sorted.map(m=>{
     const name=esc(m.name)
-    const status=!m.connected?'Reconnecting':m.ready?'Ready':'Waiting'
+    const watching=duelObserver(room.config,m.team)
+    const status=!m.connected?'Reconnecting':watching?'Spectating':m.ready?'Ready':'Waiting'
     return `<div class="member ${m.id===id?'self':''}">
       <span class="teamNo">${m.team+1}</span>
       <span class="callsign">${m.id===room.host&&room.managed?icon('Crown',16):''} ${name} ${m.id===id?`<small>${t('You')}</small>`:''}</span>
-      <span class="memberStatus ${m.connected&&m.ready?'good':''}">${icon(!m.connected?'WifiOff':m.ready?'Check':'CircleDot',15)} ${t(status)}</span>
+      <span class="memberStatus ${m.connected&&m.ready?'good':''}">${icon(!m.connected?'WifiOff':watching?'Eye':m.ready?'Check':'CircleDot',15)} ${t(status)}</span>
       ${host&&m.id!==id?`<div class="manageMember">
         ${m.connected&&!hosted?tool('promote:'+m.id,'Crown',t('Make {0} host',name)):''}
         ${tool('remove:'+m.id,'UserMinus',t('Remove {0}',name))}
@@ -138,11 +143,13 @@ export function party(room:Room,id:string,peer?:PeerRoomLabel|null){
   const member=room.members.find(m=>m.id===id)
   if(!member)return
   const {config}=room, map=mapId(config)
-  const connected=room.members.every(m=>m.connected)&&profile.connected
-  const needTeams=!config.bots&&config.mode!=='training'&&new Set(room.members.map(m=>m.team)).size<2
-  const ready=room.members.filter(m=>m.connected&&m.ready).length
+  const duel=isDuel(config),watching=duelObserver(config,member.team)
+  const entrants=room.members.filter(m=>!duelObserver(config,m.team))
+  const connected=entrants.every(m=>m.connected)&&profile.connected
+  const needTeams=!config.bots&&config.mode!=='training'&&new Set(entrants.map(m=>m.team)).size<2
+  const ready=entrants.filter(m=>m.connected&&m.ready).length
   const status=!connected?'Reconnecting':room.countdown!==null?t('Deploying in {0}s',room.countdown):
-    needTeams?'Waiting for opponents':t('{0} / {1} ready',ready,room.members.length)
+    needTeams?'Waiting for opponents':t('{0} / {1} ready',ready,entrants.length)
   const manage=host&&managing
   const scroll=el('memberList')?.scrollTop??0
   const top=el('party')?.closest('section')?.scrollTop??0
@@ -157,17 +164,18 @@ export function party(room:Room,id:string,peer?:PeerRoomLabel|null){
     <div class="roomLayout">
       <section class="roomLeft">
         <div class="matchArt" style="background-image:url('/lobby/${map}.jpg')">
-          <div><span>${modes[config.mode].title} / ${t(size(config))}</span><h3>${t(mapNames[map])}</h3></div>
+          <div><span>${duel?t('Private 1v1'):modes[config.mode].title+' / '+t(size(config))}</span><h3>${t(duel?'Duel Hall':mapNames[map])}</h3></div>
         </div>
         <div class="roomFacts"><span>${icon(room.private?'Lock':'Globe',15)} ${t(room.private?'Private':'Public')}</span>
         <span>${icon(config.bots?'Bot':'Users',16)} ${fill(config)}</span>
         ${peer?`<span data-peer-mode="${peer.mode}">${icon('Link2',16)} ${t(peerLabels[peer.mode])}</span>`:''}</div>
         ${peer?`<p class="peerNote">${t('The match ends if the host closes the page.')}</p>`:''}
-        ${manage?`
+        ${duel?`<p class="peerNote">${t('Duel Hall · First two play, next two watch. First to 5 or 4 minutes.')}</p>`:''}
+        ${manage&&!duel?`
           ${peer?'':`<label>${t('Visibility')}</label>${choices('visibility',String(room.private),['false','true'],['Public','Private'])}`}
           <label>${t('Roster')}</label>${choices('roster',String(config.bots),['true','false'],['Fill with AI','Players only'])}
           ${config.bots?`<label>${t('Difficulty')}</label>${choices('difficulty',config.difficulty,['easy','normal','hard'])}`:''}`:
-        teamPicker(room,member.team)+(isArena(config.mode)?kitPicker():'')}
+        teamPicker(room,member.team)+(isArena(config.mode)&&!watching?kitPicker():'')}
       </section>
       <section class="roomRight">
         <div class="squadLabel"><h3>${t('Roster')}</h3><span>${icon('Users',16)} ${room.members.length} / ${peer?Math.min(4,room.capacity):room.capacity}</span></div>
@@ -179,7 +187,7 @@ export function party(room:Room,id:string,peer?:PeerRoomLabel|null){
           <button data-do="confirmMember:${pending.type}:${subject.id}">${t('Confirm')}</button></div>`:''}
         <div class="partyActions">
         <button data-do="leave">${icon('LogOut',17)} ${t('Leave')}</button>
-        <button class="primary" data-do="ready" ${!profile.connected?'disabled':''}>${t(member.ready?'Cancel ready':'Ready up')} ${icon(member.ready?'X':'Check')}</button></div>
+        ${watching?`<span>${icon('Eye')} ${t('Spectating')}</span>`:`<button class="primary" data-do="ready" ${!profile.connected?'disabled':''}>${t(member.ready?'Cancel ready':'Ready up')} ${icon(member.ready?'X':'Check')}</button>`}</div>
       </section>
     </div>
   </div>`,true)

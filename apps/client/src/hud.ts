@@ -13,7 +13,7 @@ import {repairHint} from './repairHud.js'
 import {updateInventoryMedicine} from './inventoryMedicine.js'
 import {reviverFor,MAX_AIR,SUBMERGED_Y,hasSidearm,surfaceSidearm} from '@rift/game'
 import {short,wheelItems} from './controls.js'
-import {arenaRanks,SCORE_LIMIT,hasRoadEngine,vehicleSpec,rearSeatAllowed} from '@rift/game'
+import {arenaRanks,isDuel,pointsToWin,SCORE_LIMIT,hasRoadEngine,vehicleSpec,rearSeatAllowed} from '@rift/game'
 import {vehicleMeters} from './vehicleMeters.js'
 import {itemArt} from './itemArt.js'
 import {showScope} from './scopeOverlay.js'
@@ -335,10 +335,11 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     const touch=!!document.getElementById('stick')
     html('zone',touch?t('Tap to travel'):key?`<b>${esc(short(key))}</b><span>${t('Fast travel')}</span>`:'')
   }else html('zone','')
-  const status=mode==='ffa'?`<b>#${arenaRanks(s).findIndex(v=>v.id===me.id)+1}</b> &nbsp; ${clock(s.remaining)}`:
+  const status=isDuel(s.config)?`<b>${s.players[0].kills} : ${s.players[1].kills}</b> &nbsp; ${t('First to {0}',pointsToWin(s.config))} · ${clock(s.remaining)}`:
+    mode==='ffa'?`<b>#${arenaRanks(s).findIndex(v=>v.id===me.id)+1}</b> &nbsp; ${clock(s.remaining)}`:
     mode==='tdm'?`<b>${s.scores[0]}</b> / ${s.scores[1]} &nbsp; ${clock(s.remaining)}`:mode==='br'?`${alive.length} ${t('alive')} &nbsp; &middot; &nbsp; ${icon('CircleDot',16)} ${Math.ceil(s.zone.radius)}m`:modes[mode].title
   html('ping',t(ping))
-  html('status',`${status} &nbsp; ${icon('Skull',16)} ${me.kills}${mode==='ffa'?' / '+SCORE_LIMIT:''}`)
+  html('status',isDuel(s.config)?status:`${status} &nbsp; ${icon('Skull',16)} ${me.kills}${mode==='ffa'?' / '+SCORE_LIMIT:''}`)
   const name=(id?:string)=>esc(s.players.find(v=>v.id===id)?.name||'Rift')
   const recent=s.events.filter(e=>e.time>s.time-5)
   html('feed',recent.filter(e=>e.kind==='kill'||e.kind==='down'||e.kind==='drop').slice(-5).map(e=>e.kind==='drop'?`<div>${t('Supply drop')}</div>`:`<div>${name(e.owner)} ${icon(e.kind==='kill'?'Skull':'Minus',14)} ${name(e.target)}</div>`).join(''))
@@ -466,7 +467,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   }else html('prompt',task?.kind==='reload'?'':prompt)
   html('reloadNotice',task?.kind==='reload'?prompt:'')
   const warning=mode==='br'&&p.alive&&!!p.zoneExposure
-  const notice=s.phase==='countdown'?String(Math.ceil(-s.time)):!me.alive&&mode!=='br'?t('Respawn')+' '+Math.max(0,Math.ceil(me.respawn)):p.down?t('Downed'):warning?t('Outside zone'):p.protection>0?t('Protected')+' '+Math.ceil(p.protection):''
+  const notice=s.phase==='countdown'?String(Math.ceil(-s.time)):!me.alive&&me.respawn>=0&&mode!=='br'?t('Respawn')+' '+Math.max(0,Math.ceil(me.respawn)):p.down?t('Downed'):warning?t('Outside zone'):p.protection>0?t('Protected')+' '+Math.ceil(p.protection):''
   const cue=plan?zoneCue.read(s.matchId,plan,!!notice||s.phase!=='playing'||!p.alive||!!controls.wheel||!!task||!el('overlay').hidden):''
   html('notice',notice||(cue?'<span class="zoneCue">'+esc(cue)+'</span>':''))
   const hit=recent.some(e=>e.kind==='hit'&&e.owner===p.id&&s.time-e.time<.22)

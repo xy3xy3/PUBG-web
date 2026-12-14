@@ -22,7 +22,7 @@ try{
     game:'/@fs/'+resolve('packages/game/src/index.ts'),
     three:'/@fs/'+resolve('apps/client/node_modules/three/build/three.module.js')
   }
-  const cases=['glide','dive','opening','left-bank','right-bank','near-landing'].filter(id=>!desired.length||desired.includes(id))
+  const cases=['glide','dive','diagonal-dive','opening','left-bank','right-bank','near-landing'].filter(id=>!desired.length||desired.includes(id))
   if(!cases.length)throw Error('No descent fixture matches the requested labels')
   await mkdir(out,{recursive:true})
   const report={}
@@ -38,9 +38,10 @@ try{
         [{id:'pilot',name:'Pilot',team:0}])
       const p=s.players[0]
       const settings={
-        glide:{y:88,pitch:-.45,vx:0,vy:-52,vz:-22,sprint:false},
-        dive:{y:70,pitch:-1.24,vx:0,vy:-65,vz:-2,sprint:true},
-        opening:{y:44,pitch:-.37,vy:-36,vz:-4,deploy:.55,wing:{bank:1,turn:.35,rate:1.5,swing:-.7,trim:.1}},
+        glide:{y:88,pitch:-.325,vx:0,vy:-52,vz:-18,sprint:true},
+        dive:{y:70,pitch:-1.45,vx:0,vy:-65,vz:-1,sprint:true},
+        'diagonal-dive':{y:66,pitch:-1.45,vx:1,vy:-64,vz:-1,sprint:true},
+        opening:{y:44,pitch:-.37,vy:-36,vz:-4,deploy:.625,wing:{bank:.43,turn:.70,rate:1.15,swing:.19,trim:.48}},
         'left-bank':{y:28,pitch:-.28,vy:-10,vz:-6,deploy:1,wing:{bank:-1,turn:-.55,rate:0,swing:-.85,trim:.12}},
         'right-bank':{y:25,pitch:-.28,vy:-10,vz:-7,deploy:1,wing:{bank:1,turn:.55,rate:0,swing:.85,trim:.12}},
         'near-landing':{y:2,pitch:-.24,vy:-7.5,vz:-5,deploy:1,wing:{bank:0,turn:0,rate:0,swing:0,trim:.1}}

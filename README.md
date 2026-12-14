@@ -132,7 +132,7 @@ On level ground with the starting kit, forward movement tops out at 3 m/s, straf
 
 `pnpm test` runs deterministic gameplay, controls, bot, protocol and live socket tests. The [full-match bot sampler](docs/bot-matches.md) measures existing difficulty bands without changing bot behavior. For renderer options and checks, see [match frame pacing](docs/match-frame-pacing.md). `pnpm build` type-checks the workspace before building the client, offline manifest and server.
 
-`node scripts/capture-descent.mjs [output-directory]` captures the real parachute rig, follow camera and HUD on a lightweight reference stage without loading the entire game world. It writes six screenshots and a JSON file with the measured framing. Set `CHROME_PATH` to use a specific Chromium executable.
+`node scripts/capture-descent.mjs [output-directory]` captures the real parachute rig, follow camera and HUD on a lightweight reference stage without loading the entire game world. It writes seven screenshots and a JSON file with the measured framing. Set `CHROME_PATH` to use a specific Chromium executable.
 
 `pnpm playtest handling` checks the default tap and hold controls, crosshair changes, lean, recoil recovery and sprinting on the training ground.
 

@@ -320,6 +320,16 @@ export class Renderer {
     if(!orbit)displacement.z=lerp(displacement.z,aerialBack,this.gliding)
     if(!vehicle&&!plane)displacement.y+=lift*this.gliding
     displacement.multiplyScalar(this.offset).applyQuaternion(cam.quaternion)
+    if(p.motion==='swim'&&this.offset>0){
+      // Pitch and the sprint extension must not dip the chase camera through
+      // the surface. Sweep the adjusted arm below, rather than moving the
+      // camera after collision. As the eye dives, let both cross together.
+      const gap=Math.abs(center.y)
+      if(center.y*displacement.y<=0){
+        const travel=Math.max(0,gap-.14)
+        displacement.y=T.MathUtils.clamp(displacement.y,-travel,travel)
+      }else displacement.y*=T.MathUtils.smoothstep(gap,0,.4)
+    }
     let distance=displacement.length()
     if(!orbit&&distance>.01){
       distance=this.reach=cameraReach(s,center,displacement,this.reach,dt)

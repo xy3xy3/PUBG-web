@@ -318,9 +318,13 @@ function ocean(sky:T.Texture,surface:T.DataTexture,radius:number,weather:Weather
       uniform float time,radius,rain;
       varying vec3 vPos;
       void main() {
+        // A swimmer crosses several fine normal texels in one frame.
+        // Filter only the near-water footprint, not the distant shoreline.
+        float span=distance(cameraPosition,vPos);
+        float nearWater=(1.-smoothstep(.8,1.5,abs(cameraPosition.y)))*(1.-smoothstep(3.,8.,span));
         vec2 uv=vPos.xz*.041;
-        vec2 perturb=texture2D(wave,uv+time*.013).xy
-          +texture2D(wave,uv.yx*2.4-time*.015).xy-1.;
+        vec2 ripple=texture2D(wave,uv.yx*2.4-time*.015,1.6*nearWater).xy-.5;
+        vec2 perturb=texture2D(wave,uv+time*.013,nearWater).xy-.5+ripple*(1.-.6*nearWater);
         vec3 n=normalize(vec3(perturb.x*.29,1.-.34*rain,perturb.y*.3));
         vec3 eye=normalize(cameraPosition-vPos);
         vec3 ray=reflect(-eye,n);
@@ -334,7 +338,6 @@ function ocean(sky:T.Texture,surface:T.DataTexture,radius:number,weather:Weather
         #else
           vec3 base=mix(vec3(.044,.336,.287),vec3(.009,.067,.097),smoothstep(0.,5.,depth));
         #endif
-        float span=distance(cameraPosition,vPos);
         float reflectance=.09+.6*fresnel;
         if(reflectScene){
           vec4 clip=projection*vec4(vPos,1.);
@@ -431,7 +434,9 @@ export class Landscape {
     this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     if(!this.shores.some(b=>b.distanceToPoint(p)<138&&this.frustum.intersectsBox(b)))return false
     show.value=true
-    return !(time>=this.reflectedAt&&time-this.reflectedAt<1/30)
+    // Keep the 30 Hz cadence phase-locked to match time. Comparing a raw
+    // delta with 1/30 drops whole frames to rounding at 30, 60 and 90 fps.
+    return time<this.reflectedAt||Math.floor(time*30+1e-6)!==Math.floor(this.reflectedAt*30+1e-6)
   }
   reflect(webgl:T.WebGLRenderer,camera:T.PerspectiveCamera,high:boolean,time:number,
     refresh=this.willReflect(webgl,camera,high,time)){

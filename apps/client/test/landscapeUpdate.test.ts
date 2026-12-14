@@ -64,3 +64,24 @@ test('terrain threshold follows accumulated motion, altitude, quality and live e
   update(eye,20,{config})
   for(const p of parts)assert.equal(p.base,p.mesh.geometry)
 })
+
+test('a steady view of water refreshes the mirror uniformly at every frame limit',()=>{
+  const camera=new T.PerspectiveCamera(65,1,.1,500)
+  camera.position.y=.44
+  camera.updateMatrixWorld()
+  const webgl={extensions:{has:()=>true}} as unknown as T.WebGLRenderer
+  for(const hz of [30,60,90]){
+    const show={value:false}
+    const surface=Object.assign(Object.create(Landscape.prototype),{
+      sea:{material:{uniforms:{reflectScene:show}}},frustum:new T.Frustum(),clip:new T.Matrix4(),
+      shores:[new T.Box3(new T.Vector3(-5,-.2,-25),new T.Vector3(5,.2,-5))],reflectedAt:-Infinity
+    })
+    for(let i=0;i<=hz*5;i++){
+      const time=141+i/hz
+      const refresh=surface.willReflect(webgl,camera,true,time)
+      assert.equal(refresh,i%(hz/30)===0,`${hz} fps, frame ${i}`)
+      assert.equal(show.value,true)
+      if(refresh)surface.reflectedAt=time
+    }
+  }
+})

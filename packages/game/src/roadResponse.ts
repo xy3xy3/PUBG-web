@@ -5,10 +5,19 @@ const ease=(x:number)=>{
   return t*t*(3-2*t)
 }
 
-// Progressive initial drive, but full drive at cruising speed. Scaling the
-// full curve would lower top speed as it fights the existing quadratic drag.
+// Build engine effort progressively before accounting for road load.
 export function roadLaunchDrive(speed:number){
   return .44+.56*ease(speed/15)
+}
+
+// Only trim positive acceleration left after drag, uphill grade and tires.
+// Keep the launch response, then taper the surplus and ease into the cap.
+// The final 1 m/s² allowance lets the car actually reach it, not asymptote.
+export function roadDriveTrim(speed:number,cap:number,surplus:number){
+  if(surplus<=0)return 0
+  const pull=surplus*(1-.55*ease((speed-3)/11))
+  const approach=1+.4*Math.max(0,cap-speed)
+  return surplus-Math.min(pull,approach)
 }
 
 export function pedalLaunchDrive(speed:number){

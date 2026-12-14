@@ -42,7 +42,7 @@ test('two seats, stable banking, coasting and braking stay in sync through previ
   assert.ok(!ride(s,q,c,0)&&!ride(s,q,c,2)&&ride(s,q,c,1))
   assert.ok(p.x>q.x&&p.y<q.y)
   const before=structuredClone(s),fuel=c.fuel!
-  const launch=39
+  const launch=54
   for(let k=0;k<launch+39;k++){
     const i={...neutral(),sprint:true,moveZ:k<launch?1:0,moveX:k>=launch-7&&k<launch?-1:0,brake:k>=launch+2}
     const old={...c},predicted=predict(s,local,i,dt),frame=previewMotion(s,p,i,dt,c)
@@ -69,7 +69,7 @@ test('island straight reaches local speed cap; an empty tank coasts and can be r
   assert.ok(ride(s,p,c,0))
   p.bag.gasCan=1
   const i={...neutral(),sprint:true,moveZ:1}
-  for(let k=0;k<126;k++)step(s,{a:i},dt)
+  for(let k=0;k<240&&c.speed<fleet.motorcycle.max;k++)step(s,{a:i},dt)
   assert.equal(c.speed,fleet.motorcycle.max)
   assert.equal(refuelTarget(s,p),undefined)
   c.fuel=0

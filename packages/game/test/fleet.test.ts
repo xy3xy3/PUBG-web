@@ -72,12 +72,20 @@ test('from rest, each road motor vehicle reaches both speed limits on the bridge
     const snapshot=structuredClone(s),local=structuredClone(p)
     const cap=expected[kind][sprint?2:1]/3.6
     assert.equal(sprint?fleet[kind].max:fleet[kind].cruise,cap)
-    for(let i=0;i<180&&c.speed<cap;i++){
+    // Measure the entire run on the same level road, including the last 10%.
+    let sixty=0,near=0,elapsed=0
+    for(let i=1;i<=300&&c.speed<cap;i++){
       const predicted=predict(s,local,input,dt)
       step(s,{p:input},dt)
       assert.deepEqual(c,predicted)
+      elapsed=i*dt
+      if(!sixty&&c.speed>=60/3.6)sixty=elapsed
+      if(!near&&c.speed>=.9*cap)near=elapsed
     }
     assert.equal(c.speed,cap,kind)
+    assert.ok(sixty>=(sprint?1.4:2.2)&&sixty<=(sprint?2.4:3.8),kind+' launch')
+    assert.ok(near-sixty>=1.7&&near>=4.5,kind+' midrange')
+    assert.ok(elapsed-near>=1.5&&elapsed-near<=3,kind+' approach')
     for(let i=0;i<3;i++){
       step(s,{p:input},dt)
       assert.equal(c.speed,cap,kind)

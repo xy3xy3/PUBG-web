@@ -22,6 +22,20 @@ function runway(kind:Land,speed=0){
   return {s,p,c,tick}
 }
 
+test('four flat tires can still crawl uphill but cannot create extra hill-climb power',()=>{
+  // Isolate the loaded first tick: the next wheel sample returns to level pavement.
+  function launch(pitch:number){
+    const {c,tick}=runway('rover')
+    c.tires=[0,0,0,0]
+    c.pitch=pitch
+    tick({moveZ:1})
+    return c.speed
+  }
+  const level=launch(0),mild=launch(.08),steep=launch(.2)
+  assert.ok(level>mild&&mild>0)
+  assert.equal(steep,0)
+})
+
 for(const kind of land){
   const bike=kind==='bike',fast=bike?14:27
   test(kind+': progressive launch and boost on the straight',()=>{

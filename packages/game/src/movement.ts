@@ -1,4 +1,4 @@
-import {roadLaunchDrive,roadSteeringGain,steeringStep} from './roadResponse.js'
+import {roadDriveTrim,roadLaunchDrive,roadSteeringGain,steeringStep} from './roadResponse.js'
 import {CROUCH_CARRY_SECONDS,CROUCH_PAIR_SECONDS,SPRINT_STOP_SECONDS,resetStride} from './sprintCarry.js'
 import {advanceStance,changeStance} from './stance.js'
 import {mapId,type State,type Player,type Input,type Car,type Box,type Vec} from './types.js'
@@ -282,7 +282,9 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     const assistFloor=Math.min(nominal,load+Math.max(0,nominal-load)*.26)
     const engine=throttle>0?Math.max(nominal*roadLaunchDrive(speed),assistFloor):nominal
     spendFuel(c,throttle,dt)
-    const acceleration=engine-.011*c.speed*speed-grade
+    const driveAfterDrag=engine-.011*c.speed*speed
+    const trim=throttle>0?roadDriveTrim(speed,c.boosting?spec.max:spec.cruise,driveAfterDrag-load):0
+    const acceleration=driveAfterDrag-grade-trim
     c.speed=clamp(c.speed+acceleration*dt,-10,c.boosting?spec.max:Math.max(spec.cruise,c.speed-3*dt))
   }
   // Lost tires add rolling resistance, not an instantaneous velocity clamp.

@@ -16,11 +16,20 @@ does not give separate normal and boost speeds. The buggy has a lower
 custom cap for these roads. Release boost to ease back to cruising speed;
 an unattended vehicle can still coast downhill.
 
-The road fleet builds drive progressively at low speed. The available
-surplus drive ramps up; the underlying effort needed to overcome road
-grade and flat-tire resistance is not removed. If a slope or a damaged
-setup did not have enough drive before, the softer throttle does not add
-a hill-climb assist.
+All five keep the same speed limits and progressive launch. Between 3 and 14 m/s,
+the simulation tapers positive acceleration to 45% of the surplus left
+after drag, uphill grade and tire resistance. Near the cap it eases off
+further without making the last few km/h unreachable. Coasting, braking,
+reverse, and insufficient power on steep grades do not get this adjustment.
+
+Time from rest on the level bridge road, before → after (seconds).
+These are Riftfall simulation runs at 30 Hz with intact tires, not PUBG measurements.
+
+| Vehicle and input | To 60 km/h | To 90% of cap | To cap |
+| --- | ---: | ---: | ---: |
+| Jeep, normal | 2.43 → 3.47 | 3.57 → 5.93 | 4.20 → 7.73 |
+| Sports coupe, boost | 1.23 → 1.70 | 3.07 → 5.77 | 4.27 → 8.47 |
+| Motorcycle, boost | 1.07 → 1.50 | 2.27 → 4.87 | 2.70 → 7.20 |
 
 At speed the road wheels have less steering authority. Steering builds up,
 takes time to reverse, and eases toward neutral on release. The limit and

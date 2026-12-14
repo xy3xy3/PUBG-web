@@ -307,7 +307,8 @@ test('a coastal slope pitches the vehicle, floods in deep water and permits a re
   advance(s,15,{moveZ:1})
   assert.ok(c.pitch!<-.3 && Math.abs(c.roll!)>.01)
   assert.ok(Math.abs(c.y-ground('br',c.x,c.z))<.2)
-  advance(s,110,{moveZ:1})
+  // Allow up to 4.5 seconds to roll into deep water and settle.
+  for(let i=0;i<135&&(!c.flooded||c.speed>=.2);i++)advance(s,1,{moveZ:1})
   assert.ok(c.flooded&&c.x>371&&c.x<378&&c.speed<.2)
   assert.ok(p.air!<15&&p.hp===100)
   advance(s,1,{actions:['interact']})

@@ -1,4 +1,4 @@
-import {HOSTED_MATCH_START_GRACE_MS, type Config, type PeerClientPacket, type PeerServerPacket, type Room, type ServerPacket} from '@rift/game'
+import {HOSTED_MATCH_START_GRACE_MS, isBrMap, isBrTeamSize, mapId, type Config, type PeerClientPacket, type PeerServerPacket, type Room, type ServerPacket} from '@rift/game'
 import {Arena, type ArenaSocket} from '../../server/src/arena.js'
 import {PeerLink} from './peerLink.js'
 
@@ -50,10 +50,14 @@ class Endpoint implements ArenaSocket {
 type Remote = {link:PeerLink; endpoint?:Endpoint}
 const hello = JSON.stringify({type:'hello',token:''})
 const validId=(id:string)=>typeof id==='string'&&/^[a-f0-9]{16}$/.test(id)
-const validConfig=(c:Config)=>['br','tdm','ffa','training'].includes(c.mode)&&
-  [1,2,4,5].includes(c.teamSize)&&['easy','normal','hard'].includes(c.difficulty)&&
+const validConfig=(c:Config)=>!!c&&typeof c==='object'&&['br','tdm','ffa','training'].includes(c.mode)&&
+  (c.mode==='br'?isBrTeamSize(c.teamSize)&&(c.brMap===undefined||isBrMap(c.brMap)):
+    c.brMap===undefined&&c.teamSize===(c.mode==='tdm'?5:1))&&
+  ['easy','normal','hard'].includes(c.difficulty)&&
   typeof c.bots==='boolean'&&Number.isSafeInteger(c.seed)&&
   (c.arena===undefined||c.arena==='switchyard'||c.arena==='foundry')
+// Roster changes may update bot settings, never the geometry or team slots.
+const sameLayout=(a:Config,b:Config)=>a.mode===b.mode&&mapId(a)===mapId(b)&&a.teamSize===b.teamSize
 function validRoom(room:Room,self:string){
   return typeof room.code==='string'&&/^[A-Z0-9]{6}$/.test(room.code)&&room.private===true&&room.managed===true&&
     validConfig(room.config)&&Number.isInteger(room.capacity)&&room.capacity>0&&room.capacity<=24&&
@@ -71,6 +75,7 @@ export class HostedRoom {
   private local?: Endpoint
   private roomCode = ''
   private self = ''
+  private roomConfig?: Config
   private playerCount = 0
   private joined = false
   private registered = false
@@ -202,15 +207,19 @@ export class HostedRoom {
           :{type:'join',name:this.name,code:this.roomCode}))
       }else if(packet.type==='room'){
         if(!packet.room)return this.fail('Room closed or removed by host')
-        if(!validRoom(packet.room,this.self)||this.roomCode&&packet.room.code!==this.roomCode)
+        if(!validRoom(packet.room,this.self)||this.roomCode&&packet.room.code!==this.roomCode||
+           this.roomConfig&&!sameLayout(this.roomConfig,packet.room.config))
           return this.fail('Invalid host lobby')
+        this.roomConfig=packet.room.config
         this.roomCode=packet.room.code
         this.joined=true
         this.route()
       }else if(packet.type==='state'||packet.type==='delta'){
         const frame=packet.type==='state'?packet.state:packet.delta
-        if(!this.joined||!Array.isArray(frame.players)||frame.players.length>24||
-           frame.config&&!validConfig(frame.config)||!Number.isSafeInteger(packet.ack))
+        const room=this.roomConfig
+        if(!this.joined||!room||!Array.isArray(frame.players)||frame.players.length>24||
+           frame.config!==undefined&&(!validConfig(frame.config)||!sameLayout(room,frame.config))||
+           !Number.isSafeInteger(packet.ack))
           return this.fail('Invalid host data')
         if(packet.type==='state'){
           if(!validConfig(packet.state.config)||!packet.state.players.some(p=>p.id===this.self))

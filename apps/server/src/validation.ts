@@ -1,4 +1,4 @@
-import { isArena, neutral, validTrainingKit, type Action, type Config, type Command, type Input } from '@rift/game'
+import { isArena, isBrMap, isBrTeamSize, neutral, validTrainingKit, type Action, type Config, type Command, type Input } from '@rift/game'
 
 const actions: Action[] = [
   'jump','vault','interact','reload','mode','seat','holster','slot1','slot2','slot3','slot4',
@@ -16,6 +16,7 @@ function matchSeed() {
 
 export function parseConfig(c: Config): Config | null {
   if (!c || !['br','tdm','ffa','training'].includes(c.mode)) return null
+  if (c.mode==='br' && (!isBrTeamSize(c.teamSize) || c.brMap!==undefined&&!isBrMap(c.brMap))) return null
   if (c.arena==='duel') return c.mode==='ffa' && c.bots===false
     ? {mode:'ffa',arena:'duel',teamSize:1,bots:false,difficulty:'normal',seed:matchSeed()}
     : null
@@ -23,7 +24,8 @@ export function parseConfig(c: Config): Config | null {
   return {
     mode: c.mode,
     arena: isArena(c.mode) ? c.arena ?? 'switchyard' : undefined,
-    teamSize: c.mode === 'tdm' ? 5 : c.mode === 'br' && [2,4].includes(c.teamSize) ? c.teamSize : 1,
+    brMap: c.mode === 'br' ? c.brMap ?? 'br' : undefined,
+    teamSize: c.mode === 'tdm' ? 5 : c.mode === 'br' ? c.teamSize : 1,
     bots: c.bots === true,
     difficulty: ['easy','normal','hard'].includes(c.difficulty) ? c.difficulty : 'normal',
     seed: matchSeed()

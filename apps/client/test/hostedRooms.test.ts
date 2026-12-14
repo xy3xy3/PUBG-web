@@ -202,3 +202,40 @@ test('only the first valid match snapshot grants bounded room startup time',asyn
   assert.equal(guest.hosted,null)
   assert.deepEqual(errors,['Peer room timed out'])
 })
+
+test('hosted island selection reaches the private guest and fills the same squad first',async t=>{
+  const {network,open,errors}=fixture(t)
+  const host=network(),guest=network()
+  host.host('Pilot',{...config,brMap:'sanhok',teamSize:4})
+  await open()
+  guest.joinHosted('Wing',invite)
+  await open()
+  assert.equal(guest.room?.config.brMap,'sanhok')
+  assert.equal(guest.room?.config.teamSize,4)
+  assert.deepEqual(guest.room?.members.map(m=>m.team),[0,0])
+  guest.leave()
+  host.leave()
+  await wait()
+  assert.deepEqual(errors,[])
+})
+
+test('host cannot change the announced island or party size in a keyframe',async t=>{
+  const {network,open,errors}=fixture(t)
+  for(const changed of [{brMap:'br'},{teamSize:4},{brMap:'training'},{teamSize:5}]){
+    const guest=network()
+    guest.joinHosted('A',invite)
+    const raw=await open()
+    let sequence=0
+    const send=(body:unknown)=>raw.emit({kind:'relay',from:'host',data:++sequence+':'+(typeof body==='string'?body:JSON.stringify(body))})
+    const id='1234567890abcdef',owner='abcdef1234567890'
+    send('!join:ABCDEF')
+    send({type:'hello',id,token:'peer',resumed:false})
+    const announced={...config,brMap:'sanhok'}
+    const members=[{id:owner,name:'Host',team:0},{id,name:'Guest',team:1}]
+    send({type:'room',room:{code:'ABCDEF',private:true,managed:true,host:owner,config:announced,members,capacity:24,countdown:0}})
+    assert.equal(guest.room?.config.brMap,'sanhok')
+    send({type:'state',ack:0,ping:0,state:{players:members,config:{...announced,...changed}}})
+    assert.equal(guest.hosted,null)
+    assert.equal(errors.at(-1),'Invalid host data')
+  }
+})

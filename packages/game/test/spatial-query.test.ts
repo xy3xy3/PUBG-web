@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {createGame,eye,ground,terrainHeight,world,type Box,type MapId} from '../src/index.js'
+import {createGame,eye,isBrMap,ground,terrainHeight,world,type Box,type MapId} from '../src/index.js'
 import {beam,canSee,clear,floor,hitCar,solids,trace} from '../src/collision.js'
 
 function room(map:MapId){
-  return createGame({mode:map==='foundry'?'tdm':map,arena:map==='foundry'?'foundry':undefined,
+  return createGame({mode:isBrMap(map)?'br':map==='foundry'?'tdm':map,
+    brMap:isBrMap(map)?map:undefined,arena:map==='foundry'?'foundry':undefined,
     bots:false,difficulty:'normal',seed:42,teamSize:1},[
       {id:'observer',name:'A',team:0},{id:'subject',name:'B',team:1}])
 }
@@ -27,7 +28,7 @@ test('broad phase returns the same first-cell order, including negative seams an
 })
 
 test('column clearance and support agree with explicit solids; open doors remain room-specific',()=>{
-  for(const map of ['br','training','tdm','foundry'] as const){
+  for(const map of ['br','sanhok','training','tdm','foundry'] as const){
     const s=room(map),other=room(map)
     s.cars=[];other.cars=[]
     for(const b of world(map).boxes.filter(b=>['door','sill','deck','roofSlope','bridge','gantry'].includes(b.kind))){

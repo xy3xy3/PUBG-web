@@ -1,14 +1,23 @@
 export type Mode = 'br' | 'tdm' | 'ffa' | 'training'
 export type Arena = 'switchyard'|'foundry'|'duel'
-export type MapId = Exclude<Mode,'ffa'>|'foundry'
-export type Config = {mode:Mode; arena?:Arena; teamSize:number; bots:boolean; difficulty:'easy'|'normal'|'hard'; seed:number}
+export type BrMap = 'br'|'sanhok'
+export type MapId = BrMap|'training'|'tdm'|'foundry'
+export const isBrMap=(map:unknown):map is BrMap=>map==='br'||map==='sanhok'
+export const isBrTeamSize=(size:unknown):size is 1|2|4=>size===1||size===2||size===4
+export type Config = {mode:Mode; arena?:Arena; brMap?:BrMap; teamSize:number; bots:boolean; difficulty:'easy'|'normal'|'hard'; seed:number}
 // Sessions created before arena selection use the original 'tdm' world key.
 export const isArena=(mode:Mode):mode is 'tdm'|'ffa'=>mode==='tdm'||mode==='ffa'
 export const ARENA_CAPACITY=10
 export const isDuel=(config:Config)=>config.mode==='ffa'&&config.arena==='duel'
 export const duelObserver=(config:Config,seat:number)=>isDuel(config)&&seat>=2
-export const mapId=(config:Config):MapId=>isDuel(config)?'training':isArena(config.mode)?config.arena==='foundry'?'foundry':'tdm':config.mode
-export const mapNames:Record<MapId,string>={br:'Skeld Island',training:'Breakwater',tdm:'Switchyard',foundry:'Foundry'}
+// Older saves and room packets omit brMap and refer to Skeld Island.
+// A map changes geometry only: both islands use the same BR rules.
+export function mapId(config:Config):MapId{
+  if(config.mode==='br')return config.brMap==='sanhok'?'sanhok':'br'
+  if(isDuel(config))return 'training'
+  return isArena(config.mode)?config.arena==='foundry'?'foundry':'tdm':config.mode
+}
+export const mapNames:Record<MapId,string>={br:'Skeld Island',sanhok:'Monsoon Isle',training:'Breakwater',tdm:'Switchyard',foundry:'Foundry'}
 export type Point = { x:number; z:number }
 export type Vec = Point & { y:number }
 export type Box = Vec & {id:string; w:number; h:number; d:number; kind:string} // center X,Z, bottom Y; full dimensions

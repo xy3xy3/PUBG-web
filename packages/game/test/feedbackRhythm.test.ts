@@ -125,3 +125,47 @@ test('Storm stays even while Atlas has a more pronounced opening and camera puls
     assert.equal(p.chain,0)
   }
 })
+
+test('held auto builds vertical feedback after the opening without changing spread or the lateral track',()=>{
+  for(const id of ['pulse','helix','echo','forge']){
+    const auto=weapon(id),single={...auto,mode:'single'}
+    assert.equal(auto.mode,'auto')
+    for(let chain=0;chain<30;chain++){
+      const held=response(auto,{...pose,chain}),tap=response(single,{...pose,chain})
+      assert.equal(held.side,tap.side)
+      assert.equal(held.spread,tap.spread)
+      if(chain<7)assert.equal(held.kick,tap.kick)
+      else assert.ok(held.kick>tap.kick)
+    }
+  }
+})
+
+test('a fixed-view 30-mark sequence keeps rising below the standing view cap, then releases',ctx=>{
+  ctx.mock.method(Math,'random',()=>0)
+  for(const id of ['pulse','helix','echo','forge']){
+    const s=range(),p=s.players[0]
+    p.slots[1]=weapon(id)
+    const local=structuredClone(p)
+    const input={...neutral(),aim:pose.aim,fire:true}
+    const y:number[]=[]
+    for(let tick=0;tick<100&&y.length<30;tick++){
+      predict(s,local,input,1/30)
+      step(s,{pilot:input},1/30)
+      assert.equal(p.recoil,local.recoil)
+      assert.equal(p.drift,local.drift)
+      assert.ok(p.recoil<.58,id+' hit the cap before release')
+      if(p.chain>y.length){
+        const shot=s.events.findLast(e=>e.owner===p.id&&e.kind==='shot')!
+        assert.ok(Number.isFinite(shot.aimY))
+        y.push(shot.aimY!)
+      }
+    }
+    assert.equal(y.length,30)
+    const share=(y[9]-y[0])/(y[29]-y[0])
+    assert.ok(share>.24&&share<.36,id+' first ten share: '+share)
+    assert.ok(y[29]-y[19]>(y[9]-y[0])*.86,id+' stalled late')
+    input.fire=false
+    for(let tick=0;tick<75;tick++)step(s,{pilot:input},1/30)
+    assert.deepEqual([p.recoil,p.drift,p.chain],[0,0,0])
+  }
+})

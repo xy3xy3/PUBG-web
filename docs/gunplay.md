@@ -1,6 +1,6 @@
 # Breakwater gunplay calibration
 
-This is Riftfall's own interpretation of five reference kits: M416, Beryl M762, Mini14, M249 and RPD. It is not a recreation of PUBG's hidden shot tables or a claim that both games produce the same patterns. These changes are scoped to game feel on Riftfall's compact maps.
+This is Riftfall's own interpretation of seven reference kits: M416, AUG, ACE32, Beryl M762, Mini14, M249 and RPD. It is not a recreation of PUBG's hidden shot tables or a claim that both games produce the same patterns. These changes are scoped to game feel on Riftfall's compact maps.
 
 ## Reference and scope
 
@@ -25,9 +25,10 @@ From the project root after dependency install:
 ```sh
 node --import tsx scripts/gunplay-report.ts
 node --import tsx scripts/gunplay-report.ts --json
+node --import tsx scripts/gunplay-report.ts --sustained
 ```
 
-The report advances the normal training simulation at 30 Hz. It samples 12 matched runs of 20 shots, with standing ADS and no aim correction. Automatic variants hold fire; Mini14 is clicked on alternating simulation ticks and still respects its cooldown. Width and height are angular ranges of emitted shot directions, not recorded hit locations on a physical target. First kick is read just after the first shot. Recovery is the elapsed simulation time after the last shot until combined pitch/yaw offset falls to 10% of its value at release. Browser frame rate, mouse pull-down and live latency are not part of this readout.
+The report advances the normal training simulation at 30 Hz. By default it samples 12 matched runs of 20 shots, with standing ADS and no aim correction. Automatic variants hold fire; Mini14 is clicked on alternating simulation ticks and still respects its cooldown. Width and height are angular ranges of emitted shot directions, not recorded hit locations on a physical target. First kick is read just after the first shot. Recovery is the elapsed simulation time after the last shot until combined pitch/yaw offset falls to 10% of its value at release. Browser frame rate, mouse pull-down and live latency are not part of this readout.
 
 In the Armory's Test pattern tab or the Breakwater Range bench, pin up to two setups and copy the table. The on-screen scatter summary pools five runs and uses plot units (angular coordinates ×1000), so its values are not interchangeable with the command-line averages above. Live shot directions, when available, are listed separately and are not target-plane hit coordinates.
 
@@ -35,10 +36,25 @@ In the Armory's Test pattern tab or the Breakwater Range bench, pin up to two se
 
 | Model | First kick (°) | First 5 height (°) | 20-shot width (°) | 20-shot height (°) | Recovery to 10% (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| M416 | 1.26 | 3.09 | 0.66 | 9.59 | 533 |
-| Beryl M762 | 2.36 | 5.60 | 1.68 | 17.16 | 633 |
-| Mini14 | 1.62 | 0.69 | 0.23 | 0.70 | 367 |
-| M249 | 1.34 | 3.51 | 0.56 | 10.72 | 533 |
-| RPD | 2.12 | 5.04 | 1.26 | 13.96 | 600 |
+| M416 | 1.26 | 3.19 | 0.73 | 12.84 | 533 |
+| Beryl M762 | 2.36 | 5.70 | 1.69 | 20.18 | 633 |
+| Mini14 | 1.62 | 0.81 | 0.30 | 0.81 | 367 |
+| M249 | 2.11 | 5.66 | 0.93 | 16.89 | 533 |
+| RPD | 3.35 | 8.09 | 1.94 | 21.97 | 600 |
 
 These are local simulation checks. Mini14 uses repeated single-shot input; lower spread here is not a claim about PUBG or about damage output.
+
+### Sustained camera response
+
+The [PC video by dweebh, vertical comparison at 1:17](https://www.youtube.com/watch?v=boVJIYNZWmQ&t=77s) and the author's [side-by-side chart](https://www.pubgintel.com/tips/how-to-control-recoil-in-pubg) show that later marks keep rising strongly. In three clearly countable 30-mark columns of the [1000 × 562 chart](https://www.pubgintel.com/assets/pubg-tips-images/pubg-tips-and-tricks-how-to-control-recoil-in-pubg/pubg-recoil-comparison-all-assault-rifles.png) (columns 1, 2 and 4 from left), the first ten marks span about 104.5/445.5, 80/352.5 and 80.5/337 pixels of total height, or roughly 23–24%. The chart has no raw mouse log, projection calibration or per-run variance. This is a visual shape reference from an earlier game build, not a target angle or a measured patch constant.
+
+`--sustained` uses twelve matched runs with no attachments, standing ADS, held automatic input, and no view correction. It records the first 30 simulated event directions, not wall hit positions. Each entry compares the same input before and after the local ramp. The percentage is the mean of the per-run height ratios, not the ratio of rounded means.
+
+| Profile | 10-mark height (°) | 20-mark height (°) | 30-mark height (°) | 10/30 share | 30-mark width (°), unchanged |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pulse | 5.61 → 5.66 | 9.57 → 12.84 | 12.38 → 19.85 | 45.4% → 28.5% | 0.86 |
+| Helix | 6.64 → 6.71 | 10.75 → 15.44 | 13.47 → 24.05 | 49.3% → 27.9% | 0.90 |
+| Echo | 8.06 → 8.13 | 12.78 → 17.21 | 16.20 → 26.27 | 49.7% → 30.9% | 1.01 |
+| Forge | 9.84 → 9.88 | 17.15 → 20.18 | 22.43 → 29.39 | 43.9% → 33.6% | 1.86 |
+
+Riftfall now ramps the vertical impulse from event 8 to 20 for those four automatic profiles, leaving the opening seven, lateral track, random spread, release curve and cap unchanged. Its local values intentionally leave room below the existing view cap for this 30-event check.

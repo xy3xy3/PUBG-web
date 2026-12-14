@@ -2,9 +2,10 @@ import {createGame,fits,guns,neutral,step,weapon,type Input} from '@rift/game'
 
 // Repeatable Riftfall simulation only, not measurements of PUBG or physical hardware.
 const trials=12
-const shots=20
+const sustained=process.argv.includes('--sustained')
+const shots=sustained?30:20
 const tick=1/30
-const sampleIds=['pulse','forge','prism','storm','atlas']
+const sampleIds=sustained?['pulse','helix','echo','forge']:['pulse','forge','prism','storm','atlas']
 const options=[[],['grip'],['half'],['light'],['tilted'],['compensator'],['brake'],['suppressor']]
 const lmgOptions=[[],['stock'],['heavy'],['extended'],['combo'],['stock','combo']]
 const toDegree=180/Math.PI
@@ -42,6 +43,10 @@ function run(id:string,mods:string[],seed:number) {
       const v=points.slice(0,n).map(p=>p[key])
       return (Math.max(...v)-Math.min(...v))*toDegree
     }
+    if(sustained){
+      const height=span('y',shots)
+      return [opening*toDegree,span('y',10),span('y',20),height,span('x',shots),100*span('y',10)/height]
+    }
     const released=Math.hypot(p.recoil,p.drift)
     input.fire=false
     let frames=0
@@ -57,9 +62,15 @@ function run(id:string,mods:string[],seed:number) {
 
 const rows=sampleIds.flatMap(id=>{
   const bare=weapon(id)
-  return (guns[id].category==='LMG'?lmgOptions:options).filter(mods=>mods.every(mod=>fits(bare,mod))).map(mods=>{
+  const variants=sustained?[[]]:guns[id].category==='LMG'?lmgOptions:options
+  return variants.filter(mods=>mods.every(mod=>fits(bare,mod))).map(mods=>{
     const entries=Array.from({length:trials},(_,i)=>run(id,mods,62029+i*97))
     const average=(col:number,digits=2)=>+(entries.reduce((sum,row)=>sum+row[col],0)/trials).toFixed(digits)
+    if(sustained)return {
+      model:guns[id].name, firstKickDeg:average(0), first10HeightDeg:average(1),
+      group20HeightDeg:average(2), group30HeightDeg:average(3), group30WidthDeg:average(4),
+      first10SharePct:average(5,1)
+    }
     return {
       model:guns[id].name, loadout:mods.join('+')||'bare',
       firstKickDeg:average(0), first5HeightDeg:average(1),

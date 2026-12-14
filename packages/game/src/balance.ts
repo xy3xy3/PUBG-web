@@ -121,6 +121,11 @@ const recoilByFamily={
 }
 const generalRecoil={base:1,vehicle:1.22,crouch:.72,prone:.47}
 
+// Increase only the sustained vertical camera track. Without the ramp,
+// recovery between ticks swallows most of the later rise. The four local
+// profiles have different headroom under the shared cap; see docs/gunplay.md.
+const sustainedGain:Partial<Record<string,number>>={pulse:.88,helix:1.18,echo:.93,forge:.45}
+
 type Pose=Pick<Player,'aim'|'stance'|'vx'|'vz'|'motion'|'chain'>
 export function response(w:Weapon,p:Pose){
   const g=guns[w.id],profile=aimProfile[p.aim],mod=tuning(w)
@@ -132,6 +137,9 @@ export function response(w:Weapon,p:Pose){
   const position=p.motion==='drive'?recoil.vehicle:
     p.stance==='stand'?1:p.stance==='prone'&&w.id==='relay'?.36:recoil[p.stance]
   const impulse=g.recoil*1.72*profile.kick*recoil.base*position
+  const gain=w.mode==='auto'?sustainedGain[w.id]??0:0
+  const ramp=clamp((p.chain-6)/13,0,1)
+  const vertical=impulse*mod.vertical*(1+gain*ramp*ramp*(3-2*ramp))
   const rhythm=rhythms[w.id]
   if(rhythm){
     const {lift,phase,beat,swing}=rhythm
@@ -141,13 +149,13 @@ export function response(w:Weapon,p:Pose){
       lift[2]+(lift[3]-lift[2])*t*t*(3-2*t)
     const step=p.chain*beat
     const wave=Math.sin(phase+step)+.46*Math.sin(phase*2+step*2.37)
-    return {spread,kick:impulse*mod.vertical*rise,side:impulse*mod.horizontal*swing*wave}
+    return {spread,kick:vertical*rise,side:impulse*mod.horizontal*swing*wave}
   }
   // Preserve the existing response for kits outside the tuned set.
   const opening=p.chain===0?2*mod.first:p.chain===1?1.4:1
   const phase=w.id.charCodeAt(0)*.53+g.mag
   const wave=Math.sin(phase+p.chain*.77)+.64*Math.sin(phase*.49+p.chain*2.47)
-  return {spread,kick:impulse*mod.vertical*opening,side:impulse*mod.horizontal*.34*wave}
+  return {spread,kick:vertical*opening,side:impulse*mod.horizontal*.34*wave}
 }
 export function handling(p:Player){
   const w=p.slots[p.slot]

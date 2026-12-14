@@ -40,7 +40,7 @@
   .mapActions button{font-size:13px}
 }
 /* Keep the directory and live route readout in the same scroll area. */
-.tactical aside:has(#trainingStations){overscroll-behavior:contain;scrollbar-width:thin}
+.tactical aside:has(#trainingStations){overscroll-behavior:contain;scrollbar-width:thin;container-type:inline-size}
 .tactical #trainingStations~#mapReadout{flex:none;overflow:visible}
 #trainingStations{border:0;margin:3px 0 8px;padding:0;min-width:0;flex:none}
 #trainingStations legend{font:700 15px var(--fit);letter-spacing:.04em;text-transform:uppercase;color:#93ebdc;padding:0;margin:0 0 5px}
@@ -50,6 +50,14 @@
 #trainingStations [data-course=drop-course]{color:var(--accent);border-color:#e9b44e85}
 #trainingStations:enabled small{display:none}
 #trainingStations small{display:block;margin-top:5px;color:#ffd593}
-@media(orientation:portrait) and (min-width:380px){
+@media(orientation:landscape) and (min-width:600px) and (max-height:550px){
+  .modal:has(#trainingStations){width:min(96vw,calc(var(--map-side) + 460px))}
+}
+@container (min-width:300px){
   #trainingStations>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #trainingStations [data-course=drop-course]{grid-column:1/-1;justify-content:center}
+}
+@container (min-width:398px){
+  #trainingStations>div{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #trainingStations :is([data-course="station:drop-zone"],[data-course=drop-course]){grid-column:span 2}
 }

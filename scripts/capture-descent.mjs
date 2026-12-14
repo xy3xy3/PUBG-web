@@ -87,7 +87,8 @@ try{
       const torso=new T.Vector3(0,1,0).applyQuaternion(pilot.chest.getWorldQuaternion(new T.Quaternion()))
       const scalePositions=[...document.querySelectorAll('#flightHud .flightScale')].map(node=>{
         const {x,y,width,height}=node.getBoundingClientRect()
-        return {x:Math.round(x+width/2),y:Math.round(y+height/2),height:Math.round(height)}
+        const rail=node.parentElement.classList.contains('descent')?x+width-1:x
+        return {x:Math.round(rail),y:Math.round(y),height:Math.round(height)}
       })
       const result={
         motion,clearance:Number((p.y-support).toFixed(1)),meter:hud,cameraPitchDeg:Number(T.MathUtils.radToDeg(camera.rotation.x).toFixed(1)),

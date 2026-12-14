@@ -7,6 +7,7 @@ import {inventoryDrag} from './inventoryDrag.js'
 import {inventoryCharacter} from './inventoryCharacter.js'
 import {medicineTimer,updateInventoryMedicine} from './inventoryMedicine.js'
 import {accessibleTrunk,packRoom,trunkRoom,refuelTarget,foldableBike,portablePlacement} from '@rift/game'
+import {reserveLabel} from './fieldHud.js'
 import {trunkPanel} from './trunk.js'
 import {fitsInPack,lootGroups,packGroups,splitAction} from './lootGroups.js'
 
@@ -52,7 +53,7 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
     const throwable=i===5&&p.bag[p.throwable]?p.throwable:undefined
     const key=throwable||w?.id
     const def=w&&guns[w.id]
-    const ammo=w?.uses?`<span class="slot-ammo"><b>${w.uses}</b> / 3</span>`:w&&def?.mag?`<span class="slot-ammo"><small>${t(def.ammo?items[def.ammo].name:'Sealed charge')}</small><b>${w.ammo}</b> / ${p.bag[def.ammo]??0}</span>`:''
+    const ammo=w?.uses?`<span class="slot-ammo"><b>${w.uses}</b> / 3</span>`:w&&def?.mag?`<span class="slot-ammo"><small>${t(def.ammo?items[def.ammo].name:'Sealed charge')}</small><b>${w.ammo}</b> / ${reserveLabel(p,w.id,s.config.mode)}</span>`:''
     const sockets=w?['optic','tip','grip','stock','mag'].map(sock=>{
       const id=w.mods.find(k=>items[k].socket===sock)
       if(!id&&!Object.keys(items).some(k=>items[k].socket===sock&&fits(w,k)))return ''

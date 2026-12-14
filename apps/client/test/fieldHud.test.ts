@@ -32,6 +32,24 @@ test('active readout separates remaining rounds from reserve and clears them whe
   assert.doesNotMatch(activeHud(p),/rounds|77|undefined/)
 })
 
+test('open-range reserve labels match the simulation without changing other modes, bots or sealed items',()=>{
+  const p=player()
+  p.slot=1
+  p.slots[1]=weapon('pulse')
+  p.bag.cell=0
+  assert.match(activeHud(p,'training'),/∞/)
+  assert.match(touchSlots(p,'training'),/∞/)
+  assert.doesNotMatch(activeHud(p,'ffa'),/∞/)
+  assert.doesNotMatch(touchSlots(p,'tdm'),/∞/)
+  p.bot=true
+  assert.doesNotMatch(activeHud(p,'training'),/∞/)
+  p.bot=false
+  for(const id of ['mist','onyx']){
+    p.slots[1]=weapon(id)
+    assert.doesNotMatch(activeHud(p,'training'),/∞/)
+  }
+})
+
 test('touch creates actual equipped buttons and does not duplicate the throwable control',()=>{
   const p=player()
   p.slot=2

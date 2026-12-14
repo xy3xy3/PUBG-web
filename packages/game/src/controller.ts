@@ -94,8 +94,8 @@ export const promptFor=(s:State,p:Player)=>interaction(s,p)
 
 // The open range provides only the deficit, not bag stacks a player can
 // drop or carry away. Use the match mode, not the map: duels stay finite.
-function rangeReserve(s:State,p:Player,id:string){
-  return s.config.mode==='training'&&!p.bot&&guns[id].category!=='Utility'&&!!guns[id].ammo
+export function rangeReserve(mode:State['config']['mode']|undefined,p:Player,id:string){
+  return mode==='training'&&!p.bot&&guns[id].category!=='Utility'&&!!guns[id].ammo
 }
 
 function replenish(s:State,p:Player,target:string|undefined,count=Infinity){
@@ -106,7 +106,7 @@ function replenish(s:State,p:Player,target:string|undefined,count=Infinity){
   if(needed<=0)return
   const carried=Math.min(needed,p.bag[ammo]||0)
   if(carried>0)consume(p,ammo,carried)
-  w.ammo+=rangeReserve(s,p,w.id)?needed:carried
+  w.ammo+=rangeReserve(s.config.mode,p,w.id)?needed:carried
 }
 
 function finish(s:State,p:Player,predicted:boolean) {
@@ -197,7 +197,7 @@ function bufferThrow(p:Player,i:Input){
 function startReload(s:State,p:Player,predicted:boolean){
   const w=p.slots[p.slot]
   if(!w||!guns[w.id].ammo||w.ammo>=magSize(w))return false
-  const reserve=rangeReserve(s,p,w.id)?Infinity:p.bag[guns[w.id].ammo]
+  const reserve=rangeReserve(s.config.mode,p,w.id)?Infinity:p.bag[guns[w.id].ammo]
   if(!reserve)return false
   p.burst=0
   const plan=reloadPlan(w,reserve)

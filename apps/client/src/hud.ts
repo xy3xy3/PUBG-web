@@ -22,7 +22,7 @@ import {drawMiniDistricts} from './miniDistricts.js'
 import {ZoneNotice} from './zoneNotice.js'
 import {keysWithFallback} from './controls.js'
 import {focusHud,idleLungs,oxygenHud} from './focusHud.js'
-import {activeHud,bloomDial,slotHud,touchSlots,wornHud} from './fieldHud.js'
+import {activeHud,bloomDial,reserveLabel,slotHud,touchSlots,wornHud} from './fieldHud.js'
 
 const atlases=new Map<MapId,HTMLCanvasElement>()
 function atlas(mode:MapId){
@@ -389,7 +389,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const auxiliary=!!car||p.motion==='swim'||p.motion==='plane'||!!descent
   el('hud').classList.toggle('auxiliary',auxiliary)
   const rail=touch
-    ? (p===me&&!descent&&!car?.flip?touchSlots(p):'')
+    ? (p===me&&!descent&&!car?.flip?touchSlots(p,s.config.mode):'')
     : (auxiliary?'':slotHud(p,controls.prefs.bind))
   html('loadoutRail',rail)
   html('wornHud',wornHud(p,motion))
@@ -417,7 +417,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
       !p.seat&&p===me&&controls.on('brake')?t('Braking'):car.boosting?t('Accelerating'):''
     el('hud').classList.toggle('parked',!!car.handbrake)
     const equipped=!car.flooded&&p.seat&&!rearSeatAllowed(car,p)?`<div>${t('Rear seat: SMG or pistol')}</div>`:
-      !rowing&&!car.flooded&&p.seat&&w&&g?.mag?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${p.bag[g.ammo]??0}</div>`:''
+      !rowing&&!car.flooded&&p.seat&&w&&g?.mag?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${reserveLabel(p,w.id,s.config.mode)}</div>`:''
     if(car.kind==='bike')html('ammo',`<div>${t(spec.name)}${status?' · '+status:''}</div>`)
     else html('ammo',`<div>${t(spec.name)} ${occupied.size}/${spec.seats}${status?' · '+status:''}</div>${equipped}<div class="cluster">${vehicleMeters(car)}<div class="seatPlan${car.kind==='motorcycle'||car.kind==='buggy'||glide?' tandem':''}">${seats}</div><div>${car.speed<-.1?'R ':''}<strong>${Math.round(Math.abs(car.speed)*3.6)}</strong> km/h</div></div>
       <div class="bar"><i style="width:${Math.max(0,100*car.hp/spec.hp)}%;background:${car.hp<.28*spec.hp?'#ff7350':'#8fead8'}"></i></div>`)
@@ -428,7 +428,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
       return code&&!touch?`<kbd>${esc(short(code))}</kbd> `:''
     }
     const ready=surfaceSidearm(p)
-    const equipment=ready&&w&&g?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${p.bag[g.ammo]??0}</div>`:
+    const equipment=ready&&w&&g?`<div>${t(g.name)} &nbsp; ${w.ammo} / ${reserveLabel(p,w.id,s.config.mode)}</div>`:
       !depth&&p===me&&!p.down&&!p.task&&p.slot!==3&&hasSidearm(p)?`<div>${key('slot3')}${t(guns[p.slots[3]!.id].name)}</div>`:''
     const dive=p===me&&!p.down&&!depth?`${key('dive')}${t('Dive')}`:t('Surface')
     html('ammo',`<div>${depth?icon('ChevronDown',16)+' '+depth.toFixed(1)+' m':dive}</div>${equipment}
@@ -441,7 +441,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   }else if(descent){
     html('ammo','')
   }else{
-    html('ammo',activeHud(p))
+    html('ammo',activeHud(p,s.config.mode))
   }
   const rescuer=p.down?reviverFor(s,p):undefined
   const task=rescuer?.task??p.task

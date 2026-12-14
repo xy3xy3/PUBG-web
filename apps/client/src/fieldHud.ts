@@ -1,8 +1,12 @@
-import {gearMax,guns,hasSidearm,items,submerged,throwables,type Player} from '@rift/game'
+import {gearMax,guns,hasSidearm,items,rangeReserve,submerged,throwables,type Mode,type Player} from '@rift/game'
 import {short,type Prefs} from './controls.js'
 import {itemArt} from './itemArt.js'
 import {esc,icon} from './ui.js'
 import {t} from './i18n.js'
+
+export function reserveLabel(p:Player,id:string,mode?:Mode){
+  return rangeReserve(mode,p,id)?'∞':p.bag[guns[id].ammo]??0
+}
 
 const posture:Record<string,string>={
   stand:'M13 4a2 2 0 1 1 0 .1M12 9l-2 7 1 9m-1-9 6 8M6 14l6-5 3 5 6-1',
@@ -23,7 +27,7 @@ export function wornHud(p:Player,motion:string){
 
 // The touch surface has its own targets and counts. The parent delegates
 // pointer events, so changing an empty slot never needs an event rebind.
-export function touchSlots(p:Player){
+export function touchSlots(p:Player,mode?:Mode){
   if(!p.alive||p.down||p.launched)return ''
   let slots:number[]=[]
   if(p.motion==='ground'||p.motion==='air')slots=[1,2,3,4]
@@ -33,7 +37,7 @@ export function touchSlots(p:Player){
     const w=p.slots[slot]
     if(!w)return ''
     const g=guns[w.id]
-    const counts=w.uses?`<small>${w.uses}/3</small>`:g.mag?`<small><span>${w.ammo}</span>/${p.bag[g.ammo]||0}</small>`:''
+    const counts=w.uses?`<small>${w.uses}/3</small>`:g.mag?`<small><span>${w.ammo}</span>/${reserveLabel(p,w.id,mode)}</small>`:''
     return `<button type="button" data-slot="${slot}" aria-pressed="${p.slot===slot}" aria-label="${esc(t(g.name))}">${itemArt(w.id)}${counts}</button>`
   }).join('')
 }
@@ -64,7 +68,7 @@ export function bloomDial(mode:string){
     <circle r="9" stroke="#84faff" fill="none" stroke-width="1.6" stroke-dasharray="10 4.14" transform="rotate(13)"/>
     <circle r="2.5" fill="#e8ffff"/>${ticks.join('')}</svg>`
 }
-export function activeHud(p:Player){
+export function activeHud(p:Player,matchMode?:Mode){
   const w=p.slots[p.slot]
   if(p.slot===5)return `<span>${t(items[p.throwable].name)} · ${t(p.lowToss?'Low toss':'High toss')}</span><strong>${p.bag[p.throwable]||0}</strong>`
   if(!w)return t('Holstered')
@@ -77,5 +81,5 @@ export function activeHud(p:Player){
   }
   if(!g.mag)return t(g.name)
   const mode=t(w.mode)+(p.aim==='ads'?' '+p.zoom+'×':'')
-  return `<span class="fireMode"><span>${t(g.name)}</span>${mode}</span><span class="rounds${w.ammo?'':' empty'}"><strong>${w.ammo}</strong> <i>/</i> ${p.bag[g.ammo]||0}</span>`
+  return `<span class="fireMode"><span>${t(g.name)}</span>${mode}</span><span class="rounds${w.ammo?'':' empty'}"><strong>${w.ammo}</strong> <i>/</i> ${reserveLabel(p,w.id,matchMode)}</span>`
 }

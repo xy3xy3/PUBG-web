@@ -153,6 +153,22 @@ function haTinh({box,house,supply}:Yard){
   box('poi-rail',26,-19,7.6,.48,1)
   box('crate',-23,23,2.8,1.45,1.2)
   supply(-20,23)
+
+  // The market's freight shed opens onto the hillside and the road.
+  // Keep the raised roof on two transverse beams and the centre aisle clear.
+  for(const side of [-1,1]){
+    const end=-27+side*5.25
+    for(const x of [-6,6]){
+      box('poi-metal',x,end,.28,.28,4.2)
+      box('poi-metal',x/3,end,.22,.28,.68,4.5)
+    }
+    box('poi-metal',0,end,12.28,.28,.3,4.2)
+    box('poi-metal',side*4.25,-27,4.5,11.6,.2,4.5)
+    box('poi-concrete',side*6,-27,.32,6.6,1.08)
+  }
+  box('poi-awning',0,-27,4.8,11.6,.22,5.18)
+  box('cargo',-3.4,-27.4,2.5,6.2,2.55)
+  box('cargo',3.4,-26.6,2.5,6.2,2.55)
 }
 
 export function buildWest(a:MonsoonLayout,siteName:string):boolean{

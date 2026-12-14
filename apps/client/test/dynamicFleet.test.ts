@@ -178,3 +178,42 @@ test('a reused seat reflects its current occupant without rebuilding the rig',t=
   assert.deepEqual(view('female'),first)
   models.dispose()
 })
+
+test('vehicle reflections borrow the scene sky and release the dormant fallback once',t=>{
+  inertSurface(t)
+  const s=fixture(),scene=new T.Scene(),camera=new T.PerspectiveCamera()
+  const rides=new Rides(scene,{} as Models)
+  s.cars=[vehicle('parked',0)]
+  const update=(sky:T.Texture|null)=>{
+    scene.environment=sky
+    s.time+=1/NETWORK_HZ
+    rides.update(s,camera,1/NETWORK_HZ,'viewer',false)
+    assert.equal(scene.environment,sky)
+  }
+  update(null)
+  const coated=new Set<T.MeshStandardMaterial>()
+  scene.traverse(o=>{
+    if(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial&&o.material.envMap)coated.add(o.material)
+  })
+  const paint=[...coated].find(m=>!m.transparent)
+  const glass=[...coated].find(m=>m.transparent)
+  assert.ok(paint&&glass&&glass.forceSinglePass&&!glass.depthWrite)
+  const fallback=paint.envMap!,world=new T.Texture()
+  assert.equal(glass.envMap,fallback)
+  let localReleases=0,worldReleases=0
+  fallback.addEventListener('dispose',()=>localReleases++)
+  world.addEventListener('dispose',()=>worldReleases++)
+  const versions=[...coated].map(m=>m.version)
+  for(const sky of [world,null,world]){
+    update(sky)
+    for(const m of coated)assert.equal(m.envMap,sky?null:fallback)
+    update(sky)
+    assert.deepEqual([...coated].map(m=>m.version),versions)
+    assert.deepEqual([localReleases,worldReleases],[0,0])
+  }
+  // At teardown no vehicle material still references the local fallback.
+  rides.dispose(()=>{})
+  rides.dispose(()=>assert.fail('fleet cache already detached'))
+  assert.deepEqual([localReleases,worldReleases],[1,0])
+  world.dispose()
+})

@@ -47,10 +47,18 @@ nav button.selected:after{content:'';position:absolute;bottom:-1px;left:0;right:
 #identityForm input:not(:checked)~span svg{visibility:hidden}
 #identityForm #name{width:100%}
 @media(max-height:460px){
+  .modal:has(#identityForm){padding-block:10px}
   .modal:has(#identityForm) .heading{margin-bottom:8px;padding-bottom:4px}
   #identityForm .identityPortrait{height:68px}
   #identityForm label[for=name]{margin:8px 0 4px}
   #identityForm .primary{margin-top:10px;height:40px}
+}
+@media(max-height:460px) and (min-width:540px){
+  .modal:has(#identityForm){width:min(680px,100%)}
+  #identityForm{display:grid;grid-template-columns:1.35fr 1fr;grid-template-rows:1fr auto 1fr;column-gap:20px}
+  #identityForm fieldset{grid-row:1/4}
+  #identityForm label[for=name]{align-self:end;margin-bottom:8px}
+  #identityForm .identityPortrait{height:clamp(84px,28dvh,128px)}
 }
 .deploy{margin:0 0 0 6%;width:min(88%,540px);text-transform:uppercase}
 .eyebrow{font:700 18px var(--fit);gap:12px;color:var(--accent)}

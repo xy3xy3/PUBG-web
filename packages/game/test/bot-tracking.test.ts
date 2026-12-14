@@ -108,3 +108,73 @@ test('seeded tracking leaves recovery gaps and misses across difficulty levels',
   assert.ok(easy.delay>normal.delay&&normal.delay>hard.delay)
   assert.ok(easy.accuracy<normal.accuracy&&normal.accuracy<hard.accuracy)
 })
+
+function contacts(){
+  const s=createGame({mode:'br',bots:false,difficulty:'normal',teamSize:1,seed:71},[
+    {id:'observer-bot',team:0,name:'Observer bot'},
+    {id:'left',team:1,name:'Left'},
+    {id:'right',team:2,name:'Right'}
+  ])
+  s.phase='playing'
+  s.time=0
+  s.loot=[]
+  const [p,a,b]=s.players
+  Object.assign(p,{x:0,y:30,z:0,motion:'ground',yaw:0,pitch:0,slot:1,bag:{}})
+  p.slots[1]=weapon('pulse')
+  Object.assign(a,{x:-5,y:30,z:-22,motion:'ground'})
+  Object.assign(b,{x:5,y:30,z:-24,motion:'ground'})
+  assert.ok(canSee(s,p,a)&&canSee(s,p,b))
+  return {s,p,a,b}
+}
+
+test('multi-contact view stays committed during one-scan distance swaps then accepts a sustained closer threat',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  const {s,p,b}=contacts()
+  const scan=()=>{const result=botInput(s,p,dt);s.time+=.17;return result}
+  assert.ok(scan().yaw<0)
+  let reversals=0
+  for(let n=0;n<10;n++){
+    b.z=n%2?-24:-13
+    if(scan().yaw>0)reversals++
+  }
+  assert.equal(reversals,0)
+  b.z=-13
+  assert.ok(scan().yaw<0)
+  assert.ok(scan().yaw>0)
+})
+
+test('a new close threat or a downed previous opponent never waits for a second scan',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  for(const reason of ['close','downed','eliminated']){
+    const {s,p,a,b}=contacts()
+    assert.ok(botInput(s,p,dt).yaw<0)
+    s.time=.17
+    if(reason==='close')Object.assign(b,{x:2,z:-5})
+    else if(reason==='downed')a.down=true
+    else a.alive=false
+    const input=botInput(s,p,dt)
+    assert.ok(input.yaw>0,reason)
+    assert.equal(input.fire,false,reason)
+  }
+})
+
+test('a one-tick obscuration neither snaps the view to another contact nor permits a stale shot',t=>{
+  t.mock.method(Math,'random',()=>.5)
+  const {s,p,a,b}=contacts()
+  s.time=.34
+  assert.ok(botInput(s,p,dt).yaw<0)
+  p.pitch=.37
+  s.areas.push({x:-2.5,y:30,z:-11,kind:'smoke',owner:'left',time:4,radius:2})
+  assert.equal(canSee(s,p,a),false)
+  assert.equal(canSee(s,p,b),true)
+  s.time+=dt
+  const hidden=botInput(s,p,dt)
+  assert.equal(hidden.yaw,p.yaw)
+  assert.equal(hidden.pitch,p.pitch)
+  assert.equal(hidden.fire,false)
+  s.areas=[]
+  s.time=.51
+  const again=botInput(s,p,dt)
+  assert.ok(again.yaw<0)
+  assert.equal(again.fire,false)
+})

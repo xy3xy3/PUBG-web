@@ -1,3 +1,4 @@
+import {BotView} from './botView.js'
 import {flightLookAvailable,returnLookYaw} from './aerialCamera.js'
 import '@fontsource/anton/latin-400.css'
 import '@fontsource/barlow-condensed/latin-700.css'
@@ -39,6 +40,7 @@ const arena=el<HTMLCanvasElement>('arena')
 let renderer:Renderer|undefined,state:State|undefined
 let view='home', playerId='', online=false, previous=0, carry=0, inventoryVersion=''
 let observer=new Observer()
+const botView=new BotView()
 let animation=0, lastBoard=0, reported=false, observing=false
 let creating=false,creatingHosted=false
 let frames=new LocalFrames()
@@ -241,9 +243,10 @@ function frame(now:number){
   const renderDt=matchFrames.sample(now,p.frameLimit)
   if(renderDt!==undefined){
     const scale=resolution.sample(renderDt,p.frameLimit,p.values.scale/100,p.adaptiveResolution,inGame()&&!document.hidden)
+    const observed=botView.sample(target,observing&&target!==viewer,renderDt)
     renderer.render(displayed,target,{
-      fpp:controls.fpp,yaw:target===viewer?controls.yaw+controls.offsetX:target.yaw,
-      pitch:target===viewer?controls.pitch+controls.offsetY:target.pitch,
+      fpp:controls.fpp,yaw:target===viewer?controls.yaw+controls.offsetX:observed.yaw,
+      pitch:target===viewer?controls.pitch+controls.offsetY:observed.pitch,
       cameraSide:p.cameraSide,aerialLookPitch:target===viewer?controls.offsetY:0,
       aerialTurn:target===viewer&&self.motion==='chute'?self.wing?.turn:undefined,
       zoom:target.zoom,fov:controls.fpp?p.values.fpp:p.values.tpp,quality:p.quality,shadows:p.shadows!=='off',shadowLevel:p.shadows,

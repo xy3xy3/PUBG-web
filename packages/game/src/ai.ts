@@ -26,6 +26,8 @@ class Memory {
   lastPosition?: Point
   stuck = 0
   enemy = ''
+  challenger = ''
+  occluded = false
   readyAt = 0
   focus?: Vec
   pauseUntil = 0
@@ -188,14 +190,16 @@ function move(s: State, p: Player, m: Memory, goal: Goal, i: Input, dt: number, 
   while (m.route[0] && horizontal(p,m.route[0])<(m.route[0].stair ? .17 : .42)) m.route.shift()
   if (hadRoute && !m.route.length && horizontal(p,goal)>2) m.replan=0
   const next = m.route[0] ?? goal
-  let walk = direction(p,next)
+  const heading = direction(p,next)
+  let walk = heading
   if (m.stuck>=2) {
     walk += Math.sin(4*s.time+m.offset)*1.9
     m.wanderUntil = Math.min(m.wanderUntil,s.time+.15)
   }
   if (!watch) {
     const turn = dt * m.skill.turn
-    i.yaw += clamp(delta(i.yaw,walk),-turn,turn)
+    i.yaw += clamp(delta(i.yaw,heading),-turn,turn)
+    i.pitch *= Math.exp(-dt*7)
   }
   i.moveX = Math.sin(walk-i.yaw)
   i.moveZ = Math.cos(walk-i.yaw)
@@ -264,21 +268,43 @@ function observe(s: State, p: Player, m: Memory) {
   const hit = p.hp<m.hp
   m.hp = p.hp
   m.scan = s.time+.14+jitter(.04)
-  let target: Player | undefined, best = Infinity
+  let incumbent: Player | undefined, incumbentDistance=Infinity
+  let challenger: Player | undefined, best=Infinity, challengerDistance=Infinity
+  let previousAlive=false
   for (const v of s.players) {
-    if (v.team===p.team || !v.alive || v.motion==='plane' ||
-        Math.abs(v.x-p.x)>level.vision || Math.abs(v.z-p.z)>level.vision) continue
-    const d = distance(p,v)
-    const cost = d + (v.down ? 50 : 0) - (m.enemy===v.id ? 8 : 0)
-    if (cost>=best || !visible(s,p,v,level.vision,d)) continue
-    // An unfamiliar contact near the edge of vision may go unnoticed for a scan.
-    const edge=Math.abs(delta(p.yaw,direction(p,v)))/1.26
-    if (m.enemy!==v.id && Math.random()<level.lapse*(.5+edge)) continue
-    target=v
-    best=cost
+    if (v.team===p.team || !v.alive || v.motion==='plane') continue
+    const current=m.enemy===v.id
+    if(current)previousAlive=true
+    if(Math.abs(v.x-p.x)>level.vision || Math.abs(v.z-p.z)>level.vision)continue
+    const d=distance(p,v), cost=d+(v.down?50:0)
+    if ((!current&&cost>=best)||!visible(s,p,v,level.vision,d)) continue
+    if(current){
+      incumbent=v
+      incumbentDistance=d
+    }else{
+      // An unfamiliar contact near the edge may go unnoticed for one scan.
+      const edge=Math.abs(delta(p.yaw,direction(p,v)))/1.26
+      if(Math.random()<level.lapse*(.5+edge))continue
+      challenger=v
+      challengerDistance=d
+      best=cost
+    }
   }
+  let target=incumbent
+  let pending=''
+  if(challenger){
+    const urgent=!challenger.down&&(!incumbent||challengerDistance+4<incumbentDistance)&&challengerDistance<=8
+    const activeThreat=incumbent?.down&&!challenger.down
+    const credible=incumbent&&(!challenger.down||incumbent.down)&&
+      challengerDistance+clamp(incumbentDistance*.28,5,12)<incumbentDistance
+    if(urgent||activeThreat||(!incumbent&&(!previousAlive||s.time-m.lastSeen>=.27))||
+       (credible&&m.challenger===challenger.id))target=challenger
+    else if(credible)pending=challenger.id
+  }
+  m.challenger=pending
   if (target) {
-    if (m.enemy!==target.id) m.readyAt=s.time+level.reaction*(1+jitter(.25))
+    if (m.enemy!==target.id||m.occluded) m.readyAt=s.time+level.reaction*(1+jitter(.25))
+    m.occluded=false
     m.enemy=target.id
     m.clue=m.report=point(target)
     m.lastSeen=s.time
@@ -295,7 +321,12 @@ function observe(s: State, p: Player, m: Memory) {
     if(hit&&!m.cover)m.nextCover=Math.min(m.nextCover,s.time+.25)
     return target
   }
+  if(previousAlive&&s.time-m.lastSeen<.27){
+    m.occluded=true
+    return
+  }
   m.enemy=''
+  m.occluded=false
   if (m.alertUntil<s.time) m.clue=undefined
   if(s.time-m.lastSeen<.6) return
   const sound=listen(s,p,m)
@@ -601,6 +632,7 @@ function descend(s: State,p: Player,i: Input,dt:number) {
 export function botInput(s: State,p: Player,dt: number): Input {
   const i=neutral()
   i.yaw=p.yaw
+  i.pitch=p.pitch
   if (!p.alive) return i
   if (p.motion==='plane' || p.motion==='fall' || p.motion==='chute') {
     descend(s,p,i,dt)
@@ -628,8 +660,8 @@ export function botInput(s: State,p: Player,dt: number): Input {
   // always recheck live visibility, including moving vehicles and smoke.
   const {vision}=m.skill
   const enemy=s.time>=m.scan ? observe(s,p,m) :
-    m.enemy ? s.players.find(v=>v.id===m!.enemy && visible(s,p,v,vision)) : undefined
-  if (!enemy) m.enemy=''
+    m.enemy&&!m.occluded ? s.players.find(v=>v.id===m!.enemy && visible(s,p,v,vision)) : undefined
+  if(!enemy&&m.enemy)m.occluded=true
   const d=enemy ? distance(enemy,p) : Infinity
   const zone=s.config.mode==='br' && horizontal(p,s.zone)>s.zone.radius*.89
   const ally=s.players.find(v=>v.team===p.team && v.alive && v.down && distance(p,v)<45 &&
@@ -691,7 +723,8 @@ export function botInput(s: State,p: Player,dt: number): Input {
     i.pitch=p.pitch+clamp(pitch-p.pitch,-limit,limit)
     const phase=s.time+m.offset
     const melee=p.slot===4
-    i.aim=melee ? 'hip' : d<9 ? 'shoulder' : 'ads'
+    const near=p.aim==='shoulder'?d<10:p.aim==='ads'?d<8:d<9
+    i.aim=melee?'hip':near?'shoulder':'ads'
     const held=guns[w.id].category
     const closing=slot===p.slot&&(held==='Shotgun'&&d>22||held==='SMG'&&d>42)
     if(!m.cover&&!zone&&!melee&&d>=6&&p.motion==='ground'&&s.time>=m.nextCover&&m.lastSeen===s.time){
@@ -726,6 +759,9 @@ export function botInput(s: State,p: Player,dt: number): Input {
     useCover(s,p,m,i)
     return i
   }
+  // A momentarily hidden target does not point the bot at a new waypoint
+  // and then back. No aim assistance or firing from a stale location.
+  if(m.enemy&&m.occluded&&!zone&&s.time-m.lastSeen<.27)return i
   const destination=zone ? s.zone : s.config.mode==='br'&&needsGear(p) ? patrol(s,p,m) : m.clue ?? patrol(s,p,m)
   move(s,p,m,destination,i,dt)
   if (m.clue===destination && horizontal(p,destination)<1.3 &&

@@ -1,12 +1,28 @@
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
-import {isBrMap,ground,roadDistance,beltProfile,localRoads,inletBridge,world,monsoonWildSurface,type MapId,type State} from '@rift/game'
+import {architecture,isBrMap,ground,roadDistance,beltProfile,localRoads,inletBridge,world,monsoonWildSurface,type MapId,type State} from '@rift/game'
 import {texture} from './geometry.js'
 import {bootcampYard} from './monsoon.js'
 import {Foliage} from './foliage.js'
 import {Weather} from './weather.js'
 import {cutMesh,cutsNear,cutVersion} from './terrainCuts.js'
 import type {ShadowLevel} from '../controls.js'
+
+// Trees and foundations share the same baked shelter channel. Work is
+// limited to each footprint, not every building at every terrain texel.
+export function shadeFootprint(data:Uint8Array,n:number,step:number,b:{x:number;z:number;w:number;d:number}){
+  const x0=b.x/step+n/2-.5,z0=b.z/step+n/2-.5
+  const w=b.w*.5/step,d=b.d*.5/step,pad=2.2/step
+  for(let z=Math.max(0,Math.ceil(z0-d-pad));z<=Math.min(n-1,z0+d+pad);z++){
+    const dz=Math.max(0,Math.abs(z-z0)-d)
+    for(let x=Math.max(0,Math.ceil(x0-w-pad));x<=Math.min(n-1,x0+w+pad);x++){
+      const dx=Math.max(0,Math.abs(x-x0)-w)
+      const f=Math.max(0,1-(dx*dx+dz*dz)/(pad*pad))
+      const k=4*(z*n+x)+1
+      data[k]=Math.max(data[k],Math.round(232*f*f))
+    }
+  }
+}
 
 // Shared height and canopy mask, aligned to the simulation's world coordinates.
 function surfaceMap(mode:MapId) {
@@ -34,6 +50,7 @@ function surfaceMap(mode:MapId) {
       }
     }
   }
+  for(const b of architecture(mode))shadeFootprint(channels,n,step,b)
   const tex=new T.DataTexture(channels,n,n)
   tex.magFilter=tex.minFilter=T.LinearFilter
   tex.needsUpdate=true
@@ -131,11 +148,11 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
       float wet=smoothstep(-.2,1.4,vFields.y);
       float grass=smoothstep(.78,3.22,vFields.y)*smoothstep(3.0,4.7,track+.46*vFields.z+field.g*3.);
       float slope=1.-smoothstep(.54,.92,vFields.w+.18*field.r);
-      vec3 turf=texture2D(turfMap,vMapUv*2.19).rgb*vec3(.93,1.54,1.36);
+      vec3 turf=texture2D(turfMap,vMapUv*2.19).rgb*vec3(1.06,1.34,1.32);
       vec3 litter=texture2D(forest,vMapUv*2.48).rgb*vec3(.64,.8,.62);
       turf=mix(turf,litter,smoothstep(.09,.6,canopy+.68*rock.g));
-      turf*=mix(vec3(.63,.94,.84),vec3(1.16,1.23,1.),vFields.z);
-      turf=mix(turf,field*vec3(.74,1.15,.96),smoothstep(21.,145.,length(vViewPosition))*.76);
+      turf*=mix(vec3(.74,.9,.86),vec3(1.21,1.16,1.01),vFields.z);
+      turf=mix(turf,field*vec3(.85,1.07,.99),smoothstep(21.,145.,length(vViewPosition))*.76);
       turf=mix(turf,rock*vec3(1.03,1.,.98),slope);
       turf*=(.68+1.23*field.g)*(1.-.55*canopy);
       vec3 dirt=gravel*mix(vec3(1.25,1.22,1.12),vec3(.57,.6,.63),smoothstep(1.,3.,vFields.y));
@@ -148,9 +165,13 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
       float center=(1.-smoothstep(.02,.074,track))*step(.56,fract((xz.x+xz.y)*.186));
       #ifdef MONSOON
         // Clay roads with two worn tracks rather than Skeld's striped belt.
-        vec3 laterite=mix(gravel,field,.14)*vec3(1.16,.67,.39)*(1.-.25*wheel);
-        dirt=mix(dirt*vec3(1.18,1.13,.92),laterite,asphalt);
-        turf*=mix(vec3(.68,1.33,.84),vec3(.53,1.14,.96),canopy);
+        vec3 laterite=mix(gravel,field,.14)*vec3(.97,.74,.55)*(1.-.23*wheel);
+        // Irregular abrasion breaks up the perfectly straight gravel verge.
+        float scuff=clamp((gravel.r-.2)*2.4+(field.r-.11)*1.8,-.34,.42);
+        grass*=smoothstep(2.9,4.42,track+scuff);
+        dirt=mix(dirt*vec3(1.14,1.09,.96),laterite,asphalt);
+        dirt*=.92+.32*rock.g+.18*field.r;
+        turf*=mix(vec3(.84,1.14,.91),vec3(.74,1.03,.95),canopy);
         float chalk=1.-smoothstep(43.,62.,length((worldXZ-vec2(224.,44.))*vec2(1.,1.14)));
         vec3 limestone=rock*vec3(1.6,1.45,1.18);
         turf=mix(turf,limestone,chalk*.91);
@@ -163,6 +184,7 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
       #else
         dirt+=mix(vec3(.39,.33,.23)*edge,vec3(.73,.41,.09),center)*smoothstep(.012,.125,gravel.r);
       #endif
+      dirt*=1.-.38*canopy;
       float puddle=rain*(.3+.7*asphalt)*smoothstep(.04,.2,field.g+gravel.g*.3);
       #ifdef FOUNDRY
         float yard=1.-smoothstep(43.,50.,max(xz.x,xz.y)+rock.g*4.);

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {Landscape,terrainLod} from '../src/scene/landscape.js'
+import {Landscape,terrainLod,shadeFootprint} from '../src/scene/landscape.js'
 import type {Config} from '@rift/game'
 
 test('only a real mirror refresh requests reflected actors; throttling keeps the previous texture',()=>{
@@ -84,4 +84,24 @@ test('a steady view of water refreshes the mirror uniformly at every frame limit
       if(refresh)surface.reflectedAt=time
     }
   }
+})
+
+test('baked shelter follows the footprint and cannot overwrite a shore, road or stronger tree shadow',()=>{
+  const n=24,mask=new Uint8Array(n*n*4).fill(3)
+  const index=(x:number,z:number)=>4*(z*n+x)+1
+  mask[index(12,12)]=241
+  const house={x:.5,z:.5,w:8,d:4}
+  shadeFootprint(mask,n,1,house)
+  assert.equal(mask[index(12,12)],241)
+  assert.equal(mask[index(16,14)],232)
+  assert.ok(mask[index(17,14)]>mask[index(18,14)])
+  assert.ok(mask[index(18,14)]>mask[index(19,14)])
+  assert.equal(mask[index(19,14)],3)
+  const copy=mask.slice()
+  shadeFootprint(mask,n,1,house)
+  assert.deepEqual(mask,copy)
+  shadeFootprint(mask,n,1,{...house,x:-11.5,z:-11.5})
+  assert.equal(mask[index(0,0)],232)
+  assert.equal(mask[index(23,0)],3)
+  for(let i=0;i<mask.length;i++)if(i%4!==1)assert.equal(mask[i],3)
 })

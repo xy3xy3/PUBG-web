@@ -1,7 +1,7 @@
 import { OPEN, type ArenaSocket } from './transport.js'
 import {
-  ARENA_CAPACITY, HOSTED_MATCH_START_GRACE_MS, createGame, forfeit, INTERPOLATION_TIME, isArena, mapId, neutral, NETWORK_HZ, SNAPSHOT_TICKS, step,
-  type ClientPacket, type Config, type Input, type InputFrame,
+  ARENA_CAPACITY, HOSTED_MATCH_START_GRACE_MS, createGame, forfeit, hasRoadEngine, INTERPOLATION_TIME, isArena, mapId, neutral, NETWORK_HZ, SNAPSHOT_TICKS, step,
+  type Car, type ClientPacket, type Config, type Input, type InputFrame,
   validKit, type StartingKit, type Member, type Room, type ServerPacket, type State
 } from '@rift/game'
 import { parseConfig, parseInput, parseName } from './validation.js'
@@ -14,6 +14,12 @@ const hostedSeats = 4
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const graceMs = 45_000
 const interval = 1000 / NETWORK_HZ
+// Road ignition and launch pre-load use distinct forward thresholds.
+const roadBand = (z:number) => z >= .95 ? 2 : z >= .45 ? 1 : 0
+const tapThreshold = (kind:Car['kind'], seat=0) =>
+  kind==='bike' ? .15 : kind==='raft'&&seat>0 ? .42 : undefined
+const discrete = (i:Input) =>
+  i.actions.length || i.commands.length || i.seatRequest!==undefined || i.waypoint!==undefined || i.tactical
 const steerDirection = (x:number) => x < -.1 ? -1 : x > .1 ? 1 : 0
 // Web Crypto is available on Node 24 and in the browser. Each of the 32
 // characters is equally likely; 24 token bytes need no base64 padding.
@@ -53,15 +59,6 @@ class Peer {
     this.forceFull = true
   }
 
-  // Only human-powered seats treat a rise on the forward axis as a tap.
-  // Keep the ordinary movement queue and its limits unchanged elsewhere.
-  private tapThreshold(state=this.match?.state,rider=state?.players.find(p=>p.id===this.id)) {
-    if (!state || !rider?.car) return
-    const kind=state.cars.find(c=>c.id===rider.car)?.kind
-    if (kind==='bike') return .15
-    if (kind==='raft' && rider.seat>0) return .42
-  }
-
   enqueue(packet: InputFrame) {
     if (!Number.isSafeInteger(packet.seq) || packet.seq <= (this.queue.at(-1)?.seq ?? this.ack)) return
     const input = parseInput(packet.input)
@@ -72,19 +69,28 @@ class Peer {
     if (this.queue.length > 4) {
       const state=this.match?.state
       const player=state?.players.find(p=>p.id===this.id)
-      const threshold=this.tapThreshold(state,player)
+      const car=player?.car?state?.cars.find(c=>c.id===player.car):undefined
+      const threshold=tapThreshold(car?.kind,player?.seat)
+      // The passenger can switch to the driver seat within this very burst.
+      const road=car&&hasRoadEngine(car)
       const steering=player?.alive&&player.motion==='chute'
       const index = this.queue.findIndex(({input}, i) => {
-        if (i === this.queue.length-1 || input.actions.length || input.commands.length || input.waypoint!==undefined || input.tactical) return false
+        if (i === this.queue.length-1 || discrete(input)) return false
         const last = i ? this.queue[i-1].input : this.previous
         if (threshold!==undefined && (last.moveZ>threshold)!==(input.moveZ>threshold)) return false
+        if (road && (roadBand(last.moveZ)!==roadBand(input.moveZ)||last.brake!==input.brake||last.sprint!==input.sprint)) return false
         // Keep signed taps, releases and direct reversals, but not each
         // analog variation while steering the same way.
         if (steering && steerDirection(last.moveX)!==steerDirection(input.moveX)) return false
         return last.fire === input.fire && last.focusKey === input.focusKey
       })
       if (index >= 0) this.queue.splice(index, 1)
-      else if (this.queue.length > 12) this.queue.shift()
+      else if (this.queue.length > 12) {
+        // At the hard cap prefer shedding a movement edge to losing a
+        // one-shot seat choice. Never allow discrete input to grow the queue.
+        const edge=this.queue.findIndex(({input},i)=>i<this.queue.length-1&&!discrete(input))
+        this.queue.splice(Math.max(0,edge),1)
+      }
     }
   }
 
@@ -101,13 +107,15 @@ class Peer {
     // WebSockets deliver late input in order. Coast through a brief gap rather
     // than applying that movement both speculatively and again on arrival.
     // Missing samples coast, but do not count as a physical key release.
-    const movementGap=this.member.connected&&this.tapThreshold(state)!==undefined
+    const p=state.players.find(p=>p.id===this.id)
+    const car=p?.car?state.cars.find(c=>c.id===p.car):undefined
+    const movementGap=this.member.connected&&car&&
+      (tapThreshold(car.kind,p?.seat)!==undefined||p?.seat===0&&hasRoadEngine(car))
     if (this.ack && ++this.misses <= 2 && this.member.connected) {
       const coast={ ...this.previous, moveX:0, moveZ:0, sprint:false, dive:false }
       if(movementGap)coast.movementGap=true
       return coast
     }
-    const p = state.players.find(p => p.id === this.id)
     // A missing packet is not a deliberate release of a readied tool.
     const idle=neutral()
     if(movementGap)idle.movementGap=true

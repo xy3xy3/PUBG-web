@@ -10,6 +10,21 @@
 .modal:has(.inventory) .heading h2{font-size:clamp(23px,3.2dvh,32px);margin-right:auto;text-shadow:0 2px 6px #0009}
 .modal:has(.inventory) .heading button{background:#1018209c;min-height:34px;height:34px;padding:4px 10px;font-size:16px}
 .modal:has(.inventory) .heading button:hover{background:#485153}
+/* Keep the progress above the blurred inventory, out of the scroll panes
+   and clear of their click, touch and drag targets. */
+#inventoryMedicine{
+  position:relative;z-index:6;pointer-events:none;flex:0 1 220px;min-width:0;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;
+  margin-right:auto;padding:4px 8px;background:#10191ff2;
+  font:700 16px/1.1 var(--fit);font-variant-numeric:tabular-nums
+}
+#inventoryMedicine span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#inventoryMedicine b{color:var(--accent)}
+#inventoryMedicine i{grid-column:1/-1;height:4px;background:linear-gradient(to right,var(--accent) var(--progress),#ffffff38 var(--progress))}
+@media(max-width:460px){
+  #inventoryMedicine{font-size:14px;padding-inline:5px;column-gap:3px}
+  .modal:has(.inventory) .heading:has(#inventoryMedicine:not([hidden])) h2{display:none}
+}
 .inventory{
   --slot-art:clamp(62px,11dvh,144px);--mount:clamp(34px,5.35dvh,55px);
   --gear-size:clamp(54px,7dvh,77px);--item-art:clamp(39px,5.2dvh,56px);

@@ -9,6 +9,7 @@ import {flightLookAvailable} from './aerialCamera.js'
 import {flightReadout,showFlightHud} from './flightHud.js'
 import {FrameRate} from './diagnostics.js'
 import {repairHint} from './repairHud.js'
+import {updateInventoryMedicine} from './inventoryMedicine.js'
 import {reviverFor,MAX_AIR,SUBMERGED_Y,hasSidearm,surfaceSidearm} from '@rift/game'
 import {short,wheelItems} from './controls.js'
 import {arenaRanks,SCORE_LIMIT,hasRoadEngine,vehicleSpec,rearSeatAllowed} from '@rift/game'
@@ -387,6 +388,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   html('loadoutRail',rail)
   html('wornHud',wornHud(p,motion))
   html('condition',`${activePace?`<span class="boost-pace" title="${t('Boost')} +${pace}%">${icon('Zap',13)} +${pace}%</span>`:''}${breath||(!auxiliary&&p.alive&&!p.down?idleLungs:'')}<b>${Math.ceil(p.hp)}</b>`)
+  updateInventoryMedicine(me)
   const medicine=p===me&&p.alive&&!p.down&&p.task?.target&&(p.task.kind==='heal'||p.task.kind==='boost')?
     medicineOutcome(p,p.task.target):undefined
   const preview=(stat:'hp'|'boost')=>medicine?.stat===stat?medicine.value:undefined

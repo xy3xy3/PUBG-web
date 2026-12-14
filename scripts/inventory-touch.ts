@@ -19,14 +19,24 @@ async function fixture(page:Page){
   s.loot=[{id:'stack',item:'drink',count:3,x:p.x,y:p.y,z:p.z}]
   await page.route('**/inventory-touch',r=>r.fulfill({contentType:'text/html',body:`
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <div id="overlay"></div><div id="toast"></div>
+    <div id="hud"></div><div id="overlay"></div><div id="toast"></div>
     <script type="module">
       import '/src/style.css?import'
       import '/src/game.css?import'
       import '/src/inventoryMobile.css?import'
       import {inventory} from '/src/panels.ts'
       import {controls} from '/src/settings.ts'
-      window.openPack=s=>inventory(s,s.players[0])
+      import {hud,initHud} from '/src/hud.ts'
+      import {hide} from '/src/ui.ts'
+      initHud()
+      controls.prefs.showMap=false
+      window.openPack=s=>{window.game=s;inventory(s,s.players[0])}
+      window.closePack=hide
+      window.drawTask=task=>{
+        const s=window.game,p=s.players[0]
+        p.task=task
+        hud(s,p,p,'Local match',()=>null,0,100,performance.now(),null)
+      }
       window.readCommands=()=>controls.commands.splice(0)
     </script>`}))
   await page.goto(host+'/inventory-touch')
@@ -34,10 +44,48 @@ async function fixture(page:Page){
   await page.evaluate('openPack('+JSON.stringify(s)+')')
   await page.locator('.inventory').waitFor()
 }
+async function checkMedicine(page:Page){
+  const meter=page.locator('#inventoryMedicine')
+  assert.equal(await meter.isVisible(),false)
+  await page.evaluate('drawTask({kind:"heal",target:"aid",time:3,duration:6})')
+  assert.equal(await meter.isVisible(),true)
+  assert.equal(await meter.getAttribute('aria-label'),'First aid')
+  assert.equal(await meter.getAttribute('aria-valuenow'),'50')
+  assert.equal(await page.locator('#prompt').isVisible(),false)
+  // Hit-test normally, then make the timer a target for one synchronous
+  // check to confirm it really paints above the blurred inventory.
+  assert.ok(await meter.evaluate(node=>{
+    const box=node.getBoundingClientRect()
+    const x=box.left+box.width/2,y=box.top+box.height/2
+    const through=!node.contains(document.elementFromPoint(x,y))&&getComputedStyle(node).pointerEvents==='none'
+    node.style.pointerEvents='auto'
+    const onTop=node.contains(document.elementFromPoint(x,y))
+    node.style.removeProperty('pointer-events')
+    return through&&onTop&&box.left>=0&&box.right<=innerWidth&&box.top>=0&&
+      box.bottom<=document.querySelector('.inventory')!.getBoundingClientRect().top
+  }))
+  await page.evaluate('drawTask({kind:"heal",target:"aid",time:1.5,duration:6})')
+  assert.equal(await meter.getAttribute('aria-valuenow'),'75')
+  assert.equal(await meter.locator('b').textContent(),'1.5 s')
+  await page.evaluate('closePack()')
+  assert.equal(await meter.count(),0)
+  assert.equal(await page.locator('#prompt').isVisible(),true)
+  await page.evaluate('drawTask({kind:"boost",target:"drink",time:2,duration:4});openPack(game)')
+  assert.equal(await meter.getAttribute('aria-label'),'Energy drink')
+  assert.equal(await meter.isVisible(),true)
+  await page.evaluate('drawTask(null)')
+  assert.equal(await meter.isVisible(),false)
+  await page.evaluate('drawTask({kind:"reload",time:2,duration:4})')
+  assert.equal(await meter.isVisible(),false)
+  await page.evaluate('drawTask(null)')
+}
 async function check(width:number,height:number){
   const p=await browser.newPage({userAgent:devices[width<390?'Pixel 5':'iPhone 13'].userAgent,viewport:{width,height},isMobile:true,hasTouch:true,locale:'en-US'})
   p.setDefaultTimeout(5000)
   await fixture(p)
+  await checkMedicine(p)
+  // Leave the overlay active throughout the drag, split and scroll checks.
+  await p.evaluate('drawTask({kind:"heal",target:"bandage",time:2,duration:4})')
   const session=await p.context().newCDPSession(p)
   const point=async(selector:string)=>{
     const box=await p.locator(selector).first().boundingBox()
@@ -110,6 +158,10 @@ async function check(width:number,height:number){
   console.log('Inventory touch OK',width,height)
 }
 try{
+  const desktop=await browser.newPage({viewport:{width:1440,height:900}})
+  await fixture(desktop)
+  await checkMedicine(desktop)
+  await desktop.close()
   await check(360,780)
   await check(390,844)
   await check(844,390)

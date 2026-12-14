@@ -1,5 +1,10 @@
 // Use English UI labels as keys. IDs, key bindings and player names stay untouched.
 const chinese:Record<string,string>={
+  'Footstep listening test':'楼层听声盲测','Same floor behind wall':'同层隔墙','Floor above':'楼上','Stairway':'楼梯',
+  'Listen on headphones. Nine clips from the same training building, with no location hints until you finish.':'建议戴耳机。9 段声音都来自训练场同一栋楼，全部答完才揭晓位置。',
+  'Locations identified: {0} / {1}':'辨对位置：{0} / {1}','{0} · You chose {1}':'实际：{0} · 你的选择：{1}',
+  'Start a new round':'重新开始','Audio unavailable. Check sound output and try again.':'无法播放。请检查音频输出或音量，再试一次。',
+  'Playing footsteps…':'正在播放脚步…','Clip {0} / {1}':'第 {0} / {1} 段','Replay footsteps':'重听脚步','Play footsteps':'播放脚步',
   'Empty reload':'空仓换弹','1 left':'余 1 发换弹',Stow:'收起','Draw 1':'一号位掏出','Draw 2':'二号位掏出','Draw 3':'三号位掏出',
   'Partial reload':'战术换弹','Loading rounds':'逐发装填','Drawing weapon':'掏出',
   deploy:'正在展开',fold:'正在收纳',

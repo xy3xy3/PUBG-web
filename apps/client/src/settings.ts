@@ -5,6 +5,7 @@ import {motionModes,reduceMotion} from './motion.js'
 import {graphicsInfo} from './diagnostics.js'
 import {t} from './i18n.js'
 import {pubgKeyboardPreset} from './pubgKeyPreset.js'
+import {openFootstepClinic} from './footstepClinic.js'
 import './settings.css'
 
 function load(){
@@ -208,7 +209,8 @@ export function settings(){
     page==='Gameplay'?title('Items')+toggle('autoPickup','Auto pickup')+
       title('Interface')+
       toggle('showCompass','Compass')+toggle('showFeed','Elimination feed')+toggle('showMap','Minimap'):
-    title('Audio')+slider('volume')+slider('effectsVolume')+slider('ambientVolume')
+    title('Audio')+slider('volume')+slider('effectsVolume')+slider('ambientVolume')+
+      `<button type="button" data-do="footstepClinic">${t('Footstep listening test')}</button>`
   const search=page==='Controls'?`<input type="search" id="keySearch" value="${esc(query)}" autocomplete="off" placeholder="${t('Find action or key')}" aria-label="${t('Find action or key')}">`:''
   modal('Settings',`<div class="settingsTabs">${choices('tab',page,tabs,['Graphics','Audio','Sensitivity','Key Bindings','Gameplay'])}</div>
     <div class="settingsBody">${page==='Controls'?`<div class="keyGroups">${categories}</div>`:''}
@@ -257,6 +259,7 @@ export function settingsAction(act:string,arg:string,n:string,button:HTMLElement
     case 'group':query='';group=arg;el('scroll').scrollTop=0;settings();return
     case 'previewPreset':previewKeys(arg==='undo');return
     case 'cancelPreset':el('scroll').scrollTop=0;settings();return
+    case 'footstepClinic':openFootstepClinic(p.values.volume*p.values.effectsVolume/10000);return
     case 'cameraSide':p.cameraSide=arg as typeof p.cameraSide;break
     case 'aimStyle':p.aimStyle=arg as AimStyle;break
     case 'quality':

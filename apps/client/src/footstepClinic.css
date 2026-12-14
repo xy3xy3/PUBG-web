@@ -1,0 +1,9 @@
+#footstepClinic{width:min(36rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;background:#162125;color:#f5f6ef;border:1px solid #758588;border-top:3px solid #ffbd52;padding:1rem;box-sizing:border-box}
+#footstepClinic::backdrop{background:#06090bb8}
+#footstepClinic header{display:flex;align-items:center;justify-content:space-between;gap:.8rem}
+#footstepClinic h2{margin:0;font-size:1.35rem}
+#footstepClinic p{line-height:1.4}
+#footstepClinic [data-clinic-status]{color:#ffe0a3;margin-bottom:.6rem}
+#footstepClinic .clinicChoices{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.65rem}
+#footstepClinic button:disabled{opacity:.55}
+#footstepClinic ol{margin:1rem 0 .25rem;padding-inline-start:1.7rem;line-height:1.6}

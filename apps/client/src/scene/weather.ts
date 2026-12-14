@@ -13,10 +13,13 @@ export function forecast(mode:MapId,seed:number,clock:number){
 
 export class Weather {
   time={value:0}
+  // Ground stays damp during the overcast tail, but only falling drops
+  // disturb puddles. Neither value depends on the viewer being sheltered.
+  rainfall={value:0}
   wetness={value:0}
   cloud={value:0}
   private drops:T.LineSegments<T.BufferGeometry,T.LineBasicMaterial>
-  private roofs
+  readonly roofs
   constructor(scene:T.Scene,private mode:MapId){
     this.roofs=world(mode).boxes.filter(b=>b.kind==='roof'||b.kind==='bridge')
     const rand=random(9402),points=[]
@@ -42,6 +45,7 @@ export class Weather {
   animate(eye:T.Vector3,clock:number,seed:number){
     const storm=forecast(this.mode,seed,clock)
     this.time.value=clock
+    this.rainfall.value=storm.rain
     this.wetness.value=storm.wet
     this.cloud.value=storm.cloud
     this.drops.visible=storm.rain>.01&&eye.y>=0&&!this.roofs.some(b=>

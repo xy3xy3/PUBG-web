@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
-import {architecture,isBrMap,ground,roadDistance,beltProfile,localRoads,inletBridge,world,monsoonWildSurface,type MapId,type State} from '@rift/game'
+import {isBrMap,ground,roadDistance,beltProfile,localRoads,inletBridge,world,monsoonWildSurface,type MapId,type State} from '@rift/game'
 import {texture} from './geometry.js'
 import {bootcampYard} from './monsoon.js'
 import {Foliage} from './foliage.js'
@@ -25,7 +25,7 @@ export function shadeFootprint(data:Uint8Array,n:number,step:number,b:{x:number;
 }
 
 // Shared height and canopy mask, aligned to the simulation's world coordinates.
-function surfaceMap(mode:MapId) {
+function surfaceMap(mode:MapId,weather:Weather) {
   const {radius,boxes}=world(mode)
   const n=isBrMap(mode)?512:192
   const channels=new Uint8Array(n*n*4)
@@ -50,7 +50,9 @@ function surfaceMap(mode:MapId) {
       }
     }
   }
-  for(const b of architecture(mode))shadeFootprint(channels,n,step,b)
+  // The same physical cover stops falling drops and screens the ground.
+  // Include open-sided awnings and bridges, not just building foundations.
+  for(const roof of weather.roofs)shadeFootprint(channels,n,step,roof)
   const tex=new T.DataTexture(channels,n,n)
   tex.magFilter=tex.minFilter=T.LinearFilter
   tex.needsUpdate=true
@@ -95,6 +97,20 @@ function tile(mode:MapId, span:number, cx:number, cz:number, n:number) {
   return {grid,far:new T.Uint16BufferAttribute(ix,1)}
 }
 
+export function terrainFinish(material:T.MeshStandardMaterial,mode:MapId){
+  let active=false
+  material.customProgramCacheKey=()=>active?mode+':film':mode
+  return {
+    get header(){return active?'#define RAIN_FILM\n':''},
+    setQuality(high:boolean,shadows:boolean,level?:ShadowLevel){
+      const enabled=high&&shadows&&level!=='off'&&level!=='low'
+      if(active===enabled)return
+      active=enabled
+      material.needsUpdate=true
+    }
+  }
+}
+
 function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather) {
   const rock=texture('rocky_terrain_02_diff_1k'), pebble=texture('gravelly_sand_diff_1k')
   const material=new T.MeshStandardMaterial({
@@ -106,10 +122,13 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
     turfMap:texture('sparse_grass_diff_1k'),aerial:texture('aerial_grass_rock_diff_1k')
   }
   material.userData=maps
-  material.customProgramCacheKey=()=>mode
+  // Compile the optional film out of the inexpensive path entirely. Only a
+  // settings change can invalidate the shader; rain and eye height never do.
+  const detail=terrainFinish(material,mode)
   material.onBeforeCompile=shader=>{
     for(const [k,tex] of Object.entries(maps))shader.uniforms[k]={value:tex}
     shader.uniforms.rain=weather.wetness
+    shader.uniforms.fallingRain=weather.rainfall
     shader.uniforms.windTime=weather.time
     shader.uniforms.radius={value:world(mode).radius}
     shader.vertexShader='attribute vec3 fields; attribute float excavation; varying vec4 vFields; varying float vCut;\n'+shader.vertexShader.replace(
@@ -130,9 +149,9 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
         if(abs(worldXZ.x-${inletBridge.x}.0)<${inletBridge.length/2}.0)dist=10.;
       }
     `:mode==='sanhok'?'float dist=surfaceData.b*10.;':'float dist=vFields.x;'
-    shader.fragmentShader=`${mode==='foundry'?'#define FOUNDRY':mode==='sanhok'?'#define MONSOON':''}
+    shader.fragmentShader=`${detail.header}${mode==='foundry'?'#define FOUNDRY':mode==='sanhok'?'#define MONSOON':''}
       uniform sampler2D pebble,forest,surface,road,turfMap,aerial;
-      uniform float radius,rain,windTime;
+      uniform float radius,rain,windTime,fallingRain;
       varying vec4 vFields; varying float vCut;\n`+shader.fragmentShader.replace(
       '#include <map_fragment>',`
       vec3 rock=texture2D(map,vMapUv).rgb;
@@ -185,7 +204,9 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
         dirt+=mix(vec3(.39,.33,.23)*edge,vec3(.73,.41,.09),center)*smoothstep(.012,.125,gravel.r);
       #endif
       dirt*=1.-.38*canopy;
-      float puddle=rain*(.3+.7*asphalt)*smoothstep(.04,.2,field.g+gravel.g*.3);
+      #ifndef RAIN_FILM
+        float puddle=rain*(.3+.7*asphalt)*smoothstep(.04,.2,field.g+gravel.g*.3);
+      #endif
       #ifdef FOUNDRY
         float yard=1.-smoothstep(43.,50.,max(xz.x,xz.y)+rock.g*4.);
         vec2 grid=abs(fract(worldXZ*.21)-.5);
@@ -198,14 +219,46 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
         slab=mix(slab,mix(vec3(.019),vec3(.89,.45,.07),stripe),apron*smoothstep(.03,.14,gravel.r));
         grass*=1.-yard;
         dirt=mix(dirt,slab,yard*(1.-asphalt));
-        puddle=max(puddle,yard*smoothstep(.03,.23,field.r+gravel.g*.32)*(.44+.55*rain));
+        #ifndef RAIN_FILM
+          puddle=max(puddle,yard*smoothstep(.03,.23,field.r+gravel.g*.32)*(.44+.55*rain));
+        #endif
       #endif
       float cloud=texture2D(aerial,worldXZ*.004+vec2(windTime*.0035,0.)).g;
       float exposed=smoothstep(.008,.095,vCut);
       dirt=mix(dirt,gravel*vec3(.78,.65,.49),exposed*.64);
       grass*=1.-exposed;
       diffuseColor.rgb=mix(dirt,turf,grass)*mix(vec3(.52,.58,.57),vec3(1.),wet)
-        *(.86+.18*smoothstep(.04,.23,cloud))*(1.-.39*puddle);
+        *(.86+.18*smoothstep(.04,.23,cloud));
+      #ifdef RAIN_FILM
+        // Water beads on sealed surfaces and drains from steep ground. Keep
+        // the pools in world space so neither wind nor camera moves them.
+        float sealed=asphalt;
+        float supply=rain;
+        #ifdef MONSOON
+          sealed*=.65;
+        #endif
+        #ifdef FOUNDRY
+          sealed=max(sealed,yard);
+          supply=max(supply,.44*yard);
+        #endif
+        float span=length(vViewPosition);
+        float openSky=1.-smoothstep(.12,.86,canopy);
+        float film=supply*openSky*wet*(1.-.72*grass);
+        float levelGround=smoothstep(.976,.999,vFields.w);
+        float puddle=0.;
+        if(film>.01 && levelGround>.01 && span<92.){
+          // One coarse lookup of existing terrain grain breaks up the film;
+          // gravel flecks roughen its fringe and wheel ruts retain water.
+          float pool=textureLod(aerial,worldXZ*.061+vec2(.48,.17),4.1).g;
+          pool+=.095*(.15-gravel.g)+.14*(.08-rock.g)+.023*wheel*asphalt;
+          float boundary=.162-.019*sealed-.012*exposed+.035*(1.-supply);
+          puddle=film*levelGround*smoothstep(boundary-.013,boundary+.013,pool)
+            *(1.-smoothstep(42.,92.,span));
+        }
+        diffuseColor.rgb*=1.-film*vec3(.26,.22,.20)-.19*puddle;
+      #else
+        diffuseColor.rgb*=1.-.39*puddle;
+      #endif
       float submerged=1.-smoothstep(-.33,.61,vFields.y);
       if(submerged>0.){
         vec2 ripples=worldXZ*.87+sin(worldXZ.yx*1.12+windTime*.7)*.76;
@@ -217,7 +270,51 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
       }
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
-      roughnessFactor=max(.21,roughnessFactor-.31*asphalt-.51*puddle);
+      #ifdef RAIN_FILM
+        float dryRoughness=roughnessFactor-.31*asphalt;
+        float damp=mix(dryRoughness,.56-.20*sealed,film);
+        roughnessFactor=mix(damp,.14+.065*fallingRain,puddle);
+      #else
+        roughnessFactor=max(.21,roughnessFactor-.31*asphalt-.51*puddle);
+      #endif
+    `).replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      #ifdef RAIN_FILM
+        // Smoother pools reflect the existing environment probe. No second
+        // view of the scene and no reflective geometry over the ground.
+        normal=normalize(mix(normal,nonPerturbedNormal,.12*film+.81*puddle));
+        if(puddle*fallingRain>.01 && span<16.){
+          vec2 patchUV=worldXZ*2.3;
+          vec2 cell=floor(patchUV);
+          vec3 seed=fract(cell.xyx*vec3(.11369,.13787,.10973));
+          seed+=dot(seed,seed.yzx+17.3);
+          vec2 impactCenter=fract((seed.xx+seed.yz)*seed.zy);
+          vec2 offset=fract(patchUV)-(.32+.36*impactCenter);
+          float age=fract(windTime*1.82+seed.z);
+          float ring=1.-smoothstep(.0,.045,abs(length(offset)-age*.29));
+          float pulse=ring*(1.-age)*puddle*fallingRain*(1.-smoothstep(5.,16.,span));
+          normal=normalize(normal+mat3(viewMatrix)*vec3(offset.x,0.,offset.y)*(.52*pulse));
+        }
+      #endif
+    `).replace('#include <opaque_fragment>',`
+      #if defined(RAIN_FILM) && defined(USE_FOG)
+        // The environment probe is baked once. Fold the live horizon tint
+        // into the grazing reflection as cloud cover changes during play.
+        float glancing=1.-clamp(dot(normal,geometryViewDir),0.,1.);
+        vec3 horizon=fogColor*vec3(.20,.28,.37);
+        outgoingLight+=horizon*puddle*(.12+.58*glancing*glancing);
+      #endif
+      #include <opaque_fragment>
+    `).replace('#include <fog_fragment>',`
+      #include <fog_fragment>
+      #if defined(RAIN_FILM) && defined(USE_FOG)
+        // Only a faint veil above low, open ground in rain. Fade into the
+        // existing fog instead of layering more colour onto the horizon.
+        float valley=1.-smoothstep(5.,22.,vFields.y);
+        float mist=fallingRain*valley*openSky*smoothstep(19.,85.,span);
+        mist*=step(0.,cameraPosition.y)*(1.-fogFactor)*.105;
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,mist);
+      #endif
     `)
   }
   const count=isBrMap(mode)?9:mode==='training'?4:2, span=(world(mode).radius+10)*2/count
@@ -235,7 +332,7 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
     // The scene will release the active geometry. Dispose detached originals.
     for(const {mesh,base} of pieces)if(mesh.geometry!==base)base.dispose()
   }
-  return {update,dispose}
+  return {update,dispose,setQuality:detail.setQuality}
 }
 
 type TerrainPiece={cx:number;cz:number;mesh:T.Mesh<T.PlaneGeometry>;base:T.PlaneGeometry;
@@ -423,8 +520,8 @@ export class Landscape {
     scene.fog=this.fog
     this.dome.rotation.y=1.99
     this.dome.renderOrder=-1
-    const mask=surfaceMap(mode)
     this.weather=new Weather(scene,mode)
+    const mask=surfaceMap(mode,this.weather)
     this.dome.material.uniforms.overcast=this.weather.cloud
     this.sea=ocean(this.sky,mask,world(mode).radius,this.weather,mode==='sanhok')
     // Test the view against shallow tiles instead of the ocean's unbounded
@@ -502,6 +599,7 @@ export class Landscape {
     this.sun.intensity=(this.dusk?4.57:3.72)-cover*2.96
     this.scene.environmentIntensity=(this.dusk?.55:.7)*(1.-.42*cover)
     this.ambient.intensity=(this.scene.environment?1.32:1.83)-cover*.31
+    this.terrain.setQuality(high,shadows,level)
     this.terrain.update(eye,high?310:220,s)
     this.foliage.update(eye,clock,high,this.weather.wetness.value,s.terrainCuts,foliageAnchor)
     this.sea.material.uniforms.time.value=clock

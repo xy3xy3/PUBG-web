@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,Mesh} from 'three'
+import {Group,Mesh,Vector3} from 'three'
 import {createGame,type Player} from '@rift/game'
 import {BodyMotion} from '../src/scene/bodyMotion.js'
 
@@ -50,4 +50,54 @@ test('spread freefall keeps a symmetric silhouette and deep dive tucks both legs
     for(const [a,b,length] of [['thigh','lowerLeg',.437],['lowerLeg','boot',.421],['sleeve','arm',.304],['arm','glove',.351]] as const)
       assert.ok(Math.abs(at(a).distanceTo(at(b))-length)<1e-6)
   }
+})
+
+test('sprint stays belly down at shallow pitch and folds progressively into the dive',()=>{
+  const {p,chest,parts,tick}=flyer()
+  const spread=(key:string)=>{
+    const [a,b]=parts.get(key)!
+    return a.position.distanceTo(b.position)
+  }
+  Object.assign(p,{pitch:-.325,sprint:true,vy:-52})
+  tick(0)
+  const nose=()=>new Vector3(0,1,0).applyQuaternion(chest.quaternion)
+  assert.ok(Math.abs(nose().y)<.1&&nose().z<-.98)
+  assert.ok(spread('glove')>1.24&&spread('boot')>.6)
+  p.pitch=-1.45
+  p.vy=-64
+  for(let i=1;i<=60;i++){
+    const prev=chest.quaternion.clone()
+    tick(i/60)
+    assert.ok(prev.angleTo(chest.quaternion)<.2)
+  }
+  const down=Math.asin(-nose().y)*180/Math.PI
+  assert.ok(down>62&&down<69)
+  assert.ok(spread('boot')<.3)
+  const hip=parts.get('thigh')![0].position,ankle=parts.get('boot')![0].position
+  assert.ok(hip.distanceTo(ankle)<.82) // still bent, not locked straight
+})
+
+test('a diagonal dive banks toward local drift, carrying the hips and soles through reversals',()=>{
+  const {p,chest,parts,tick}=flyer()
+  Object.assign(p,{yaw:Math.PI/2,pitch:-1.45,sprint:true,vx:1,vy:-64,vz:1})
+  const axis=()=>new Vector3(0,1,0).applyQuaternion(chest.quaternion)
+  const boot=parts.get('boot')![1]
+  tick(0)
+  assert.ok(axis().x>.22)
+  const sole=chest.quaternion.clone().invert().multiply(boot.quaternion)
+  p.vz=-1
+  for(let i=1;i<=60;i++){
+    const prev=chest.quaternion.clone()
+    tick(i/60)
+    assert.ok(prev.angleTo(chest.quaternion)<.19)
+    const localHip=parts.get('thigh')![1].position.clone().sub(chest.position)
+      .applyQuaternion(chest.quaternion.clone().invert())
+    assert.ok(localHip.distanceTo(new Vector3(.094,0,0))<1e-6)
+    assert.ok(sole.angleTo(chest.quaternion.clone().invert().multiply(boot.quaternion))<1e-6)
+  }
+  assert.ok(axis().x<-.22)
+  p.vx=0
+  p.vz=-.12
+  for(let i=61;i<=120;i++)tick(i/60)
+  assert.ok(Math.abs(axis().x)<.001)
 })

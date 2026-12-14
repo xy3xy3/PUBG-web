@@ -150,7 +150,9 @@ class Leg extends Chain {
       kick.lerp(new V(.18*s,1.16+cycle*.192,1.05),body.crawl)
       foot.lerp(kick,swimming)
     }
-    const hipJoint=hip.clone().add(new V((.094+.024*neutralStance)*s,0,0))
+    const hipJoint=new V((.094+.024*neutralStance)*s,0,0)
+    if(falling)hipJoint.applyQuaternion(body.fallFrame)
+    hipJoint.add(hip)
     const pole=new V(s*(.222-.10*neutralStance+.22*bend-.26*kneel)+.42*side*walk,.03*run,-1)
     pole.lerp(new V(1.89*s,-.69,-.11),extend)
     // Keep the knee outside its ankle as the foot passes under the hip.
@@ -158,11 +160,9 @@ class Leg extends Chain {
     pole.lerp(new V(s*(.08+.6*swimming*(1-body.crawl)),-1,.01),swimming)
     const tuck=max(0,body.dive)
     if(falling){
-      // Relative to the pelvis, not to the floor: flared thighs and folded
-      // shins straighten together. Keep the knee pole on the belly side
-      // of the suit even when the ankles point almost straight upwards.
-      const heel=.051+(.316+.014*body.wind)*(1-tuck)
-      foot.lerp(new V(s*(.282-.258*tuck),-.56-.285*tuck,heel)
+      // Keep the heels back and the knees flexed even in the steep dive.
+      const heel=.145+(.222+.014*body.wind)*(1-tuck)
+      foot.lerp(new V(s*(.282-.258*tuck),-.56-.224*tuck,heel)
         .applyQuaternion(chest.quaternion).add(hipJoint),falling)
       pole.lerp(new V(.31*s,0,-1).applyQuaternion(chest.quaternion),falling)
     }
@@ -178,8 +178,9 @@ class Leg extends Chain {
     }
     this.solve(hipJoint,foot,pole,trailing*(1-extend)**2*(1-(kick?.weight??0)))
     const boot=slope+lerp(toe,-1.33,extend)+(kick?kick.weight*(.25+.9*kick.press):0)-.38*jump-(.31+.26*brace)*chute-1.14*swimming
-    this.tip.rotation.set(lerp(boot,chest.rotation.x-1.22+.62*tuck,falling),
+    this.tip.rotation.set(lerp(boot,-1.22+.62*tuck,falling),
       -.13*s*(1-.62*neutralStance)-.36*side*walk,.11*s*prone)
+    if(falling)this.tip.quaternion.premultiply(body.fallFrame)
   }
 }
 
@@ -345,6 +346,8 @@ export class BodyMotion {
   crawl=0
   falling=0
   dive=0
+  readonly fallFrame=new T.Quaternion()
+  private slip=0
   wind=0
   mantle=0
   sprint=0
@@ -432,7 +435,15 @@ export class BodyMotion {
     // Separate orientation from its blend weight so opening the canopy
     // does not apply the dive twice or carry a head-down tilt into the glide.
     if(this.falling<1e-5&&motion!=='fall'&&(motion!=='chute'||open===1))this.falling=0
-    this.dive=this.falling?blend(this.dive,diveAngle(p.pitch,p.sprint),9):0
+    // A level sprint already has some dive input. Keep the arms open through
+    // a shallow glide and fold into a steep dive in the last part of the arc.
+    const input=this.falling?diveAngle(p.pitch,p.sprint):0
+    const fold=input<=0?input:lerp(input,smoothstep(input,.4,1),.82)
+    this.dive=this.falling?blend(this.dive,fold,9):0
+    // Body-local drift is available for remote pilots too. Fade at very
+    // low speed, where a residual sideways velocity has no useful heading.
+    const drift=motion==='fall'?this.side*smoothstep(speed,.18,1):0
+    this.slip=this.falling?blend(this.slip,drift,10):0
     this.wind=this.falling?sin(time*2.35)*(1-.67*max(0,this.dive)):0
     this.mantle=blend(this.mantle,motion==='vault'?envelope(actionTime(p),.14):0,22)
     this.chute=blend(this.chute,open)
@@ -465,11 +476,16 @@ export class BodyMotion {
     const tilt=-.082-travelTilt-.23*this.landing-.42*this.mantle-.13*this.healing
       +.14*clamp(p.pitch,-1,1)+.55*this.launched*this.front
     const normal=lerp(tilt,-1.207+.022*cos(gait),lowBody)-.34*min(this.crouch,1-proneBody)
-    const freefall=-1.337-.38*min(0,this.dive)-1.54*max(0,this.dive)+.012*this.wind
+    const freefall=-1.337-.38*min(0,this.dive)-1.38*max(0,this.dive)+.012*this.wind
     const pitch=lerp(normal,freefall,this.falling)-.35*(p.wing?.trim??0)*this.chute
     const roll=lean.roll+.045*sway*(1-.75*tuck)-.065*strafe*(1-abs(this.lean))+.58*this.launched*this.side
       +.145*this.crawl*sin(gait)
-    chest.rotation.set(pitch,twist,roll,'ZXY')
+    // Bank about the spine, then steer about the pilot's vertical axis.
+    // Only the mesh turns: neither the camera nor flight heading is changed.
+    const bank=this.slip*this.falling
+    chest.rotation.set(pitch,twist+.54*bank,roll,'ZXY')
+    if(bank)chest.rotateOnWorldAxis(up,-.94*bank)
+    if(this.falling)this.fallFrame.identity().slerp(chest.quaternion,this.falling)
     head.position.set(0,.731,-.034)
     if(this.lean){
       // Carry the collar with the head through the low part of a stride.

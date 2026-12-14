@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame, NETWORK_HZ} from '@rift/game'
+import {createGame, landingHeight, step, NETWORK_HZ} from '@rift/game'
 import {LocalFrames} from '../src/frames.js'
 import {Controls,preferences,parsePrefs} from '../src/controls.js'
 
@@ -101,4 +101,28 @@ test('shadow settings survive independent preset overrides and migrate old profi
   assert.equal(parsePrefs(JSON.stringify(prefs)).shadows,'low')
   assert.equal(parsePrefs(JSON.stringify({...prefs,shadows:false})).shadows,'off')
   assert.equal(parsePrefs(JSON.stringify({...prefs,shadows:true})).shadows,'high')
+})
+
+
+test('touchdown keeps the heading from a pulse on the last frame even with zero stored turn',()=>{
+  const state=createGame({mode:'br',bots:false,difficulty:'normal',teamSize:1,seed:31},
+    [{id:'p',name:'Pilot',team:0}])
+  state.phase='playing'
+  state.time=0
+  const p=state.players[0],c=new Controls(preferences())
+  Object.assign(p,{motion:'chute',x:0,z:0,y:landingHeight(state,0,0)+.02,vy:-4.9,deploy:1,
+    wing:{turn:0,bank:0,swing:0,rate:0,trim:0}})
+  c.player=()=>p
+  c.yaw=.8
+  c.followWing(p)
+  c.route('KeyD',true,1)
+  c.route('KeyD',false,12)
+  const i=c.sample(false,33)
+  step(state,{p:i},tick)
+  assert.equal(p.motion,'ground')
+  assert.ok(p.yaw>i.yaw+.04)
+  c.landWing(p.yaw-i.yaw)
+  c.followWing(p)
+  step(state,{p:c.sample(false,66)},tick)
+  assert.ok(Math.abs(c.yaw-p.yaw)<1e-8&&p.yaw>i.yaw+.04)
 })

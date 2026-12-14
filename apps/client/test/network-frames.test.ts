@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {createGame,makeDelta,neutral,step,NETWORK_HZ,type ServerPacket} from '@rift/game'
+import {createGame,landingHeight,makeDelta,neutral,step,NETWORK_HZ,type ServerPacket} from '@rift/game'
 import {Network} from '../src/network.js'
 import {Controls,preferences} from '../src/controls.js'
 
 const tick=1/NETWORK_HZ
-function fixture(){
+function fixture(mode:'training'|'br'='training'){
   const net=new Network()
   net.id='local'
   net.connected=true
-  const state=createGame({mode:'training',bots:false,difficulty:'normal',teamSize:1,seed:14},
+  const state=createGame({mode,bots:false,difficulty:'normal',teamSize:1,seed:14},
     [{id:net.id,name:'Player',team:0}])
   const wire=net as unknown as {receive:(m:ServerPacket)=>void;send:()=>void}
   wire.send=()=>{}
@@ -148,4 +148,27 @@ test('a fresh snapshot cannot leak a remote crouch ahead of the delayed body pos
   deliver(0)
   const later=net.sample(0,now,neutral())!.players[1]
   assert.ok((later.stanceVisual?.crouch??0)>0)
+})
+
+
+test('online landing gives the controls the final steering tick exactly once',()=>{
+  const {net,state,deliver}=fixture('br'),p=state.players[0],c=new Controls(preferences())
+  Object.assign(p,{motion:'chute',x:0,z:0,y:landingHeight(state,0,0)+.02,vy:-4.9,deploy:1,
+    wing:{turn:0,bank:0,swing:0,rate:0,trim:0}})
+  state.phase='playing'
+  state.time=1
+  deliver(0)
+  c.yaw=.8
+  c.followWing(p)
+  const i={...neutral(),yaw:c.yaw,moveX:1}
+  const heading=net.tick(i)
+  step(state,{local:i},tick)
+  assert.equal(p.motion,'ground')
+  assert.ok(heading!==undefined&&heading>.025)
+  assert.ok(Math.abs(heading-(p.yaw-i.yaw))<1e-8)
+  c.landWing(heading)
+  deliver(1)
+  c.followWing(net.sample(0,550,c.movement())!.players[0])
+  assert.equal(c.sample().yaw,p.yaw)
+  assert.equal(net.tick(c.movement()),undefined)
 })

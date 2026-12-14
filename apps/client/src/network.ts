@@ -196,7 +196,12 @@ export class Network {
     const frame = { seq: ++this.seq, input }
     this.pending.push(frame)
     this.send({ type:'input', ...frame })
+    const underCanopy=this.local?.motion==='chute'
     this.predictLocal(input)
+    // Only a new predicted tick transfers heading. Replaying pending
+    // inputs on a snapshot must not apply the same turn to the mouse again.
+    if(underCanopy&&this.local?.alive&&this.local.motion!=='chute'&&!this.local.wing)
+      return this.local.yaw-input.yaw
   }
 
   sample(remainder:number,now:number,input:Input): State | null {

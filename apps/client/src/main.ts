@@ -192,11 +192,21 @@ function frame(now:number){
       controls.ui('inventory')
       inputMode='inventory'
     }
-    if(online)net.tick(input)
-    else {
+    if(online){
+      const lastTurn=net.tick(input)
+      if(lastTurn!==undefined)controls.landWing(lastTurn)
+    }else {
+      const underCanopy=me()?.motion==='chute'
       if(carry<tick)frames.capture(state)
       step(state,{[playerId]:input},tick)
-      if(state.config.mode==='br')controls.followWing(me())
+      if(state.config.mode==='br'){
+        const pilot=me()
+        // The final grounded tick can still contain a valid steering pulse.
+        // Use its resolved heading rather than the previous frame's wing.
+        if(underCanopy&&pilot.alive&&pilot.motion!=='chute'&&!pilot.wing)
+          controls.landWing(pilot.yaw-input.yaw)
+        controls.followWing(pilot)
+      }
     }
   }
   if(online&&net.state)state=net.sample(carry,now,controls.movement(inputMode))!

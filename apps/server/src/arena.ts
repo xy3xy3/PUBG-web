@@ -11,6 +11,7 @@ import {broadcast,squadState} from './broadcast.js'
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const graceMs = 45_000
 const interval = 1000 / NETWORK_HZ
+const steerDirection = (x:number) => x < -.1 ? -1 : x > .1 ? 1 : 0
 const code = () => Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('')
 
 class Peer {
@@ -48,10 +49,8 @@ class Peer {
 
   // Only human-powered seats treat a rise on the forward axis as a tap.
   // Keep the ordinary movement queue and its limits unchanged elsewhere.
-  private tapThreshold(state=this.match?.state) {
-    if (!state) return
-    const rider=state.players.find(p=>p.id===this.id)
-    if (!rider?.car) return
+  private tapThreshold(state=this.match?.state,rider=state?.players.find(p=>p.id===this.id)) {
+    if (!state || !rider?.car) return
     const kind=state.cars.find(c=>c.id===rider.car)?.kind
     if (kind==='bike') return .15
     if (kind==='raft' && rider.seat>0) return .42
@@ -65,11 +64,17 @@ class Peer {
     // Under jitter, shed old continuous samples first. Collapsing two taps or a
     // press/release pair into one tick changes the result of the action machine.
     if (this.queue.length > 4) {
-      const threshold=this.tapThreshold()
+      const state=this.match?.state
+      const player=state?.players.find(p=>p.id===this.id)
+      const threshold=this.tapThreshold(state,player)
+      const steering=player?.alive&&player.motion==='chute'
       const index = this.queue.findIndex(({input}, i) => {
         if (i === this.queue.length-1 || input.actions.length || input.commands.length || input.waypoint!==undefined || input.tactical) return false
         const last = i ? this.queue[i-1].input : this.previous
         if (threshold!==undefined && (last.moveZ>threshold)!==(input.moveZ>threshold)) return false
+        // Keep signed taps, releases and direct reversals, but not each
+        // analog variation while steering the same way.
+        if (steering && steerDirection(last.moveX)!==steerDirection(input.moveX)) return false
         return last.fire === input.fire && last.focusKey === input.focusKey
       })
       if (index >= 0) this.queue.splice(index, 1)

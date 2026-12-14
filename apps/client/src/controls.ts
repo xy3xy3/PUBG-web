@@ -415,10 +415,14 @@ export class Controls{
     }
   }
   on(k:Key){return (k==='free'&&this.touchFreeLook)||this.active.has(k)||this.impulses.has(k)}
+  landWing(turn:number){
+    this.yaw+=turn
+    this.wingTurn=0
+  }
   followWing(p:Player){
     // The turn is relative to mouse heading in flight. Hand it back to the
     // mouse once at touchdown, before sampling any further ground inputs.
-    if(!p.wing&&this.wingTurn)this.yaw+=this.wingTurn
+    if(!p.wing&&this.wingTurn)this.landWing(this.wingTurn)
     this.wingTurn=p.wing?.turn??0
   }
   follow(car:Car|undefined,dt:number,seat=0){

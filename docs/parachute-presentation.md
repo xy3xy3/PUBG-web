@@ -44,3 +44,8 @@ Presentation and steering are separate:
 - [PC footage](https://www.youtube.com/watch?v=giCBu7Yr09k&t=162s) shows
   A/D steering on the open canopy. It is not the source of the numerical
   turn rates above.
+
+Online packet compaction keeps a live canopy's steering-direction and release
+edges when reducing a small input backlog, within the existing queue cap.
+Both local simulation and online prediction carry the final steering offset
+through landing or chute release without applying it twice.

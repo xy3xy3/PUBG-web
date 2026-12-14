@@ -1,4 +1,4 @@
-import { isArena, neutral, type Action, type Config, type Command, type Input } from '@rift/game'
+import { isArena, neutral, validTrainingKit, type Action, type Config, type Command, type Input } from '@rift/game'
 
 const actions: Action[] = [
   'jump','vault','interact','reload','mode','seat','holster','slot1','slot2','slot3','slot4',
@@ -64,6 +64,11 @@ export function parseInput(data: Input): Input | null {
     if (!c || !operations.includes(c.op) || typeof c.id !== 'string' ||
         !/^[a-z0-9:_.-]{1,64}$/i.test(c.id) || Object.hasOwn(Object.prototype, c.id)) continue
     const cmd: Command = { op: c.op, id: c.id }
+    if(c.op==='practice'&&c.id==='training-kit'){
+      if(!validTrainingKit(c.kit))continue
+      const {primary,secondary,sidearm,helmet,armor,pack}=c.kit
+      cmd.kit={primary,secondary,sidearm,helmet,armor,pack}
+    }
     if(c.trunk!==undefined){
       // A malformed trunk request must never fall back to a ground drop.
       if((c.op!=='take'&&c.op!=='drop')||typeof c.trunk!=='string'||!/^car[0-9]{1,5}$/.test(c.trunk))continue

@@ -4,8 +4,10 @@ import {command} from '../src/inventory.js'
 import {createGame,drawTime,guns,magSize,neutral,predict,reloadTime,step,stowTime,weapon,type Input} from '../src/index.js'
 
 const dt=1/30
-function fixture(id:string,ammo:number,mods:string[]=[],reserve=100){
-  const s=createGame({mode:'training',difficulty:'normal',seed:42,teamSize:1,bots:false},[{name:'Pilot',id:'pilot',team:0}])
+function fixture(id:string,ammo:number,mods:string[]=[],reserve=100,mode:'training'|'ffa'='training'){
+  const s=createGame({mode,difficulty:'normal',seed:42,teamSize:1,bots:false},[{name:'Pilot',id:'pilot',team:0}])
+  s.phase='playing'
+  s.time=0
   const p=s.players[0]
   p.slot=guns[id].slot
   const w=p.slots[p.slot]=weapon(id,mods)
@@ -127,7 +129,8 @@ test('empty zenith uses a single task for a full supply and individual steps whe
   assert.equal(full.w.ammo,0)
   full.tick({actions:['cancel']})
   assert.equal(full.p.bag.core,100)
-  const short=fixture('zenith',0,[],2)
+  // Breakwater now supplies the deficit; finite reserves belong to matches.
+  const short=fixture('zenith',0,[],2,'ffa')
   short.tick({actions:['reload']})
   assert.equal(short.p.task?.rounds,2)
   short.advance(33)

@@ -1,4 +1,4 @@
-import type { State, Vec, Player, Car, Loot, Command, Weapon, StartingKit, StartingGear } from './types.js'
+import type { State, Vec, Player, Car, Loot, Command, Weapon, StartingKit, StartingGear, TrainingKit } from './types.js'
 import { items, guns, isStarter, weight, capacity, packRoom, packCapacity, magSize, maxZoom, fits, weapon, throwables, MEDICINE_IDS, nearby, attachmentTarget, drawTime, stowTime } from './items.js'
 import {gearMax} from './balance.js'
 import {twoSlotKit} from './kitProfiles.js'
@@ -346,8 +346,75 @@ export function canPractice(p:Player){
     (!p.task||['switch','reload','heal','boost'].includes(p.task.kind))
 }
 
-export function practice(s:State,p:Player,id:string){
+// Training sets are separate from the lobby's starting kit. The range permits
+// supply-only entries, but not utility tokens or arbitrary slot assignments.
+function validTrainingSlot(code:string,slot:number){
+  if(typeof code!=='string'||code.length>64)return false
+  const [key,...mods]=code.split('.')
+  return validSetup(key,mods)&&guns[key].slot===slot
+}
+export function validTrainingKit(value:unknown):value is TrainingKit{
+  if(!value||typeof value!=='object'||Array.isArray(value))return false
+  const k=value as TrainingKit
+  return validTrainingSlot(k.primary,1)&&validTrainingSlot(k.secondary,1)&&
+    (k.sidearm===''||validTrainingSlot(k.sidearm,3))&&
+    [k.helmet,k.armor,k.pack].every(n=>[1,2,3].includes(n))
+}
+export function trainingKitFor(p:Player):TrainingKit{
+  const setup=(n:number,fallback:string)=>{
+    const w=p.slots[n]
+    const code=w?[w.id,...w.mods].join('.'):''
+    return validTrainingSlot(code,n===3?3:1)?code:fallback
+  }
+  const tier=(n:number)=>[1,2,3].includes(n)?n:1
+  return {primary:setup(1,'echo.dot'),secondary:setup(2,'surge.scope'),sidearm:setup(3,''),
+    helmet:tier(p.helmet.level),armor:tier(p.armor.level),pack:tier(p.pack)}
+}
+
+function trainingSupplies(p:Player){
+  p.helmet.hp=gearMax(p.helmet.level)
+  p.armor.hp=gearMax(p.armor.level)
+  // Do not depend on a zero-quantity lobby preference. Give each medical
+  // item a turn before granting seconds or filling remaining space with ammo.
+  for(let n=1;n<=2;n++)for(const key of MEDICINE_IDS)if((p.bag[key]??0)<n)store(p,key,1)
+  refillTraining(p,true)
+}
+
+function equipTrainingKit(s:State,p:Player,k:TrainingKit){
+  const make=(code:string)=>{
+    const [key,...mods]=code.split('.')
+    return weapon(key,mods)
+  }
+  p.slots[1]=make(k.primary)
+  p.slots[2]=make(k.secondary)
+  p.slots[3]=k.sidearm?make(k.sidearm):null
+  p.helmet.level=k.helmet
+  p.armor.level=k.armor
+  p.pack=k.pack
+  // On a downgrade preserve carried items that still fit. Any overflow
+  // becomes ordinary local loot, never negative room or a silent deletion.
+  const bag=p.bag
+  p.bag={}
+  for(const [key,count] of Object.entries(bag))stash(s,p,key,count)
+  trainingSupplies(p)
+  const slot=(p.slot===2||p.slot===3)&&p.slots[p.slot]?p.slot:1
+  p.slot=0
+  setSlot(p,slot,true)
+  p.cooldown=0
+  effect(s,'practice',p.id,p,{item:p.slots[slot]!.id})
+}
+
+export function practice(s:State,p:Player,id:string,kit?:TrainingKit){
   if(s.config.mode!=='training'||!canPractice(p))return false
+  if(id==='training-kit'){
+    if(!validTrainingKit(kit))return false
+    equipTrainingKit(s,p,kit)
+    return true
+  }
+  if(id==='supplies'){
+    trainingSupplies(p)
+    return true
+  }
   const [key,...mods]=id.split('.')
   if(!validSetup(key,mods))return false
   const {slot,ammo}=guns[key]
@@ -363,7 +430,7 @@ export function practice(s:State,p:Player,id:string){
 
 export function command(s:State,p:Player,c:Command) {
   const {op,id}=c
-  if(op==='practice')return practice(s,p,id)
+  if(op==='practice')return practice(s,p,id,c.kit)
   const slot=Number.isInteger(c.slot) && c.slot!>=1 && c.slot!<=5 ? c.slot! : 0
   const w=p.slots[slot || p.slot]
   const count=c.count===undefined ? Infinity : Math.floor(c.count)

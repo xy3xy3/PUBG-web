@@ -92,19 +92,28 @@ function interaction(s:State,p:Player,perform=false,predicted=false):string {
 }
 export const promptFor=(s:State,p:Player)=>interaction(s,p)
 
-function replenish(p:Player,target:string|undefined,count=Infinity){
+// The open range provides only the deficit, not bag stacks a player can
+// drop or carry away. Use the match mode, not the map: duels stay finite.
+function rangeReserve(s:State,p:Player,id:string){
+  return s.config.mode==='training'&&!p.bot&&guns[id].category!=='Utility'&&!!guns[id].ammo
+}
+
+function replenish(s:State,p:Player,target:string|undefined,count=Infinity){
   const w=p.slots[p.slot]
   if(!w||w.id!==target)return
   const ammo=guns[w.id].ammo
-  const n=Math.min(count,magSize(w)-w.ammo,p.bag[ammo]||0)
-  if(n>0&&consume(p,ammo,n))w.ammo+=n
+  const needed=Math.min(count,magSize(w)-w.ammo)
+  if(needed<=0)return
+  const carried=Math.min(needed,p.bag[ammo]||0)
+  if(carried>0)consume(p,ammo,carried)
+  w.ammo+=rangeReserve(s,p,w.id)?needed:carried
 }
 
 function finish(s:State,p:Player,predicted:boolean) {
   const {kind,target,rounds}=p.task!
   p.task=null
   if (kind==='reload') {
-    if(!rounds)replenish(p,target)
+    if(!rounds)replenish(s,p,target)
   } else if (target && (kind==='heal' || kind==='boost')) {
     const next=medicineOutcome(p,target)
     if(next?.kind===kind&&consume(p,target))p[next.stat]=next.value
@@ -188,7 +197,7 @@ function bufferThrow(p:Player,i:Input){
 function startReload(s:State,p:Player,predicted:boolean){
   const w=p.slots[p.slot]
   if(!w||!guns[w.id].ammo||w.ammo>=magSize(w))return false
-  const reserve=p.bag[guns[w.id].ammo]
+  const reserve=rangeReserve(s,p,w.id)?Infinity:p.bag[guns[w.id].ammo]
   if(!reserve)return false
   p.burst=0
   const plan=reloadPlan(w,reserve)
@@ -215,7 +224,7 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
   const a=i.actions
   if(!predicted&&p.task&&s.config.mode==='training'){
     const request=i.commands.find(c=>c.op==='practice')
-    if(request&&practice(s,p,request.id))return
+    if(request&&practice(s,p,request.id,request.kit)&&request.id!=='supplies')return
   }
   let slot=-1
   for(let k=1;k<=5;k++) if (a.includes(('slot'+k) as Input['actions'][number])) slot=k
@@ -291,7 +300,7 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
         // add a delay per round or refund already inserted ammo on cancel.
         const interval=action.duration/action.rounds
         const completed=(t:number)=>Math.floor((action.duration-t+.00001)/interval)
-        replenish(p,action.target,completed(action.time)-completed(previous))
+        replenish(s,p,action.target,completed(action.time)-completed(previous))
       }
       if (action.time<=.00001){
         finish(s,p,predicted)

@@ -4,8 +4,10 @@ import {applyDelta,createGame,drawTime,makeDelta,neutral,NETWORK_HZ,predict,relo
 import {damage} from '../src/combat.js'
 
 const dt=1/NETWORK_HZ
-function drawing(){
-  const s=createGame({mode:'training',difficulty:'normal',seed:7,teamSize:1,bots:false},[{id:'p',name:'Pilot',team:0}])
+function drawing(mode:'training'|'ffa'='training'){
+  const s=createGame({mode,difficulty:'normal',seed:7,teamSize:1,bots:false},[{id:'p',name:'Pilot',team:0}])
+  s.phase='playing'
+  s.time=0
   const p=s.players[0]
   p.slot=0
   const w=p.slots[1]=weapon('pulse')
@@ -81,7 +83,7 @@ test('a queued tap crosses the network and starts exactly one reload without cha
 
 test('a superseded, invalid or interrupted request never carries over to another item',()=>{
   for(const stop of ['cancel','holster','slot2','replaced','same-id','full','empty-bag','down'] as const){
-    const {s,p,w,tick,tap,finishDraw}=drawing()
+    const {s,p,w,tick,tap,finishDraw}=drawing(stop==='empty-bag'?'ffa':'training')
     for(let k=0;k<16;k++)tick()
     tap()
     assert.ok(p.task?.queuedReload)

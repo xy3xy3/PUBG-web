@@ -162,3 +162,35 @@ yards gets a location label, a team spawn or a final-circle destination.
 | North of Na Kham | [2018 B/C minimap](https://static.inven.co.kr/column/2018/10/16/news/i14112826905.jpg), [B roadside view](https://static.inven.co.kr/column/2018/10/16/news/i14115112850.jpg), [C housing view](https://static.inven.co.kr/column/2018/10/16/news/i14172757429.jpg). The compressed island places the two stops along the existing southwest bend. |
 | East of Paradise Resort | [su1t, 00:50](https://youtu.be/r33foaipe84?t=50) illustrates the paved road, timber house and yard; the north-up image supplies the approximate group location, not a verified match to each house. |
 | Khao–Mongnai north fork; quarry west hamlet | Roof groupings from the north-up PC map. No confirmed footage for these exact footprints. |
+
+## Terrain and buildings from ground-level footage
+
+The [interactive Sanhok map](https://pubgmaps.gg/zh/map/sanhok) is a
+relative-position aid; the [classic PC return](https://pubg.com/en/news/1715)
+supplies the version baseline. Later PC foliage and building updates and
+Mobile are not assumed to have the same geometry. Lens perspective is not a
+source for metric measurements on our compressed playable island.
+
+- **Bootcamp:** the [classic aerial](https://wstatic-prod-boc.krafton.com/pubg-legacy/2022/04/4.Sanhok-BootCamp.jpg)
+  and [坤儿’s public timeline preview](https://youtu.be/ecmzvF8dBoQ?t=2)
+  show lower concrete roofs beside a taller red facade with a window row;
+  [00:14](https://youtu.be/ecmzvF8dBoQ?t=14) shows a stair beneath a roof
+  opening. [A separate aerial cover](https://www.bilibili.com/video/BV1aYTs6GEAW/)
+  is useful for the roof silhouette, not a dated frame from the YouTube clip.
+  The outdoor yard is not treated as one sunken pit.
+- **Bootcamp east:** [意识 DT, 05:40](https://youtu.be/VULDjbwbSMA?t=340)
+  identifies the map and road; [11:20–12:20](https://youtu.be/VULDjbwbSMA?t=680)
+  shows the roadside approach, staggered wooden houses and dirt yard. The
+  houses in the later, different map in that upload are not references.
+- **Lakawi:** [early PC still](https://www.pubg-inside.de/wp-content/uploads/2018/05/Lakawi-640x350.jpg)
+  shows crossing plank ways and an open roof over a section of the salt pans.
+  HB's Sanhok upload was checked as a candidate, not relied on for this
+  site without a confirmed clip position.
+- **Na Kham:** the [early PC image](https://clan.fastly.steamstatic.com/images/27971017/4c1cc3e0de4aecb595ca47220ec3054fe152e89a.jpg)
+  and [2018 ground reference](https://static.inven.co.kr/column/2018/10/16/news/i14163711044.jpg)
+  distinguish the two sheds from the houses around the yard.
+- **Cave:** the [early PC still](https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/clans/27971017/e87a96b5db334e0184f7da6d79e7736a726f06ce.jpg)
+  and [Aculite’s test-build timeline](https://youtu.be/qCvI_D4iRCc?t=70)
+  show stepped rock bases, wooden walkways and supports at the waterline.
+  The implemented cave keeps its existing shaft and through route, rather than
+  borrowing an exact cave mesh or guessing the extent of a water tunnel.

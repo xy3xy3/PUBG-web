@@ -1,3 +1,4 @@
+import {blockWalkers} from './walkerCollision.js'
 import {roadDriveTrim,roadLaunchDrive,roadSteeringGain,steeringStep,stepRoadRoll,crestResponse} from './roadResponse.js'
 import {launchAssist} from './roadLaunch.js'
 import {CROUCH_CARRY_SECONDS,CROUCH_PAIR_SECONDS,SPRINT_STOP_SECONDS,resetStride} from './sprintCarry.js'
@@ -588,6 +589,7 @@ function tuckAtSill(s:State,p:Player,axis:'x'|'z',old:number) {
 
 function slide(s:State,p:Player,dt:number,glide:boolean) {
   const bound=world(mapId(s.config)).radius-.3
+  const fromX=p.x,fromZ=p.z
   const step=p.motion==='ground'?.34:0
   for (const axis of ['x','z'] as const) {
     const v=axis==='x'?'vx':'vz'
@@ -607,6 +609,7 @@ function slide(s:State,p:Player,dt:number,glide:boolean) {
       }
     }
   }
+  blockWalkers(s,p,fromX,fromZ,bound)
 }
 
 // Project only movement for a fraction of a tick. Never run action, inventory

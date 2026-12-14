@@ -10,6 +10,19 @@ This is Riftfall's own interpretation of seven reference kits: M416, AUG, ACE32,
 - The two LMGs keep their legacy internal IDs and expose only magazine and stock slots, an explicit Riftfall rule rather than the PUBG slot matrix. The in-game capacities are 75 / 150 for M249 and 50 / 110 for RPD, informed by versioned [M249](https://pubg.com/zh-cn/news/4713) and [RPD](https://pubg.com/en/news/10885) announcements. [44.1](https://pubg.com/en/news/11338) ended the temporary LMG balance rotation; do not treat its trial settings as current measurements.
 - Projectile speed and Riftfall's map-scale gravity are not estimated from any of these recoil plots. This pass is not a physics-engine migration.
 
+## Versioned score checks
+
+HuskyBleh's [original comparison](https://www.bilibili.com/video/BV1pb1oYJEpz/) appeared on 2024-10-06. The [YouTube edition, 0:40](https://www.youtube.com/watch?v=Qt__SkanDEg&t=40s) shows the **31.2** base score table, not a current-build data dump. Later explicit PC Battle Royale changes take precedence:
+
+| Riftfall profile | Previous score | Revised score | Reason |
+| --- | ---: | ---: | --- |
+| Helix (AUG) | 41 | 40 | [36.1](https://pubg.com/en/news/8725) replaces the video's 41. |
+| Flux (MP5K) | 33 | 32 | [38.1](https://pubg.com/en/news/9273) replaces the video's 34. |
+| Storm (M249) | 29 | 41 | Historical 31.2 table, not a separate measurement on the latest build. |
+| Atlas (RPD) | 32 | 43 | Absent from 31.2. Use its [42.3 introduction](https://pubg.com/en/news/10885); [44.1](https://pubg.com/en/news/11338) doesn't specify a new base score. |
+
+Keep the later S12K and DMR scores rather than rolling back [34.1](https://pubg.com/en/news/8170), [37.1](https://pubg.com/en/news/9002) and [40.1](https://pubg.com/en/news/9690). The video’s weighted aggregate is not a per-event score. These checks don't modify camera response, cadence or animation.
+
 ## Island supply deck
 
 Each scheduled island drop gives one card from a shuffled four-card deck. Three drops mean three different cards, even if a team empties an earlier crate. The usual protection, optics and medical item stay in each package, and one still includes a Rift bloom. The deck has no effect on ordinary world loot, bot starting kits or starting-loadout menus.

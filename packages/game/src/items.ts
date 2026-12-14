@@ -17,7 +17,7 @@ export type Item = {
 }
 
 // Stable identifiers keep previous kit selections and network packets valid.
-// Display names and approximate game stats come from the supplied PC tables.
+// PC score references and their patch precedence: docs/gunplay.md.
 // Reload is the empty time (local values, not a current PC timing table).
 // Flux uses a shorter empty animation inspired by the direction of PC 30.1.
 // Partial is a game estimate for a non-empty
@@ -30,10 +30,10 @@ const tool=(name:string,damage:number,interval:number):Gun=>({
 
 export const guns:Record<string,Gun> = {
   pulse: {name:'M416',category:'Assault',ammo:'cell',mag:30,extended:40,modes:['auto','burst','single'],slot:1,damage:40,interval:60/700,reload:2.1,partial:1.6,speed:780,recoil:.008,spread:.024},
-  helix: {name:'AUG',category:'Assault',ammo:'cell',mag:30,extended:40,modes:['auto','single'],slot:1,damage:41,interval:60/700,reload:3.66,partial:2.86,speed:890,recoil:.0089,spread:.027},
+  helix: {name:'AUG',category:'Assault',ammo:'cell',mag:30,extended:40,modes:['auto','single'],slot:1,damage:40,interval:60/700,reload:3.66,partial:2.86,speed:890,recoil:.0089,spread:.027},
   forge: {name:'Beryl M762',category:'Assault',ammo:'core',mag:30,extended:40,modes:['auto','single'],slot:1,damage:44,interval:60/700,reload:2.9,partial:2.2,speed:740,recoil:.013,spread:.031},
   echo: {name:'ACE32',category:'Assault',ammo:'core',mag:30,extended:40,modes:['auto','single'],slot:1,damage:43,interval:60/680,reload:3.66,partial:2.86,speed:720,recoil:.0108,spread:.025},
-  flux: {name:'MP5K',category:'SMG',ammo:'spark',mag:30,extended:40,modes:['auto','single'],slot:1,damage:33,interval:60/900,reload:2.65,partial:2.35,speed:380,recoil:.006,spread:.02},
+  flux: {name:'MP5K',category:'SMG',ammo:'spark',mag:30,extended:40,modes:['auto','single'],slot:1,damage:32,interval:60/900,reload:2.65,partial:2.35,speed:380,recoil:.006,spread:.02},
   drift: {name:'UMP',category:'SMG',ammo:'spark',mag:25,extended:35,modes:['auto','single'],slot:1,damage:42,interval:60/670,reload:3.1,partial:2.4,speed:360,recoil:.0074,spread:.022},
   vectora: {name:'Vector',category:'SMG',ammo:'spark',mag:19,extended:33,modes:['auto','burst','single'],slot:1,damage:31,interval:60/1110,reload:2.2,partial:1.65,speed:350,recoil:.005,spread:.025},
   prism: {name:'Mini14',category:'DMR',ammo:'cell',mag:20,extended:30,modes:['single'],slot:1,damage:42,interval:60/330,reload:3.6,partial:2.85,speed:990,recoil:.012,spread:.03},
@@ -47,8 +47,8 @@ export const guns:Record<string,Gun> = {
   scatter: {name:'S1897',category:'Shotgun',ammo:'shard',mag:5,modes:['single'],slot:1,damage:26,interval:60/80,reload:5,partial:1,speed:360,recoil:.03,spread:.073,pellets:9},
   // Historical PC game capacities: https://pubg.com/zh-cn/news/4713 and
   // https://pubg.com/en/news/10885. Other animation and pacing values are local.
-  storm: {name:'M249',category:'LMG',ammo:'cell',mag:75,extended:150,modes:['auto'],slot:1,damage:29,interval:.09,reload:5.96,partial:5,speed:300,recoil:.01,spread:.034},
-  atlas: {name:'RPD',category:'LMG',ammo:'core',mag:50,extended:110,modes:['auto'],slot:1,damage:32,interval:.107,reload:5.2,partial:4.4,speed:330,recoil:.012,spread:.038},
+  storm: {name:'M249',category:'LMG',ammo:'cell',mag:75,extended:150,modes:['auto'],slot:1,damage:41,interval:.09,reload:5.96,partial:5,speed:300,recoil:.01,spread:.034},
+  atlas: {name:'RPD',category:'LMG',ammo:'core',mag:50,extended:110,modes:['auto'],slot:1,damage:43,interval:.107,reload:5.2,partial:4.4,speed:330,recoil:.012,spread:.038},
   bolt: {name:'Burst pistol',category:'Pistol',ammo:'spark',mag:12,extended:18,modes:['single','burst'],slot:3,damage:21,interval:.15,reload:1.8,partial:1.3,speed:200,recoil:.009,spread:.021},
   nova: {name:'Heavy pistol',category:'Pistol',ammo:'core',mag:9,extended:12,modes:['single'],slot:3,damage:34,interval:.26,reload:2.2,partial:1.65,speed:225,recoil:.015,spread:.026},
   ...supplyGear,

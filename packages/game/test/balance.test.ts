@@ -6,6 +6,13 @@ import {fire,ordnance} from '../src/combat.js'
 
 const range=()=>createGame({mode:'training',teamSize:1,bots:false,difficulty:'normal',seed:321},[{id:'test',team:0,name:'Test'}])
 
+test('use the later PC score when a newer patch supersedes a reference row',()=>{
+  const scores={pulse:40,helix:40,echo:43,forge:44,flux:32,storm:41,atlas:43}
+  for(const [id,score] of Object.entries(scores))assert.equal(guns[id].damage,score,id)
+  // Do not import the reference's pre-rebalance DMR or old S12K rows.
+  assert.deepEqual(['prism','relay','arc','dragon','frost'].map(id=>guns[id].damage),[42,43,49,53,23])
+})
+
 test('range loot covers the full catalog including all tiers and attachments',()=>{
   const loot=new Set(range().loot.map(l=>l.item))
   for(const k of Object.keys(items))assert.ok(loot.has(k),k)

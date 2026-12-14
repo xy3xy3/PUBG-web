@@ -772,7 +772,12 @@ export function botInput(s: State,p: Player,dt: number): Input {
   }
   // A momentarily hidden target does not point the bot at a new waypoint
   // and then back. No aim assistance or firing from a stale location.
-  if(m.enemy&&m.occluded&&!zone&&s.time-m.lastSeen<.27)return i
+  if(m.enemy&&m.occluded&&!zone&&s.time-m.lastSeen<.27){
+    // Keep the same sight view through a brief obstruction, but never
+    // track or fire at an occluded actor, or block a reload/slot switch.
+    if(!p.task&&!i.actions.length)i.aim=p.aim
+    return i
+  }
   const destination=zone ? s.zone : s.config.mode==='br'&&needsGear(p) ? patrol(s,p,m) : m.clue ?? patrol(s,p,m)
   move(s,p,m,destination,i,dt)
   if (m.clue===destination && horizontal(p,destination)<1.3 &&

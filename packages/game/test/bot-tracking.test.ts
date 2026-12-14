@@ -164,6 +164,7 @@ test('a one-tick obscuration neither snaps the view to another contact nor permi
   s.time=.34
   assert.ok(botInput(s,p,dt).yaw<0)
   p.pitch=.37
+  p.aim='ads'
   s.areas.push({x:-2.5,y:30,z:-11,kind:'smoke',owner:'left',time:4,radius:2})
   assert.equal(canSee(s,p,a),false)
   assert.equal(canSee(s,p,b),true)
@@ -171,6 +172,7 @@ test('a one-tick obscuration neither snaps the view to another contact nor permi
   const hidden=botInput(s,p,dt)
   assert.equal(hidden.yaw,p.yaw)
   assert.equal(hidden.pitch,p.pitch)
+  assert.equal(hidden.aim,'ads')
   assert.equal(hidden.fire,false)
   s.areas=[]
   s.time=.51

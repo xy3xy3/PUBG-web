@@ -33,7 +33,7 @@ export function defaults(){
     mute:key('Toggle mute',''),mapZoomIn:key('Zoom map in',''),mapZoomOut:key('Zoom map out',''),mapReset:key('Reset map zoom',''),
     mapClear:key('Clear map marks','Delete'),mapModifier:key('Append route modifier','AltLeft'),
     expandMap:key('Enlarge minimap','KeyN'),ping:key('Quick mark','Mouse1'),
-    bench:key('Range bench','KeyI'),scores:key('Scoreboard','KeyP'),next:key('Next player','KeyN'),previous:key('Previous player','KeyK'),pause:key('Pause / Settings','Escape')
+    trainingHelper:key('Training helper','Comma'),bench:key('Range bench','KeyI'),scores:key('Scoreboard','KeyP'),next:key('Next player','KeyN'),previous:key('Previous player','KeyK'),pause:key('Pause / Settings','Escape')
   }
 }
 export type Key=keyof ReturnType<typeof defaults>
@@ -149,7 +149,7 @@ export function parsePrefs(raw:string,local=false){
     shoulder.keys[0]==='Mouse3'&&!shoulder.keys[1]&&shoulder.behavior==='hold')p.aimStyle=defaultAim
   return p
 }
-export const short=(s:string)=>s.replace(/^Equal$/,'=').replace(/\b(Key|Digit)(?=\w)/,'').replace('Left',' L').replace('Right',' R').replace('Mouse0','LMB').replace('Mouse1','MMB').replace('Mouse2','RMB').replace('Control','Ctrl').replace('Backquote','~ / `')||'-'
+export const short=(s:string)=>s.replace(/^Comma$/,',').replace(/^Equal$/,'=').replace(/\b(Key|Digit)(?=\w)/,'').replace('Left',' L').replace('Right',' R').replace('Mouse0','LMB').replace('Mouse1','MMB').replace('Mouse2','RMB').replace('Control','Ctrl').replace('Backquote','~ / `')||'-'
 export const chord=(code:string,ctrl:boolean,alt:boolean,shift:boolean)=>
   (ctrl?'Ctrl+':'')+(alt?'Alt+':'')+(shift?'Shift+':'')+code
 export class Controls{
@@ -403,7 +403,7 @@ export class Controls{
         continue
       }
       this.downAt.set(k,t)
-      if(b.behavior==='double'&&code!=='touch:healWheel'){
+      if(b.behavior==='double'&&code!=='touch:healWheel'&&code!=='touch:trainingHelper'){
         const last=this.last.get(k)??-Infinity
         this.last.set(k,t)
         if(t-last>280)continue
@@ -438,7 +438,7 @@ export class Controls{
       else if(k==='ping'){
         if(!this.wheel&&this.player()?.alive)this.tactical={op:'ping'}
       }
-      else if(['inventory','bench','map','expandMap','scores','pause','next','previous','mute'].includes(k))this.ui(k)
+      else if(['inventory','trainingHelper','bench','map','expandMap','scores','pause','next','previous','mute'].includes(k))this.ui(k)
       else {
         const item=medical(k)
         const throwable=directThrowable(k)

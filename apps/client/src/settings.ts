@@ -20,7 +20,7 @@ const groups:Record<string,{icon:Icon;keys:Key[]}>={
   Items:{icon:'Backpack',keys:['interact','healWheel','heal','boost','useMed','useAid','useBandage','useDrink','usePain','useStim','slot5','cycle','toss','selectFrag','selectSmoke','selectFlash','selectFire','selectRift','repair','cancel']},
   Vehicles:{icon:'CarFront',keys:['seat',...seatKeys,'brake','handbrake','engine','throttleUp','throttleDown']},
   Map:{icon:'MapPin',keys:['map','expandMap','ping','mapModifier','mapClear','mapZoomIn','mapZoomOut','mapReset']},
-  Interface:{icon:'SlidersHorizontal',keys:['inventory','mute','scores','bench','pause']},
+  Interface:{icon:'SlidersHorizontal',keys:['inventory','mute','scores','trainingHelper','bench','pause']},
   Spectate:{icon:'Eye',keys:['next','previous']}
 }
 // These actions read physical inputs directly, not the tap/double-tap recognizer.
@@ -34,6 +34,7 @@ function syncMotion(){
 }
 motionQuery.addEventListener('change',syncMotion)
 syncMotion()
+export {save as saveSettings}
 function save(){
   syncMotion()
   localStorage.setItem('controls',JSON.stringify(controls.prefs))

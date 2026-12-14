@@ -18,13 +18,13 @@ const poses={
 function glyph(k:keyof typeof poses){
   return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${poses[k]}</svg>`
 }
-export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
+export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined,training=false){
   if(!touchMode())return
   const button=(key:Key,img:Icon|keyof typeof poses,label?:string)=>
     `<button data-touch="${key}" aria-label="${t(label??controls.prefs.bind[key].label)}">${img in poses?glyph(img as keyof typeof poses):icon(img as Icon,20)}</button>`
   el('hud').insertAdjacentHTML('beforeend',`
     <div id="touchPad">
-      <div id="touchMenu">${button('pause','CirclePause')}${fullscreenTool()}${button('map','MapPin')}</div>
+      <div id="touchMenu">${button('pause','CirclePause')}${fullscreenTool()}${button('map','MapPin')}${training?button('trainingHelper','Package'):''}</div>
       <div id="stick" aria-label="${t('Move')}"><span>${icon('ChevronsRight')}</span><i></i></div>
       <div id="touchAction">
         ${button('fire','fire')}${button('ads','Crosshair')}${button('free','Eye')}${button('interact','Check')}
@@ -129,7 +129,7 @@ export function touch(canvas:HTMLCanvasElement,player:()=>Player|undefined){
   let fireOwners=0
   for(const b of pad.querySelectorAll<HTMLElement>('[data-touch]')){
     const k=b.dataset.touch as Key
-    if(k==='map')b.ontouchend=suppressMapClick
+    if(k==='map'||k==='trainingHelper')b.ontouchend=suppressMapClick
     const send=(down:boolean)=>{
       controls.route('touch:'+k,down)
       if(k==='jump')controls.route('touch:vault',down)

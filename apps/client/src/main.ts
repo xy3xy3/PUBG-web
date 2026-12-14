@@ -11,6 +11,7 @@ import './fieldHud.css'
 import './touchHud.css'
 import {lobby,profile,config,matchConfig,options,connection} from './lobby.js'
 import {armory} from './armory.js'
+import {trainingHelper} from './trainingHelper.js'
 import {RangeDrill,type DrillMode} from './rangeDrill.js'
 import {IndoorDrill,type IndoorDistance} from './indoorDrill.js'
 import {indoorMenu,indoorHud} from './indoorPanel.js'
@@ -20,7 +21,7 @@ import {rooms,listings,party,copyInvite,inviteCode,peerInviteCode,peerConnecting
 import {el,modal,hide,icon,toast,esc,modes} from './ui.js'
 import {preferredLanguage,setLanguage,t} from './i18n.js'
 import {Network} from './network.js'
-import {capture,controls,settingsAction,settings} from './settings.js'
+import {capture,controls,settingsAction,settings,saveSettings} from './settings.js'
 import {chord,type InputMode} from './controls.js'
 import {canPractice,canTravelTraining,createGame,step,nearby,isArena,mapId,mapNames,NETWORK_HZ,type Config,type State,type Player} from '@rift/game'
 import {FrameLimiter} from './frameLimit.js'
@@ -93,7 +94,7 @@ function resume(){
 function pause(){
   panel('pause')
   modal(online?'Match menu':'Paused',`<div class="pause">
-    ${state?.config.mode==='training'?`<button data-do="bench">${icon('SlidersHorizontal')}${t('Range bench')}</button>`:''}
+    ${state?.config.mode==='training'?`<button data-do="trainingHelper">${icon('Package')}${t('Training helper')}</button><button data-do="bench">${icon('SlidersHorizontal')}${t('Range bench')}</button>`:''}
     <button data-do="close">${icon('Play')}${t('Resume')}</button><button data-do="settings">${icon('Settings')}${t('Settings')}</button>
     <button data-do="scores">${icon('Trophy')}${t('Scoreboard')}</button><button data-do="leave">${icon('LogOut')}${t('Leave match')}</button>
     </div>${state&&isArena(state.config.mode)?loadouts(me()):''}`,false,fullscreenTool())
@@ -135,6 +136,17 @@ function chooseIndoor(distance?:IndoorDistance){
     indoor=next
   }else clearDrill()
   resume()
+}
+function openTrainingHelper(){
+  if(state?.config.mode!=='training'||observing)return
+  if(view==='trainingHelper'){resume();return}
+  if(!canPractice(me())){toast('Range unavailable');return}
+  panel('trainingHelper')
+  trainingHelper(me(),controls.prefs,saveSettings,command=>{
+    if(state?.config.mode!=='training'||view!=='trainingHelper'||!canPractice(me())){toast('Range unavailable');return}
+    controls.commands.push(command)
+    resume()
+  })
 }
 function rangeBench(){
   if(state?.config.mode!=='training'||observing)return
@@ -184,7 +196,7 @@ async function start(s:State,id:string){
   initHud()
   el('hud').classList.remove('expandedMini')
   el('hud').insertAdjacentHTML('beforeend','<div id="observer" hidden></div>')
-  resetTouch=touch(arena,()=>playing()&&state?me():undefined)
+  resetTouch=touch(arena,()=>playing()&&state?me():undefined,s.config.mode==='training')
   // Keep touch targets above whichever status block is present, including vehicles.
   if(resetTouch)el('vitals').prepend(el('loadoutRail'))
   arena.hidden=el('hud').hidden=false
@@ -237,7 +249,7 @@ function frame(now:number){
   const dt=Math.max(0,Math.min(.25,(now-previous)*.001))
   previous=now
   const tick=1/NETWORK_HZ
-  const paused=!online&&(view==='pause'||view==='settings'||view==='bench')
+  const paused=!online&&(view==='pause'||view==='settings'||view==='bench'||view==='trainingHelper')
   let inputMode:InputMode=view==='map'&&!observing?'map':view==='inventory'?'inventory':!playing()
   if(!paused)carry+=dt
   while(carry>=tick){
@@ -438,6 +450,7 @@ document.addEventListener('click',e=>{
       start(createGame({...matchConfig(),mode:'training',teamSize:1,bots:true},[localPlayer()]),'local')
       if(arg)controls.commands.push({op:'practice',id:arg})
       break
+    case 'trainingHelper':openTrainingHelper();break
     case 'bench':rangeBench();break
     case 'kit':
       profile.kit.primary=arg
@@ -519,6 +532,7 @@ controls.ui=k=>{
     return
   }
   if(k==='mute'){profile.muted=!profile.muted;toast(t(profile.muted?'Mute':'Unmute'));return}
+  if(k==='trainingHelper'){openTrainingHelper();return}
   if(k==='bench'){rangeBench();return}
   if(k==='next'||k==='previous'){
     if(view==='spectating'||view==='watchPack'){
@@ -546,6 +560,15 @@ function route(e:Event,code:string,down:boolean){
     if(down&&code==='Escape'&&!el('overlay').hidden)resume()
     return
   }
+  // A remapped pointer button must not dismiss the helper while editing a slot.
+  if(view==='trainingHelper'){
+    if(!(e instanceof KeyboardEvent))return
+    if(code==='Escape'){if(down)resume();e.preventDefault();return}
+    if(!controls.prefs.bind.trainingHelper.keys.includes(code)&&!controls.prefs.bind.pause.keys.includes(code))return
+    e.preventDefault()
+    controls.route(code,down,performance.now(),modified)
+    return
+  }
   // A spectator's pack is a viewer, never the interactive inventory mode.
   if(view==='watchPack'){
     const key=code==='Escape'?'pause':(['inventory','pause','next','previous'] as const).find(k=>controls.prefs.bind[k].keys.includes(code))
@@ -559,7 +582,8 @@ function route(e:Event,code:string,down:boolean){
   if(view==='map'&&!(e instanceof KeyboardEvent))return
   const mapKey=view==='map'&&!observing&&controls.mapKey(code)
   const allowed=view==='settings'?['pause'] as const:view==='spectating'?['pause','map','inventory','scores','next','previous','pov'] as const:['pause','map','inventory','scores'] as const
-  const rangeShortcut=state.config.mode==='training'&&['inventory','bench','pause'].includes(view)&&controls.prefs.bind.bench.keys.includes(code)
+  const rangeShortcut=state.config.mode==='training'&&['inventory','bench','pause'].includes(view)&&
+    (controls.prefs.bind.bench.keys.includes(code)||e instanceof KeyboardEvent&&controls.prefs.bind.trainingHelper.keys.includes(code))
   const inventoryKey=view==='inventory'&&e instanceof KeyboardEvent
   if(inventoryKey&&controls.prefs.bind.interact.keys.includes(code)){
     e.preventDefault()

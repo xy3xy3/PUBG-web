@@ -1,5 +1,5 @@
 import {WebSocket} from 'ws'
-import {localLoot,lootChanges,viewFor,type View} from './interest.js'
+import {keyframe,localLoot,lootChanges,viewFor,type LootWindow} from './interest.js'
 import {makeDelta,type Member,type State} from '@rift/game'
 
 // Keep a wire-only view of the peer; the input queue never leaves Arena.
@@ -32,8 +32,8 @@ function encode(state:State,previous?:State){
   const {markers,tactics,...rest}=delta??state
   const common=JSON.stringify({...rest,loot:undefined,add:undefined,remove:undefined})
   const byTeam=new Map<number,string>()
-  const bodies=new Map<View,string>()
-  return (team:number,from:View,to:View)=>{
+  const bodies=new Map<string,string>()
+  return (team:number,next:LootWindow,prior?:LootWindow)=>{
     let body=common
     if(markers||tactics){
       let cached=byTeam.get(team)
@@ -43,12 +43,16 @@ function encode(state:State,previous?:State){
       }
       body=cached
     }
-    if(delta&&!delta.add&&!delta.remove&&from===to)return body
-    let suffix=from===to?bodies.get(to):undefined
+    if(delta&&!delta.add&&!delta.remove&&prior?.view===next.view){
+      next.seen=prior.seen
+      return body
+    }
+    const shared=typeof next.view==='string'&&(!prior||prior.view===next.view)?next.view:undefined
+    let suffix=shared&&bodies.get(shared)
     if(suffix===undefined){
-      const fields=changes?changes(from,to):{loot:localLoot(state,to)}
+      const fields=changes&&prior?changes(prior,next):keyframe(state,next)
       suffix=JSON.stringify(fields).slice(1)
-      if(from===to)bodies.set(to,suffix)
+      if(shared)bodies.set(shared,suffix)
     }
     return suffix==='}'?body:body.slice(0,-1)+','+suffix
   }
@@ -56,7 +60,7 @@ function encode(state:State,previous?:State){
 
 // Only a snapshot that was actually sent can seed the next patch. Weak
 // keys keep per-room windows out of the simulation, wire and old sessions.
-const windows=new WeakMap<State,WeakMap<Subscriber,View>>()
+const windows=new WeakMap<State,WeakMap<Subscriber,LootWindow>>()
 
 function baseline(state:State):State{
   // Loose loot dominates the island keyframe. Its only nested value is
@@ -68,7 +72,7 @@ function baseline(state:State):State{
 
 export function broadcast(previous:State|null,state:State,peers:readonly Subscriber[]):State|null{
   if(previous?.matchId!==state.matchId)previous=null
-  const last=previous&&windows.get(previous),next=new WeakMap<Subscriber,View>()
+  const last=previous&&windows.get(previous),next=new WeakMap<Subscriber,LootWindow>()
   let full:ReturnType<typeof encode>|undefined,patch:ReturnType<typeof encode>|undefined
   for(const peer of peers){
     const {socket,member,ack,ping}=peer
@@ -79,18 +83,18 @@ export function broadcast(previous:State|null,state:State,peers:readonly Subscri
     }
     let type:'state'|'delta',body:string
     const prior=last?.get(peer)
-    const view=viewFor(state,member.id,peer.forceFull?undefined:prior)
+    const window={view:viewFor(state,member.id,peer.forceFull?undefined:prior?.view)}
     if(!previous||peer.forceFull||prior===undefined){
       type='state'
-      body=(full??=encode(state))(member.team,view,view)
+      body=(full??=encode(state))(member.team,window)
     }else{
       type='delta'
-      body=(patch??=encode(state,previous))(member.team,prior,view)
+      body=(patch??=encode(state,previous))(member.team,window,prior)
     }
     // Individual acknowledgments and latency remain outside the cached body.
     const header=JSON.stringify({type,ack,ping})
     socket.send(header.slice(0,-1)+',"'+type+'":'+body+'}')
-    next.set(peer,view)
+    next.set(peer,window)
     peer.forceFull=false
   }
   // Nothing was sent: discard the stale baseline. Returning recipients must

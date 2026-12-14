@@ -168,12 +168,20 @@ test('BR viewers get independent ground loot windows on the same team, including
   assert.deepEqual(advance()[0],[...always,'far','near'])
   s.loot.splice(0,1)
   a.x=0
+  // Static far remains cached after walking away. A remote edit evicts
+  // it, and walking back reveals the new count without a global keyframe.
+  assert.deepEqual(advance().slice(0,2),[[...always,'far'],[...always,'far']])
+  far.count++
   assert.deepEqual(advance().slice(0,2),[always,[...always,'far']])
   a.x=250
   assert.deepEqual(advance()[0],[...always,'far'])
   a.alive=false
   assert.deepEqual(advance()[0],[...always,'edge','far'])
   a.alive=true
+  assert.deepEqual(advance()[0],[...always,'far'])
+  a.motion='plane'
+  assert.deepEqual(advance()[0],always)
+  a.motion='ground'
   assert.deepEqual(advance()[0],[...always,'far'])
 })
 

@@ -9,9 +9,9 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the URL printed by Vite (normally `http://localhost:5173`). Vite forwards the browser's same-origin `/ws` connection to the game server at `127.0.0.1:3000`. Leave the server port at 3000 in development unless you also change `apps/client/vite.config.ts`. To play over a LAN, open the Vite host's LAN address and port on each device.
+Open the URL printed by Vite (normally `http://localhost:5173`). Vite forwards the browser's same-origin `/ws` (dedicated) and `/peer` (browser-hosted) connections to the game server at `127.0.0.1:3000`. Leave the server port at 3000 in development unless you also change `apps/client/vite.config.ts`. To play over a LAN, open the Vite host's LAN address and port on each device.
 
-For a two-player test, open two tabs or browser profiles. Create a private room and join it from the second tab with the six-character code. Select opposing teams with bot fill off, then ready both clients. Alternatively enable bot fill, join the same team in Duos, and play against other squads. Check that both players receive the countdown, see each other's movement and can resume after refreshing a tab.
+For a two-player test, open two tabs or browser profiles. Use **Create room** for a dedicated private room and join it from the second tab with the six-character code. Select opposing teams with bot fill off, then ready both clients. Alternatively enable bot fill, join the same team in Duos, and play against other squads. Check that both players receive the countdown, see each other's movement and can resume after refreshing a tab.
 
 ## Hosting
 
@@ -24,29 +24,48 @@ pnpm build
 NODE_ENV=production HOST=127.0.0.1 PORT=3000 pnpm start
 ```
 
-The build creates `dist/server.mjs` and `apps/client/dist`. The Node process requires the production dependencies `ws` and `sirv`. It serves the HTML, assets, `GET /health` (returns `{"ok":true}`) and WebSocket upgrades on `/ws` from one port. By default it listens on `0.0.0.0:3000`. For LAN hosting without a proxy, omit the loopback `HOST` override and use the host's LAN address.
+The build creates `dist/server.mjs` and `apps/client/dist`. The Node process requires the production dependencies `ws` and `sirv`. It serves the HTML, assets, `GET /health` (returns `{"ok":true}`) and WebSocket upgrades on `/ws` and `/peer` from one port. By default it listens on `0.0.0.0:3000`. For LAN hosting without a proxy, omit the loopback `HOST` override and use the host's LAN address.
 
 For internet deployment, expose one HTTPS origin through a reverse proxy. Forward WebSocket upgrades to the same instance as game traffic. Example Nginx locations inside an existing TLS server block:
 
 ```nginx
 location / {
     proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
 }
 
-location = /ws {
+location ~ ^/(ws|peer)$ {
     proxy_pass http://127.0.0.1:3000;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
-    proxy_set_header Host $host;
+    proxy_set_header Host $http_host;
     proxy_read_timeout 90s;
 }
 ```
 
 Verify `curl http://127.0.0.1:3000/health` and check that developer tools show HTTP 101 for `/ws`. The app chooses `wss:` on HTTPS automatically. Keep all players on **one server process**. Rooms, player sessions and running matches live in memory. Restarting the process ends them. Multiple independent workers would have separate match lists and reconnect tokens.
 
-## Rooms and sessions
+## Browser-hosted private rooms
+
+1. On the computer with the best upload and CPU headroom, select **Rooms → Host a WebRTC room**. Choose a multiplayer mode, roster and teams, then confirm. This is separate from **Create room** and public matchmaking.
+2. Share the invitation link or **case-sensitive 16-character code** privately. Guests can open the link and confirm **Join**, or paste the code or link into **Rooms**. Opening a link alone does not join. Anyone with the code can try to enter; this is not account authentication.
+3. Check the connection label in the room. The host runs the simulation for up to **four people total** (host + three guests); bots do not consume guest connections. Players can follow the usual ready flow. Hosted rooms are not listed publicly and cannot be made public or transferred.
+
+Each guest connects to the host independently, not to every other guest. The server pairs them on `/peer`. A successful ICE connection carries game traffic over an ordered WebRTC data channel (**WebRTC direct**). If WebRTC is unavailable, negotiation takes over five seconds, or a working channel fails, that guest switches to **Server relay** on the existing WebSocket for the rest of the session. The host can have both routes at once. This relay is **not TURN**: the Node process forwards messages, does not take over the simulation and can read the relayed payloads. The signaling socket stays open even on direct connections.
+
+Keep the host tab active and the device awake. Leaving, reloading or closing it ends the room. A lost signaling connection can also end the session. There is no host migration, dedicated-room reconnect token or reserved reconnect seat in this mode. Use dedicated rooms for untrusted players, large groups or when the host may switch apps.
+
+### Connectivity and privacy
+
+- Serve over HTTPS and proxy `/peer` to the **same process** as above. Preserve the original `Host` including any non-default port and the browser's `Origin`; a mismatch gives HTTP 403. Check for HTTP 101 on `/peer` during room creation. A working `/ws` alone does not prove peer rooms are available.
+- Direct connections may reveal network addresses to the other endpoint during ICE negotiation, even if the final transport is relayed. Use only with trusted friends. Keep invitations, SDP and ICE candidates out of shared logs.
+- STUN helps peers discover their public address; it does not carry game data. The default is `stun:stun.l.google.com:19302`. Set `VITE_PEER_STUN_URLS` to a comma-separated list of STUN URLs before starting Vite or building, e.g. `VITE_PEER_STUN_URLS='' pnpm build` to disable external STUN queries. This still allows LAN candidates and relay; it does **not** force relay. No external signaling account, API key or TURN credentials are required. Client build variables are public.
+- Firewalls, restrictive NAT or blocked UDP can prevent direct connections even with STUN. To check real-world connectivity, use two devices on different networks, confirm the room labels and verify movement on both. If a proxy upgrade fails, fix it first: there is no relay without `/peer`.
+
+The loopback smoke test needs Chromium (`pnpm exec playwright install chromium`, or point `CHROME` at a local executable). Run `pnpm exec tsx scripts/peer-playtest.ts` from the workspace root. It runs a temporary Node server and Vite with a loopback-only STUN responder. It exercises two isolated browser sessions. It checks real data-channel traffic, mid-match cutover, a guest without WebRTC, replicated inputs, host exit and return to a dedicated room. It skips 3D rendering and does not measure internet NAT traversal or latency.
+
+## Dedicated rooms and sessions
 
 - Battle royale supports up to 24 seats, organized as solo players, pairs or squads of four. Team deathmatch has two teams with five seats each. Training is single-player.
 - Quick matching joins a compatible public room or creates one. It compares mode, arena, team size, bot fill and, for bot matches, difficulty. Quick players start ready.

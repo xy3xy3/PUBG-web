@@ -26,7 +26,7 @@ try{
     game:'/@fs/'+resolve('packages/game/src/index.ts'),
     three:'/@fs/'+resolve('apps/client/node_modules/three/build/three.module.js')
   }
-  const cases=['glide','dive','diagonal-dive','opening','left-bank','right-bank','near-landing'].filter(id=>!desired.length||desired.includes(id))
+  const cases=['glide','sprint-glide','dive','diagonal-dive','opening','left-bank','right-bank','near-landing'].filter(id=>!desired.length||desired.includes(id))
   if(!cases.length)throw Error('No descent fixture matches the requested labels')
   await mkdir(out,{recursive:true})
   const report={}
@@ -44,7 +44,8 @@ try{
         [{id:'pilot',name:'Pilot',team:0}])
       const p=s.players[0]
       const settings={
-        glide:{y:88,pitch:-.325,vx:0,vy:-52,vz:-18,sprint:true},
+        glide:{y:88,pitch:-.325,vx:0,vy:-42,vz:-18,sprint:false},
+        'sprint-glide':{y:88,pitch:-.325,vx:0,vy:-52,vz:-18,sprint:true},
         dive:{y:70,pitch:-1.45,vx:0,vy:-65,vz:-1,sprint:true},
         'diagonal-dive':{y:66,pitch:-1.45,vx:1,vy:-64,vz:-1,sprint:true},
         opening:{y:44,pitch:-.37,vy:-36,vz:-4,deploy:.625,wing:{bank:.43,turn:.70,rate:1.15,swing:.19,trim:.48}},
@@ -76,7 +77,15 @@ try{
       sun.position.set(-3,8,5)
       scene.add(sun,new T.HemisphereLight(0xedf5ff,0xaaa281,2.2),floor,grid)
       const view={fpp:false,quality:'low',yaw:0,pitch:p.pitch,fov:65,zoom:1,shadows:false,distance:300,scale:1,aa:false,post:false}
-      for(let n=0;n<90;n++){
+      // Prime the fall before capturing an in-progress opening. A newly
+      // spectated, already deployed pilot should not replay the tug.
+      const staged=id==='opening',target=p.deploy
+      const samples=staged?48+Math.round(target*.8*60):90
+      for(let n=0;n<samples;n++){
+        if(staged){
+          p.motion=n<48?'fall':'chute'
+          p.deploy=n<48?undefined:Math.min(target,(n-47)/(.8*60))
+        }
         pilot.update(p,1/60,n/60,15,s)
         renderer.frame(s,p,view,1/60)
       }
@@ -95,6 +104,7 @@ try{
         centerPx:[Math.round((1+center.x)*viewport.width/2),Math.round((1-center.y)*viewport.height/2)],
         pilotBankDeg:Number(T.MathUtils.radToDeg(pilot.root.rotation.z).toFixed(1)),
         torsoTiltFromVerticalDeg:Number(T.MathUtils.radToDeg(Math.acos(T.MathUtils.clamp(torso.y,-1,1))).toFixed(1)),
+        wristSpanM:Number(pilot.body.risers[0].distanceTo(pilot.body.risers[1]).toFixed(3)),
         landingTuck:Number((pilot.body.approach??0).toFixed(3)),scalePositions
       }
       // Preserve pixels through the final DOM screenshot, even after WebGL's

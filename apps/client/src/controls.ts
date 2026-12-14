@@ -518,6 +518,13 @@ export class Controls{
       this.pitch=Math.max(-1.49,Math.min(1.49,this.pitch+dy))
     }
   }
+  // A held brake can precede the seat-change edge. Passengers do not
+  // brake the car, but don't lose their held key once they take the wheel.
+  private heldBrake(cycling=false){
+    const brake=this.prefs.bind.brake
+    return brake.behavior==='hold'&&(this.held.has('touch:brake')||
+      brake.keys.some(code=>this.held.has(code)&&(!cycling||!this.prefs.bind.jump.keys.includes(code))))
+  }
   // Continuous inputs can be read between ticks without consuming a press.
   movement(paused:InputMode=false):Input{
     const i=neutral()
@@ -554,7 +561,7 @@ export class Controls{
       i.lean=Number(this.on('leanR'))-Number(this.on('leanL'))
       i.dive=(swimming||!current)&&this.on('dive')
     }
-    if((!paused||paused==='map')&&this.driving&&this.on('brake'))i.brake=true
+    if((!paused||paused==='map')&&this.driving&&(this.on('brake')||this.heldBrake(this.cycling)))i.brake=true
     return i
   }
   sample(paused:InputMode=false,t=performance.now()):Input{
@@ -599,6 +606,7 @@ export class Controls{
       if(this.wheel&&p?.task?.kind==='meleeThrow')i.actions.push('cancel')
       if(this.seatRequest!==undefined){
         i.seatRequest=this.seatRequest
+        if(i.seatRequest===0&&!this.driving&&this.vehicle()?.kind!=='bike'&&this.heldBrake())i.brake=true
         this.seatRequest=undefined
       }
       // Send distinct presses on separate ticks even if they arrived in one render frame.

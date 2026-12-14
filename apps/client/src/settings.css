@@ -36,6 +36,17 @@
 .settingsBody .bind button:not(.tool):is(:hover,[aria-pressed=true]){color:var(--accent);border-color:var(--accent)}
 .settingsBody .bind .tool{color:var(--faded)}
 .settingsBody .keyHeader,.settingsBody .keyHeader:hover{background:#282f32;position:sticky;top:0;z-index:1;min-height:39px}
+.keyPresets,.keyPreview>div{display:flex;flex-wrap:wrap;gap:6px;padding-block:0 8px}
+.keyPresets button,.keyPreview button{min-height:34px;gap:5px;padding:5px 10px;font-size:15px;text-transform:none}
+.keyPresets button:first-child{color:var(--accent);border-color:#ffba3866}
+.modal .keyPreview p{margin:0;padding:5px 0;color:var(--faded);font-size:15px;line-height:1.4}
+.settingsBody:has(.keyPreview)+.settingsFooter{display:none}
+.keyPreview table{table-layout:fixed;margin:12px 0;font-size:14px}
+.keyPreview :is(th,td){padding:7px 4px;overflow-wrap:anywhere}
+.keyPreview th:first-child{width:43%}
+.keyPreview tbody td:last-child{color:var(--accent)}
+.keyPreview>div{position:sticky;bottom:0;justify-content:end;padding:7px;background:var(--sheet);border-top:1px solid var(--line)}
+#confirmKeys{color:#181d1e;background:var(--accent)}
 #keySearch{width:clamp(140px,30vw,290px);min-height:34px;padding:4px 10px;font-size:15px}
 #keySearch:focus{outline:1px solid var(--accent)}
 .settingsBody .bind b{min-width:0;overflow-wrap:anywhere}
@@ -74,6 +85,7 @@
   .settingsBody .slide input{width:100%}
 }
 @media(max-height:510px){
+  .settingsBody:has(.keyPreview) .keyGroups{display:none}
   .modal:has(.settingsTabs){padding-block:4px;max-height:94dvh}
   .modal:has(.settingsTabs) .heading{padding:0}
   .modal:has(.settingsTabs) .heading h2{font-size:20px}

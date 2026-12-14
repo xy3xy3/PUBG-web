@@ -1,9 +1,10 @@
-import {assign, aimStyles, cameraSides, Controls, defaultAim, defaults, mapKeyboardKeys, seatKeys, parsePrefs, preferences, ranges, short, shadowLevels, type AimStyle, type Flag, type Key, type Behavior,type Range} from './controls.js'
+import {assign, aimStyles, cameraSides, Controls, defaultAim, defaults, keys, mapKeyboardKeys, seatKeys, parsePrefs, preferences, ranges, short, shadowLevels, type AimStyle, type Flag, type Key, type Behavior,type Range} from './controls.js'
 import {el, esc, modal, choices, tool, toast, languagePicker,icon,type Icon} from './ui.js'
 import {frameLimits,isFrameLimit} from './frameLimit.js'
 import {motionModes,reduceMotion} from './motion.js'
 import {graphicsInfo} from './diagnostics.js'
 import {t} from './i18n.js'
+import {pubgKeyboardPreset} from './pubgKeyPreset.js'
 import './settings.css'
 
 function load(){
@@ -71,6 +72,81 @@ function gpuStatus(){
     ${match?`<small>${t('3D buffer')}: ${canvas.width} × ${canvas.height}</small>`:''}
     ${renderer?`<small>${esc(renderer)}</small>`:''}</div>`
 }
+
+const aimLabels=['Separate','Tap ADS / Hold shoulder','Tap shoulder / Hold ADS']
+const backupSlot='riftfall.beforeKeyboardPreset'
+function keyboardBackup(){
+  try{
+    const raw=localStorage.getItem(backupSlot)
+    if(raw)return parsePrefs(raw)
+  }catch{/* An invalid or unavailable backup should not block normal rebinding. */}
+}
+
+function previewKeys(undo:boolean){
+  const current=controls.prefs
+  const target=undo?keyboardBackup():pubgKeyboardPreset(current)
+  if(!target){toast('No key backup found');return}
+  // Show the actual changes, including displaced custom bindings and secondary keys.
+  const rows:string[]=[]
+  function change(label:string,before:string,after:string){
+    rows.push(`<tr><th scope="row">${esc(label)}</th><td>${esc(before)}</td><td>${esc(after)}</td></tr>`)
+  }
+  const aimLabel=(v:AimStyle)=>t(aimLabels[aimStyles.indexOf(v)])
+  if(current.aimStyle!==target.aimStyle)change(t('Aim input'),aimLabel(current.aimStyle),aimLabel(target.aimStyle))
+  const behavior=(v:Behavior)=>t(v==='double'?'Double tap':v)
+  for(const k of keys){
+    const a=current.bind[k],b=target.bind[k]
+    const name=t(a.label)
+    const fallback=inherited[k]
+    const keyLabel=(p:typeof current,i:number)=>{
+      const codes=p.bind[k].keys
+      if(fallback&&!i&&!codes.some(Boolean))return t('Uses {0}',t(p.bind[fallback].label))
+      return codes[i]?short(codes[i]):t('Unbound')
+    }
+    a.keys.forEach((code,i)=>{
+      if(code!==b.keys[i])change(name+' · '+t(i?'Secondary':'Primary'),keyLabel(current,i),keyLabel(target,i))
+    })
+    if(a.behavior!==b.behavior){
+      change(name+' · '+t('Behavior'),behavior(a.behavior),behavior(b.behavior))
+    }
+  }
+  if(!rows.length){toast('No key changes');return}
+  const panel=el('scroll')
+  panel.innerHTML=`<section class="keyPreview">
+    <h3 tabindex="-1">${t(undo?'Undo preset':'PUBG tutorial layout')}</h3>
+    <p>${t(undo?'Restore all bindings and aim input from before the last preset. This replaces later key edits.':
+      'Conflicting bindings will be cleared. Applying saves your current bindings and aim input for one undo.')}</p>
+    <table><thead><tr><th>${t('Action')}</th><th>${t('Current')}</th><th>${t('After')}</th></tr></thead>
+      <tbody>${rows.join('')}</tbody></table>
+    <div><button data-do="cancelPreset">${t('Cancel')}</button>
+      <button id="confirmKeys">${t(undo?'Restore bindings':'Apply preset')}</button></div>
+  </section>`
+  panel.scrollTop=0
+  panel.querySelector('h3')!.focus({preventScroll:true})
+  el('confirmKeys').onclick=()=>{
+    const next={...current,bind:target.bind,aimStyle:target.aimStyle}
+    // Store the backup before applying; a failed write must not change live controls.
+    try{
+      const previous=localStorage.getItem(backupSlot)
+      if(!undo)localStorage.setItem(backupSlot,JSON.stringify({bind:current.bind,aimStyle:current.aimStyle}))
+      try{localStorage.setItem('controls',JSON.stringify(next))}
+      catch{
+        if(!undo){
+          if(previous===null)localStorage.removeItem(backupSlot)
+          else localStorage.setItem(backupSlot,previous)
+        }
+        toast('Save failed')
+        return
+      }
+    }catch{toast('Save failed');return}
+    controls.prefs=next
+    if(undo)try{localStorage.removeItem(backupSlot)}catch{/* Already saved. */}
+    panel.scrollTop=0
+    settings()
+    toast(undo?'Bindings restored':'Key preset applied')
+  }
+}
+
 export function settings(){
   binding=null
   const p=controls.prefs
@@ -83,7 +159,7 @@ export function settings(){
     return `<label class="row">${t(name)}<input data-flag="${k}" type="checkbox" ${p[k]?'checked':''}></label>`
   }
   const title=(name:string)=>`<h3>${t(name)}</h3>`
-  const aim=title('Aim input')+choices('aimStyle',p.aimStyle,[...aimStyles],['Separate','Tap ADS / Hold shoulder','Tap shoulder / Hold ADS'])
+  const aim=title('Aim input')+choices('aimStyle',p.aimStyle,[...aimStyles],aimLabels)
   const categories=Object.entries(groups).map(([name,v])=>
     `<button data-do="group:${name}" aria-pressed="${!query.trim()&&name===group}">${icon(v.icon,18)}${t(name==='Movement'?'On foot':name)}</button>`).join('')
   function bindRow(k:Key){
@@ -104,7 +180,11 @@ export function settings(){
       return [b.label,t(b.label),...b.keys.map(short)].some(label=>label.toLowerCase().includes(term))
     }):groups[group].keys
     if(!matches.length)return `<p>${t('No bindings found')}</p>`
-    return (!term&&group==='Combat'?aim:'')+
+    const preset=term?'':`<div class="keyPresets">
+      <button data-do="previewPreset:apply">${t('PUBG tutorial layout')} ${icon('ChevronRight',16)}</button>
+      ${keyboardBackup()?`<button data-do="previewPreset:undo">${icon('RotateCcw',15)} ${t('Undo preset')}</button>`:''}
+    </div>`
+    return preset+(!term&&group==='Combat'?aim:'')+
       `<div class="bind row keyHeader"><b>${t('Action')}</b><span>${t('Primary')}</span><span>${t('Secondary')}</span><span>${t('Behavior')}</span><i></i></div>`+
       matches.map(bindRow).join('')
   }
@@ -175,6 +255,8 @@ export function settingsAction(act:string,arg:string,n:string,button:HTMLElement
     case 'settings':query='';settings();return
     case 'tab': query='';page=arg; el('scroll').scrollTop=0;settings();return
     case 'group':query='';group=arg;el('scroll').scrollTop=0;settings();return
+    case 'previewPreset':previewKeys(arg==='undo');return
+    case 'cancelPreset':el('scroll').scrollTop=0;settings();return
     case 'cameraSide':p.cameraSide=arg as typeof p.cameraSide;break
     case 'aimStyle':p.aimStyle=arg as AimStyle;break
     case 'quality':

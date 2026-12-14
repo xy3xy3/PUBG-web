@@ -1,4 +1,21 @@
-import {items,packRoom,promptFor,type Command,type Loot,type Player,type State} from '@rift/game'
+import {items,packRoom,promptFor,type Command,type Item,type Loot,type Player,type State} from '@rift/game'
+
+const packOrder=['Medicines','Ammo','Throwables','Attachments','Other items'] as const
+type PackLabel=typeof packOrder[number]
+const packLabel:Record<Item['kind'],PackLabel>={
+  heal:'Medicines',boost:'Medicines',ammo:'Ammo',throwable:'Throwables',mod:'Attachments',
+  fuel:'Other items',portable:'Other items',gear:'Other items',weapon:'Other items'
+}
+
+// Only group the local pack for display. Preserve pickup order within a
+// category, and keep the server's bag and nearby loot order untouched.
+export function packGroups(bag:Player['bag']){
+  const groups=new Map<PackLabel,[string,number][]>(packOrder.map(label=>[label,[]]))
+  for(const row of Object.entries(bag)){
+    if(row[1]>0)groups.get(packLabel[items[row[0]].kind])!.push(row)
+  }
+  return [...groups].filter(([,rows])=>rows.length)
+}
 
 // The prompt already resolves higher-priority interactions (e.g. rescuing a teammate).
 export function opensContainer(s:State,p:Player){

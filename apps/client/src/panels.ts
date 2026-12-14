@@ -7,7 +7,7 @@ import {inventoryDrag} from './inventoryDrag.js'
 import {inventoryCharacter} from './inventoryCharacter.js'
 import {accessibleTrunk,packRoom,trunkRoom,refuelTarget,foldableBike,portablePlacement} from '@rift/game'
 import {trunkPanel} from './trunk.js'
-import {fitsInPack,lootGroups,splitAction} from './lootGroups.js'
+import {fitsInPack,lootGroups,packGroups,splitAction} from './lootGroups.js'
 
 // A separate action keeps normal take / drag / split semantics, and lets
 // touch users launch a loose item even when their pack is already full.
@@ -93,8 +93,9 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
       <h3>${t('Pack')}<span>${Math.ceil(used)} / ${limit}</span>
         <meter min="0" max="${limit}" value="${used}" aria-label="${t('Pack capacity')}"></meter>
       </h3>
-      ${Object.entries(p.bag).map(([key,n])=>entry(key,n,{op:'use',id:key})+
-        (!p.car&&items[key].kind==='portable'?portableButton(key,key):'')).join('')||empty}
+      ${packGroups(p.bag).map(([label,rows])=>`<h4>${t(label)}</h4>`+
+        rows.map(([key,n])=>entry(key,n,{op:'use',id:key})+
+          (!p.car&&items[key].kind==='portable'?portableButton(key,key):'')).join('')).join('')||empty}
     </section>
     <div class="inventory-character">
       <div class="character-preview" aria-hidden="true">${inventoryCharacter(p)}</div>

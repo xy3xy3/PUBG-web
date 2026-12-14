@@ -52,6 +52,7 @@ const chinese:Record<string,string>={
   'Set slot 1':'设为 1 号位','Set slot 2':'设为 2 号位','Reset loadout':'恢复初始装备',
   'Increase {0}':'增加{0}','Decrease {0}':'减少{0}','Reduce supplies first':'请先减少药品或投掷物数量',
   'Starting supplies':'开局补给',Medicines:'药品',Remaining:'剩余','{0} each':'每件占 {0}',
+  Ammo:'弹药',Throwables:'投掷物',Attachments:'配件','Other items':'其他道具',
   'The pack reserves {0} for automatic supplies. Team, free-for-all and training only.':'已为自动补给预留 {0} 容量。仅适用于团队竞技、个人战和训练场。',
   'Medicine defaults were reduced to fit your saved pack.':'已保留原有配装，并按剩余容量减少默认药品数量。',
   head:'头部',chest:'胸部',abdomen:'腹部',arm:'手臂',leg:'腿部',Helmet:'头盔',Armor:'护甲',Durability:'耐久','Gear level':'装备等级','All classes':'全部类别',

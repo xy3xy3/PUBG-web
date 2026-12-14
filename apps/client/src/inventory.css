@@ -34,6 +34,11 @@
 #backpack meter{position:absolute;bottom:-1px;left:0;width:100%;height:5px;border:0;background:#ffffff1a;appearance:none}
 #backpack meter::-webkit-meter-bar{border:none;border-radius:0;height:100%;background:transparent}
 #backpack meter::-moz-meter-bar{background:var(--accent)}
+#backpack h4{
+  display:flex;align-items:center;gap:8px;margin:0;padding:4px 7px;
+  font:700 14px/1.15 var(--fit);color:#ffdc98;background:#11191fba
+}
+#backpack h4::after{content:'';flex:1;height:1px;background:#ffdc984d}
 .inventory .inventory-empty{background:#131a2033;color:#d4d7d8;text-align:center;font:700 15px var(--fit)}
 .lootTip{display:block;font:700 14px/1.24 var(--fit);color:#e6e9e9;margin:0 3px 7px;text-shadow:0 1px 4px #000}
 @media(pointer:coarse){.lootTip{display:none}}

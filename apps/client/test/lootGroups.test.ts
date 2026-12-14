@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createGame,neutral,step,promptFor,nearby,packRoom,weight,capacity,type Loot,type Input} from '@rift/game'
 import {spawnLoot,take} from '../../../packages/game/src/inventory.js'
-import {fitsInPack,lootGroups,opensContainer,splitAction} from '../src/lootGroups.js'
+import {fitsInPack,lootGroups,opensContainer,packGroups,splitAction} from '../src/lootGroups.js'
 import {promptLabel,setLanguage,t} from '../src/i18n.js'
 
 function setup(){
@@ -14,6 +14,25 @@ function setup(){
   const tick=(partial:Partial<Input>)=>step(s,{me:{...neutral(),...partial}},1/30)
   return {s,p,tick}
 }
+
+test('own pack groups only display rows, retaining stack counts, IDs and order within each category',()=>{
+  const bag=Object.freeze({raft:1,core:30,smoke:2,drink:3,dot:1,med:1,cell:5,gasCan:1,comboSR:2})
+  const before=Object.entries(bag)
+  const groups=packGroups(bag)
+  assert.deepEqual(groups,[
+    ['Medicines',[['drink',3],['med',1]]],
+    ['Ammo',[['core',30],['cell',5]]],
+    ['Throwables',[['smoke',2]]],
+    ['Attachments',[['dot',1],['comboSR',2]]],
+    ['Other items',[['raft',1],['gasCan',1]]]
+  ])
+  assert.deepEqual(Object.entries(bag),before)
+  assert.deepEqual(packGroups({bandage:0,mistPod:2}),[['Ammo',[['mistPod',2]]]])
+  assert.deepEqual(packGroups({}),[])
+  setLanguage('zh-CN')
+  assert.deepEqual(groups.map(([label])=>t(label)),['药品','弹药','投掷物','配件','其他道具'])
+  setLanguage('en')
+})
 
 test('vicinity groups each container once without merging stack identities or inventing owners',()=>{
   const row=(id:string,container?:string):Loot=>({id,item:'drink',count:3,x:0,y:0,z:0,container})

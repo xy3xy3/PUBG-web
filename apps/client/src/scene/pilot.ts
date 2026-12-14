@@ -355,9 +355,19 @@ class Sleeve {
   }
 }
 
+const edgeSky=new T.Color(0xcadffe),edgePulse=new T.Color(0xffb467)
+
+function dimsReflection(id:string){
+  const type=modType(id)
+  return type==='suppressor'||type==='shroud'
+}
+
 export class ViewModel {
   scene=new T.Scene()
   camera=new T.PerspectiveCamera(62,1,.012,8)
+  private sky=new T.HemisphereLight(0xd6e7fa,0xb99d86,1.58)
+  private key=new T.DirectionalLight(0xffedce,3.14)
+  private edge=new T.DirectionalLight(edgeSky,.57)
   private grip:Hand
   private left:Sleeve
   private right:Sleeve
@@ -389,16 +399,31 @@ export class ViewModel {
     this.boot.visible=this.shin.visible=false
     this.scene.add(this.boot,this.shin)
     this.supply=new Supply(lib)
-    this.scene.add(this.grip.group,this.supply.root,new T.HemisphereLight(0xd4efff,0xb09087,2.17))
-    const key=new T.DirectionalLight(0xffe6c0,3.85)
-    key.position.set(-2,3,-1)
-    const rim=new T.DirectionalLight(0xe6eeee,.78)
-    rim.position.set(1,.4,1)
-    this.scene.add(key,rim)
+    this.key.position.set(-2,3,-1)
+    this.edge.position.set(1,.55,.55)
+    this.scene.add(this.grip.group,this.supply.root,this.sky,this.key,this.edge)
+  }
+
+  // The foreground has its own camera. Express the existing sky and sun in
+  // that camera's frame so a turn changes the light on cloth and hard edges.
+  // Reuse the world's prefiltered sky; low quality needs no extra texture.
+  private daylight(camera?:T.PerspectiveCamera,world?:T.Scene,sun?:T.DirectionalLight){
+    if(!camera||!world||!sun)return
+    this.key.position.subVectors(sun.position,sun.target.position).transformDirection(camera.matrixWorldInverse)
+    this.key.color.copy(sun.color)
+    this.key.intensity=sun.intensity*.89
+    this.sky.position.set(0,1,0).transformDirection(camera.matrixWorldInverse)
+    this.sky.intensity=(world.environment?1.06:1.43)+.065*sun.intensity
+    if(world.environment){
+      this.scene.environmentIntensity=world.environmentIntensity*.76
+      // Three's PMREM shader negates each Euler angle for its lookup.
+      const {x,y,z,order}=camera.rotation
+      this.scene.environmentRotation.set(-x,-y,-z,order)
+    }
   }
 
   render(renderer:Pick<T.WebGLRenderer,'clearDepth'|'render'>,p:Player,aspect:number,ads:number,elapsed:number,time:number,
-    state?:State,worldCamera?:T.PerspectiveCamera) {
+    state?:State,worldCamera?:T.PerspectiveCamera,world?:T.Scene,sun?:T.DirectionalLight) {
     if(p.down||p.zoom>1.7&&ads>.8){this.observer=undefined;return}
     const female=p.appearance==='female'
     if(this.female!==female){
@@ -480,9 +505,9 @@ export class ViewModel {
     // Keep the lower horizon readable as the body folds towards the ground.
     // Use the shared pose, not elapsed render frames or the final stance.
     const low=stepping?(.39*crouch+prone)*framedWeight*(1-reload):0
-    const restX=lerp(.213,.168,framedWeight)-.045*shoulder+.022*corner+.022*low
-    const restY=lerp(-.189,-.247-.02*(1-width),framedWeight)+.043*shoulder+.022*corner-.027*low
-    const restZ=z-.025*framedWeight+.05*shoulder+.04*corner-.013*low
+    const restX=lerp(.213,.168,framedWeight)-.045*shoulder+.034*corner+.022*low
+    const restY=lerp(-.189,-.247-.02*(1-width),framedWeight)+.043*shoulder+.012*corner-.027*low
+    const restZ=z-.025*framedWeight+.05*shoulder+.017*corner-.013*low
     model.position.set(((restX+(.016*walk-this.turn*.64)*sway+.049*throwWind-.073*toss)*lateral)*(1-ads)+lift*(.067-.047*width),
       lerp(restY,centerY,ads)-.49*use-(bob+.09*landing+air)*(1-ads)+.083*reload+.128*toss+.11*throwWind-.172*swap+.003*pulse,
       lerp(restZ,z+.046,ads)+.066*use-.23*toss+.13*throwWind+.018*walk*sway+kickBack)
@@ -693,7 +718,18 @@ export class ViewModel {
     }
     this.left.pose(left,leftRotation,showLeft,aspect,framedWeight,unarmed?this.elbows[0]:undefined)
     this.right.pose(right,rot,showRight,aspect,framedWeight,unarmed?this.elbows[1]:undefined)
+    // A short warm reflection in the existing fill, never a screen overlay
+    // or extra light. Use the same visual suppression as the world effect.
+    this.daylight(worldCamera,world,sun)
+    const glint=framed&&model.visible&&p.chain&&p.sinceShot<.095&&
+      !p.slots[slot]?.mods.some(dimsReflection)
+      ?1-T.MathUtils.smoothstep(p.sinceShot,0,.095):0
+    this.edge.color.copy(edgeSky).lerp(edgePulse,glint)
+    this.edge.intensity=.57+2.25*glint
     renderer.clearDepth()
-    renderer.render(this.scene,this.camera)
+    // The landscape owns this texture and disposes it at map teardown.
+    this.scene.environment=world?.environment??null
+    try{renderer.render(this.scene,this.camera)}
+    finally{this.scene.environment=null}
   }
 }

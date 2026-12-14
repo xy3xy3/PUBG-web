@@ -101,21 +101,20 @@
 }
 #hud:has(#stick) #combatHints{left:24%;top:24%;max-width:25%;font-size:12px}
 #hud:has(#stick) #throwTimer{top:27%;right:calc(var(--inset-r) + var(--map-side) + 5px)}
-@media (orientation:landscape){
-  #hud:has(#stick) #flightHud{
-    top:37%;right:calc(var(--inset-r) + var(--map-side) + 50px);gap:6px;
-    grid-template-columns:auto
-  }
+/* Keep both instruments inside the movement and action controls. */
+#hud:has(#stick) #flightHud{
+  top:34%;height:24%;
+  left:min(37%,max(31%,calc(var(--inset-l) + 15% + 93px)));right:min(37%,max(31%,calc(var(--inset-r) + 145px)))
 }
+#hud:has(#stick) .flightDetail{display:none}
 @media (orientation:portrait){
   #hud:has(#stick){--panel:min(92vw,415px);--map-side:clamp(76px,24vw,165px)}
   #hud:has(#stick) #compass{top:calc(var(--touch-top) + 26px);left:47%;width:31%}
   #hud:has(#stick) #metrics{bottom:auto;top:calc(var(--touch-top) + 1px);left:46%;font-size:10px}
   #hud:has(#stick) #feed{top:calc(var(--touch-top) + 84px);right:auto;left:var(--inset-l);max-width:45vw}
-  #hud:has(#stick) #flightHud{top:35%;right:var(--inset-r)}
+  #hud:has(#stick) #flightHud{top:26%;height:min(15%,calc(18% - 27px));left:24%;right:24%}
   #hud:has(#stick) #combatHints{top:27%;left:var(--inset-l);max-width:43%}
   #hud:has(#stick) #prompt{bottom:55%;max-width:42vw}
-  #hud:has(#stick):has(#flightHud:not([hidden])) #prompt{left:34%;bottom:60%}
   #hud:has(#stick) #personalNotice{bottom:61%;max-width:64vw}
 }
 @media (orientation:portrait) and (max-width:540px){
@@ -124,6 +123,7 @@
   #hud:has(#stick) #compass{left:46%;width:26%}
 }
 @media (orientation:landscape) and (max-width:700px){
+  #hud:has(#stick):has(#flightHud:not([hidden])) #prompt{bottom:34%}
   #hud:has(#stick) #condition:has(.focusGauge) .boost-pace{display:none}
   #hud:has(#stick) #status{font-size:11px}
 }

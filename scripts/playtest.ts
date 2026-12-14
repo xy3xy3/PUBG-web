@@ -1408,6 +1408,53 @@ async function results(p:Page){
   await snap(p,'career')
   await click(p,'close')
 }
+async function dropRooms(p:Page){
+  const pressed=async(action:string)=>assert.equal(await p.locator('[data-do="'+action+'"]').getAttribute('aria-pressed'),'true',action)
+  const checkRoom=async(size:number)=>{
+    await wait(p,'rift.net.room?.config.brMap==="sanhok"&&rift.net.room.config.teamSize==='+size)
+    assert.equal(await p.locator('.matchArt h3').textContent(),await p.locator('#dropMap').textContent())
+    assert.ok((await p.locator('.matchArt span').innerText()).endsWith(await p.locator('#dropSize').innerText()))
+    await click(p,'leave')
+    await wait(p,'!rift.net.room&&rift.net.connected')
+  }
+  await click(p,'mode:br')
+  for(const [width,height] of [[390,844],[844,390],[960,660]]){
+    await p.setViewportSize({width,height})
+    await click(p,'quickMap:sanhok')
+    await click(p,'quickSize:2')
+    const overflow=await p.locator('.dropPicker button,.launch button').evaluateAll(buttons=>buttons.filter(el=>{
+      const rect=el.getBoundingClientRect()
+      return rect.left<0||rect.top<0||rect.right>innerWidth||rect.bottom>innerHeight||el.scrollWidth>el.clientWidth+1
+    }).map(el=>el.getAttribute('data-do')))
+    assert.deepEqual(overflow,[])
+  }
+  for(const mode of ['tdm','ffa','training']){
+    await click(p,'mode:'+mode)
+    assert.equal(await p.locator('.dropPicker').count(),0)
+  }
+  // Browser hosting excludes training. Falling back to BR must refresh both pickers.
+  await click(p,'rooms')
+  await click(p,'createHosted')
+  await pressed('brMap:sanhok')
+  await pressed('size:2')
+  await click(p,'size:1')
+  await click(p,'createHostedNow')
+  await checkRoom(1)
+  await click(p,'rooms')
+  await click(p,'create')
+  await click(p,'privacy:true')
+  await click(p,'size:4')
+  await click(p,'createNow')
+  await checkRoom(4)
+  await click(p,'options')
+  await click(p,'online:true')
+  await click(p,'size:2')
+  await click(p,'close')
+  await pressed('quickMap:sanhok')
+  await pressed('quickSize:2')
+  await click(p,'deploy')
+  await checkRoom(2)
+}
 async function rooms(p:Page){
   const q=await open()
   const fits=async(client:Page)=>{
@@ -1418,6 +1465,7 @@ async function rooms(p:Page){
   await click(p,'mode:br')
   await click(p,'rooms')
   await click(p,'create')
+  await click(p,'brMap:sanhok')
   await click(p,'size:2')
   await click(p,'privacy:false')
   await click(p,'bots:true')
@@ -1428,6 +1476,9 @@ async function rooms(p:Page){
   await click(q,'rooms')
   const item=q.locator('[data-do="join:'+code+'"]')
   await item.waitFor()
+  assert.equal(await item.locator('img').getAttribute('src'),'/lobby/sanhok.jpg')
+  assert.ok((await item.textContent())?.includes((await p.locator('.matchArt h3').textContent())!))
+  assert.equal(await item.locator('span:first-of-type small').textContent(),await p.locator('.matchArt span').textContent())
   await item.locator('img').evaluate((img:HTMLImageElement)=>img.decode())
   await snap(q,'public-rooms')
   await q.setViewportSize({width:390,height:820})
@@ -1580,6 +1631,7 @@ try{
   if(!which||which==='bridge')await bridge(p)
   if(!which||which==='foundry')await foundry(p)
   if(!which||which==='results')await results(p)
+  if(which==='drop-rooms')await dropRooms(p)
   if(!which||which==='rooms')await rooms(p)
   if(!which||which==='team')await team(p)
   assert.deepEqual(errors,[])

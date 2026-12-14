@@ -85,3 +85,26 @@ test('coasting before a tip, restarting, and cutting too late never give free re
     assert.equal(c.recovering,undefined)
   }
 })
+
+test('the actual ignition input starts early recovery, but only for the driver',()=>{
+  const {s,c}=runAt(96,26,0)
+  const driver=s.players[0]
+  Object.assign(c,{flip:1.1,speed:0})
+  const input:Input={...neutral(),actions:['engine']}
+  const predicted=predict(s,structuredClone(driver),input,dt)
+  step(s,{p:input},dt)
+  assert.ok(c.engineOff&&c.recovering&&c.flip!>0&&c.flip!<1.1)
+  assert.deepEqual(c,predicted)
+  for(let n=0;n<30&&c.flip;n++)step(s,{p:neutral()},dt)
+  assert.equal(c.flip,0)
+  assert.equal(c.recovering,undefined)
+  assert.equal(c.engineOff,true)
+
+  const passenger=runAt(96,26,0)
+  assert.ok(ride(passenger.s,passenger.s.players[0],passenger.c,1))
+  Object.assign(passenger.c,{flip:1.1,speed:0})
+  step(passenger.s,{p:input},dt)
+  assert.equal(passenger.c.recovering,undefined)
+  assert.equal(passenger.c.engineOff,undefined)
+  assert.ok(passenger.c.flip!>1.1)
+})

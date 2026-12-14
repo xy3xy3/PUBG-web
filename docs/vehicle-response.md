@@ -64,6 +64,38 @@ J parks with the handbrake, and Space is the momentary brake on cars. A cut
 engine drops the motor audio but leaves tire noise while the vehicle rolls.
 These are Riftfall gameplay controls and calibration, not real driving guidance.
 
+## Long reference: launch, seat return, and recovering a tip
+
+- On road cars, tap Z to cut the motor while keeping momentum and steering.
+  Tap Z again or hold forward for about 0.25 seconds to restart. Z release,
+  a countdown, or crossing a speed threshold does not restart it. If you
+  were already holding forward when you cut power, release it before
+  asking for power again. The delay is local tuning that keeps a tap of
+  W assigned to the driver seat from starting the engine. See the
+  [PUBG PC 4.2 vehicle engine notes](https://pubg.com/zh-cn/news/4631) for the
+  original restart inputs, not an exact hold time.
+- On supported four-wheel cars, hold W + Shift + Space at a stop, then
+  release Space while holding the first two. This builds one short
+  acceleration boost, uses fuel, and never changes the speed cap. It
+  cannot be carried across occupants, a power cut, or a hard contact.
+  The supplied clip compares ordinary W against runs with Shift, so its
+  speed difference is not an isolated measurement of the boost. Reverse
+  and forward transitions still cross zero and walls don't award speed.
+- A newly vacated seat has a one-second return lock for that rider only.
+  Other open seats work as before. A blocked key tap is not queued, and
+  leaving the car clears the lock. The seat HUD marks locked returns.
+- There are two short windows for recovering a virtual four-wheel car
+  early in a rollover or while it is propped on its side. Holding the
+  appropriate pedal and steering input eases the chassis upright only
+  if there is room, the driver has power, and the supporting wheels are
+  usable. It never moves a wreck off its roof or refunds collision damage.
+  The independent early Z engine cut is still available. Slanting across
+  an island incline reduces uphill grade via the existing wheel/terrain
+  geometry, not a special speed reward.
+- The original Jeep and sedan body models now distinguish opaque
+  pillars, roof and side panels from transparent openings for in-game
+  contacts, without shrinking the motion or repair collision bounds.
+
 ## In-game contact
 
 The road contact score scales along a custom arcade ramp: a centered hit

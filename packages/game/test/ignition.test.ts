@@ -95,3 +95,19 @@ test('an engine cut while holding forward requires release; missing movement is 
   assert.deepEqual(simulated,c)
   assert.deepEqual(applyDelta(before,JSON.parse(JSON.stringify(makeDelta(before,s))))?.cars[0],c)
 })
+
+test('releasing Z, passing time, or crossing a speed threshold never restarts a coasting motor',()=>{
+  for(const speed of [0,6,22]){
+    const {c,tick}=setup()
+    c.speed=speed
+    tick({actions:['engine']})
+    for(let n=0;n<75;n++)tick()
+    assert.equal(c.engineOff,true,'no synthetic ignition at speed '+speed)
+    const was=c.speed
+    for(let n=0;n<7;n++)tick({moveZ:1,brake:true})
+    assert.equal(c.engineOff,true)
+    tick({moveZ:1,brake:true})
+    assert.equal(c.engineOff,undefined)
+    assert.ok(Math.abs(c.speed)<=Math.abs(was), `braked from ${was} to ${c.speed}`)
+  }
+})

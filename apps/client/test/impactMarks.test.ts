@@ -47,16 +47,25 @@ test('doors hide their marks while open, and show them again when closed',()=>{
   marks.update(s)
   assert.equal(marks.mesh.count,1)
 })
-test('a player or car before a wall occludes the wall and generates no decal',()=>{
+test('a player or solid car body before a wall occludes it and generates no decal',()=>{
   for(const actor of ['car','player']){
     const {s,marks}=fixture()
-    Object.assign(actor==='car'?s.cars[0]:s.players[1],{x:1.48,y:3.5,z:-29})
+    Object.assign(actor==='car'?s.cars[0]:s.players[1],{x:1.48,y:actor==='car'?4:3.5,z:-29})
     const event=hit(s,1.48,-26)
     assert.equal(event.surface,undefined)
     marks.update(s)
     assert.equal(marks.mesh.count,0)
   }
 })
+test('a visible fence through the Jeep window remains a decal candidate',()=>{
+  const {s,marks}=fixture()
+  Object.assign(s.cars[0],{x:1.48,y:3.5,z:-29,yaw:0})
+  const e=hit(s,1.48,-26)
+  assert.equal(world('training').boxes[Number(e.surface)].kind,'fence')
+  marks.update(s)
+  assert.equal(marks.mesh.count,1)
+})
+
 test('training retains a bounded set of marks while team matches expire old ones',()=>{
   const {s,marks}=fixture()
   const e=hit(s,1.48,-30)

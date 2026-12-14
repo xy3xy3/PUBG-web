@@ -2,7 +2,7 @@ import * as T from 'three'
 import {slideDrive} from '../slideStep.js'
 import {GlideHand,glideGlove} from './glideHands.js'
 import {breastStroke,swimCadence} from './swimPose.js'
-import {diveAngle,ground,terrainHeight,guns,needsCycle,surfaceSidearm,leanPose,stanceBlend,clearanceStance,type MapId,type Player} from '@rift/game'
+import {diveAngle,ground,isBrMap,terrainHeight,guns,needsCycle,surfaceSidearm,leanPose,stanceBlend,clearanceStance,type MapId,type Player} from '@rift/game'
 import * as suit from './flightSuit.js'
 import {fitHead} from './headClearance.js'
 import {landingHeight,type State} from '@rift/game'
@@ -122,7 +122,7 @@ class Leg extends Chain {
     this.planted=touching
     let slope=0
     const sample=(x:number,z:number)=>state?terrainHeight(state,x,z):ground(mode,x,z)
-    if(p.motion==='ground'&&(mode==='br'||mode==='foundry')&&abs(sample(p.x,p.z)-p.y)<.2) {
+    if(p.motion==='ground'&&(isBrMap(mode)||mode==='foundry')&&abs(sample(p.x,p.z)-p.y)<.2) {
       const h=sample(x,z)
       foot.y+=clamp(h-p.y,-.11,.29)
       slope=clamp(Math.atan2(sample(x+.15*sn,z-.15*c)-h,.15),-.47,.47)

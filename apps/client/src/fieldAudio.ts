@@ -1,4 +1,4 @@
-import {architecture,ground,guns,inletBridge,mapId,roadDistance,solids,type Effect,type Player,type State} from '@rift/game'
+import {architecture,ground,guns,isBrMap,mapId,roadDistance,solids,type Effect,type Player,type State} from '@rift/game'
 
 export type FieldMaterial='water'|'grass'|'gravel'|'concrete'|'wood'|'metal'
 export type Burst={at:number;seconds:number;hz:number;gain:number;end?:number}
@@ -7,8 +7,9 @@ const tone=(hz:number,gain:number,seconds:number,end?:number,at=0):Burst=>({at,s
 // Only consult surfaces at the time of a footfall, not every render tick.
 export function footMaterial(s:State,p:Player):FieldMaterial{
   if(p.motion==='swim')return 'water'
-  const map=mapId(s.config),{x,y,z}=p,b=inletBridge
-  if(map==='br'&&Math.abs(x-b.x)<=b.length/2&&Math.abs(z-b.z)<=b.width/2&&Math.abs(y-b.y)<.2)return 'metal'
+  const map=mapId(s.config),{x,y,z}=p
+  // Bridge decks are solids, not part of the terrain beneath them.
+  if(isBrMap(map)&&solids(s,x,z,0).some(b=>b.kind==='bridge'&&Math.abs(y-b.y-b.h)<.2))return 'metal'
   const home=architecture(map).find(v=>Math.abs(x-v.x)<v.w/2&&Math.abs(z-v.z)<v.d/2&&
     y>=v.y-.18&&y<=v.y+v.h*v.levels+2)
   if(home){
@@ -24,7 +25,7 @@ export function footMaterial(s:State,p:Player):FieldMaterial{
     if(support&&(support.kind==='crate'||support.kind==='desk'))return 'wood'
   }
   if(roadDistance(map,x,z)<2.4)return 'concrete'
-  if(map==='foundry'||map==='br'&&y<2.35)return 'gravel'
+  if(map==='foundry'||isBrMap(map)&&y<2.35)return 'gravel'
   return 'grass'
 }
 

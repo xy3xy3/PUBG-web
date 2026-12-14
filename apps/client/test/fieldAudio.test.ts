@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {architecture,createGame,ground,inletBridge} from '@rift/game'
+import {architecture,createGame,ground,inletBridge,sanhokBridges} from '@rift/game'
 import {fakePinCues,footMaterial,hitCues,reloadCues,stepCues,toolDrawCues} from '../src/fieldAudio.js'
 
 function island(){
@@ -20,6 +20,17 @@ test('audio classifies the actual foot elevation and distinct indoor, road, natu
   }
   assert.equal(footMaterial(s,{...p,motion:'swim'}),'water')
   assert.equal(new Set(Object.values(stepCues).map(v=>JSON.stringify(v))).size,6)
+})
+
+test('Monsoon footsteps follow the selected decks and not the old island crossing',()=>{
+  const s=createGame({mode:'br',brMap:'sanhok',seed:321,difficulty:'normal',bots:false,teamSize:1},
+    [{id:'p',team:0,name:'Pilot'}])
+  const at=(x:number,z:number,y:number)=>footMaterial(s,{...s.players[0],x,z,y,motion:'ground'})
+  for(const b of sanhokBridges){
+    assert.equal(at(b.x,b.z,b.y),'metal')
+    assert.notEqual(at(b.x,b.z,b.y-3),'metal')
+  }
+  assert.notEqual(at(inletBridge.x,inletBridge.z,inletBridge.y),'metal')
 })
 
 test('short, bounded Foley profiles distinguish families, armor, unarmed pin reset and item draw',()=>{

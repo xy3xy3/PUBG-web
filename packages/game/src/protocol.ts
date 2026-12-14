@@ -1,4 +1,5 @@
 import type { Config, Input, Loot, Player, State, MatchKit } from './types.js'
+import type {SandboxSpawn} from './sandboxSpawn.js'
 
 export const NETWORK_HZ = 30
 export const SNAPSHOT_TICKS = 2
@@ -16,20 +17,26 @@ export type Room = {
   config: Config
   private: boolean
   managed: boolean
+  sandbox?: true
   host: string
   members: Member[]
   capacity: number
   countdown: number | null
 }
 export type InputFrame = { seq: number; input: Input }
+export type SandboxCommand =
+  | {op:'flight';enabled:boolean}
+  | {op:'spawn';request:SandboxSpawn}
+  | {op:'clear'}
 export type ClientPacket =
+  | ({ type:'sandbox' } & SandboxCommand)
   | { type: 'hello'; token: string }
   | { type: 'list' | 'unlist' | 'leave' }
   | { type: 'promote' | 'remove'; id: string }
   | { type: 'visibility'; private: boolean }
   | { type: 'roster'; bots: boolean; difficulty: Config['difficulty'] }
   | { type: 'quick'; name: string; config: Config; kit?:MatchKit }
-  | { type: 'create'; name: string; config: Config; private: boolean }
+  | { type: 'create'; name: string; config: Config; private: boolean; sandbox?: true }
   | { type: 'join'; name: string; code: string }
   | { type: 'ready'; value: boolean; kit?:MatchKit }
   | { type: 'team'; team: number }

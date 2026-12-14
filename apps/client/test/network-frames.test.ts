@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {createGame,landingHeight,makeDelta,neutral,step,NETWORK_HZ,type ServerPacket} from '@rift/game'
+import {createGame,createSandboxGame,setSandboxFlight,sandboxLift,landingHeight,makeDelta,neutral,step,NETWORK_HZ,type ServerPacket} from '@rift/game'
 import {Network} from '../src/network.js'
 import {Controls,preferences} from '../src/controls.js'
 
@@ -171,4 +171,35 @@ test('online landing gives the controls the final steering tick exactly once',()
   c.followWing(net.sample(0,550,c.movement())!.players[0])
   assert.equal(c.sample().yaw,p.yaw)
   assert.equal(net.tick(c.movement()),undefined)
+})
+
+test('room flight replays held axes and interpolates without gravity or snapshot writes',()=>{
+  const net=new Network()
+  net.id='pilot'
+  net.connected=true
+  const wire=net as unknown as {receive:(m:ServerPacket)=>void;send:()=>void}
+  wire.send=()=>{}
+  const client={id:net.id,name:'Pilot',team:0}
+  const state=createSandboxGame({mode:'br',bots:false,difficulty:'normal',teamSize:4,seed:14},[client])
+  assert.ok(setSandboxFlight(state,true,client.id))
+  state.sandbox={flying:[client.id],counts:{vehicle:0,weapon:0,npc:0}}
+  const keyframe=structuredClone(state)
+  wire.receive({type:'state',state:keyframe,ack:0,ping:40})
+  const start=state.players[0].y
+  const up={...neutral(),moveX:1,brake:true}
+  const half=net.sample(tick/2,500,up)!.players[0]
+  net.tick(up)
+  sandboxLift(state,1,client.id)
+  step(state,{[client.id]:up},tick)
+  const pilot=state.players[0]
+  const end=net.sample(0,516,up)!.players[0]
+  assert.ok(half.y>start && half.y<pilot.y)
+  assert.equal(end.x,pilot.x)
+  assert.equal(end.y,pilot.y)
+  assert.equal(net.state!.players[0].y,start)
+  const down={...neutral(),dive:true}
+  net.tick(down)
+  wire.receive({type:'delta',delta:makeDelta(keyframe,state),ack:1,ping:40})
+  assert.ok(Math.abs(net.sample(0,550,down)!.players[0].y-start)<1e-6)
+  assert.equal(net.state!.players[0].y,pilot.y)
 })

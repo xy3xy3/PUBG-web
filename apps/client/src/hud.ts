@@ -87,7 +87,7 @@ function atlas(mode:MapId){
   atlases.set(mode,c)
   return c
 }
-export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,signals=teamSignals(s,p),cssWidth=canvas.clientWidth){
+export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,signals=teamSignals(s,p),cssWidth=canvas.clientWidth,sandbox=false){
   const ctx=canvas.getContext('2d')!,m=mapId(s.config),r=world(m).radius
   const half=canvas.width/2
   const zoom=full?half/mapView().halfSpan:p.motion==='plane'?half/r:half/(isBrMap(m)?90:31)
@@ -100,7 +100,7 @@ export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,s
   ctx.scale(zoom,zoom)
   ctx.drawImage(atlas(m),-r,-r,2*r,2*r)
   if(!full&&isBrMap(m)&&p.motion!=='plane')drawMiniDistricts(ctx,world(m),center,half/zoom,px)
-  if(isBrMap(m)){
+  if(isBrMap(m)&&!sandbox){
     ctx.beginPath()
     ctx.arc(s.zone.x,s.zone.z,s.zone.radius,0,2*Math.PI)
     ctx.strokeStyle='#69c4ff'
@@ -318,7 +318,7 @@ function html(id:string,v:string){
   e.dataset.value=v
   e.innerHTML=v
 }
-export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>{x:number;z:number}|null,viewYaw:number,focalLength:number,now:number,contact:{x:number;z:number}|null){
+export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>{x:number;z:number}|null,viewYaw:number,focalLength:number,now:number,contact:{x:number;z:number}|null,sandbox?:{flying:boolean}){
   const mode=s.config.mode,map=mapId(s.config),mini=el<HTMLCanvasElement>('mini'),full=el<HTMLCanvasElement>('fullmap')
   const showMap=controls.prefs.showMap
   const paintMini=showMap&&(now-miniAt>=32||p.id!==miniActor||map!==miniMode)
@@ -347,24 +347,26 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     rail.style.transform=`translateX(${(center-bearing)*3}px)`
     root.lastElementChild!.textContent=String(bearing)
   }
-  const alive=s.players.filter(v=>v.alive)
-  const plan=mode==='br'?zonePlan(s.config.seed,s.time,s.config.brMap):null
+  const touch=!!document.getElementById('stick')
+  const plan=mode==='br'&&!sandbox?zonePlan(s.config.seed,s.time,s.config.brMap):null
   if(plan){
     const {closing,done,pending,seconds,phase}=plan
     const exposure=p.alive?p.zoneExposure:undefined
     el('zone').classList.toggle('blue-exposed',!!exposure)
     const timer=done?t('Final zone'):pending?t('First zone'):closing?t('Shrinking'):t('Zone waiting')
     html('zone',`<strong>${done?'':clock(seconds)}</strong><span>${done||pending?timer:`${phase+1} · ${timer}`}</span>${exposure?`<b title="${t('Blue zone damage')}">×${zoneMultiplier(exposure).toFixed(1)}</b>`:''}`)
+  }else if(sandbox){
+    const key=controls.prefs.bind.trainingHelper.keys.find(Boolean)
+    html('zone',!touch&&key?`<b>${esc(short(key))}</b><span>${t('Sandbox panel')}</span>`:'')
   }else if(mode==='training'&&controls.prefs.showMap){
     const key=controls.prefs.bind.map.keys.find(Boolean)
-    const touch=!!document.getElementById('stick')
     html('zone',touch?t('Tap to travel'):key?`<b>${esc(short(key))}</b><span>${t('Fast travel')}</span>`:'')
   }else html('zone','')
-  const status=isDuel(s.config)?`<b>${s.players[0].kills} : ${s.players[1].kills}</b> &nbsp; ${t('First to {0}',pointsToWin(s.config))} · ${clock(s.remaining)}`:
+  const status=sandbox?`${t('Sandbox')} &nbsp; ${icon('Bot',16)} ${s.players.filter(v=>v.bot&&v.alive).length}`:isDuel(s.config)?`<b>${s.players[0].kills} : ${s.players[1].kills}</b> &nbsp; ${t('First to {0}',pointsToWin(s.config))} · ${clock(s.remaining)}`:
     mode==='ffa'?`<b>#${arenaRanks(s).findIndex(v=>v.id===me.id)+1}</b> &nbsp; ${clock(s.remaining)}`:
-    mode==='tdm'?`<b>${s.scores[0]}</b> / ${s.scores[1]} &nbsp; ${clock(s.remaining)}`:mode==='br'?`${alive.length} ${t('alive')} &nbsp; &middot; &nbsp; ${icon('CircleDot',16)} ${Math.ceil(s.zone.radius)}m`:modes[mode].title
+    mode==='tdm'?`<b>${s.scores[0]}</b> / ${s.scores[1]} &nbsp; ${clock(s.remaining)}`:mode==='br'?`${s.players.filter(v=>v.alive).length} ${t('alive')} &nbsp; &middot; &nbsp; ${icon('CircleDot',16)} ${Math.ceil(s.zone.radius)}m`:modes[mode].title
   html('ping',t(ping))
-  html('status',isDuel(s.config)?status:`${status} &nbsp; ${icon('Skull',16)} ${me.kills}${mode==='ffa'?' / '+SCORE_LIMIT:''}`)
+  html('status',sandbox||isDuel(s.config)?status:`${status} &nbsp; ${icon('Skull',16)} ${me.kills}${mode==='ffa'?' / '+SCORE_LIMIT:''}`)
   const name=(id?:string)=>esc(s.players.find(v=>v.id===id)?.name||'Rift')
   const recent=s.events.filter(e=>e.time>s.time-5)
   html('feed',recent.filter(e=>e.kind==='kill'||e.kind==='down'||e.kind==='drop').slice(-5).map(e=>e.kind==='drop'?`<div>${t('Supply drop')}</div>`:`<div>${name(e.owner)} ${icon(e.kind==='kill'?'Skull':'Minus',14)} ${name(e.target)}</div>`).join(''))
@@ -377,10 +379,10 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     miniActor=p.id
     miniMode=map
     miniAt=now
-    mapDraw(mini,s,p,false,signals,miniWidth)
+    mapDraw(mini,s,p,false,signals,miniWidth,!!sandbox)
   }
   if(full){
-    mapDraw(full,s,p,true,signals,fullWidth)
+    mapDraw(full,s,p,true,signals,fullWidth,!!sandbox)
     markerReadout(s,p,signals)
   }
   const team=s.players.filter(q=>q.team===p.team&&q.id!==p.id)
@@ -396,7 +398,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     const pos=project({...q,y:q.y+2.4})
     return pos?`<span style="left:${pos.x*100}%;top:${pos.z*100}%">${q.down?'+ ':''}${esc(q.name)}</span>`:''
   }).join(''))
-  const descent=flightReadout(s,p)
+  const descent=sandbox?.flying?null:flightReadout(s,p)
   showFlightHud(el('flightHud'),descent)
   el('hud').classList.toggle('airborneLook',p===me&&p.alive&&flightLookAvailable(p.motion))
   const car=s.cars.find(c=>c.id===p.car)
@@ -412,9 +414,8 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const pace=Number(((perks.speed-1)*100).toFixed(1))
   const activePace=!p.down&&p.motion==='ground'&&pace>0&&!['heal','boost','revive','land'].includes(p.task?.kind??'')
   const energy=Math.ceil(p.boost)
-  const touch=!!document.getElementById('stick')
   const breath=p.motion==='swim'||car?oxygenHud(p):p===me&&!controls.wheel?focusHud(p,touch?undefined:keysWithFallback(controls.prefs,'focus','sprint').find(Boolean)):''
-  const auxiliary=!!car||p.motion==='swim'||p.motion==='plane'||!!descent
+  const auxiliary=!!sandbox?.flying||!!car||p.motion==='swim'||p.motion==='plane'||!!descent
   el('hud').classList.toggle('auxiliary',auxiliary)
   const rail=touch
     ? (p===me&&!descent&&!car?.flip?touchSlots(p,s.config.mode):'')
@@ -432,7 +433,11 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const description=(current:number,expected?:number)=>expected===undefined?'':` aria-valuetext="${esc(t('{0}, expected after use: {1}',current,Math.ceil(expected)))}"`
   html('meters',`<div class="bar energy boost-gauge" role="meter" aria-label="${t('Boost')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${energy}"${description(energy,expectedBoost)}><i style="width:${p.boost}%"></i>${pending(p.boost,expectedBoost)}</div>
     <div class="bar health-gauge" role="meter" aria-label="${t('Health')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${health}"${description(health,expectedHp)}><i style="width:${p.hp}%;background:${p.hp<35?'#ff522c':'white'}"></i>${pending(p.hp,expectedHp)}</div>`)
-  if(car){
+  if(sandbox?.flying){
+    const height=Math.max(0,Math.round(p.y-landingHeight(s,p.x,p.z,p.y)))
+    const lift=touch?'':'<kbd>Space</kbd> ↑ &nbsp; <kbd>C</kbd> ↓ &nbsp; '
+    html('ammo',`${lift}${t('Above ground')} <strong>${height}</strong> m`)
+  }else if(car){
     const spec=vehicleSpec(car)
     const occupied=new Set(s.players.filter(a=>a.alive&&a.car===car.id).map(a=>a.seat))
     const seats=Array.from({length:spec.seats},(_,n)=>
@@ -475,11 +480,11 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
   const rescuer=p.down?reviverFor(s,p):undefined
   const task=rescuer?.task??p.task
   throwHud(p)
-  const interact=p===me&&me.alive&&(!car||p.aim==='hip')?promptFor(s,p):''
+  const interact=!sandbox?.flying&&p===me&&me.alive&&(!car||p.aim==='hip')?promptFor(s,p):''
   const key=short(controls.prefs.bind.interact.keys.find(Boolean)||'')
   const phase=rescuer?'Being revived by {0}':task?.kind==='revive'?'Reviving {0}':task?.kind==='reload'?(task.rounds?'Loading rounds':task.empty?'Empty reload':'Partial reload'):
     task?.kind==='switch'&&task.stow!==undefined?(task.duration-task.time<task.stow?'Stow':'Drawing weapon'):task?.kind
-  const service=p===me&&!controls.wheel?esc(repairHint(s,p,short(controls.prefs.bind.ads.keys.find(Boolean)||''),touch)):''
+  const service=!sandbox?.flying&&p===me&&!controls.wheel?esc(repairHint(s,p,short(controls.prefs.bind.ads.keys.find(Boolean)||''),touch)):''
   const label=task?.kind==='repair'&&service?service:task?.kind==='revive'?t(phase!,name(rescuer?.id??task.target)):t(phase??'')
   const standard=usingMedicine||['cook','meleeThrow'].includes(task?.kind??'')||controls.wheel?'':task?`${label} ${task.time.toFixed(1)}<div class="bar energy"><i style="width:${100*(1-task.time/task.duration)}%"></i></div>`:interact?`${touch?'':'<kbd>'+esc(key)+'</kbd> '}${esc(promptLabel(interact))}`:''
   const prompt=service&&!task?service+(standard?'<br><small>'+standard+'</small>':''):standard
@@ -492,7 +497,7 @@ export function hud(s:State,p:Player,me:Player,ping:string,project:(point:Vec)=>
     html('prompt',`<small>${lever} ${t('Throttle')} · ${instruction}</small>${prompt&&(interact==='Exit glider'||!car.airborne&&Math.abs(car.speed)<=8)?'<br>'+prompt:''}`)
   }else html('prompt',task?.kind==='reload'?'':prompt)
   html('reloadNotice',task?.kind==='reload'?prompt:'')
-  const warning=mode==='br'&&p.alive&&!!p.zoneExposure
+  const warning=!!plan&&p.alive&&!!p.zoneExposure
   const notice=s.phase==='countdown'?String(Math.ceil(-s.time)):!me.alive&&me.respawn>=0&&mode!=='br'?t('Respawn')+' '+Math.max(0,Math.ceil(me.respawn)):p.down?t('Downed'):warning?t('Outside zone'):p.protection>0?t('Protected')+' '+Math.ceil(p.protection):''
   const cue=plan?zoneCue.read(s.matchId,plan,!!notice||s.phase!=='playing'||!p.alive||!!controls.wheel||!!task||!el('overlay').hidden):''
   html('notice',notice||(cue?'<span class="zoneCue">'+esc(cue)+'</span>':''))

@@ -1,5 +1,7 @@
 import { OPEN, type ArenaSocket } from './transport.js'
 import {
+  createSandboxGame, removeSandboxPlayer, sandboxPlayer, setSandboxFlight, sandboxFlying,
+  sandboxLift, sandboxCounts, spawnSandbox, clearSandboxSpawns,
   ARENA_CAPACITY, HOSTED_MATCH_START_GRACE_MS, createGame, forfeit, hasRoadEngine, INTERPOLATION_TIME, isArena, isDuel, duelObserver, mapId, neutral, NETWORK_HZ, SNAPSHOT_TICKS, step,
   type Car, type ClientPacket, type Config, type Input, type InputFrame,
   validKit, type MatchKit, type Member, type Room, type ServerPacket, type State
@@ -41,6 +43,19 @@ class Peer {
   private queue: InputFrame[] = []
   private previous = neutral()
   private misses = 0
+  private sandboxBudget=8
+  private sandboxAt=0
+
+  // Bound placement searches separately from movement traffic. Reconnects
+  // retain the same peer and budget, so there is no second startup burst.
+  sandboxAction(){
+    const now=performance.now()
+    this.sandboxBudget=Math.min(8,this.sandboxBudget+(now-this.sandboxAt)*.006)
+    this.sandboxAt=now
+    if(this.sandboxBudget<1)return false
+    this.sandboxBudget--
+    return true
+  }
 
   constructor(public socket: ArenaSocket) {}
 
@@ -113,6 +128,9 @@ class Peer {
       (tapThreshold(car.kind,p?.seat)!==undefined||p?.seat===0&&hasRoadEngine(car))
     if (this.ack && ++this.misses <= 2 && this.member.connected) {
       const coast={ ...this.previous, moveX:0, moveZ:0, sprint:false, dive:false }
+      // Flight reuses held brake and dive as the up and down axes. Neither
+      // should persist through missing samples, including disconnection.
+      if(this.match?.sandbox && sandboxFlying(state,this.id))coast.brake=false
       if(movementGap)coast.movementGap=true
       return coast
     }
@@ -140,9 +158,9 @@ class Match {
 
   constructor(
     readonly code: string, readonly config: Config, public hidden: boolean,
-    readonly managed: boolean, public host: string
+    readonly managed: boolean, public host: string, readonly sandbox=false
   ) {
-    this.capacity = isDuel(config) ? 4 : isArena(config.mode) ? ARENA_CAPACITY : config.mode === 'br' ? 24 : 1
+    this.capacity = sandbox ? 4 : isDuel(config) ? 4 : isArena(config.mode) ? ARENA_CAPACITY : config.mode === 'br' ? 24 : 1
   }
 
   get room(): Room {
@@ -150,6 +168,7 @@ class Match {
       code: this.code,
       private: this.hidden,
       managed: this.managed,
+      ...(this.sandbox ? { sandbox:true as const } : {}),
       config: this.config,
       capacity: this.capacity,
       host: this.host,
@@ -182,7 +201,7 @@ class Match {
       return players.length===2 && players.every(p=>p.member.connected&&p.member.ready)
     }
     if (!this.peers.every(p => p.member.connected && p.member.ready)) return false
-    return this.config.bots || this.config.mode === 'training' ||
+    return this.sandbox || this.config.bots || this.config.mode === 'training' ||
       new Set(this.peers.map(p => p.member.team)).size > 1
   }
 
@@ -192,13 +211,26 @@ class Match {
   }
 
   sendState() {
-    this.previous=broadcast(this.previous,this.state!,this.peers)
+    const state=this.state!
+    if(this.sandbox){
+      state.sandbox={flying:this.peers.filter(p=>sandboxFlying(state,p.id)).map(p=>p.id),counts:sandboxCounts(state)}
+      // Player patches are positional. A newly created NPC, cleanup, or a
+      // departing friend changes the roster, so restart with one keyframe.
+      const last=this.previous?.players
+      if(last&&(last.length!==state.players.length||last.some((p,i)=>p.id!==state.players[i].id)))
+        this.previous=null
+    }
+    this.previous=broadcast(this.previous,state,this.peers)
   }
 
   advance() {
     const state = this.state!
     const inputs: Record<string,Input> = {}
-    for (const p of this.peers) inputs[p.id] = p.consume(state)
+    for (const p of this.peers) {
+      const input=inputs[p.id]=p.consume(state)
+      if(this.sandbox && sandboxFlying(state,p.id))
+        sandboxLift(state,Number(!!input.brake)-Number(input.dive),p.id)
+    }
     step(state, inputs, 1 / NETWORK_HZ)
     if (++this.ticks % SNAPSHOT_TICKS === 0 || state.phase === 'over') this.sendState()
     return state.phase !== 'over'
@@ -339,7 +371,8 @@ export class Arena {
     const state=m.state
     const old = state?.players.find(x => x.id === p.id)
     if (state && old && state.phase !== 'over') {
-      if (m.config.bots) old.bot = true
+      if (m.sandbox) removeSandboxPlayer(state,p.id)
+      else if (m.config.bots) old.bot = true
       else forfeit(state,old)
     }
     if (!m.peers.length) {
@@ -370,6 +403,23 @@ export class Arena {
       case 'leave':
         if (!m) return p.send({type:'room',room:null})
         return this.leave(p)
+      case 'sandbox': {
+        // Never trust a supplied player/room ID or the snapshot's HUD data.
+        const s=m?.state
+        if (!m?.sandbox || !m.managed || !m.hidden || this.options.hosted ||
+            !s || s.phase!=='playing' || !sandboxPlayer(s,p.id))
+          return p.error('Sandbox unavailable')
+        if(!p.sandboxAction())return p.error('Too many sandbox actions')
+        if(msg.op==='flight'){
+          if(typeof msg.enabled!=='boolean'||!setSandboxFlight(s,msg.enabled,p.id))
+            return p.error('Cannot fly here')
+          return
+        }
+        if(m.host!==p.id)return p.error('Only the sandbox host can do that')
+        if(msg.op==='clear')return clearSandboxSpawns(s)
+        if(msg.op!=='spawn'||!spawnSandbox(s,msg.request,p.id))return p.error('Cannot place here')
+        return
+      }
       case 'input':
         if (m?.state && m.state.phase !== 'over' && !duelObserver(m.config,p.member.team)) p.enqueue(msg)
         return
@@ -379,6 +429,8 @@ export class Arena {
       case 'roster': {
         if (!m?.managed || m.host !== p.id) return p.error('Only the custom room host can do that')
         if (m.state) return p.error('Match already started')
+        if (m.sandbox && (msg.type === 'roster' || msg.type === 'visibility'))
+          return p.error('Sandbox settings are fixed')
         if (isDuel(m.config) && (msg.type === 'roster' || msg.type === 'visibility'))
           return p.error('Duel settings are fixed')
         if (msg.type === 'roster') {
@@ -412,7 +464,7 @@ export class Arena {
         return m.sync()
       }
       case 'team':
-        if (!m || m.state || isDuel(m.config) || msg.team === p.member.team) return
+        if (!m || m.state || m.sandbox || isDuel(m.config) || msg.team === p.member.team) return
         if (!Number.isInteger(msg.team) || msg.team < 0 || msg.team >= m.capacity / m.config.teamSize ||
             m.teamCount(msg.team) >= m.config.teamSize) return p.error('Team unavailable')
         p.member.team = msg.team
@@ -435,6 +487,13 @@ export class Arena {
         } else {
           const cfg = parseConfig(msg.config)
           if (!cfg) return p.error('Invalid game mode or arena')
+          const sandbox=msg.type==='create'&&msg.sandbox===true
+          if ('sandbox' in msg && (msg.type!=='create' || !sandbox || this.options.hosted || cfg.mode!=='br' || msg.private!==true))
+            return p.error('Sandbox needs a private server room')
+          if (sandbox) {
+            cfg.teamSize=4
+            cfg.bots=false
+          }
           if (isDuel(cfg) && (this.options.hosted || msg.type!=='create' || msg.private!==true))
             return p.error('Duels need a private server room')
           if (msg.type === 'quick') {
@@ -447,7 +506,7 @@ export class Arena {
             if (this.rooms.size >= 128) return p.error('Server full')
             let id = code()
             while (this.rooms.has(id)) id = code()
-            target = new Match(id, cfg, !!this.options.hosted || (msg.type === 'create' && msg.private === true), msg.type === 'create', p.id)
+            target = new Match(id, cfg, !!this.options.hosted || (msg.type === 'create' && msg.private === true), msg.type === 'create', p.id, sandbox)
             this.rooms.set(id, target)
           }
         }
@@ -487,9 +546,10 @@ export class Arena {
           room.sync()
         }
         if (left === 0) {
-          room.state = createGame(room.config, room.peers.map(p => ({
+          const humans=room.peers.map(p => ({
             id:p.id, name:p.member.name, team:p.member.team, kit:p.kit
-          })))
+          }))
+          room.state = room.sandbox ? createSandboxGame(room.config,humans) : createGame(room.config,humans)
           if(this.options.hosted)room.hostedStartupUntil=now+HOSTED_MATCH_START_GRACE_MS
           room.sendState()
           this.refresh()

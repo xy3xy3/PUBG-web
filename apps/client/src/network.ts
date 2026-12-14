@@ -1,4 +1,5 @@
 import {
+  previewSandboxFlight, type SandboxCommand,
   NETWORK_HZ, INTERPOLATION_TIME, blendStance, applyDelta, predict, previewMotion, carPoint, seatPose,
   type Car, type ClientPacket, type Config, type Input, type InputFrame, type Player,
   type Room, type ServerPacket, type State, type Vec, type MatchKit
@@ -230,8 +231,12 @@ export class Network {
   visibility(value:boolean){ this.send({type:'visibility',private:value}) }
   roster(bots:boolean,difficulty:Config['difficulty']){ this.send({type:'roster',bots,difficulty}) }
   member(type:'promote'|'remove',id:string){ this.send({type,id}) }
-  create(name: string, config: Config, privateRoom: boolean) {
-    this.send({ type:'create', name, config, private:privateRoom })
+  create(name: string, config: Config, privateRoom: boolean, sandbox=false) {
+    this.send({ type:'create', name, config, private:privateRoom, ...(sandbox?{sandbox:true as const}:{}) })
+  }
+  sandbox(command: SandboxCommand) {
+    if (!this.hosted && !this.leaving && this.room?.sandbox && this.state?.phase==='playing')
+      this.send({ type:'sandbox', ...command })
   }
   join(name: string, code: string) { this.send({ type:'join', name, code }) }
   quick(name: string, config: Config,kit:MatchKit) { this.send({ type:'quick', name, config,kit }) }
@@ -249,6 +254,10 @@ export class Network {
 
   private predictLocal(input: Input) {
     if (this.state?.phase === 'playing' && this.local?.alive) {
+      if(this.state.sandbox?.flying.includes(this.id)){
+        previewSandboxFlight(this.state,this.local,input,tick)
+        return
+      }
       const current = this.car
       const frame = current ? {
         ...this.state, cars:this.state.cars.map(c=>c.id===current.id ? current : c)
@@ -299,8 +308,14 @@ export class Network {
     this.correction.z *= decay
     const local=this.local
     const alpha=Math.min(1,Math.max(0,remainder/tick))
-    const preview=local?.alive&&local.motion!=='plane'&&!(local.car&&local.seat)&&state.phase==='playing'&&this.connected&&this.pending.length<=NETWORK_HZ&&alpha>0
-      ?previewMotion(state,local,input,tick,this.car):undefined
+    let preview: {actor:Player;car?:Car} | undefined
+    if(local?.alive&&local.motion!=='plane'&&!(local.car&&local.seat)&&state.phase==='playing'&&this.connected&&this.pending.length<=NETWORK_HZ&&alpha>0){
+      if(state.sandbox?.flying.includes(this.id)){
+        const actor={...local}
+        previewSandboxFlight(state,actor,input,tick)
+        preview={actor}
+      }else preview=previewMotion(state,local,input,tick,this.car)
+    }
     const cars = state.cars.map((c,i) => {
       if (this.car && c.id===this.car.id && local?.seat===0) {
         const q=this.car,b=preview?.car??q
@@ -331,6 +346,7 @@ export class Network {
           z:mix(local.z,q.z,alpha)+this.correction.z,lean:mix(local.lean,q.lean,alpha)}
       }
       const a = prev.players[i], b = next.players[i]
+      if (a?.id!==p.id || b?.id!==p.id) return p
       if (a.alive !== p.alive || a.deaths !== p.deaths || a.car!==p.car || a.seat!==p.seat || offset(a, b) > 6) return p
       if(a.motion!==p.motion&&(a.wing||p.wing))return p
       return { ...p, ...blend(a,b,t), ...blendWing(a,b,t),...blendStance(a,b,t,p),...blendSlide(a,b,t,p),yaw:turn(a.yaw,b.yaw,t), pitch:mix(a.pitch,b.pitch,t), lean:mix(a.lean,b.lean,t) }

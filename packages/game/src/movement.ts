@@ -1,4 +1,5 @@
 import {roadDriveTrim,roadLaunchDrive,roadSteeringGain,steeringStep,stepRoadRoll,crestResponse} from './roadResponse.js'
+import {launchAssist} from './roadLaunch.js'
 import {CROUCH_CARRY_SECONDS,CROUCH_PAIR_SECONDS,SPRINT_STOP_SECONDS,resetStride} from './sprintCarry.js'
 import {advanceStance,changeStance} from './stance.js'
 import {mapId,type State,type Player,type Input,type Car,type Box,type Vec} from './types.js'
@@ -270,6 +271,7 @@ function tickRoadStart(c:Car,driver:Player|undefined,i:Input|undefined,dt:number
 }
 
 function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:number,predicted=false) {
+  if(c.launch&&(!c.hp||c.flooded||c.flip||floodedAt(s,c)))delete c.launch
   if(c.kind==='glider'&&!c.flooded&&!floodedAt(s,c))return flyGlider(s,c,driver?i:undefined,dt)
   if (!c.hp) { c.speed=0; return }
   if(c.kind==='raft'){advanceRaft(s,c,i,dt);return}
@@ -285,6 +287,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   const speed=Math.abs(c.speed)
   const request=i?.moveZ||0
   const throttle=!c.engineOff&&fuelLevel(c)>0?request:0
+  const assist=launchAssist(c,driver?.id,i,throttle,dt)
   const braking=c.handbrake || i?.brake || c.speed*request<0
   c.boosting=!!i?.sprint&&throttle>0&&!braking&&c.speed>=0
   const spec=vehicleSpec(c)
@@ -319,7 +322,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     // grade and rolling resistance. A damaged car can still crawl if it
     // had enough drive for the slope before the response change.
     const assistFloor=Math.min(nominal,load+Math.max(0,nominal-load)*.26)
-    const engine=throttle>0?Math.max(nominal*roadLaunchDrive(speed),assistFloor):nominal
+    const engine=throttle>0?Math.max(nominal*Math.min(1,roadLaunchDrive(speed)+assist),assistFloor):nominal
     spendFuel(c,throttle,dt)
     const driveAfterDrag=engine-.011*c.speed*speed
     const trim=throttle>0?roadDriveTrim(speed,c.boosting?spec.max:spec.cruise,driveAfterDrag-load):0
@@ -406,6 +409,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     Object.assign(c,test)
     if(floodedAt(s,c)){sink(s,c,0);break}
   }
+  if(c.launch&&(c.speed<=0||c.flooded||c.contacts?.length))delete c.launch
 }
 
 export function drive(s:State,p:Player,i:Input,dt:number,predict:boolean) {
@@ -475,6 +479,7 @@ export function settleVehicles(s:State,inputs:Record<string,Input>,dt:number) {
       sampleCrew(s,c,inputs)
       if(!driver)c.rowing=0
     }
+    if(c.launch&&!driver)delete c.launch
     const settlingBike=c.kind==='bike'&&(c.pedaling||c.cadence||c.roll||c.bikeHop||c.bikeJumpHeld)
     if(!driver && !c.ignitionDriver && !c.strokes && !c.airborne && !settlingBike && !c.speed && !c.steer&&!c.flip&&!c.boosting&&!c.flooded&&!floodedAt(s,c)) continue
     const smoked=s.areas.some(a=>a.kind==='smoke')

@@ -8,6 +8,7 @@ import {CROUCH_CARRY_SECONDS,mapId,landingHeight,trace,eye,leanPose,tuning,viewP
 import {focusSway,clearanceStance,trainingRanges} from '@rift/game'
 import {focusZoom} from './focusZoom.js'
 import {Landscape} from './scene/landscape.js'
+import {fieldGrade} from './scene/fieldGrade.js'
 import {cameraEye,cameraReach,compressedView,coverContact,coverMarker,followArm,leftShoulderWeight,fitPivot,rememberShoulder,type ShoulderHistory} from './camera.js'
 import {graphicsInfo} from './diagnostics.js'
 import {Sites} from './scene/sites.js'
@@ -200,17 +201,17 @@ export class Renderer {
     if(premium)target.depthTexture=new T.DepthTexture(w,h)
     const stack=this.effects=new EffectComposer(this.webgl,target)
     stack.addPass(new RenderPass(scene,this.camera))
+    const output=new OutputPass()
     if(premium){
       const ao=new SceneOcclusion(scene,this.camera,w,h)
       ao.updateGtaoMaterial({radius:1.35,thickness:.45,samples:8})
-      ao.blendIntensity=.62
+      fieldGrade(ao,output)
       stack.addPass(ao)
       stack.addPass(new UnrealBloomPass(new T.Vector2(w,h),.19,.42,.91))
     }
     // Draw the near model after world-space occlusion, before tone mapping.
     stack.addPass(this.foreground)
-    const output=new OutputPass()
-    if(v.post){
+    if(v.post&&!premium){
       output.material.fragmentShader=output.material.fragmentShader.replace('// color space',`
         float luma=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
         gl_FragColor.rgb=mix(vec3(luma),gl_FragColor.rgb,.94);

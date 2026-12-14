@@ -1,8 +1,9 @@
 import PF from 'pathfinding'
+import {findCover,type CoverPlan} from './botCover.js'
 import {aircraftAt, closestPass, landingHeight} from './flight.js'
 import { isArena, mapId, neutral, type Input, type Player, type Point, type State, type Vec, type Loot } from './types.js'
 import { clamp, distance, point } from './events.js'
-import { guns, items, magSize } from './items.js'
+import { guns, items, magSize, type Family } from './items.js'
 import { canSee, eye, height, reachable, solids, trace } from './collision.js'
 import { architecture, ground, inletBridge, roadHeight, world, type Building } from './world.js'
 
@@ -32,14 +33,15 @@ class Memory {
   focus?: Vec
   pauseUntil = 0
   burstLimit = 4
+  drawUntil = 0
   alertUntil = 0
   clue?: Goal
   lastSound = 0
   lastSeen = -Infinity
   report?: Vec
   regroup = false
-  cover?: Point
-  coverUntil = 0
+  cover?: CoverPlan
+  nextCover = 0
   throwAt?: Point
   throwUntil = 0
   nextThrow = 0
@@ -210,14 +212,26 @@ function move(s: State, p: Player, m: Memory, goal: Goal, i: Input, dt: number, 
   } else if (gate || m.stuck>0) i.actions.push('vault')
 }
 
-function findCover(s: State,p: Player,source: Point) {
-  const boxes = solids(s,p.x,p.z,8).filter(b=>b.h>1.1 && b.h<4 && b.w<7 && b.d<7)
-  boxes.sort((a,b)=>horizontal(p,a)-horizontal(p,b))
-  for (const b of boxes) {
-    const yaw = direction(source,b)
-    const x = b.x+Math.sin(yaw)*(b.w/2+1.1), z=b.z-Math.cos(yaw)*(b.d/2+1.1)
-    if (!solids(s,x,z,.4).some(other=>other.y<p.y+1.8)) return {x,z}
+// Cover uses sampled contact memory only. Losing sight still clears enemy
+// and requires the normal scan and reaction delay on reappearance.
+function useCover(s:State,p:Player,m:Memory,i:Input){
+  const plan=m.cover!
+  if(plan.viaPeek&&horizontal(p,plan.peek)<.22)plan.viaPeek=false
+  if(!plan.viaPeek&&!plan.restUntil&&horizontal(p,plan.hide)<.22){
+    plan.restUntil=s.time+.62
+    plan.until=plan.restUntil+horizontal(plan.hide,plan.peek)+2
+    m.nextCover=plan.until+.85
   }
+  const rest=plan.restUntil!==undefined&&(s.time<plan.restUntil||p.task?.kind==='reload')
+  const goal=plan.viaPeek||(plan.restUntil!==undefined&&!rest)?plan.peek:plan.hide
+  const d=horizontal(p,goal)
+  if(d>.16){
+    const walk=direction(p,goal)-i.yaw
+    const amount=Math.min(1,d*2.5)
+    i.moveX=Math.sin(walk)*amount
+    i.moveZ=Math.cos(walk)*amount
+  }
+  i.crouch=rest
 }
 
 function visible(s:State,p:Player,v:Player,d=distance(p,v)) {
@@ -281,10 +295,7 @@ function observe(s: State, p: Player, m: Memory) {
     const error=level.error*(1+1.6*close)*(Math.random()<level.lapse?2.8:1)
     m.driftX=jitter(error)
     m.driftY=jitter(error*.72)
-    if ((hit || p.hp<45 || p.task?.kind==='reload') && s.time>m.coverUntil+1.3) {
-      m.cover=findCover(s,p,target)
-      m.coverUntil=s.time+1.7
-    }
+    if(hit&&!m.cover)m.nextCover=Math.min(m.nextCover,s.time+.25)
     return target
   }
   m.enemy=''
@@ -423,19 +434,38 @@ function patrol(s: State,p: Player,m: Memory): Goal {
   return m.investigate
 }
 
-function chooseSlot(p: Player,d: number) {
-  let slot=0, best=-Infinity
-  for (let n=1;n<=4;n++) {
+// Relative preferences at 6 / 18 / 36 / 72 game units. Interpolate between
+// bands so a small bonus for the selected slot creates a stable overlap.
+const suitability:Record<Exclude<Family,'Melee'|'Utility'>,number[]>={
+  Shotgun:[10,4,1,1], SMG:[8,10,4,3], Assault:[6,8,10,7], LMG:[5,7,10,7],
+  DMR:[4,6,8,10], Sniper:[3,4,6,12], Pistol:[3,2,2,1]
+}
+
+function chooseSlot(p:Player,d:number,committed:boolean) {
+  const contact=Number.isFinite(d)
+  const band=d<18?0:d<36?1:2
+  const t=clamp(band===0?(d-6)/12:band===1?(d-18)/18:(d-36)/36,0,1)
+  let slot=0,best=-Infinity
+  for(let n=1;n<=4;n++){
     const w=p.slots[n]
-    if (!w) continue
+    if(!w || p.motion==='swim'&&n!==3)continue
     const g=guns[w.id]
-    if (g.category==='Utility') continue
-    if (!w.ammo && g.mag && !p.bag[g.ammo]) continue
-    let score=n<=2 ? 10 : n===3 ? 4 : 0
-    if (d<10 && ['SMG','Shotgun'].includes(g.category) || d>38 && ['DMR','Sniper'].includes(g.category)) score+=4
-    if (n===p.slot) score++
-    if (!w.ammo && g.mag && d<14) score-=7
-    if (score>best) { best=score; slot=n }
+    if(g.category==='Utility')continue
+    if(g.category==='Melee'){
+      if(!slot)slot=n
+      continue
+    }
+    if(!w.ammo && !p.bag[g.ammo])continue
+    if(committed&&n===p.slot&&w.ammo)return n
+    const scores=suitability[g.category]
+    // Losing sight isn't a distant contact. Keep the current primary on
+    // patrol; in contact prefer a usable slot to drawing an empty one.
+    let score=contact?scores[band]+(scores[band+1]-scores[band])*t:n<=2?10:4
+    if(n===p.slot)score++
+    // Use a loaded fallback in contact, then refill dry primary slots
+    // between contacts. A slot without reserves was already excluded.
+    if(!w.ammo)score+=contact?-14:n<=2?2:0
+    if(score>best){best=score;slot=n}
   }
   return slot
 }
@@ -585,7 +615,12 @@ export function botInput(s: State,p: Player,dt: number): Input {
     m.deaths=p.deaths
     memories.set(p,m)
   }
-  if (p.down || p.motion==='vault' || ['revive','heal','boost','land','throw'].includes(p.task?.kind??'')) return i
+  if(p.task?.kind==='heal'||p.task?.kind==='boost'){
+    // Neutral movement otherwise stands up on the first treatment tick.
+    i.crouch=p.stance==='crouch'
+    return i
+  }
+  if (p.down || p.motion==='vault' || ['revive','land','throw'].includes(p.task?.kind??'')) return i
   if (p.motion==='drive') {
     i.actions.push('interact')
     return i
@@ -602,6 +637,7 @@ export function botInput(s: State,p: Player,dt: number): Input {
   const ally=s.players.find(v=>v.team===p.team && v.alive && v.down && distance(p,v)<45 &&
     !s.players.some(a=>a.task?.kind==='revive' && a.task.target===v.id))
   if (ally && d>20 && !p.task && !zone) {
+    m.cover=undefined
     if (distance(ally,p)<2 && reachable(s,p,ally)) i.actions.push('interact')
     else move(s,p,m,ally,i,dt)
     return i
@@ -619,15 +655,33 @@ export function botInput(s: State,p: Player,dt: number): Input {
     return i
   }
   if (p.task?.kind==='cook') return i
-  const slot=chooseSlot(p,d)
-  if (slot && slot!==p.slot && !p.task) i.actions.push((['holster','slot1','slot2','slot3','slot4'] as const)[slot])
+  const slot=chooseSlot(p,d,s.time<m.drawUntil)
+  const switching=!!slot&&slot!==p.slot&&!p.task
+  if(switching){
+    i.actions.push((['holster','slot1','slot2','slot3','slot4'] as const)[slot])
+    // Allow a draw to finish and be useful even if a new contact appears.
+    if(enemy)m.drawUntil=s.time+1.65
+  }
   const w=p.slots[p.slot]
-  if (w && !p.task && p.bag[guns[w.id].ammo] && (!w.ammo || !enemy && w.ammo<magSize(w)*.36)) i.actions.push('reload')
+  if (w && slot===p.slot && !p.task && p.bag[guns[w.id].ammo] && (!w.ammo || !enemy && w.ammo<magSize(w)*.36)) i.actions.push('reload')
 
+  // Do not let the ordinary peek deadline stand the actor up mid-task.
+  // Keep the original deadline: if overdue, release on the first idle tick.
+  const shelteredReload=m.cover?.restUntil!==undefined&&p.stance==='crouch'&&p.task?.kind==='reload'
+  if(m.cover&&((s.time>=m.cover.until&&!shelteredReload)||zone||p.motion!=='ground'||d<6||
+      enemy&&enemy.id!==m.cover.contact||!w||p.slot>3||Math.abs(p.y-m.cover.hide.y)>.65)){
+    m.cover=undefined
+    m.replan=0
+  }
   if (!enemy && !p.task && !zone) {
     const rush=isArena(s.config.mode)
-    if (p.hp<(rush?45:73) && (p.bag.aid || p.bag.bandage || p.bag.med)) { i.actions.push('heal'); return i }
-    if (!rush && p.hp<90 && p.boost<25 && (p.bag.drink || p.bag.pain || p.bag.stim)) { i.actions.push('boost'); return i }
+    const heal=p.hp<(rush?45:73) && (p.bag.aid || p.bag.bandage || p.bag.med)
+    const boost=!rush && p.hp<90 && p.boost<25 && (p.bag.drink || p.bag.pain || p.bag.stim)
+    if(heal||boost){
+      i.crouch=!!m.cover||p.stance==='crouch'
+      i.actions.push(heal?'heal':'boost')
+      return i
+    }
   }
   if (enemy && m.focus && w && (!zone || d<15)) {
     const level=tuning[s.config.difficulty]
@@ -640,7 +694,20 @@ export function botInput(s: State,p: Player,dt: number): Input {
     const phase=s.time+m.offset
     const melee=p.slot===4
     i.aim=melee ? 'hip' : d<9 ? 'shoulder' : 'ads'
-    if (m.cover && s.time<m.coverUntil) move(s,p,m,m.cover,i,dt,true)
+    const held=guns[w.id].category
+    const closing=slot===p.slot&&(held==='Shotgun'&&d>22||held==='SMG'&&d>42)
+    if(!m.cover&&!zone&&!melee&&d>=6&&p.motion==='ground'&&s.time>=m.nextCover&&m.lastSeen===s.time){
+      m.nextCover=s.time+1.1
+      m.cover=findCover(s,p,enemy)
+      if(m.cover)m.replan=0
+    }
+    if (m.cover) useCover(s,p,m,i)
+    else if(closing){
+      // Keep lateral motion while closing a gap; avoid pathfinding to the
+      // moving actor on every observation when there is no usable cover.
+      i.moveX=Math.sin(phase*1.7)*.72
+      i.moveZ=.68
+    }
     else if (melee && d>1.7) move(s,p,m,enemy,i,dt,true)
     else {
       i.moveX=Math.sin(phase*2.3)*.8
@@ -652,13 +719,16 @@ export function botInput(s: State,p: Player,dt: number): Input {
       m.pauseUntil=s.time+.35+level.reaction*(.35+jitter(.25))
       m.burstLimit=3+Math.floor(Math.random()*4)
     }
-    i.fire=!p.task && (!melee || d<2.3) && s.time>=Math.max(m.readyAt,m.pauseUntil) &&
+    i.fire=slot===p.slot && !p.task && (melee ? d<2.3 : w.ammo>0) && s.time>=Math.max(m.readyAt,m.pauseUntil) &&
       Math.abs(delta(i.yaw,yaw))<.09 && Math.abs(i.pitch-pitch)<.075 &&
       (w.mode==='auto' || !p.trigger)
     return i
   }
-  const destination=zone ? s.zone : s.config.mode==='br'&&needsGear(p) ? patrol(s,p,m) :
-    m.cover && s.time<m.coverUntil ? m.cover : m.clue ?? patrol(s,p,m)
+  if(m.cover){
+    useCover(s,p,m,i)
+    return i
+  }
+  const destination=zone ? s.zone : s.config.mode==='br'&&needsGear(p) ? patrol(s,p,m) : m.clue ?? patrol(s,p,m)
   move(s,p,m,destination,i,dt)
   if (m.clue===destination && horizontal(p,destination)<1.3 &&
       (m.clue.y===undefined || Math.abs(p.y-m.clue.y)<1.8)) m.clue=undefined

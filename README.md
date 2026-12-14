@@ -69,6 +69,8 @@ Under **Rooms**, filter by mode and AI fill, join by code or invite link, or cre
 
 In a custom lobby, the crown marks the host. Room settings let the host change visibility, AI fill and difficulty. Changing AI rules resets readiness for everyone. Use the crown or remove icon beside a teammate to transfer hosting or release their seat. A lost connection reserves a seat for 45 seconds. Removing a player is not a ban.
 
+Match bots look for nearby solid cover, then try to regain sight after a short pause. Their weapon choice depends on distance and the usable equipment they already carry: close-range weapons up close, and rifles, machine guns or precision weapons farther away. Training targets keep their separate range behavior.
+
 ### Drop route and squad markers
 
 Each island match has its own flight plan. The dashed route and aircraft on the tactical map follow the same path used by the transport and bots. A marked landing point shows the estimated time to the aircraft's closest pass, not a guaranteed landing time.

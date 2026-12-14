@@ -8,15 +8,18 @@ import {tmpdir} from 'node:os'
 
 const out=resolve(process.argv[2]??tmpdir()+'/riftfall-descent')
 const desired=process.argv.slice(3)
+const mobile=process.env.RIFT_MOBILE==='1'
+const viewport=mobile?{width:844,height:390}:{width:1134,height:638}
 const vite=await createServer({root:'apps/client',server:{host:'127.0.0.1',port:0,hmr:false}})
 let browser
 try{
   await vite.listen()
   const chrome=process.env.CHROME_PATH||'/usr/bin/google-chrome'
   browser=await chromium.launch({executablePath:existsSync(chrome)?chrome:undefined,args:['--enable-unsafe-swiftshader']})
-  const page=await browser.newPage({viewport:{width:1134,height:638},deviceScaleFactor:1})
+  const page=await browser.newPage({viewport,deviceScaleFactor:1,hasTouch:mobile})
   await page.route('**/descent-preview.html',r=>r.fulfill({contentType:'text/html',body:
-    '<style>body{margin:0}</style><canvas></canvas><div id="flightHud" hidden></div>'}))
+    '<style>body{margin:0}</style><canvas></canvas><div id="hud">'+
+    (mobile?'<i id="stick" hidden></i>':'')+'<div id="flightHud" hidden></div></div>'}))
   await page.goto(vite.resolvedUrls.local[0]+'descent-preview.html')
   const paths={
     game:'/@fs/'+resolve('packages/game/src/index.ts'),
@@ -27,13 +30,15 @@ try{
   await mkdir(out,{recursive:true})
   const report={}
   for(const id of cases){
-    report[id]=await page.evaluate(async ({paths,id})=>{
+    report[id]=await page.evaluate(async ({paths,id,viewport})=>{
       const {Models,Pilot}=await import('/src/scene/pilot.ts')
       const {Renderer}=await import('/src/render.ts')
       const {flightReadout,showFlightHud}=await import('/src/flightHud.ts')
       const {createGame,landingHeight}=await import(paths.game)
       const T=await import(paths.three)
-      await Promise.all([import('/src/style.css'),import('/src/game.css')])
+      await import('/src/style.css')
+      await import('/src/game.css')
+      await import('/src/touchHud.css')
       const s=createGame({mode:'training',teamSize:1,difficulty:'normal',seed:71,bots:false},
         [{id:'pilot',name:'Pilot',team:0}])
       const p=s.players[0]
@@ -54,8 +59,8 @@ try{
       const canvas=document.querySelector('canvas')
       const renderer=new Renderer(canvas)
       const webgl=renderer.webgl,camera=renderer.camera
-      camera.aspect=1134/638
-      webgl.setSize(1134,638)
+      camera.aspect=viewport.width/viewport.height
+      webgl.setSize(viewport.width,viewport.height)
       webgl.setClearColor(0x798672)
       webgl.autoClear=true
       const models=new Models(),pilot=new Pilot(models)
@@ -78,10 +83,17 @@ try{
       const hud=flightReadout(s,p)
       showFlightHud(document.querySelector('#flightHud'),hud)
       const center=new T.Vector3(p.x,p.y+1,p.z).project(camera)
+      const torso=new T.Vector3(0,1,0).applyQuaternion(pilot.chest.getWorldQuaternion(new T.Quaternion()))
+      const scalePositions=[...document.querySelectorAll('#flightHud .flightScale')].map(node=>{
+        const {x,y,width,height}=node.getBoundingClientRect()
+        return {x:Math.round(x+width/2),y:Math.round(y+height/2),height:Math.round(height)}
+      })
       const result={
         motion,clearance:Number((p.y-support).toFixed(1)),meter:hud,cameraPitchDeg:Number(T.MathUtils.radToDeg(camera.rotation.x).toFixed(1)),
-        centerPx:[Math.round((1+center.x)*567),Math.round((1-center.y)*319)],
-        pilotBankDeg:Number(T.MathUtils.radToDeg(pilot.root.rotation.z).toFixed(1))
+        centerPx:[Math.round((1+center.x)*viewport.width/2),Math.round((1-center.y)*viewport.height/2)],
+        pilotBankDeg:Number(T.MathUtils.radToDeg(pilot.root.rotation.z).toFixed(1)),
+        torsoTiltFromVerticalDeg:Number(T.MathUtils.radToDeg(Math.acos(T.MathUtils.clamp(torso.y,-1,1))).toFixed(1)),
+        landingTuck:Number((pilot.body.approach??0).toFixed(3)),scalePositions
       }
       // Preserve pixels through the final DOM screenshot, even after WebGL's
       // transient default framebuffer has been cleared by the browser.
@@ -92,7 +104,7 @@ try{
       renderer.dispose()
       models.dispose()
       return result
-    },{paths,id})
+    },{paths,id,viewport})
     await page.screenshot({path:resolve(out,id+'.png')})
     await page.reload()
     console.log(id,report[id])

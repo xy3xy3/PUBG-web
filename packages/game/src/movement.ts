@@ -1,4 +1,4 @@
-import {roadDriveTrim,roadLaunchDrive,roadSteeringGain,steeringStep} from './roadResponse.js'
+import {roadDriveTrim,roadLaunchDrive,roadSteeringGain,steeringStep,stepRoadRoll,crestResponse} from './roadResponse.js'
 import {CROUCH_CARRY_SECONDS,CROUCH_PAIR_SECONDS,SPRINT_STOP_SECONDS,resetStride} from './sprintCarry.js'
 import {advanceStance,changeStance} from './stance.js'
 import {mapId,type State,type Player,type Input,type Car,type Box,type Vec} from './types.js'
@@ -197,6 +197,8 @@ function terrain(s:State,c:Car) {
 }
 
 function rollover(c:Car,direction:number){
+  delete c.crestBrake
+  delete c.recovering
   c.flip=Math.sign(direction||1)*.01
   c.boosting=false
   c.steer=c.speed=0
@@ -254,7 +256,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   if(c.kind==='boat'){advanceBoat(s,c,i,dt);return}
   if(c.flooded||floodedAt(s,c)){sink(s,c,dt);return}
   if(c.flip){
-    c.flip=Math.sign(c.flip)*Math.min(Math.PI,Math.abs(c.flip)+dt*3.65)
+    stepRoadRoll(c,dt)
     return
   }
   const speed=Math.abs(c.speed)
@@ -319,6 +321,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
     if(!predicted)effect(s,'crash',driver?.id??'',c,{item:'vehicle',value:speed})
     return
   }
+  const suspension=crestResponse(c,!!i?.brake||request<0,dt)
   if (!c.speed) return
   const island=s.config.mode==='br'
   if(island){
@@ -332,6 +335,7 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
   }
   const travel=c.speed*dt
   const steps=Math.ceil(Math.abs(travel)/.24)
+  const retain=suspension&&steps?Math.exp(-dt/(steps*suspension)):0
   // Use one roster across substeps: preview never mutates HP. An avatar
   // eliminated mid-sweep remains tagged only until the next tick.
   const actors=s.players.filter(p=>p.alive&&!p.car&&p.id!==driver?.id)
@@ -368,6 +372,14 @@ function integrate(s:State,c:Car,driver:Player|undefined,i:Input|undefined,dt:nu
       break
     }
     if(!contact(s,test,driver,predicted,actors)){c.speed=0;break}
+    // Check the actual four wheel contacts first. Never smooth a cliff
+    // into a driveable incline, or let a damped hull enter a solid.
+    if(retain&&rise<.45&&bank<.4&&before<.47&&(test.pitch!==c.pitch||test.roll!==c.roll)){
+      const pitch=test.pitch!,roll=test.roll!
+      test.pitch=pitch+clamp(retain*((c.pitch??0)-pitch),-.115,.115)
+      test.roll=roll+clamp(retain*((c.roll??0)-roll),-.08,.08)
+      if(obstructed(s,test)){test.pitch=pitch;test.roll=roll}
+    }
     Object.assign(c,test)
     if(floodedAt(s,c)){sink(s,c,0);break}
   }

@@ -102,7 +102,7 @@ const chinese:Record<string,string>={
   'Driver seat':'驾驶座','Front passenger':'副驾驶座','Rear left seat':'后排左座','Rear right seat':'后排右座',
   'Third-person camera':'第三人称镜头','Follow lean':'跟随探身','Right shoulder':'固定右肩','Left shoulder':'固定左肩',
   'Quality preset':'画面预设','Field of view':'视野',Effects:'画面效果',Mouse:'鼠标',Optics:'瞄具',
-  Performance:'性能','95th-percentile frame time':'慢帧耗时（第 95 百分位）','Lobby GPU':'大厅 GPU','Match GPU':'对局 GPU','Show FPS in matches':'对局中显示帧率 (FPS)',
+  Performance:'性能','Match frame rate limit':'帧率上限','95th-percentile frame time':'慢帧耗时（第 95 百分位）','Lobby GPU':'大厅 GPU','Match GPU':'对局 GPU','Show FPS in matches':'对局中显示帧率 (FPS)',
   'GPU renderer detected':'检测到 GPU 渲染器','Software rendering (CPU)':'软件渲染 (CPU)','GPU use unknown':'无法确认 GPU 加速','WebGL 2 unavailable':'WebGL 2 不可用',
   'Sound effects':'游戏音效',Environment:'环境音',Compass:'罗盘','Elimination feed':'淘汰信息',Minimap:'小地图',
   'Binding moved from {0}':'按键已从以下操作移至当前操作：{0}','Double tap':'双击',hold:'按住',toggle:'切换',tap:'点按','Reset {0}':'重置{0}',

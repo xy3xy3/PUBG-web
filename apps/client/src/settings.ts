@@ -1,5 +1,6 @@
 import {assign, aimStyles, cameraSides, Controls, defaultAim, defaults, mapKeyboardKeys, seatKeys, parsePrefs, preferences, ranges, short, shadowLevels, type AimStyle, type Flag, type Key, type Behavior,type Range} from './controls.js'
 import {el, esc, modal, choices, tool, toast, languagePicker,icon,type Icon} from './ui.js'
+import {frameLimits,isFrameLimit} from './frameLimit.js'
 import {graphicsInfo} from './diagnostics.js'
 import {t} from './i18n.js'
 import './settings.css'
@@ -100,7 +101,10 @@ export function settings(){
     page==='Sensitivity'?title('Mouse')+toggle('invertX','Invert horizontal')+toggle('invertY','Invert vertical')+
       (['general','vertical','shoulder','ads'] as Range[]).map(slider).join('')+title('Optics')+
       (['zoom2','zoom3','zoom4','zoom6','zoom8'] as Range[]).map(slider).join(''):
-    page==='Graphics'?title('Performance')+gpuStatus()+toggle('showFps','Show FPS in matches')+
+    page==='Graphics'?title('Performance')+gpuStatus()+
+      `<label class="row">${t('Match frame rate limit')}<select data-frame-limit>${frameLimits.map(f=>
+        `<option value="${f}"${p.frameLimit===f?' selected':''}>${f} FPS</option>`).join('')}</select></label>`+
+      toggle('showFps','Show FPS in matches')+
       title('Quality preset')+choices('quality',p.quality,['low','medium','high'])+
       `<label>${t('Shadow quality')}</label>`+choices('shadow',p.shadows,[...shadowLevels])+slider('scale')+slider('distance')+
       title('Field of view')+slider('fpp')+slider('tpp')+
@@ -136,6 +140,10 @@ export function settings(){
     if(range){
       p.values[range as Range]=input.valueAsNumber
       input.nextElementSibling!.textContent=input.value
+    }
+    if('frameLimit' in input.dataset){
+      const limit=Number(input.value)
+      if(isFrameLimit(limit))p.frameLimit=limit
     }
     if(flag)Object.assign(p,{[flag]:input.checked})
     if(rule)p.bind[rule as Key].behavior=input.value as Behavior

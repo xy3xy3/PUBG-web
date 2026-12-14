@@ -1,5 +1,6 @@
 import {canUseMedicine,zoomRange,needsCycle,MEDICINE_IDS,neutral,throwables,type Action,type Command,type Input,type Car,type Player} from '@rift/game'
 import {seatMount,serviceTool} from '@rift/game'
+import {defaultFrameLimit,isFrameLimit,type FrameLimit} from './frameLimit.js'
 import {focusZoom} from './focusZoom.js'
 export type Behavior='hold'|'toggle'|'tap'|'double'
 type Setting={label:string;keys:string[];behavior:Behavior;continuous:boolean}
@@ -61,7 +62,7 @@ export const wheelItems=(kind:WheelKind):readonly string[]=>kind==='healWheel'?M
 export const wheelAvailable=(p:Player,kind:WheelKind,id:string)=>kind==='healWheel'?canUseMedicine(p,id):!!p.bag[id]
 export function preferences(){
   return {bind:defaults(),values:Object.fromEntries(Object.entries(ranges).map(([k,v])=>[k,v[3]])) as Record<Range,number>,
-    diveVersion:1,
+    diveVersion:1,frameLimit:defaultFrameLimit as FrameLimit,
     cameraSide:'follow' as CameraSide,
     invertX:false,invertY:false,autoPickup:false,showCompass:true,showFeed:true,showMap:true,showFps:true,aa:true,shadows:'medium' as ShadowLevel,post:true,aimStyle:defaultAim as AimStyle,aimVersion:2,quality:'medium' as 'low'|'medium'|'high'}
 }
@@ -109,6 +110,7 @@ export function parsePrefs(raw:string,local=false){
   if(['low','medium','high'].includes(data.quality))p.quality=data.quality
   if(typeof data.shadows==='boolean')p.shadows=data.shadows?p.quality:'off'
   else if(shadowLevels.includes(data.shadows))p.shadows=data.shadows
+  if(isFrameLimit(data.frameLimit))p.frameLimit=data.frameLimit
   if(cameraSides.includes(data.cameraSide))p.cameraSide=data.cameraSide
   if(aimStyles.includes(data.aimStyle))p.aimStyle=data.aimStyle
   for(const k of Object.keys(ranges) as Range[]){

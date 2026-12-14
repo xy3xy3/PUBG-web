@@ -18,6 +18,7 @@ import {Network} from './network.js'
 import {capture,controls,settingsAction,settings} from './settings.js'
 import {chord,type InputMode} from './controls.js'
 import {canPractice,createGame,step,nearby,isArena,mapId,mapNames,NETWORK_HZ,type Config,type State,type Player} from '@rift/game'
+import {FrameLimiter} from './frameLimit.js'
 import {LocalFrames} from './frames.js'
 import {initHud,hud} from './hud.js'
 import {openTactical} from './tactical.js'
@@ -40,6 +41,7 @@ let observer=new Observer()
 let animation=0, lastBoard=0, reported=false, observing=false
 let creating=false
 let frames=new LocalFrames()
+const matchFrames=new FrameLimiter()
 const me=()=>state!.players.find(p=>p.id===playerId)!
 const localPlayer=()=>({name:profile.name,id:'local',team:0,kit:matchKit(profile.kit)})
 controls.player=()=>state&&me()
@@ -124,6 +126,7 @@ async function start(s:State,id:string){
   observer=new Observer()
   observing=reported=false
   frames=new LocalFrames()
+  matchFrames.reset()
   initHud()
   el('hud').classList.remove('expandedMini')
   el('hud').insertAdjacentHTML('beforeend','<div id="observer" hidden></div>')
@@ -228,17 +231,20 @@ function frame(now:number){
     controls.offsetX=returnLookYaw(controls.offsetX,dt)
     controls.offsetY*=Math.exp(-dt*16)
   }
-  renderer.render(displayed,target,{
-    fpp:controls.fpp,yaw:target===viewer?controls.yaw+controls.offsetX:target.yaw,
-    pitch:target===viewer?controls.pitch+controls.offsetY:target.pitch,
-    cameraSide:p.cameraSide,aerialLookPitch:target===viewer?controls.offsetY:0,
-    aerialTurn:target===viewer&&self.motion==='chute'?self.wing?.turn:undefined,
-    zoom:target.zoom,fov:controls.fpp?p.values.fpp:p.values.tpp,quality:p.quality,shadows:p.shadows!=='off',shadowLevel:p.shadows,
-    distance:p.values.distance,scale:p.values.scale/100,post:p.post,aa:p.aa
-  },paused?0:dt)
-  const latency=!online?'Local match':!net.connected?'Reconnecting':(net.ping||'--')+' ms'
-  hud(displayed,target,viewer,latency,v=>renderer!.project(v),renderer.bearing,renderer.focalLength,now,renderer.coverDot)
-  spectatorBar(displayed,viewer,target)
+  const renderDt=matchFrames.sample(now,p.frameLimit)
+  if(renderDt!==undefined){
+    renderer.render(displayed,target,{
+      fpp:controls.fpp,yaw:target===viewer?controls.yaw+controls.offsetX:target.yaw,
+      pitch:target===viewer?controls.pitch+controls.offsetY:target.pitch,
+      cameraSide:p.cameraSide,aerialLookPitch:target===viewer?controls.offsetY:0,
+      aerialTurn:target===viewer&&self.motion==='chute'?self.wing?.turn:undefined,
+      zoom:target.zoom,fov:controls.fpp?p.values.fpp:p.values.tpp,quality:p.quality,shadows:p.shadows!=='off',shadowLevel:p.shadows,
+      distance:p.values.distance,scale:p.values.scale/100,post:p.post,aa:p.aa
+    },paused?0:renderDt)
+    const latency=!online?'Local match':!net.connected?'Reconnecting':(net.ping||'--')+' ms'
+    hud(displayed,target,viewer,latency,v=>renderer!.project(v),renderer.bearing,renderer.focalLength,now,renderer.coverDot)
+    spectatorBar(displayed,viewer,target)
+  }
   sound.update(state,target,profile.muted||paused||view==='result'?0:p.values.volume/100,renderer.bearing,p.values.effectsVolume/100,p.values.ambientVolume/100)
   if(view==='inventory')refreshInventory(state,self)
   if(el('standings')&&now-lastBoard>250){

@@ -27,6 +27,7 @@
 #gpuStatus[data-kind=hardware] strong{color:#a7eee4}
 #gpuStatus:is([data-kind=software],[data-kind=unavailable]) strong{color:var(--accent)}
 #gpuStatus small{display:block;color:var(--faded);margin-top:5px;overflow-wrap:anywhere;user-select:text}
+.settingsBody .graphicsNote{display:block;padding:5px 10px;color:var(--faded);line-height:1.35}
 .settingsBody input[type=range]{padding-inline:0;margin:0}
 .settingsBody .bind{grid-template-columns:minmax(140px,1.5fr) repeat(2,minmax(92px,1fr)) minmax(90px,1fr) 38px;gap:8px;padding:6px 4px 6px 12px}
 .settingsBody .bind:hover,.settingsBody .slide:hover,.settingsBody label.row:hover{background:#ffffff09}

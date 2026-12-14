@@ -17,3 +17,22 @@ To compare fixes, use the same device, graphics preset, resolution and
 camera path. Test turning from a fixed spot, movement across scenery cells,
 and the plane → parachute → ground transition. A headless software-rendered
 run can check correctness and count duplicate work, not predict a player's FPS.
+
+## Dynamic resolution (optional)
+
+Settings → Graphics → **Dynamic resolution** is off by default. In any
+match the manual percentage remains the ceiling. The controller reduces
+3D width and height in 10% steps down to 70% of that ceiling, never
+below the 40% slider minimum. At a 100% setting the minimum therefore
+uses 49% of the original 3D pixels, not 49% of the total frame time.
+The canvas CSS size, field of view, HUD, input and simulation are unchanged.
+Open Graphics in a match to inspect the current 3D buffer size.
+
+A 1.5 s sample below 84% of target takes one step down. Four consecutive
+windows at or above 96% restore one step. The 90 FPS cap initially targets
+60 until eight draw intervals faster than 80 FPS show headroom. This
+avoids treating a stable 60 Hz screen as persistent overload. Paused or
+covered views and long gaps reset sampling. The browser cannot tell if
+a missed frame was caused by GPU work, JavaScript or the display itself;
+leave this off for fixed sharpness or use a lower frame limit on slow
+screens. Profile on the target device before claiming an FPS improvement.

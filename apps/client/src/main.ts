@@ -19,6 +19,7 @@ import {capture,controls,settingsAction,settings} from './settings.js'
 import {chord,type InputMode} from './controls.js'
 import {canPractice,createGame,step,nearby,isArena,mapId,mapNames,NETWORK_HZ,type Config,type State,type Player} from '@rift/game'
 import {FrameLimiter} from './frameLimit.js'
+import {AdaptiveResolution} from './adaptiveResolution.js'
 import {LocalFrames} from './frames.js'
 import {initHud,hud} from './hud.js'
 import {openTactical} from './tactical.js'
@@ -42,6 +43,7 @@ let animation=0, lastBoard=0, reported=false, observing=false
 let creating=false
 let frames=new LocalFrames()
 const matchFrames=new FrameLimiter()
+const resolution=new AdaptiveResolution()
 const me=()=>state!.players.find(p=>p.id===playerId)!
 const localPlayer=()=>({name:profile.name,id:'local',team:0,kit:matchKit(profile.kit)})
 controls.player=()=>state&&me()
@@ -127,6 +129,7 @@ async function start(s:State,id:string){
   observing=reported=false
   frames=new LocalFrames()
   matchFrames.reset()
+  resolution.reset()
   initHud()
   el('hud').classList.remove('expandedMini')
   el('hud').insertAdjacentHTML('beforeend','<div id="observer" hidden></div>')
@@ -233,13 +236,14 @@ function frame(now:number){
   }
   const renderDt=matchFrames.sample(now,p.frameLimit)
   if(renderDt!==undefined){
+    const scale=resolution.sample(renderDt,p.frameLimit,p.values.scale/100,p.adaptiveResolution,inGame()&&!document.hidden)
     renderer.render(displayed,target,{
       fpp:controls.fpp,yaw:target===viewer?controls.yaw+controls.offsetX:target.yaw,
       pitch:target===viewer?controls.pitch+controls.offsetY:target.pitch,
       cameraSide:p.cameraSide,aerialLookPitch:target===viewer?controls.offsetY:0,
       aerialTurn:target===viewer&&self.motion==='chute'?self.wing?.turn:undefined,
       zoom:target.zoom,fov:controls.fpp?p.values.fpp:p.values.tpp,quality:p.quality,shadows:p.shadows!=='off',shadowLevel:p.shadows,
-      distance:p.values.distance,scale:p.values.scale/100,post:p.post,aa:p.aa
+      distance:p.values.distance,scale,post:p.post,aa:p.aa
     },paused?0:renderDt)
     const latency=!online?'Local match':!net.connected?'Reconnecting':(net.ping||'--')+' ms'
     hud(displayed,target,viewer,latency,v=>renderer!.project(v),renderer.bearing,renderer.focalLength,now,renderer.coverDot)

@@ -39,7 +39,7 @@ export type Key=keyof ReturnType<typeof defaults>
 export type InputMode=boolean|'inventory'|'map'
 const inventoryMovement:Key[]=['forward','back','left','right','walk','sprint','crouch','prone']
 export const keys=Object.keys(defaults()) as Key[]
-const flags=['invertX','invertY','autoPickup','aa','post','showCompass','showFeed','showMap','showFps'] as const
+const flags=['invertX','invertY','autoPickup','aa','post','showCompass','showFeed','showMap','showFps','adaptiveResolution'] as const
 export type Flag=typeof flags[number]
 export const shadowLevels=['off','low','medium','high'] as const
 export type ShadowLevel=typeof shadowLevels[number]
@@ -62,7 +62,7 @@ export const wheelItems=(kind:WheelKind):readonly string[]=>kind==='healWheel'?M
 export const wheelAvailable=(p:Player,kind:WheelKind,id:string)=>kind==='healWheel'?canUseMedicine(p,id):!!p.bag[id]
 export function preferences(){
   return {bind:defaults(),values:Object.fromEntries(Object.entries(ranges).map(([k,v])=>[k,v[3]])) as Record<Range,number>,
-    diveVersion:1,frameLimit:defaultFrameLimit as FrameLimit,
+    diveVersion:1,frameLimit:defaultFrameLimit as FrameLimit,adaptiveResolution:false,
     cameraSide:'follow' as CameraSide,
     invertX:false,invertY:false,autoPickup:false,showCompass:true,showFeed:true,showMap:true,showFps:true,aa:true,shadows:'medium' as ShadowLevel,post:true,aimStyle:defaultAim as AimStyle,aimVersion:2,quality:'medium' as 'low'|'medium'|'high'}
 }

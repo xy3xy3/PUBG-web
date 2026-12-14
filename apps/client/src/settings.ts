@@ -58,6 +58,7 @@ function gpuStatus(){
   const labels={hardware:'GPU renderer detected',software:'Software rendering (CPU)',unknown:'GPU use unknown',unavailable:'WebGL 2 unavailable'}
   return `<div id="gpuStatus" data-kind="${kind}">
     <div class="row">${t(match?'Match GPU':'Lobby GPU')}<strong>${t(labels[kind])}</strong></div>
+    ${match?`<small>${t('3D buffer')}: ${canvas.width} × ${canvas.height}</small>`:''}
     ${renderer?`<small>${esc(renderer)}</small>`:''}</div>`
 }
 export function settings(){
@@ -105,6 +106,8 @@ export function settings(){
       `<label class="row">${t('Match frame rate limit')}<select data-frame-limit>${frameLimits.map(f=>
         `<option value="${f}"${p.frameLimit===f?' selected':''}>${f} FPS</option>`).join('')}</select></label>`+
       toggle('showFps','Show FPS in matches')+
+      toggle('adaptiveResolution','Dynamic resolution')+
+      `<small class="graphicsNote">${t('Lowers 3D resolution during sustained frame drops. The resolution slider sets the ceiling.')}</small>`+
       title('Quality preset')+choices('quality',p.quality,['low','medium','high'])+
       `<label>${t('Shadow quality')}</label>`+choices('shadow',p.shadows,[...shadowLevels])+slider('scale')+slider('distance')+
       title('Field of view')+slider('fpp')+slider('tpp')+

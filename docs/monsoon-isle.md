@@ -83,3 +83,7 @@ The expanded districts now include Ruins, Camp Alpha, Ha Tinh, Khao, Mongnai,
 Camp Bravo, Kampong, Camp Charlie, Sahmee, and Bhan. The Cave and Docks have
 independent landmark labels and geometry. Original bearings are prioritized
 over uniform metre-for-metre replication.
+
+In the source chart Bhan is northeast of Quarry. Here it is north of Quarry but
+closer to Bootcamp to keep the east-side camp and the existing north-south road
+clear. Treat this as an explicit compressed-map adjustment, not an exact bearing.

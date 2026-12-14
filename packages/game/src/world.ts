@@ -371,7 +371,7 @@ export function world(mode:MapId):World {
     // cardinal approaches for final circles, vehicles and squad drops.
     for(const {x,z,kind,name} of sanhokSites){
       if(buildWest(landmark,name)||buildNorth(landmark,name)||buildSouth(landmark,name)||buildEast(landmark,name))continue
-      if(name==='Shell Market'){buildBhan(landmark,x,z);continue}
+      if(kind==='market'){buildBhan(landmark,x,z);continue}
       if(kind==='camp'){buildBootcamp(landmark);continue}
       if(kind==='resort'){buildParadise(landmark);continue}
       for(const dx of [-1,1])for(const dz of [-1,1]){
@@ -387,10 +387,6 @@ export function world(mode:MapId):World {
           else lot(18,17,14,11,'station',2)
           box('cargo',x+dx*14,z+dz*27,7,2.4,2.5)
           if(kind==='port')box('cargo',x+dx*31,z+dz*13,2.6,6,2.5)
-        }else if(kind==='market'){
-          lot(15,15,11,10,'store')
-          lot(28,15,10,10,'store')
-          box('fence',x+dx*22,z+dz*24,13,.3,1.15)
         }else{
           if(kind==='ridge'&&dx===dz)lot(17,15,14,12,'station',2)
           else lot(dx===dz?16:19,dz<0?17:14,11,9,dz<0?'lodge':'store')

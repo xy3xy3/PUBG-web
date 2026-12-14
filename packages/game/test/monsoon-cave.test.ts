@@ -36,8 +36,8 @@ test('reference grid is north-up and preserves the major relative anchors in the
     assert.ok(monsoonReference[north][1]<monsoonReference[south][1],`reference ${north}/${south}`)
     assert.ok(labels.get(north)!.z<labels.get(south)!.z,`playable ${north}/${south}`)
   }
-  assert.ok(labels.get('Bhan')!.z<labels.get('Quarry')!.z,'Bhan is physically north-west of the quarry')
-  assert.ok(labels.get('Bhan')!.x<labels.get('Quarry')!.x)
+  assert.ok(labels.get('Bhan')!.z<labels.get('Quarry')!.z,'Bhan is physically north of the quarry')
+  assert.ok(labels.get('Bhan')!.x>labels.get('Bootcamp')!.x)
   assert.equal(map.places.length,12)
   assert.ok(!labels.has('Lakawi'),'unbuilt references are not shown as finished labels')
 })

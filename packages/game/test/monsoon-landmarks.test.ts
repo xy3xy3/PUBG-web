@@ -17,7 +17,7 @@ test('Monsoon: four populated landmarks, without steering final circles into the
     assert.ok(map.loot.filter(p=>Math.hypot(p.x-x,p.z-z)<55).length>=6,name+' has no nearby supplies')
     assert.ok(!world('br').places.some(p=>p.name===name))
   }
-  assert.deepEqual(map.landmarks?.map(p=>p.name).sort(),['Pai Nan','Quarry'])
+  assert.deepEqual(map.landmarks?.map(p=>p.name).sort(),['Cave','Docks','Pai Nan','Quarry'])
   // Visual-only pins must not become randomly selected endgame destinations.
   const s=match(),sampled=new Set<string>()
   for(let seed=1;seed<=512;seed++){

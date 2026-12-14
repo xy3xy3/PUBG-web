@@ -89,6 +89,10 @@ export class Fleet {
     c.fillRect(53,215,918,6)
   }),alphaTest:.51,roughness:.44})
   private meshes=new Map<string,T.Mesh>()
+  dispose(release:(mesh:T.Mesh)=>void){
+    for(const mesh of this.meshes.values())release(mesh)
+    this.meshes.clear()
+  }
   get(key:string,make:()=>Batch,m:T.Material=this.metal) {
     if(!this.meshes.has(key)){
       const mesh=make().mesh(m)

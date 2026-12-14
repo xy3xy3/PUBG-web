@@ -106,6 +106,7 @@ test('road detail swaps share wheel geometry, keep tyre state and avoid boundary
     s.time+=1/NETWORK_HZ
     rides.update(s,camera,1/NETWORK_HZ,'viewer',false)
   }
+  const dormant=new Set<T.BufferGeometry>()
   for(const kind of ['sedan','coupe','rover','buggy'] as const){
     const car:Car={...vehicle(kind,0),kind,tires:[0,80,80,80],missingTires:2}
     s.cars=[car]
@@ -121,6 +122,7 @@ test('road detail swaps share wheel geometry, keep tyre state and avoid boundary
     assert.equal(wheels[0].geometry,fine)
     draw(30)
     const coarse=wheels[0].geometry
+    dormant.add(coarse)
     assert.ok(coarse.index!.count<fine.index!.count*.25)
     assert.ok(wheels.every(w=>w.geometry===coarse))
     assert.equal(wheels[0].scale.y,.69)
@@ -138,6 +140,13 @@ test('road detail swaps share wheel geometry, keep tyre state and avoid boundary
       for(const k of ['position','normal','uv','color'])assert.ok(g.attributes[k].array.every(Number.isFinite))
     }
   }
+  scene.traverse(o=>{
+    if(o instanceof T.Mesh)assert.ok(!dormant.has(o.geometry))
+  })
+  assert.equal(dormant.size,4)
+  rides.dispose(mesh=>dormant.delete(mesh.geometry))
+  assert.equal(dormant.size,0)
+  rides.dispose(()=>assert.fail('cache already emptied'))
 })
 
 test('a reused seat reflects its current occupant without rebuilding the rig',t=>{

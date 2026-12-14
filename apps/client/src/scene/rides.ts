@@ -378,6 +378,12 @@ export class Rides {
   private cars=new Map<string,RoadVehicle>()
   private time=0
   constructor(private scene:T.Scene,private lib:Models) {}
+  dispose(release:(mesh:T.Mesh)=>void){
+    // Previously displayed wheel LODs and removed vehicles are no longer
+    // reachable from the scene graph, but may still own GPU buffers.
+    this.fleet.dispose(release)
+    this.cars.clear()
+  }
   update(s:State,camera:T.Camera,dt:number,id:string,first:boolean) {
     if(s.config.mode==='br'){
       this.plane??=new Transport(this.scene,this.fleet)

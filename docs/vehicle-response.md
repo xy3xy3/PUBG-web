@@ -51,6 +51,19 @@ initial acceleration, speed caps and surface grip separately. The official
 describe banking and throttle controls. They are behavior references, not
 sources for this project's specific acceleration and steering curves.
 
+## Short reference: dismount, coast, and parking
+
+The supplied vehicle clip demonstrates dismounting near an indicated 60 km/h
+with substantial HP loss, slowing for a short rise, ignition cut during an
+early tip, and a bicycle's separate Space hop and S brake. It does not
+establish zero-damage dismounts, automatic recovery from fully overturned
+chassis, or a universal distance cutoff for sound.
+
+For road motors, Z cuts or restarts the engine without locking the wheels.
+J parks with the handbrake, and Space is the momentary brake on cars. A cut
+engine drops the motor audio but leaves tire noise while the vehicle rolls.
+These are Riftfall gameplay controls and calibration, not real driving guidance.
+
 ## In-game contact
 
 The road contact score scales along a custom arcade ramp: a centered hit

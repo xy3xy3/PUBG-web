@@ -122,7 +122,7 @@ test('releasing W coasts briefly after sprinting but braking after a normal step
       speed=-p.vz
     }
     assert.equal(p.vz,0)
-    if(!sprint)assert.ok(start-p.z>.2&&start-p.z<.32)
+    if(!sprint)assert.ok(start-p.z>.3&&start-p.z<.42)
   }
 })
 

@@ -628,6 +628,25 @@ function stepMotion(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
       response=Math.min(response,p.crouchWindow?1.05:p.sprintStop>=.15?2.05:5.6)
     }
     if(p.crouchCarry&&momentum>forward*scale)response=Math.min(response,p.sprintStop||momentum>3.35?1:1.75)
+    // Keep a little travel in the old direction while the character plants
+    // their feet. Low-speed braking clears the final drift rather than sliding.
+    if(unlocked&&!p.bot&&!p.sprint&&!p.sprintStop&&!p.crouchCarry&&!p.stanceShift&&p.stance!=='prone'){
+      const current=Math.hypot(p.vx,p.vz), desired=Math.hypot(targetX,targetZ)
+      if(!moving){
+        const planting=clamp((current-.3)/1.5,0,1)
+        response=14-7.4*planting
+      }else if(desired>.65){
+        const projection=(p.vx*targetX+p.vz*targetZ)/desired
+        if(current<.8||projection>current*.85){
+          // Quieter first step, with the pace caught up in the next few steps.
+          const fraction=clamp(projection/desired,0,1)
+          response*=1+(.5*fraction-.15)*(1-fraction)
+        }else{
+          const turn=clamp((.85-projection/current)/1.85,0,1)*clamp((current-.8)/1.6,0,1)
+          response*=1-.22*turn
+        }
+      }
+    }
     const blend=1-Math.exp(-dt*response)
     p.vx+=(targetX-p.vx)*blend
     p.vz+=(targetZ-p.vz)*blend

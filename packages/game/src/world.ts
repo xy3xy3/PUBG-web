@@ -436,7 +436,7 @@ export function world(mode:MapId):World {
     // Covered lane: operable entrance, solid sides and a continuous backstop.
     // Add this outside the original range so its fixtures do not change.
     const {x:ix,z:iz,name:indoorName}=indoorRange
-    const lane:Building={x:ix,z:iz-26,w:10,d:53,y:ground(mode,ix,iz),front:1,
+    const lane:Building={x:ix,z:iz-25.5,w:10,d:54,y:ground(mode,ix,iz),front:1,
       h:4.5,levels:1,style:'depot',parts:[],seed:741}
     function lanePart(kind:string,x:number,z:number,w:number,d:number,h:number,off=0){
       const part={kind,x,z,w,d,h,y:lane.y+off,id:String(boxes.length)}
@@ -444,13 +444,13 @@ export function world(mode:MapId):World {
       boxes.push(part)
     }
     for(const side of [-1,1]){
-      lanePart('wall',ix+side*5.05,iz-26,.32,53,4.5)
-      lanePart('wall',ix+side*3.35,iz+.5,3.5,.32,4.5)
+      lanePart('wall',ix+side*5.05,iz-25.5,.32,54,4.5)
+      lanePart('wall',ix+side*3.35,iz+1.2,3.5,.32,4.5)
     }
-    lanePart('door',ix,iz+.5,3.2,.22,2.5)
-    lanePart('wall',ix,iz+.5,3.2,.3,2,2.5)
+    lanePart('door',ix,iz+1.2,3.2,.22,2.5)
+    lanePart('wall',ix,iz+1.2,3.2,.3,2,2.5)
     lanePart('wall',ix,iz-52,10.4,.46,4.5)
-    lanePart('roof',ix,iz-26,10.6,53.3,.27,4.5)
+    lanePart('roof',ix,iz-25.5,10.6,54.3,.27,4.5)
     buildings.push(lane)
     map.places.push({x:ix,z:iz,name:indoorName})
     // An optional weaving lane inside the circuit, leaving the outer lap clear.

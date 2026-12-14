@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {LineSegments,Mesh,Vector3} from 'three'
+import {Group,LineSegments,Mesh,Vector3} from 'three'
 import {createGame,neutral,steerFlight,type Player} from '@rift/game'
-import {Pilot,type Models} from '../src/scene/pilot.js'
+import {Pilot,retireSandboxPilots,type Models} from '../src/scene/pilot.js'
 import {fabric} from '../src/scene/parafoil.js'
 import {AerialCamera} from '../src/aerialCamera.js'
 
@@ -205,4 +205,32 @@ test('a low turning canopy clears the landing plane across trim extremes and lev
     }
     assert.ok(Math.abs(pilot.root.rotation.z)<.01)
   }
+})
+
+test('sandbox replacement drops old rigs and their private cords, not the shared model library',()=>{
+  const world=new Group(),human=rig(),roster:string[]=[]
+  const people=new Map([['owner',human.pilot]])
+  world.add(human.pilot.root)
+  human.pilot.root.visible=false
+  let disposedLines=0,disposedSails=0
+  for(let n=0;n<32;n++){
+    const id='npc'+n
+    const bot=rig(),{lines}=bot.pose(1,0,0,1)
+    lines.geometry.addEventListener('dispose',()=>disposedLines++)
+    bot.sail.geometry.addEventListener('dispose',()=>disposedSails++)
+    people.set(id,bot.pilot)
+    world.add(bot.pilot.root)
+    const current=[{id:'owner'},{id}]
+    retireSandboxPilots(people,roster,current)
+    retireSandboxPilots(people,roster,current)
+    assert.equal(people.size,2)
+    assert.equal(world.children.length,2)
+    assert.equal(disposedLines,n)
+    assert.equal(disposedSails,0)
+  }
+  retireSandboxPilots(people,roster,[{id:'owner'}])
+  assert.equal(disposedLines,32)
+  assert.equal(disposedSails,0)
+  assert.equal(world.children.length,1)
+  assert.equal(world.children[0],human.pilot.root)
 })

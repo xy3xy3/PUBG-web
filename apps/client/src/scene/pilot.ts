@@ -168,6 +168,18 @@ class Supply {
   }
 }
 
+// The sandbox can replace an entire set of NPCs between two frames, even
+// when the count stays the same. Never evict pilots for being off camera.
+export function retireSandboxPilots(people:Map<string,Pilot>,roster:string[],players:readonly Pick<Player,'id'>[]){
+  if(roster.length===players.length&&players.every((p,i)=>p.id===roster[i]))return
+  roster.length=0
+  for(const p of players)roster.push(p.id)
+  for(const [id,pilot] of people)if(!roster.includes(id)){
+    pilot.detach()
+    people.delete(id)
+  }
+}
+
 export class Pilot {
   private near=false
   private female=false
@@ -207,6 +219,10 @@ export class Pilot {
     this.body=new BodyMotion(lib,this.root,mode,this.upper)
     this.upper.add(this.chest,this.tool.group,this.aid.root)
     this.root.add(this.upper)
+  }
+  detach(){
+    this.root.removeFromParent()
+    this.canopy?.dispose()
   }
   update(p:Player,dt:number,time:number,distance=0,state?:State,legsOnly=false) {
     const near=distance<(this.near?16:13)

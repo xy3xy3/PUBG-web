@@ -14,7 +14,7 @@ import {graphicsInfo} from './diagnostics.js'
 import {Sites} from './scene/sites.js'
 import {duelPaint} from './scene/duelPaint.js'
 import {Rides,cabinView,cabinLook,clipsBuggy} from './scene/rides.js'
-import {Models,Pilot,ViewModel} from './scene/pilot.js'
+import {Models,Pilot,ViewModel,retireSandboxPilots} from './scene/pilot.js'
 import {meleePose} from './scene/meleePose.js'
 import {Effects} from './scene/effects.js'
 import {trackAssets} from './scene/geometry.js'
@@ -29,7 +29,7 @@ import {FXAAShader} from 'three/addons/shaders/FXAAShader.js'
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 export type View={fpp:boolean; yaw:number; pitch:number; fov:number; zoom:number; quality:'low'|'medium'|'high'
-  drillTarget?:DrillTarget; cameraSide?:CameraSide; aerialLookPitch?:number; aerialTurn?:number; shadows:boolean; shadowLevel?:ShadowLevel; distance:number; scale:number; aa:boolean; post:boolean}
+  sandbox?:boolean; drillTarget?:DrillTarget; cameraSide?:CameraSide; aerialLookPitch?:number; aerialTurn?:number; shadows:boolean; shadowLevel?:ShadowLevel; distance:number; scale:number; aa:boolean; post:boolean}
 
 const {damp,lerp}=T.MathUtils
 const vec=(p:Vec)=>new T.Vector3(p.x,p.y,p.z)
@@ -80,6 +80,7 @@ class MatchScene {
   effects:Effects
   private beacon?:DrillBeacon
   people=new Map<string,Pilot>()
+  private sandboxRoster:string[]=[]
   private pilotVisibility=new PilotVisibility()
   lib=new Models()
   viewModel=new ViewModel(this.lib)
@@ -112,6 +113,7 @@ class MatchScene {
     }else if(this.beacon)this.beacon.visible=false
     const perspective=Math.tan(camera.fov*Math.PI/360)/.68
     this.pilotVisibility.begin(camera,this.landscape.sun,reflecting)
+    if(v.sandbox)retireSandboxPilots(this.people,this.sandboxRoster,s.players)
     // A snapshot can lose a player without replacing the whole scene.
     for(const pilot of this.people.values())pilot.root.visible=false
     for(const player of s.players){

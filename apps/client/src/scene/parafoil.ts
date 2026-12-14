@@ -78,7 +78,7 @@ export class Parafoil {
   private sail:T.Mesh
   private anchors:{at:T.Vector3;grip:T.Vector3}[]=[]
   private points:T.BufferAttribute
-  private lines:T.LineSegments
+  private lines:T.LineSegments<T.BufferGeometry,T.LineBasicMaterial>
   private point=new T.Vector3()
   constructor(lib:Models,grips:readonly [T.Vector3,T.Vector3]){
     this.sail=lib.wing()
@@ -93,6 +93,11 @@ export class Parafoil {
     this.lines=new T.LineSegments(g,new T.LineBasicMaterial({color:0x292e32,transparent:true,opacity:.83}))
     this.lines.frustumCulled=false
     this.root.add(this.sail,this.lines)
+  }
+  // The sail belongs to Models; only the dynamic cords are per pilot.
+  dispose(){
+    this.lines.geometry.dispose()
+    this.lines.material.dispose()
   }
   update(p:Player,swing=0){
     const open=p.deploy??1

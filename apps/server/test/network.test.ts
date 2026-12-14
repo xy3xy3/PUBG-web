@@ -208,6 +208,9 @@ test('waypoints are visible only to squad members across input deltas and reconn
   assert.notEqual(room.members[2].team,0)
   for(const user of [a,b,c])user.send({type:'ready',value:true})
   const first=(await a.read('state')).state
+  // No loose stacks are visible from the aircraft. Both the first frame
+  // and the two reconnect keyframes must use the same projection.
+  assert.ok(first.loot.every(l=>l.container))
   for(const user of [b,c])assert.deepEqual((await user.read('state')).state.flight,first.flight)
   const pin={x:-47,z:103}
   const markers={[a.hello.id]:pin}
@@ -220,12 +223,14 @@ test('waypoints are visible only to squad members across input deltas and reconn
   c.socket.close()
   await a.read('room',msg=>msg.room!.members.filter(x=>x.connected).length===1)
   const ally=await connect(b.hello.token), rival=await connect(c.hello.token)
-  assert.deepEqual((await ally.read('state')).state.markers,markers)
-  assert.deepEqual((await rival.read('state')).state.markers,{})
-  // The next broadcast sends a keyframe to align the resumed peer with the
-  // room's delta baseline. Verify that frame too before testing removal.
-  assert.deepEqual((await ally.read('state')).state.markers,markers)
-  assert.deepEqual((await rival.read('state')).state.markers,{})
+  for(let i=0;i<2;i++){
+    const allyState=(await ally.read('state')).state
+    const rivalState=(await rival.read('state')).state
+    assert.deepEqual(allyState.markers,markers)
+    assert.deepEqual(rivalState.markers,{})
+    assert.deepEqual(allyState.loot,first.loot)
+    assert.deepEqual(rivalState.loot,first.loot)
+  }
   a.send({type:'input',seq:2,input:{...neutral(),waypoint:null}})
   assert.deepEqual((await ally.read('delta',msg=>!!msg.delta.markers)).delta.markers,{})
 })

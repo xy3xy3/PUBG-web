@@ -130,3 +130,86 @@ test('idle rooms release baselines; a return, map change and final frame deliver
   assert.equal(final.type,'state')
   assert.equal(final.state.phase,'over')
 })
+
+test('BR viewers get independent ground loot windows on the same team, including sparse moves, re-entry and spectator changes',()=>{
+  const {state:s,peers,send}=room()
+  peers.forEach(({peer},i)=>peer.member.id=s.players[i].id)
+  const [a,b]=s.players
+  Object.assign(a,{x:0,z:0,motion:'ground'})
+  Object.assign(b,{x:250,z:0,motion:'ground'})
+  const pile=(id:string,x:number,container?:string)=>({id,x,y:1,z:0,count:1,item:'bandage',container})
+  const near=pile('near',0),far=pile('far',250),edge=pile('edge',128)
+  s.loot=[near,far,edge,pile('drop',-330,'drop60'),pile('box',-330,'cache')]
+  s.markers.h1={x:250,z:0}
+  s.tactics.h1={path:[],loot:{kind:'loot',lootId:'far',x:250,z:0,y:1.18,item:far.item,expiresAt:20}}
+  const replicas:State[]=[]
+  function advance(){
+    send()
+    return peers.map(({receive},i)=>{
+      const pkt=receive().packet
+      const r=replicas[i]=pkt.type==='state'?pkt.state:applyDelta(replicas[i],pkt.delta)
+      assert.deepEqual(r.markers,i<2?s.markers:{})
+      assert.deepEqual(r.tactics,i<2?s.tactics:{})
+      assert.deepEqual(r.players,wire(s.players))
+      for(const l of r.loot)assert.deepEqual(l,wire(s.loot.find(u=>u.id===l.id)))
+      return r.loot.map(l=>l.id).sort()
+    })
+  }
+  const always=['box','drop']
+  assert.deepEqual(advance(),[[...always,'edge','near'],[...always,'edge','far'],always,always])
+  // Edit and move without moving either viewpoint. A previously invisible
+  // item moves in and a visible item leaves without being deleted globally.
+  near.x=248
+  near.count=5
+  edge.x=400
+  assert.deepEqual(advance().slice(0,2),[always,[...always,'far','near']])
+  a.x=249
+  far.count++
+  assert.deepEqual(advance()[0],[...always,'far','near'])
+  s.loot.splice(0,1)
+  a.x=0
+  assert.deepEqual(advance().slice(0,2),[always,[...always,'far']])
+  a.x=250
+  assert.deepEqual(advance()[0],[...always,'far'])
+  a.alive=false
+  assert.deepEqual(advance()[0],[...always,'edge','far'])
+  a.alive=true
+  assert.deepEqual(advance()[0],[...always,'far'])
+})
+
+test('BR room baselines remain global across keyframes, slow clients and reconnects',()=>{
+  const {state:s,peers,send}=room()
+  const {peer,socket,receive,frames}=peers[0]
+  peer.member.id='h0'
+  const a=s.players[0]
+  const first=send()!
+  const opening=receive().packet
+  assert.equal(opening.type,'state')
+  assert.deepEqual(opening.state.loot,s.loot.filter(l=>l.container))
+  assert.ok(opening.state.loot.length<first.loot.length)
+  assert.deepEqual(first.loot,s.loot)
+  socket.bufferedAmount=193*1024
+  Object.assign(a,{x:s.loot[0].x,z:s.loot[0].z,motion:'ground'})
+  send()
+  assert.equal(frames.length,0)
+  socket.bufferedAmount=0
+  send()
+  const recovery=receive().packet
+  assert.equal(recovery.type,'state')
+  assert.deepEqual(recovery.state,wire(squadState(s,a.team,a.id)))
+  assert.ok(recovery.state.loot.some(l=>l.id===s.loot[0].id))
+  assert.ok(recovery.state.loot.length<s.loot.length)
+  // Even without the normal Arena.reset(), a missed snapshot cannot become
+  // the base of a delta for the returning peer.
+  peer.member.connected=false
+  send()
+  peer.member.connected=true
+  send()
+  assert.equal(receive().packet.type,'state')
+  a.x+=24
+  send()
+  const held=receive().packet
+  assert.equal(held.type,'delta')
+  assert.equal(held.delta.add,undefined)
+  assert.equal(held.delta.remove,undefined)
+})

@@ -254,7 +254,7 @@ export class Arena {
     if (user.match) {
       this.changed(user.match)
       if (user.match.state) {
-        user.send({ type:'state', ack:0, ping:user.ping, state:squadState(user.match.state,user.member.team) })
+        user.send({ type:'state', ack:0, ping:user.ping, state:squadState(user.match.state,user.member.team,user.id) })
       }
     }
     return user

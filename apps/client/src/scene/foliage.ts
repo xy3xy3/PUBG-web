@@ -271,7 +271,7 @@ export class Foliage{
   private field:T.InstancedMesh
   private shrubs:T.InstancedMesh
   private scree:T.InstancedMesh
-  private previous=''
+  private patch?:{x:number;z:number;high:boolean;airborne:boolean;cuts:State['terrainCuts'];version:string}
   private roofs:Box[]
   private surface:(x:number,z:number)=>number
   constructor(scene:T.Scene,private mode:MapId){
@@ -316,43 +316,50 @@ export class Foliage{
   update(eye:T.Vector3,time:number,high:boolean,wetness=0,cuts?:State['terrainCuts'],anchor?:{x:number;z:number}){
     this.time.value=time
     this.wet.value=wetness
-    // An on-foot chase camera can sweep several metres around a stationary
-    // player. Keep the training grass tiles centered on the player, not on
-    // the orbit, so a mouse turn can't regenerate thousands of instances.
+    // Grounded cameras may orbit the player across patch boundaries. In
+    // flight only the fixed stem set remains above the grass/detail band.
     const center=anchor??eye
     const cx=Math.round(center.x/4)*4,cz=Math.round(center.z/4)*4
     const airborne=eye.y>ground(this.mode,cx,cz)+33
-    const nearby=airborne?[]:cutsNear(cuts,cx,cz,36)
-    const key=[cx,cz,high,airborne,cutVersion(nearby)].join(':')
-    if(key===this.previous)return
-    this.previous=key
-    this.needles.count=this.field.count=this.shrubs.count=this.scree.count=0
-    this.trunks.count=this.stems.count=0
-    for(const t of this.trees){
-      const d=Math.hypot(t.x-cx,t.z-cz)
-      set(!airborne&&d<(high?47:30)?this.trunks:this.stems,t.x,t.y,t.z,t.w,t.h,t.d,t.x)
-      if(airborne)continue
-      const detail=1-T.MathUtils.smoothstep(d,high?18:12,high?39:28)
-      if(!detail)continue
-      const width=t.h*(.91+.12*Math.sin(t.x))*(.42+.58*detail)
-      this.needles.setColorAt(this.needles.count,tint.setRGB(.33,.4,.52))
-      set(this.needles,t.x,t.y,t.z,width,t.h,width,t.x)
+    const last=this.patch
+    if(airborne&&last?.airborne)return
+    const moved=!last||last.airborne!==airborne||last.x!==cx||last.z!==cz||last.high!==high
+    const edits=!airborne&&cuts?.length?cuts:undefined
+    if(!moved&&edits===last.cuts)return
+    const nearby=edits?cutsNear(edits,cx,cz,36):[]
+    const version=nearby.length?cutVersion(nearby):''
+    this.patch={x:cx,z:cz,high,airborne,cuts:edits,version}
+    if(!moved&&version===last.version)return
+    if(moved){
+      this.trunks.count=this.stems.count=this.needles.count=0
+      for(const t of this.trees){
+        const d=airborne?Infinity:Math.hypot(t.x-cx,t.z-cz)
+        set(d<(high?47:30)?this.trunks:this.stems,t.x,t.y,t.z,t.w,t.h,t.d,t.x)
+        if(airborne)continue
+        const detail=1-T.MathUtils.smoothstep(d,high?18:12,high?39:28)
+        if(!detail)continue
+        const width=t.h*(.91+.12*Math.sin(t.x))*(.42+.58*detail)
+        this.needles.setColorAt(this.needles.count,tint.setRGB(.33,.4,.52))
+        set(this.needles,t.x,t.y,t.z,width,t.h,width,t.x)
+      }
+      for(const mesh of [this.trunks,this.stems,this.needles])upload(mesh)
     }
+    this.field.count=this.shrubs.count=this.scree.count=0
     if(!airborne){
       const {mode,roofs,surface,field,shrubs,scree}=this
       plantField({mode,roofs,surface,field,shrubs,scree},cx,cz,high,nearby)
+      for(const mesh of [field,shrubs,scree])upload(mesh)
     }
-    for(const m of [this.trunks,this.stems,this.needles,this.field,this.shrubs,this.scree]){
-      if(!m.count)continue
-      m.instanceMatrix.clearUpdateRanges()
-      m.instanceMatrix.addUpdateRange(0,m.count*16)
-      m.instanceMatrix.needsUpdate=true
-      if(m.instanceColor){
-        m.instanceColor.clearUpdateRanges()
-        m.instanceColor.addUpdateRange(0,m.count*3)
-        m.instanceColor.needsUpdate=true
-      }
-    }
+  }
+}
+
+function upload(mesh:T.InstancedMesh){
+  if(!mesh.count)return
+  for(const a of [mesh.instanceMatrix,mesh.instanceColor]){
+    if(!a)continue
+    a.clearUpdateRanges()
+    a.addUpdateRange(0,mesh.count*a.itemSize)
+    a.needsUpdate=true
   }
 }
 

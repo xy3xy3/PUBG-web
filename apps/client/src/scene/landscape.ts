@@ -177,45 +177,59 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
     `)
   }
   const count=mode==='br'?9:2, span=(world(mode).radius+10)*2/count
-  type Piece={cx:number;cz:number;mesh:T.Mesh<T.PlaneGeometry>;base:T.PlaneGeometry;
-    near:T.BufferAttribute|null;far:T.BufferAttribute|null;cutState:ReturnType<typeof cutsNear>;key:string}
-  const pieces:Piece[]=[]
+  const pieces:TerrainPiece[]=[]
   for(let i=0;i<count;i++) for(let j=0;j<count;j++){
     const cx=span*(i+.5-count/2),cz=span*(j+.5-count/2)
     const {grid,far}=tile(mode,span,cx,cz,mode==='br'?52:49)
     const mesh=new T.Mesh(grid,material)
     mesh.receiveShadow=true
-    pieces.push({cx,cz,near:grid.index,far,mesh,base:grid,cutState:[],key:''})
+    pieces.push({cx,cz,near:grid.index,far,mesh,base:grid,key:''})
     scene.add(mesh)
   }
-  let previous:State['terrainCuts']
-  const update=(eye:T.Vector3,range:number,s:State)=>{
-    if(mode!=='br')return
-    const refresh=s.terrainCuts!==previous
-    previous=s.terrainCuts
-    // The same cut must enter/exit the LOD on both sides of a tile seam.
-    const visible=new Set(eye.y<95?s.terrainCuts?.filter(c=>Math.hypot(c.x-eye.x,c.z-eye.z)<range):[])
-    for(const piece of pieces) {
-      const {cx,cz,near,far,mesh,base}=piece
-      if(refresh)piece.cutState=cutsNear(s.terrainCuts,cx,cz,span/2)
-      const distance=Math.hypot(eye.x-cx,eye.z-cz)
-      const close=distance<range && eye.y<95
-      // Rebuild only edited tiles within the game LOD range, not the island.
-      const cuts=piece.cutState.filter(c=>visible.has(c))
-      const key=cutVersion(cuts)
-      if(piece.key!==key){
-        if(mesh.geometry!==base)mesh.geometry.dispose()
-        mesh.geometry=key?cutMesh(base,cx,cz,{config:s.config,terrainCuts:cuts}):base
-        piece.key=key
-      }
-      if(!key)mesh.geometry.index=close?near:far
-    }
-  }
+  const update=mode==='br'?terrainLod(pieces,span):()=>{}
   const dispose=()=>{
     // The scene will release the active geometry. Dispose detached originals.
     for(const {mesh,base} of pieces)if(mesh.geometry!==base)base.dispose()
   }
   return {update,dispose}
+}
+
+type TerrainPiece={cx:number;cz:number;mesh:T.Mesh<T.PlaneGeometry>;base:T.PlaneGeometry;
+  near:T.BufferAttribute|null;far:T.BufferAttribute|null;key:string}
+
+// Every tile and excavation switches at a radial threshold. By the triangle
+// inequality no decision can change until movement reaches the closest one.
+// Always measure from the last real traversal, not the preceding frame.
+export function terrainLod(pieces:TerrainPiece[],span:number){
+  let x=0,z=0,radius=-1,margin=0,previous:State['terrainCuts']
+  return (eye:T.Vector3,range:number,s:Pick<State,'config'|'terrainCuts'>)=>{
+    const r=eye.y<95?range:0
+    const edits=r&&s.terrainCuts?.length?s.terrainCuts:undefined
+    if(edits===previous&&r===radius&&(!r||x===eye.x&&z===eye.z||Math.hypot(eye.x-x,eye.z-z)<margin))return
+    previous=edits
+    x=eye.x;z=eye.z;radius=r; margin=Infinity
+    const close=(cx:number,cz:number)=>{
+      const distance=Math.hypot(x-cx,z-cz)
+      margin=Math.min(margin,Math.abs(distance-r))
+      return distance<r
+    }
+    // Test each edit once so both sides of a tile seam change together.
+    const visible=edits?.filter(c=>close(c.x,c.z))
+    for(const piece of pieces){
+      const {cx,cz,near,far,mesh,base}=piece
+      const detail=r&&close(cx,cz)
+      if(visible?.length||piece.key){
+        const cuts=cutsNear(visible,cx,cz,span/2)
+        const key=cuts.length?cutVersion(cuts):''
+        if(piece.key!==key){
+          if(mesh.geometry!==base)mesh.geometry.dispose()
+          mesh.geometry=key?cutMesh(base,cx,cz,{config:s.config,terrainCuts:cuts}):base
+          piece.key=key
+        }
+      }
+      if(!piece.key)base.index=detail?near:far
+    }
+  }
 }
 
 function skybox(sky:T.Texture,alps:T.Texture) {
@@ -380,13 +394,22 @@ export class Landscape {
     shadow.normalBias=.033
     shadow.bias=-.00019
   }
-  reflect(webgl:T.WebGLRenderer,camera:T.PerspectiveCamera,high:boolean,time:number){
-    const uniforms=this.sea.material.uniforms
-    uniforms.reflectScene.value=false
+  // Plan once before actor culling. A throttled frame still samples the
+  // previous mirror texture but does not need a reflected set of actors.
+  willReflect(webgl:T.WebGLRenderer,camera:T.PerspectiveCamera,high:boolean,time:number){
+    const show=this.sea.material.uniforms.reflectScene
+    show.value=false
     const p=camera.position
-    if(!high||!this.shores.length||p.y<=.075||p.y>95||!webgl.extensions.has('EXT_color_buffer_float'))return
+    if(!high||!this.shores.length||p.y<=.075||p.y>95||!webgl.extensions.has('EXT_color_buffer_float'))return false
     this.frustum.setFromProjectionMatrix(this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-    if(!this.shores.some(b=>b.distanceToPoint(p)<138&&this.frustum.intersectsBox(b)))return
+    if(!this.shores.some(b=>b.distanceToPoint(p)<138&&this.frustum.intersectsBox(b)))return false
+    show.value=true
+    return !(time>=this.reflectedAt&&time-this.reflectedAt<1/30)
+  }
+  reflect(webgl:T.WebGLRenderer,camera:T.PerspectiveCamera,high:boolean,time:number,
+    refresh=this.willReflect(webgl,camera,high,time)){
+    if(!refresh)return
+    const uniforms=this.sea.material.uniforms
     if(!this.mirror){
       const mirror=this.mirror=new Reflector(undefined,{textureWidth:576,textureHeight:320,multisample:0,clipBias:.001})
       mirror.rotation.x=-Math.PI/2
@@ -394,8 +417,6 @@ export class Landscape {
       uniforms.mirror.value=mirror.getRenderTarget().texture
       uniforms.projection.value=(mirror.material as T.ShaderMaterial).uniforms.textureMatrix.value
     }
-    uniforms.reflectScene.value=true
-    if(time>=this.reflectedAt&&time-this.reflectedAt<1/30)return
     this.reflectedAt=time
     // The water mesh is already in world coordinates. The Reflector has its
     // own rotation to define the horizontal clip plane; undo it for lookup.

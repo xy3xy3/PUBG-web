@@ -82,14 +82,15 @@ class MatchScene {
     this.rides=new Rides(this.scene,this.lib)
     this.effects=new Effects(this.scene,this.lib)
   }
-  update(s:State,camera:T.PerspectiveCamera,p:Player,first:boolean,v:View,dt:number) {
+  update(s:State,camera:T.PerspectiveCamera,p:Player,first:boolean,v:View,dt:number,reflecting:boolean) {
+    const groundAnchor=p.motion==='ground'?p:undefined
     this.landscape.animate(camera.position,s.time,v.shadows,v.distance,v.quality==='high',s.config.seed,v.shadowLevel,s,
-      this.mode==='training'&&p.motion==='ground'?p:undefined)
-    this.sites.animate(s,camera.position,dt,v.distance)
+      groundAnchor)
+    this.sites.animate(s,camera.position,dt,v.distance,groundAnchor)
     this.rides.update(s,camera,dt,p.id,first)
     this.effects.update(s,camera,p)
     const perspective=Math.tan(camera.fov*Math.PI/360)/.68
-    this.pilotVisibility.begin(camera,this.landscape.sun,v.quality==='high'&&this.mode==='br')
+    this.pilotVisibility.begin(camera,this.landscape.sun,reflecting)
     // A snapshot can lose a player without replacing the whole scene.
     for(const pilot of this.people.values())pilot.root.visible=false
     for(const player of s.players){
@@ -151,7 +152,8 @@ export class Renderer {
   private observer=''
   private reach=Infinity
   get bearing(){return -this.camera.rotation.y}
-  get focalLength(){return this.canvas.clientHeight*.5/Math.tan(this.camera.fov*Math.PI/360)}
+  private viewportHeight=1
+  get focalLength(){return this.viewportHeight*.5/Math.tan(this.camera.fov*Math.PI/360)}
   private clearEffects(){
     for(const pass of this.effects?.passes??[])pass.dispose()
     this.effects?.dispose()
@@ -339,14 +341,16 @@ export class Renderer {
     webgl.shadowMap.enabled=v.shadows
     webgl.toneMapping=v.post?T.ACESFilmicToneMapping:T.NoToneMapping
     webgl.toneMappingExposure=1.08
+    this.viewportHeight=h
     camera.aspect=w/h
     const elapsed=Math.min(dt,.16)
     const {first,contact}=this.frame(s,p,v,elapsed)
     this.match.landscape.environment(webgl,v.quality!=='low')
-    this.match.update(s,camera,p,first,v,elapsed)
+    const reflecting=this.match.landscape.willReflect(webgl,camera,v.quality==='high',s.time)
+    this.match.update(s,camera,p,first,v,elapsed,reflecting)
     const helmet=contact&&this.match.people.get(p.id)?.helmet
     this.coverDot=contact&&helmet?coverMarker(s,camera,contact,helmet,h):null
-    this.match.landscape.reflect(webgl,camera,v.quality==='high',s.time)
+    if(reflecting)this.match.landscape.reflect(webgl,camera,v.quality==='high',s.time,true)
     webgl.clear()
     const draw=first&&(p.motion!=='drive'||p.aim!=='hip')?()=>this.match!.viewModel.render(webgl,p,camera.aspect,this.ads,elapsed,s.time,s,camera):undefined
     if(v.post||v.aa){

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type {Box} from '@rift/game'
+import type {Box,Vec} from '@rift/game'
 import {random} from './geometry.js'
 import type {SiteMaterials} from './surfaces.js'
 
@@ -65,14 +65,19 @@ export class Outcrops {
       return {matrix,tint,box,variant:i%3}
     })
   }
-  update(eye:T.Vector3,distance:number){
-    const key=[Math.floor(eye.x/8),Math.floor(eye.y/8),Math.floor(eye.z/8),distance].join(':')
+  update(eye:T.Vector3,distance:number,anchor?:Vec){
+    if(!this.stones.length)return
+    // The chase camera moves when it turns. Keep the rock batches stable
+    // around the actor, then use the actual eye when assigning detail.
+    const p=anchor??eye
+    const key=[Math.floor(p.x/8),Math.floor(p.y/8),Math.floor(p.z/8),distance,!!anchor].join(':')
     if(key===this.last)return
     this.last=key
     for(const g of this.groups)g.far.count=g.close.count=0
+    const maxRange=(distance+20)**2
     for(const {box,matrix,tint,variant} of this.stones){
       const range=eye.distanceToSquared(box)
-      if(range>(distance+20)**2)continue
+      if(range>maxRange)continue
       const mesh=range<65**2?this.groups[variant].close:this.groups[variant].far
       mesh.setColorAt(mesh.count,tint)
       mesh.setMatrixAt(mesh.count++,matrix)
@@ -80,8 +85,13 @@ export class Outcrops {
     for(const g of this.groups)for(const mesh of [g.close,g.far]){
       mesh.visible=!!mesh.count
       if(!mesh.visible)continue
-      mesh.instanceMatrix.needsUpdate=true
-      mesh.instanceColor!.needsUpdate=true
+      const matrix=mesh.instanceMatrix,color=mesh.instanceColor!
+      matrix.clearUpdateRanges()
+      matrix.addUpdateRange(0,mesh.count*matrix.itemSize)
+      matrix.needsUpdate=true
+      color.clearUpdateRanges()
+      color.addUpdateRange(0,mesh.count*color.itemSize)
+      color.needsUpdate=true
     }
   }
 }

@@ -1,6 +1,6 @@
 import {trainingPaint} from './trainingPaint.js'
 import * as T from 'three'
-import {architecture,world,ground,type MapId,type State} from '@rift/game'
+import {architecture,world,ground,type MapId,type State,type Vec} from '@rift/game'
 import {radial,quad,texture,wear} from './geometry.js'
 import {DistrictBatch,signMaterial} from './architecture.js'
 import {homePaint,homeDoor} from './homes.js'
@@ -90,10 +90,10 @@ export class Sites {
       }
     }
   }
-  animate(s:State,eye:T.Vector3,dt:number,distance:number){
+  animate(s:State,eye:T.Vector3,dt:number,distance:number,anchor?:Vec){
     this.foundry?.animate(eye,s.time)
     this.bridge?.update(eye,s.time)
-    this.rocks.update(eye,distance)
+    this.rocks.update(eye,distance,anchor)
     for(const [id,m] of this.doors){
       slideShutter(m,!!s.doors[id],dt,eye,distance)
       if(s.burntDoors?.[id])m.visible=false

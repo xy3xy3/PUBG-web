@@ -85,3 +85,38 @@ test('a stationary training player can orbit the camera without reuploading the 
   foliage.update(new Vector3(4,5,24.55),1.1,false,0,[],{x:4,z:22})
   assert.equal(cover.field.instanceMatrix.version,version+1)
 })
+
+test('ground anchors survive camera orbits on all maps; airborne stems and local cuts update independently',()=>{
+  for(const mode of ['tdm','foundry','training','br'] as const){
+    const player={x:48,z:16}
+    const cover=grow(48,16,false,flat,[],[],mode)
+    const tree={x:51,z:16,y:0,w:1,d:1,h:12,kind:'pine',id:'tree'}
+    const trunks=batch(1),stems=batch(1)
+    const foliage=Object.assign(Object.create(Foliage.prototype),cover,{
+      time:{value:0},wet:{value:0},trees:[tree],trunks,stems,needles:batch(1)
+    }) as Foliage
+    const eye=new Vector3(46,5,16)
+    foliage.update(eye,0,false,0,[],player)
+    const field=cover.field.instanceMatrix
+    const first=field.version
+    for(const x of [44,49,51,48])foliage.update(eye.setX(x),1,false,0,[],player)
+    assert.equal(field.version,first)
+    const trunkVersion=trunks.instanceMatrix.version
+    const cut={x:48,z:16,radius:3.2,depth:.72}
+    foliage.update(eye,2,false,0,[cut],player)
+    foliage.update(eye,3,false,0,[{...cut}],player)
+    assert.equal(field.version,first+1)
+    assert.equal(trunks.instanceMatrix.version,trunkVersion)
+    foliage.update(eye,4,false,0,[],player)
+    assert.equal(field.version,first+2)
+    foliage.update(eye.setY(150),5,false)
+    const far=stems.instanceMatrix.version
+    assert.ok(far>0)
+    foliage.update(eye.setX(-45),6,true)
+    assert.equal(stems.instanceMatrix.version,far)
+    assert.equal(cover.field.count,0)
+    foliage.update(eye.set(48,5,16),7,false,0,[],player)
+    assert.equal(field.version,first+3)
+    assert.equal(trunks.count,1)
+  }
+})

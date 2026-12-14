@@ -31,3 +31,16 @@ small canopy corrections followed by a rooftop landing. The upload's
 description corrects the peak readout to 234 km/h. That is a comparison
 point for a speed readout, not a source for the island's descent height,
 acceleration, steering or roll timings.
+
+## Practice-window movement
+
+[Window-jump reference](https://www.youtube.com/watch?v=aTNWavRnlNM&t=145s)
+shows separating jump from vault (2:25), then using the top of the jump
+and varying the approach distance (3:05–3:25). Riftfall's independent
+jump now supports this on compatible training and arena sills.
+It checks the opening at the sill before drawing the feet up; staying
+there, continuing through or backing away follows the player's input.
+Jumping too soon, hitting a jamb or trying a tall blocked sill still
+fails. Independent vault remains the separate assisted action. Existing
+shared-key rules and normal jump height are unchanged. The reference
+frames indicate timing, not the game's exact distance thresholds.

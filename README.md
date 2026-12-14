@@ -49,6 +49,22 @@ Visit the production build once on localhost or HTTPS in a service-worker-capabl
 
 ### Equipment and practice
 
+- **30-second trials**: start a local Breakwater training match and open the
+  Range bench with I. Pick a moving target or random pop-ups, then wait through
+  the two-second countdown. The result records first-hit time, hit count,
+  hit rate and a browser-local record for each mode. A discharge is one
+  attempt; multi-pellet practice uses its first recorded trace. Leaving
+  the station or ending the drill cancels it without changing normal targets.
+- **Mouse 360° calibration**: open Settings → Sensitivity and unfold the
+  calibration. Record the physical mouse sweep you want to represent one
+  turn, compare normal, shoulder and scoped views, and apply only the
+  selected adjustment. The browser cannot measure your DPI or mouse travel
+  in centimetres. Escape cancels recording without changing preferences.
+- **Footstep listening**: the lobby's Audio settings include a
+  [blind comparison](docs/footstep-listening-test.md) of wall, upper floor
+  and staircase cues. It doesn't connect to a live match.
+
+
 Open **Armory > Starting loadout** to select two slots, armor, backpack, and counts for throwables and medicines. New profiles start with ACE32, M24, level 2 gear and two of each throwable and medicine. See [supplies and medicine](docs/medicine.md). The browser remembers per-model attachments and both slots across team, free-for-all and training matches. Profiles with an existing primary selection keep it. The reset button restores the starting loadout while preserving per-model attachments. A portion of pack capacity is reserved for supplies. Changes to inventory during an arena match last for that life. Survival matches use world loot.
 
 **Rift bloom** is a one-use field spell for either primary slot. In Breakwater, a charge sits just in front of each practice rack. In survival, only one of the three supply drops has a charge. Pick it up manually. The aim button (default right-click, or tap Aim on touch) cycles Mid → Far → Near; the three marks below the center indicate the selection. Using the spell leaves a small echo behind your avatar, and the main bloom stops at obstacles. Either ring can affect its caster in close quarters. Jumping and vaulting are unavailable while the charm is in hand. It cannot be refilled or saved as starting gear.

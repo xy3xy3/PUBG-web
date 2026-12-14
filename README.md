@@ -126,7 +126,7 @@ On level ground with the starting kit, forward movement tops out at 3 m/s, straf
 
 ## Verification
 
-`pnpm test` runs deterministic gameplay, controls, bot, protocol and live socket tests. `pnpm build` type-checks the workspace before building the client, offline manifest and server.
+`pnpm test` runs deterministic gameplay, controls, bot, protocol and live socket tests. The [full-match bot sampler](docs/bot-matches.md) measures existing difficulty bands without changing bot behavior. For renderer options and checks, see [match frame pacing](docs/match-frame-pacing.md). `pnpm build` type-checks the workspace before building the client, offline manifest and server.
 
 `pnpm playtest handling` checks the default tap and hold controls, crosshair changes, lean, recoil recovery and sprinting on the training ground.
 
@@ -170,12 +170,12 @@ The bake uses a loopback-only server and Three.js. Run `pnpm build` followed by 
 - `packages/game`: shared world geometry, items, collision, combat, movement, bots, wire types and match lifecycle.
 - `apps/client`: lobby, controls, WebGL renderer, sound, predicted networking and UI.
 - `apps/server`: authoritative session owner, room matchmaking, player validation and HTTP host.
-- Art credits: [environment](apps/client/public/art/LICENSE.md) and [lobby](apps/client/public/lobby/CREDITS.md). The lobby helmet includes a **noncommercial** attribution license. Replace it before commercial distribution. Fonts ship locally through Fontsource.
+- See the [verified media inventory](docs/assets.md), [environment credits](apps/client/public/art/LICENSE.md), and [lobby credits](apps/client/public/lobby/CREDITS.md). The lobby helmet includes a **noncommercial** attribution license. Replace it before commercial distribution. Fonts ship locally through Fontsource.
 - This is a stylized original game. Motion is procedural rather than motion-captured. The maps are compact and the multiplayer host is a single process, not a persistent global matchmaking service. The project has not been load-tested at internet scale.
 
 ### Island blue zone (Battle Royale)
 
-The compact island closes in five minutes. The first white ring is announced
+The compact island closes in five minutes. The seeded final area can fall on a town approach or inland road, rather than always ending at the city center. See the [route and drop clearance audit](scripts/zone-route-audit.ts). The first white ring is announced
 after 16 seconds. Each phase then waits, before moving the blue boundary toward the
 next white ring. The minimap timer distinguishes announcement, wait and shrink.
 The phase's base damage applies both while waiting and while shrinking.

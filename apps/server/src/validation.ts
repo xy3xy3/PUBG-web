@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto'
 import { isArena, neutral, type Action, type Config, type Command, type Input } from '@rift/game'
 
 const actions: Action[] = [
@@ -6,6 +5,14 @@ const actions: Action[] = [
   'slot5','cycle','toss','cancel','heal','boost','zoomIn','zoomOut','crouchPress','handbrake','kick','readyThrow','repair'
 ]
 const operations: Command['op'][] = ['take','drop','use','equip','detach','loadout','swap','transfer','practice']
+
+// Match the dedicated server's uniform seed range [1, 2^30).
+function matchSeed() {
+  const word = new Uint32Array(1)
+  let seed: number
+  do { seed = crypto.getRandomValues(word)[0] >>> 2 } while (!seed)
+  return seed
+}
 
 export function parseConfig(c: Config): Config | null {
   if (!c || !['br','tdm','ffa','training'].includes(c.mode)) return null
@@ -16,7 +23,7 @@ export function parseConfig(c: Config): Config | null {
     teamSize: c.mode === 'tdm' ? 5 : c.mode === 'br' && [2,4].includes(c.teamSize) ? c.teamSize : 1,
     bots: c.bots === true,
     difficulty: ['easy','normal','hard'].includes(c.difficulty) ? c.difficulty : 'normal',
-    seed: randomInt(1, 2 ** 30)
+    seed: matchSeed()
   }
 }
 

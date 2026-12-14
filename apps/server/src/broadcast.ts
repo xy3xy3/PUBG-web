@@ -1,11 +1,11 @@
-import {WebSocket} from 'ws'
+import {OPEN,type ArenaSocket} from './transport.js'
 import {keyframe,localLoot,lootChanges,viewFor,type LootWindow} from './interest.js'
 import {makeDelta,type Member,type State} from '@rift/game'
 
 // Keep a wire-only view of the peer; the input queue never leaves Arena.
 export type Subscriber={
   member:Pick<Member,'connected'|'team'>&{id?:string}
-  socket:{readonly bufferedAmount:number;readonly readyState:number;send(frame:string):void}
+  socket:Pick<ArenaSocket,'bufferedAmount'|'readyState'|'send'>
   forceFull:boolean;ack:number;ping:number
 }
 
@@ -76,7 +76,7 @@ export function broadcast(previous:State|null,state:State,peers:readonly Subscri
   let full:ReturnType<typeof encode>|undefined,patch:ReturnType<typeof encode>|undefined
   for(const peer of peers){
     const {socket,member,ack,ping}=peer
-    if(!member.connected||socket.readyState!==WebSocket.OPEN)continue
+    if(!member.connected||socket.readyState!==OPEN)continue
     if(socket.bufferedAmount>192*1024&&state.phase!=='over'){
       peer.forceFull=true
       continue

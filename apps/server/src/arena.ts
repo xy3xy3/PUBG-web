@@ -1,5 +1,4 @@
-import { randomBytes, randomInt } from 'node:crypto'
-import { WebSocket } from 'ws'
+import { OPEN, type ArenaSocket } from './transport.js'
 import {
   ARENA_CAPACITY, createGame, forfeit, INTERPOLATION_TIME, isArena, mapId, neutral, NETWORK_HZ, SNAPSHOT_TICKS, step,
   type ClientPacket, type Config, type Input, type InputFrame,
@@ -8,15 +7,22 @@ import {
 import { parseConfig, parseInput, parseName } from './validation.js'
 import {broadcast,squadState} from './broadcast.js'
 
+export type { ArenaSocket } from './transport.js'
+
+const utf8 = new TextEncoder()
+const hostedSeats = 4
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const graceMs = 45_000
 const interval = 1000 / NETWORK_HZ
 const steerDirection = (x:number) => x < -.1 ? -1 : x > .1 ? 1 : 0
-const code = () => Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('')
+// Web Crypto is available on Node 24 and in the browser. Each of the 32
+// characters is equally likely; 24 token bytes need no base64 padding.
+const randomBytes = (n:number) => crypto.getRandomValues(new Uint8Array(n))
+const code = () => Array.from(randomBytes(6), byte => alphabet[byte % alphabet.length]).join('')
 
 class Peer {
-  id = randomBytes(8).toString('hex')
-  token = randomBytes(24).toString('base64url')
+  id = Array.from(randomBytes(8), byte => byte.toString(16).padStart(2,'0')).join('')
+  token = btoa(String.fromCharCode(...randomBytes(24))).replaceAll('+','-').replaceAll('/','_')
   member: Member = { id: this.id, name: '', ready: false, team: 0, connected: true }
   match: Match | null = null
   kit?:StartingKit
@@ -30,10 +36,10 @@ class Peer {
   private previous = neutral()
   private misses = 0
 
-  constructor(public socket: WebSocket) {}
+  constructor(public socket: ArenaSocket) {}
 
   send(packet: ServerPacket) {
-    if (this.socket.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(packet))
+    if (this.socket.readyState === OPEN) this.socket.send(JSON.stringify(packet))
   }
 
   error(message: string) {
@@ -191,9 +197,17 @@ export class Arena {
   private peers = new Map<string, Peer>()
   private clock = performance.now()
 
-  constructor(private countdownSeconds = 5) {}
+  private owner?: ArenaSocket
 
-  accept(socket: WebSocket) {
+  constructor(private countdownSeconds = 5, private options: { hosted?: boolean } = {}) {}
+
+  // The host role is assigned by the local bridge, never by a peer packet.
+  // Hosted rooms have one authority for their lifetime; there is no migration.
+  accept(socket: ArenaSocket, role?: 'host' | 'guest') {
+    if (this.options.hosted && role === 'host') {
+      if (this.owner) return socket.terminate()
+      this.owner = socket
+    }
     let user: Peer | undefined
     let resetAt = 0
     let requests = 0
@@ -207,6 +221,7 @@ export class Arena {
       if (!user.match?.state) user.send({ type:'latency', ping:user.ping })
     })
     socket.on('message', (data, binary) => {
+      if (socket.readyState !== OPEN) return
       if (binary) return socket.close(1003)
       const now = performance.now()
       if (now > resetAt) {
@@ -215,12 +230,17 @@ export class Arena {
       }
       if (++requests > 100) return socket.close(1008)
       let msg: ClientPacket
-      try { msg = JSON.parse(data.toString()) }
+      const frame = data.toString()
+      // Data channels do not inherit the ws server's 4096-byte limit.
+      if (frame.length > 4096 || (frame.length > 1365 && utf8.encode(frame).length > 4096))
+        return socket.close(1009)
+      try { msg = JSON.parse(frame) }
       catch { return socket.close(1007) }
       if (!msg || typeof msg.type !== 'string') return socket.close(1007)
       if (!user) {
         clearTimeout(timeout)
         if (msg.type !== 'hello') return socket.close(1008)
+        if (this.options.hosted && this.peers.size >= hostedSeats) return socket.close(1008)
         user = this.hello(socket, msg.token)
         return
       }
@@ -230,6 +250,12 @@ export class Arena {
     socket.on('close', () => {
       clearTimeout(timeout)
       if (!user || user.socket !== socket) return
+      if (this.options.hosted) {
+        user.member.connected = false
+        this.peers.delete(user.token)
+        this.leave(user)
+        return
+      }
       if (!user.match) this.peers.delete(user.token)
       else {
         user.member.connected = false
@@ -240,9 +266,9 @@ export class Arena {
     })
   }
 
-  private hello(socket: WebSocket, token: string) {
-    const prev = this.peers.get(token)
-    const user = prev && prev.socket.readyState !== WebSocket.OPEN ? prev : new Peer(socket)
+  private hello(socket: ArenaSocket, token: string) {
+    const prev = this.options.hosted ? undefined : this.peers.get(token)
+    const user = prev && prev.socket.readyState !== OPEN ? prev : new Peer(socket)
     user.socket = socket
     user.reset()
     user.lastSeen = performance.now()
@@ -283,6 +309,15 @@ export class Arena {
   private leave(p: Peer) {
     const m = p.match
     if (!m) return
+    if (this.options.hosted && p.socket === this.owner) {
+      this.rooms.delete(m.code)
+      for (const member of m.peers) {
+        member.match = null
+        member.reset()
+        member.send({ type:'room', room:null })
+      }
+      return
+    }
     p.match = null
     p.reset()
     if (!p.member.connected) this.peers.delete(p.token)
@@ -306,6 +341,12 @@ export class Arena {
 
   private action(p: Peer, msg: ClientPacket) {
     const m = p.match
+    if (this.options.hosted) {
+      const owner = p.socket === this.owner
+      if (msg.type === 'quick' || msg.type === 'promote' || msg.type === 'visibility' ||
+          (msg.type === 'create' && !owner) || (msg.type === 'join' && owner))
+        return p.error('Unavailable in a hosted room')
+    }
     switch (msg.type) {
       case 'list':
         p.listing = true
@@ -343,7 +384,10 @@ export class Arena {
           if (!target || target === p) return p.error('Select another room member')
           if (msg.type === 'remove') {
             this.leave(target)
-            return target.error('Removed from room by host')
+            target.error('Removed from room by host')
+            // Evict the guest's link even if they ignore the room:null frame.
+            if (this.options.hosted) target.socket.close(1000)
+            return
           }
           if (!target.member.connected) return p.error('Member is disconnected')
           m.host = target.id
@@ -386,7 +430,7 @@ export class Arena {
             if (this.rooms.size >= 128) return p.error('Server full')
             let id = code()
             while (this.rooms.has(id)) id = code()
-            target = new Match(id, cfg, msg.type === 'create' && msg.private === true, msg.type === 'create', p.id)
+            target = new Match(id, cfg, !!this.options.hosted || (msg.type === 'create' && msg.private === true), msg.type === 'create', p.id)
             this.rooms.set(id, target)
           }
         }
@@ -412,7 +456,7 @@ export class Arena {
           this.leave(p)
         }
       } else if (now - p.lastSeen > 12_000) p.socket.terminate()
-      else if (p.pingAt <= p.lastSeen && now - p.pingAt > 2000 && p.socket.readyState === WebSocket.OPEN) {
+      else if (p.pingAt <= p.lastSeen && now - p.pingAt > 2000 && p.socket.readyState === OPEN) {
         p.pingAt = now
         p.socket.ping()
       }

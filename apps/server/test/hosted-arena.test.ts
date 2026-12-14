@@ -1,0 +1,127 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import { neutral, type ClientPacket, type Config, type ServerPacket } from '@rift/game'
+import { Arena, type ArenaSocket } from '../src/arena.js'
+
+const config: Config = {mode:'tdm', bots:false, teamSize:5, difficulty:'normal', seed:1}
+
+// The browser bridge delivers strings rather than Node Buffers. Room and
+// simulation time remain under control of the caller (no implicit timer).
+class Channel extends EventEmitter implements ArenaSocket {
+  readyState = 1
+  bufferedAmount = 0
+  code?: number
+  frames: ServerPacket[] = []
+
+  send(frame:string) { this.frames.push(JSON.parse(frame)) }
+  ping() { this.emit('pong') }
+  terminate() { this.close(1006) }
+  close(code=1000) {
+    if (this.readyState !== 1) return
+    this.code = code
+    this.readyState = 3
+    this.emit('close')
+  }
+  receive(packet:ClientPacket) { this.emit('message',JSON.stringify(packet),false) }
+
+  latest<T extends ServerPacket['type']>(type:T) {
+    const packet = this.frames.findLast(frame=>frame.type===type)
+    assert.ok(packet, type)
+    return packet as Extract<ServerPacket,{type:T}>
+  }
+}
+
+function connect(arena:Arena,role:'host'|'guest',token='') {
+  const socket = new Channel()
+  arena.accept(socket,role)
+  socket.receive({type:'hello',token})
+  return socket
+}
+
+test('browser authority has a single private host, four humans and the full team layout',()=>{
+  const arena = new Arena(0,{hosted:true})
+  const host = connect(arena,'host')
+  const a = connect(arena,'guest')
+  const b = connect(arena,'guest')
+  const c = connect(arena,'guest')
+  assert.equal(connect(arena,'guest').code,1008)
+  assert.equal(connect(arena,'host').code,1006)
+  const hello = host.latest('hello')
+  assert.match(hello.id,/^[a-f0-9]{16}$/)
+  assert.match(hello.token,/^[A-Za-z0-9_-]{32}$/)
+  a.receive({type:'create',name:'guest',config,private:true})
+  assert.equal(a.frames.at(-1)?.type,'error')
+  host.receive({type:'quick',name:'host',config})
+  assert.equal(host.frames.at(-1)?.type,'error')
+  host.receive({type:'create',name:'host',config,private:false})
+  const room = host.latest('room').room!
+  assert.match(room.code,/^[A-HJ-NP-Z2-9]{6}$/)
+  assert.equal(room.host,hello.id)
+  assert.equal(room.private,true)
+  assert.equal(room.capacity,10)
+  assert.ok(room.config.seed>0 && room.config.seed<2**30)
+  for (const g of [a,b,c]) g.receive({type:'join',name:'player',code:room.code})
+  assert.deepEqual(host.latest('room').room!.members.map(m=>m.team),[0,1,0,1])
+  host.receive({type:'visibility',private:false})
+  assert.equal(host.frames.at(-1)?.type,'error')
+  host.receive({type:'promote',id:a.latest('hello').id})
+  assert.equal(host.frames.at(-1)?.type,'error')
+
+  // A transient guest cannot retain a seat or take it back with an old token.
+  const old = c.latest('hello')
+  c.close()
+  assert.equal(host.latest('room').room!.members.length,3)
+  const next = connect(arena,'guest',old.token)
+  assert.notEqual(next.latest('hello').id,old.id)
+  assert.equal(next.latest('hello').resumed,false)
+  // Removal must release the link without a cooperative guest response.
+  host.receive({type:'remove',id:b.latest('hello').id})
+  assert.equal(b.code,1000)
+  b.receive({type:'join',name:'returning',code:room.code})
+  assert.equal(host.latest('room').room!.members.length,2)
+  assert.equal(connect(arena,'guest').latest('hello').resumed,false)
+  host.close()
+  assert.equal(a.latest('room').room,null)
+  assert.equal(b.latest('room').room,null)
+})
+
+test('hosted match uses validated inputs, ordered snapshots and the regular disconnect outcome',()=>{
+  const arena = new Arena(0,{hosted:true})
+  const host = connect(arena,'host')
+  const guest = connect(arena,'guest')
+  host.receive({type:'create',name:'host',config:{...config,mode:'br',teamSize:4},private:true})
+  const room = host.latest('room').room!
+  assert.equal(room.capacity,24)
+  guest.receive({type:'join',name:'guest',code:room.code})
+  assert.equal(guest.latest('room').room!.members[1].team,1)
+  for (const channel of [host,guest]) channel.receive({type:'ready',value:true})
+  const now = performance.now()
+  arena.pump(now+100)
+  assert.deepEqual(guest.latest('state').state,host.latest('state').state)
+  guest.receive({type:'input',seq:2,input:{...neutral(),moveX:5}})
+  guest.receive({type:'input',seq:1,input:neutral()})
+  arena.pump(now+200)
+  assert.equal(guest.latest('delta').ack,2)
+  assert.equal(host.latest('delta').ack,0)
+  guest.close()
+  assert.equal(host.latest('room').room!.members.length,1)
+  assert.equal(host.latest('delta').delta.phase,'over')
+  host.close()
+})
+
+test('hosted bridge rejects binary, malformed and oversized frames before accepting a peer',()=>{
+  const arena = new Arena(0,{hosted:true})
+  for (const [frame,binary,expected] of [
+    ['{}',true,1003],['{',false,1007],['{}',false,1007],
+    [JSON.stringify({type:'hello',token:'名'.repeat(1400)}),false,1009],
+    [JSON.stringify({type:'hello',token:'a'.repeat(4096)}),false,1009],
+    [JSON.stringify({type:'list'}),false,1008]
+  ] as const) {
+    const channel = new Channel()
+    arena.accept(channel,'guest')
+    channel.emit('message',frame,binary)
+    assert.equal(channel.code,expected)
+    assert.deepEqual(channel.frames,[])
+  }
+})

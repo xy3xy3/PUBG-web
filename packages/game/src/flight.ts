@@ -64,7 +64,16 @@ function flyCanopy(p:Player,i:Input,altitude:number,dt:number){
   const sink=(i.walk?1.65+.68*pitch:p.sprint?10.4+3.84*pitch:6.4+forwardSink+1.25*pitch)+
     (p.sprint?.55:1.22)*wing.bank**2
   const target=sink*(1-flare)+Math.min(2.3,sink)*flare
-  p.vy+=(-target-p.vy)*(1-Math.exp(-dt*(.55+10*open)))
+  const fullDrag=.55+10*open
+  // High openings have room for the two-stage slowdown seen in the
+  // reference: the lines first take load, then the spread wing brakes.
+  // Keep the faster response in the low automatic-opening corridor.
+  const room=clamp((altitude-105)/45,0,1)
+  const highOpening=p.vy<-target-2?room*room*(3-2*room):0
+  const shoulder=clamp((u-.9)/.1,0,1)
+  const earlyDrag=.27+.73*open+.85*shoulder*shoulder*(3-2*shoulder)
+  const drag=fullDrag+(earlyDrag-fullDrag)*highOpening
+  p.vy+=(-target-p.vy)*(1-Math.exp(-dt*drag))
   // A newly encountered roof edge may leave less room than a full deployment.
   p.vy=Math.max(p.vy,-5-3*Math.max(0,altitude))
 }

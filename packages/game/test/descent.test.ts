@@ -388,3 +388,22 @@ test('descending speed follows captured coast, glide and steep-dive regimes with
   assert.ok(fast.horizontal<forward.horizontal)
   assert.equal(coast.horizontal,0)
 })
+
+test('a high manual opening spreads first and continues bleeding speed, while low deployment still brakes immediately',()=>{
+  const {p,tick}=flight()
+  Object.assign(p,{y:265,vy:-204/3.6})
+  const speed=()=>-p.vy*3.6
+  tick({actions:['interact'],moveZ:1})
+  for(let n=1;n<24;n++)tick({moveZ:1})
+  assert.equal(p.motion,'chute')
+  assert.ok(p.deploy!>.999)
+  const inflated=speed()
+  assert.ok(inflated>120&&inflated<155,inflated.toFixed(1))
+  for(let n=24;n<60;n++)tick({moveZ:1})
+  assert.ok(speed()>38&&speed()<58,speed().toFixed(1))
+
+  const low=flight()
+  Object.assign(low.p,{y:landingHeight(low.s,low.p.x,low.p.z)+64,vy:-204/3.6})
+  for(let n=0;n<24;n++)low.tick(n===0?{actions:['interact'],moveZ:1}:{moveZ:1})
+  assert.ok(-low.p.vy*3.6<60,(-low.p.vy*3.6).toFixed(1))
+})

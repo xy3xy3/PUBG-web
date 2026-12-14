@@ -1,4 +1,5 @@
 import {resetStride} from './sprintCarry.js'
+import {tickTrainingTour} from './trainingTour.js'
 import {newTires} from './tires.js'
 import { MathUtils } from 'three'
 import {duelPad} from './duelHall.js'
@@ -427,6 +428,7 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
     if(car&&vehicleMedicinePending(p,i))vehicleMedicines.push([s,p,car,i,dt])
   }
   settleVehicles(s,inputs,dt)
+  if(mode==='training')for(const p of s.players)if(p.trainingTour)tickTrainingTour(s,p,dt)
   for(const use of vehicleMedicines)tickVehicleMedicine(...use)
   ordnance(s,dt)
   settleRaftWrecks(s,dt,exitPoint)

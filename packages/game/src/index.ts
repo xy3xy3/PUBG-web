@@ -36,6 +36,7 @@ export {zoneMultiplier,BLUE_ZONE_PHASES,BLUE_ZONE_CLOSE_TIME} from './zone.js'
 
 export {smokeClearedAt,smokeGapRadius,SMOKE_RADIUS} from './smoke.js'
 
+export {circuitGates,lagoonGates,trialCar} from './trainingTour.js'
 export {canTravelTraining,stationId} from './trainingTravel.js'
 
 export {STANCE_SECONDS,stanceBlend,blendStance,type Posture,type StanceWeights} from './stance.js'

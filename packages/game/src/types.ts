@@ -87,6 +87,7 @@ export type Player = Vec & {
   stanceTransition?:import('./stance.js').StanceTransition
   stanceVisual?:import('./stance.js').StanceSample // renderer sample only
   pickupAt?:number
+  trainingTour?:import('./trainingTour.js').TrainingTour
   zoneExposure?:number // uninterrupted seconds outside the BR safe zone
 }
 export type Loot = Vec & {id:string;item:string;count:number;container?:string;weapon?:Weapon;hp?:number}

@@ -99,53 +99,80 @@ function helmet(level:number){
   return b
 }
 
+// Cut the top corners back towards the collarbones. Only deform the two
+// shared prototypes; the finished carrier still draws as one cached mesh.
+function panelCut(source:T.BufferGeometry){
+  const panel=source.clone()
+  const p=panel.attributes.position
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i)
+    const taper=1-.29*T.MathUtils.smoothstep(y,.13,.5)-.09*T.MathUtils.smoothstep(-y,.2,.5)
+    p.setX(i,p.getX(i)*taper)
+  }
+  panel.computeVertexNormals()
+  return panel
+}
+const liner=panelCut(padded),cover=panelCut(soft)
+
 function vest(level:number){
   const b=new Batch()
   const fabric=level===1?steel:level===2?olive:coal
   const web=level===1?coal:level===2?moss:0x736749
   const trim=level===1?0x898e93:level===2?sage:khaki
-  if(level>1){
+  const light=level===1
+  if(!light){
     for(const face of both){
-      b.part(padded,black,0,.315,face*.152,.377,.467,.095)
-       .part(soft,fabric,0,.327,face*.16,.348,.439,.099)
-       .part(soft,web,0,.424,face*.209,.174,.069,.011)
-       .box(level===3?amber:trim,0,.422,face*.218,.116,.031,.011)
-      for(let n=0;n<3;n++)b.box(web,0,.296+n*.035,face*.211,.294,.019,.011)
+      b.part(liner,black,0,.328,face*.12,.335,.365,.069)
+       .part(cover,fabric,0,.33,face*.131,.316,.345,.061)
+       .box(web,0,.416,face*.164,.144,.048,.011)
+       .box(level===3?amber:trim,0,.417,face*.171,.094,.021,.007)
+      for(let n=0;n<3;n++)b.box(web,0,.293+n*.032,face*.164,.217,.015,.011)
     }
   }else{
-    b.part(soft,coal,0,.429,.161,.267,.086,.028)
-     .part(soft,steel,0,.42,.171,.189,.044,.016)
+    b.box(coal,0,.433,.12,.251,.066,.028)
+     .box(steel,0,.425,.134,.165,.032,.011)
   }
   for(const s of both){
-    strap(b,web,s*.135,level===1?.053:.066,[[.115,.175],[.492,.175],[.59,.096],[.598,-.061],[.492,-.197],[.228,-.209]])
+    // Light webbing lies directly on cloth. On heavier cuts it follows
+    // the plate, then angles inward over the shoulder to meet the back.
+    const depth=light?.126:.16
+    const x=s*.112
+    strap(b,web,x,light?.044:.052,[[.165,.112],[.34,depth],[.439,depth],[.526,.105],[.567,.045],
+      [.568,-.047],[.528,-.111],[.439,-depth-.005],[.339,-depth-.005],[.229,light?-.124:-.158]])
     for(const f of both){
-      const depth=f<0?.198:.175
-      buckle(b,s*.134,.463,f*depth,trim)
-      for(let j=0;j<3;j++)b.box(trim,s*.135,.491+j*.023,f*(depth-j*(f<0?.029:.019)),.055,.009,.018,-.67*f)
+      const z=f<0?-depth-.009:depth+.004
+      buckle(b,x,.437,z,trim)
+      for(let j=0;j<3;j++)b.box(trim,x,.475+j*.022,z+f*(.111-depth)*(j+.8)/2.8,.043,.006,.014,-.53*f)
     }
-    b.box(web,s*.2,.161,.002,.027,.054,.37)
-     .box(web,s*.2,.257,.002,.027,.054,.37)
-     .part(soft,fabric,s*.208,.192,-.043,.074,.188,.144)
-     .part(soft,trim,s*.225,.243,-.043,.054,.063,.142)
+    // Side adjustments wrap both edges of the plate rather than forming
+    // long straight rails between the elbows.
+    for(const y of [.18,.263]){
+      const side=y>.2?.17:.161
+      b.box(web,s*side,y,0,.018,.039,.144)
+      for(const f of both)b.box(web,s*(side-.025),y,f*.098,.018,.039,.088,0,-s*f*.69)
+    }
+    b.part(soft,fabric,s*.172,.213,-.026,.057,.144,.124)
+     .part(soft,trim,s*.187,.251,-.026,.041,.052,.126)
     if(level===3){
-      b.part(padded,black,s*.248,.495,.005,.203,.177,.286,0,0,-s*.35)
-       .part(soft,steel,s*.259,.525,.002,.201,.112,.269,0,0,-s*.35)
-       .part(soft,amber,s*.287,.503,.002,.154,.041,.274,0,0,-s*.35)
-       .part(soft,coal,s*.108,.564,.024,.081,.105,.227,0,0,s*.24)
+      b.part(padded,black,s*.224,.502,.005,.183,.133,.237,0,0,-s*.47)
+       .part(soft,steel,s*.234,.522,.002,.164,.081,.222,0,0,-s*.47)
+       .part(soft,amber,s*.255,.504,.002,.112,.023,.226,0,0,-s*.47)
+       .part(soft,coal,s*.135,.536,.013,.064,.081,.199,0,0,-s*.28)
     }
   }
-  const n=level===1?4:3
-  b.box(web,0,.125,.157,.405,.113,.039)
+  const n=light?4:3
+  b.box(web,0,.173,.111,.309,.081,.038)
   for(let j=0;j<n;j++){
-    const width=.37/n,x=width*(j-(n-1)/2)
-    b.part(soft,black,x,.186,-.212,width-.003,.188,.098)
-     .part(soft,level===3?web:fabric,x,.172,-.225,width-.012,.162,.107)
-     .part(soft,trim,x,.214,-.259,width-.012,.074,.044)
-     .box(web,x,.159,-.282,.025,.081,.01)
-     .box(black,x,.177,-.29,.033,.023,.013)
+    const width=.312/n,x=width*(j-(n-1)/2)
+    const z=(light?-.137:-.161)+.011*(x/.11)**2
+    b.part(soft,black,x,.212,z,width-.003,.144,.069)
+     .part(soft,level===3?web:fabric,x,.205,z-.01,width-.012,.131,.071)
+     .part(soft,trim,x,.238,z-.037,width-.012,.053,.023)
+     .box(web,x,.202,z-.049,.018,.062,.008)
+     .box(black,x,.213,z-.055,.026,.018,.01)
   }
-  if(level===2)b.beam(black,[.218,.258,-.063],[.239,.443,-.042],.014)
-  if(level===3)b.part(soft,steel,0,.538,-.099,.191,.122,.102,.21)
+  if(level===2)b.beam(black,[.182,.258,-.061],[.19,.406,-.045],.01)
+  if(level===3)b.part(soft,steel,0,.504,-.112,.159,.071,.064,.21)
   return b
 }
 
@@ -231,23 +258,35 @@ export function gearModel(id:string){
 export class Outfit {
   private pieces=new Map<string,T.Mesh>()
   constructor(private lib:Models){}
-  private equip(parent:T.Object3D,kind:string,level:number){
+  private equip(parent:T.Object3D,kind:string,level:number,cut=1){
     const old=this.pieces.get(kind)
     const id=kind+level
-    if(old?.name===id||!old&&!level)return
+    if(old?.name===id){
+      // A spectator can change body cut without changing equipment.
+      if(kind==='armor')old.scale.x=cut
+      return
+    }
+    if(!old&&!level)return
     old?.removeFromParent()
     this.pieces.delete(kind)
     if(level){
       const next=this.lib.gear(id)
       next.name=id
-      next.position.copy(next.geometry.userData.anchor)
+      // Fit in socket space. Keep the shared ground pickup and the
+      // camera/head-clearance skeleton independent of the fitted mesh.
+      if(kind==='helmet')next.scale.set(.81,.93,.855)
+      if(kind==='armor')next.scale.x=cut
+      next.position.copy(next.geometry.userData.anchor).multiply(next.scale)
+      if(kind==='helmet')next.position.y+=.012
+      // Seat the pack against the jacket instead of the old padded shell.
+      if(kind==='pack')next.position.z-=.032
       parent.add(next)
       this.pieces.set(kind,next)
     }
   }
   update(p:Player,head:T.Object3D,chest:T.Object3D,back?:T.Object3D){
     this.equip(head,'helmet',p.helmet.level)
-    this.equip(chest,'armor',p.armor.level)
+    this.equip(chest,'armor',p.armor.level,p.appearance==='female'?.935:1)
     if(back)this.equip(back,'pack',p.motion==='fall'||p.motion==='chute'?0:p.pack)
   }
 }

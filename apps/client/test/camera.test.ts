@@ -143,8 +143,8 @@ test('third-person shoulder history preserves the selected side across neutral, 
   assert.equal(leftShoulderWeight('lastAim',0,history),0)
   history=rememberShoulder(history,-.9,true,'shoulder')
   assert.deepEqual(history,{peek:1,aim:1})
-  for(const untouched of [[0,true,'hip'],[.03,true,'shoulder'],[1,true,'ads'],[1,false,'shoulder']] as const){
-    assert.equal(rememberShoulder(history,...untouched),history)
+  for(const [lean,thirdPerson,aim] of [[0,true,'hip'],[.03,true,'shoulder'],[1,true,'ads'],[1,false,'shoulder']] as const){
+    assert.equal(rememberShoulder(history,lean,thirdPerson,aim),history)
   }
   history=rememberShoulder(history,1,true,'hip')
   assert.equal(leftShoulderWeight('lastPeek',0,history),0)

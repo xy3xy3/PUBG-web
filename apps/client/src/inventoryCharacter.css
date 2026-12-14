@@ -26,3 +26,6 @@
   background: url('./art/inventory-pilot.webp') no-repeat;
   background-size: 500% 200%;
 }
+.pilot-sheet[data-appearance="female"] .pilot-layer {
+  background-image: url('./art/inventory-pilot-f.webp');
+}

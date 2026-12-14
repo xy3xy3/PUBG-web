@@ -16,7 +16,7 @@ Paths below are relative to `apps/client`.
 | `public/lobby/peak.jpg` | Unsplash License. Source link: `public/lobby/CREDITS.md`. |
 | `public/lobby/{br,foundry,sanhok,tdm,training}.jpg` | Local map captures via `scripts/capture-maps.mjs`, including the environment materials above. |
 | `public/kits/*.webp` | In-engine kit previews; see `scripts/capture-kits.mjs`. |
-| `src/art/inventory-pilot.webp` | Local Pilot/Outfit layer atlas per `src/inventoryCharacter.ts`. No separate license stated. |
+| `src/art/inventory-pilot.webp`, `src/art/inventory-pilot-f.webp` | Original in-engine Pilot/Outfit renders. Each atlas holds one base appearance and nine depth-masked equipment layers. Regenerate via `node scripts/capture-characters.mjs`; see `src/inventoryCharacter.ts`. |
 | `src/shots.mp3` | **License unverified**. `scripts/pack-shots.py` names a local `gun_sound_v2.zip`; the archive, creator and redistribution permission are not established by this repository. Obtain permission or replace before redistribution. Runtime-generated cues in `docs/field-audio.md` do not establish rights to this older recording. |
 | `@fontsource/{anton,barlow,barlow-condensed}` | Latin WOFF/WOFF2 at weights 400, 600 and 700 respectively, SIL OFL 1.1. Package notices included in the release. |
 

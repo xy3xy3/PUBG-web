@@ -22,3 +22,17 @@ test('invalid tiers cannot spill over into another atlas row',()=>{
   const empty=inventoryCharacter({pack:0,helmet:gear(0),armor:gear(0)})
   assert.equal(inventoryCharacter({pack:4,helmet:gear(-1),armor:gear(1.5)}),empty)
 })
+
+test('appearance does not alias either 64-entry outfit cache, including old snapshots',()=>{
+  const portraits=new Set<string>()
+  for(let pack=0;pack<=3;pack++)for(let armor=0;armor<=3;armor++)for(let helmet=0;helmet<=3;helmet++){
+    const gearSet={pack,armor:gear(armor),helmet:gear(helmet)}
+    const male=inventoryCharacter({...gearSet,appearance:'male'})
+    const female=inventoryCharacter({...gearSet,appearance:'female'})
+    assert.equal(inventoryCharacter(gearSet),male)
+    assert.match(female,/data-appearance="female"/)
+    portraits.add(male)
+    portraits.add(female)
+  }
+  assert.equal(portraits.size,128)
+})

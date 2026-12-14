@@ -14,6 +14,8 @@ const lots=[
   pad(tam,-14,9,12,11,-.43,7),  // west-facing salt pans below the village
   pad(tam,15,-14,10,18,7,11),   // two lots above and west of the road
   pad(na,0,-4,25,17,6,14),      // mill yard, slightly inland
+  pad(na,-29,-10,7,11,6,12),    // compact west cottage above the beach
+  pad(na,31,-4,7,15,6,12),      // larger eastern court, north of the inlet
   pad(ban,0,-23,21,24,4,19),    // narrow point on the south shore
 ]
 const smooth=(t:number)=>t*t*(3-2*t)
@@ -110,7 +112,7 @@ export function buildMonsoonMinor(a:MonsoonLayout) {
   building(m,15,-6,9,7,-1,'store')
   salt(a,m.x-9,m.z+9,false)
   stash(m,[[10,-15],[21,-14]])
-  // Na Kham: two open mill ranges facing a yard and stacked timber.
+  // Na Kham: two mill ranges facing a yard and stacked timber.
   building(n,-12,-11,17,9,1,'works')
   building(n,11,-11,17,9,1,'works')
   for(const u of [-17,0,17])for(const v of [4,11]){
@@ -121,6 +123,18 @@ export function buildMonsoonMinor(a:MonsoonLayout) {
   }
   for(const u of [-15,15])a.box('poi-concrete',n.x+u,n.z+15,16,.3,1.15)
   stash(n,[[-8,1],[8,1],[-8,10],[8,10]])
+  // The mill sits between two residential pockets, not on its own.
+  // Stagger the east doors and leave a single walk across both gates,
+  // clear of the warehouse entrances and the first row of log piles.
+  building(n,-29.5,-12,9,8,1)
+  building(n,29,-11,9,8,1,'store')
+  building(n,32,5.5,9,7.5,-1)
+  for(const side of [-1,1]){
+    const x=n.x+side*22.5
+    a.box('poi-concrete',x,n.z-11,.32,11,1.75)
+    a.box('poi-concrete',x,n.z+6,.32,12,1.75)
+    for(const v of [-5.5,0])a.box('poi-concrete',x,n.z+v,.58,.58,2.06)
+  }
   // Ban Tai: compact fishing village reached from the north, not a freight port.
   building(b,-12,-25,12,8,1)
   building(b,12,-24,13,9,1,'store')

@@ -100,6 +100,7 @@ function wheel(){
   return b
 }
 type Rider={
+  female?:boolean
   outfit:Outfit
   root:T.Group; torso:T.Group; head:T.Object3D; arms:T.Mesh; legs:T.Mesh; raised:T.Group; held?:T.Mesh
 }
@@ -192,6 +193,7 @@ class RoadVehicle {
     if(!rider){
       const root=new T.Group(),torso=new T.Group(),raised=new T.Group()
       const head=this.models.get('hood',hood)
+      head.userData.garment='hood'
       head.position.y=.71
       const open=this.kind==='buggy'||!hasRoadTires({kind:this.kind})
       const moto=this.kind==='motorcycle'
@@ -295,6 +297,13 @@ class RoadVehicle {
       if(range>=32&&!out&&!this.cycles)continue
       const rider=this.passenger(p.seat)
       const {root,torso,head,arms,legs,raised}=rider
+      // Seats are pooled by index, not player. Refit only if the occupant's
+      // cut changes, retaining the light seated meshes and all seat offsets.
+      const female=p.appearance==='female'
+      if(rider.female!==female){
+        this.models.tailor(torso,false,female)
+        rider.female=female
+      }
       rider.outfit.update(p,head,torso)
       const {hipX,hipY,eyeX,eyeY,forward}=seatPose(p.seat,out,p.yaw-c.yaw,c.kind)
       const {facing}=seatMount(p.seat,c.kind)

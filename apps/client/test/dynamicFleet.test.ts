@@ -5,7 +5,7 @@ import {createGame,makeDelta,neutral,NETWORK_HZ,type Car,type ServerPacket} from
 import {LocalFrames} from '../src/frames.js'
 import {Network} from '../src/network.js'
 import {Rides} from '../src/scene/rides.js'
-import type {Models} from '../src/scene/pilot.js'
+import {Models} from '../src/scene/pilot.js'
 
 const fixture=()=>createGame({mode:'training',teamSize:1,bots:false,difficulty:'normal',seed:33},
   [{id:'viewer',name:'Viewer',team:0}])
@@ -61,6 +61,8 @@ test('late join and resumed snapshots reconcile changed order without crossing i
 function inertSurface(t:TestContext){
   // No GPU: use real groups and geometry with an inert texture paint surface.
   const ctx={fillRect(){},strokeRect(){},fillText(){},putImageData(){},
+    beginPath(){},moveTo(){},lineTo(){},stroke(){},
+    createImageData:(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}),
     createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),getImageData:()=>({data:[]})}
   const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
   Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>ctx})}})
@@ -136,4 +138,34 @@ test('road detail swaps share wheel geometry, keep tyre state and avoid boundary
       for(const k of ['position','normal','uv','color'])assert.ok(g.attributes[k].array.every(Number.isFinite))
     }
   }
+})
+
+test('a reused seat reflects its current occupant without rebuilding the rig',t=>{
+  inertSurface(t)
+  const s=fixture(),scene=new T.Scene(),camera=new T.PerspectiveCamera(),models=new Models()
+  const rides=new Rides(scene,models)
+  s.cars=[vehicle('test',0)]
+  const p=s.players[0]
+  p.car='test'
+  p.seat=0
+  const view=(appearance:typeof p.appearance)=>{
+    p.appearance=appearance
+    rides.update(s,camera,1/NETWORK_HZ,'viewer',false)
+    const garments=new Map<string,T.Mesh>()
+    scene.traverseVisible(o=>{
+      if(o instanceof T.Mesh&&o.userData.garment)garments.set(o.userData.garment,o)
+    })
+    return ['hood','jacket'].map(key=>{
+      const part=garments.get(key)!
+      return {id:part.uuid,geo:part.geometry.uuid}
+    })
+  }
+  const first=view('female'),second=view('male')
+  for(let i=0;i<2;i++){
+    assert.equal(first[i].id,second[i].id)
+    assert.notEqual(first[i].geo,second[i].geo)
+  }
+  assert.deepEqual(view(undefined),second)
+  assert.deepEqual(view('female'),first)
+  models.dispose()
 })

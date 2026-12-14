@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,Vector3} from 'three'
-import {createGame,type Player} from '@rift/game'
+import {createGame,step,NETWORK_HZ,type Player} from '@rift/game'
+import {Controls,preferences} from '../src/controls.js'
+import {thumbstick} from '../src/mobileInput.js'
 import {BodyMotion} from '../src/scene/bodyMotion.js'
 
 function flyer(){
@@ -120,4 +122,53 @@ test('Shift separates arm poses at the same pitch and the hands reopen smoothly'
   assert.ok(span()<open*.91&&span()-closed<.28,JSON.stringify({open,closed,released:span()}))
   for(let n=24;n<=55;n++)tick(n/60)
   assert.ok(span()>open*.97)
+})
+
+test('a sustained vertical dive tucks the legs even when the pilot looks up, then recovers into a glide',()=>{
+  const {p,chest,parts,tick}=flyer()
+  const soles=()=>parts.get('boot')![0].position.distanceTo(parts.get('boot')![1].position)
+  tick(0)
+  Object.assign(p,{pitch:.85,sprint:true})
+  for(let n=1;n<=60;n++){
+    p.vz=-18*Math.exp(-3.3*n/60)
+    p.vy=Math.max(-65,p.vy-35/60)
+    const before=chest.quaternion.clone()
+    tick(n/60)
+    assert.ok(before.angleTo(chest.quaternion)<.2)
+  }
+  assert.ok(chest.rotation.x< -2.65&&soles()<.3)
+  p.sprint=false
+  for(let n=61;n<=90;n++)tick(n/60)
+  assert.ok(chest.rotation.x> -1.3&&soles()>.6)
+})
+
+test('keyboard and touch sprint dive at a level view; easing the stick resumes a forward glide',()=>{
+  for(const touch of [true,false]){
+    const s=createGame({mode:'br',seed:14,teamSize:1,difficulty:'normal',bots:false},
+      [{id:'p',name:'Pilot',team:0},{id:'q',name:'Rival',team:1}])
+    s.phase='playing'
+    const p=s.players[0],controls=new Controls(preferences())
+    Object.assign(p,{motion:'fall',x:0,y:220,z:0,vx:0,vy:0,vz:0})
+    controls.player=()=>p
+    controls.yaw=controls.pitch=0
+    const set=(sprint:boolean)=>{
+      if(touch){
+        const stick=thumbstick(0,sprint?-60:-40,100)
+        controls.stick={x:stick.x,z:stick.z}
+        controls.route('touch:sprint',stick.sprint)
+      }else{
+        controls.route('KeyW',true)
+        controls.route('ShiftLeft',sprint)
+      }
+    }
+    const advance=(n:number)=>{
+      for(let frame=0;frame<n;frame++)step(s,{p:controls.sample(false,s.time*1000)},1/NETWORK_HZ)
+    }
+    set(true)
+    advance(2*NETWORK_HZ)
+    assert.ok(p.sprint&&p.motion==='fall'&&p.vy===-65&&p.vz===0)
+    set(false)
+    advance(15)
+    assert.ok(!p.sprint&&p.motion==='fall'&&p.vz< -14&&p.vy> -50)
+  }
 })

@@ -49,16 +49,19 @@ test('flight: manual opening preserves momentum and authoritative and predicted 
   assert.equal(p.hp,100)
 })
 
-test('flight: sprint, diving pitch and brake alter the velocity envelope',()=>{
+test('flight: sprint dives vertically at any pitch; ordinary glide and braking keep forward speed',()=>{
   function speed(input:Partial<Input>){
     const {p,tick}=flight()
+    p.y=180
     for(let j=0;j<52;j++)tick({moveZ:1,...input})
+    assert.equal(p.motion,'fall')
     return {horizontal:-p.vz,sink:-p.vy}
   }
   const base=speed({}),fast=speed({sprint:true}),dive=speed({sprint:true,pitch:-1.3}),brake=speed({walk:true})
-  assert.ok(dive.sink>fast.sink && fast.sink>base.sink && base.sink>brake.sink)
-  assert.ok(fast.horizontal>base.horizontal && base.horizontal>brake.horizontal)
-  assert.ok(dive.horizontal<fast.horizontal)
+  assert.deepEqual(fast,dive)
+  assert.ok(fast.sink>base.sink && base.sink>brake.sink)
+  assert.ok(base.horizontal>brake.horizontal && brake.horizontal>0)
+  assert.ok(Math.abs(fast.horizontal)<1e-6)
 })
 
 test('pitch trades descent speed for horizontal range before opening',()=>{
@@ -74,20 +77,44 @@ test('pitch trades descent speed for horizontal range before opening',()=>{
   assert.ok(flat.speed<normal.speed*.7 && steep.speed>normal.speed*1.4)
 })
 
-test('holding Shift trades horizontal range for sink across the pitch sweep, with and without a wing',()=>{
-  for(const motion of ['fall','chute'] as const){
-    let previous={sink:0,forward:Infinity,trim:-1}
-    for(const pitch of [1.45,.8,0,-.45,-.85,-1.35,-1.49]){
-      const {p,tick}=flight()
-      Object.assign(p,{motion,y:180})
-      for(let frame=0;frame<60;frame++)tick({pitch,moveZ:1,sprint:true})
-      assert.equal(p.motion,motion)
-      assert.ok(p.sprint)
-      const current={sink:-p.vy,forward:-p.vz,trim:p.wing?.trim??0}
-      assert.ok(current.sink>previous.sink&&current.forward<previous.forward,motion+' '+pitch)
-      if(motion==='chute')assert.ok(current.trim>previous.trim)
-      previous=current
+test('Shift damps inherited drift without turning it, then releases back to camera-directed glide',()=>{
+  for(const pitch of [1.45,0,-.325,-1.49]){
+    const {s,p,tick}=flight()
+    Object.assign(p,{y:220,vx:12,vz:-16})
+    const speed=()=>Math.hypot(p.vx,p.vz)
+    for(let n=0;n<60;n++){
+      const input={...neutral(),pitch,yaw:n/10,sprint:true,moveZ:n<10?0:1,moveX:n<30?0:-1}
+      const before=speed()
+      const q=structuredClone(p),preview=previewMotion(s,p,input,dt).actor
+      predict(s,q,input,dt)
+      tick(input)
+      for(const other of [q,preview])assert.deepEqual([other.vx,other.vy,other.vz],[p.vx,p.vy,p.vz])
+      assert.ok(speed()<before&&speed()>before*.8)
+      assert.ok(Math.abs(p.vx*4+p.vz*3)<1e-8)
+      assert.equal(p.pitch,pitch)
+      assert.equal(p.yaw,input.yaw)
     }
+    assert.equal(p.motion,'fall')
+    assert.equal(-p.vy*3.6,234)
+    assert.ok(speed()<.03)
+    tick({moveZ:1,pitch:0,yaw:Math.PI/2})
+    assert.ok(!p.sprint&&p.vx>0&&p.vx<3&&p.vy> -65&&p.vy< -63)
+    for(let n=0;n<22;n++)tick({moveZ:1,pitch:0,yaw:Math.PI/2})
+    assert.ok(p.motion==='fall'&&p.vx>17&&Math.abs(p.vz)<.01)
+  }
+})
+
+test('under an open wing Shift still trades horizontal range for sink across the pitch sweep',()=>{
+  let previous={sink:0,forward:Infinity,trim:-1}
+  for(const pitch of [1.45,.8,0,-.45,-.85,-1.35,-1.49]){
+    const {p,tick}=flight()
+    Object.assign(p,{motion:'chute',y:180})
+    for(let frame=0;frame<60;frame++)tick({pitch,moveZ:1,sprint:true})
+    assert.equal(p.motion,'chute')
+    assert.ok(p.sprint)
+    const current={sink:-p.vy,forward:-p.vz,trim:p.wing!.trim}
+    assert.ok(current.sink>previous.sink&&current.forward<previous.forward&&current.trim>previous.trim)
+    previous=current
   }
 })
 
@@ -367,24 +394,24 @@ test('a released pilot enters deep water once and clears all wing state',()=>{
 })
 
 
-test('descending speed follows captured coast, glide and steep-dive regimes without altering horizontal control',()=>{
-  function pace(motion:Player['motion'],input:Partial<Input>){
+test('freefall accelerates through the observed speed range; open-wing speeds remain distinct',()=>{
+  function pace(motion:Player['motion'],input:Partial<Input>,frames=52){
     const {p,tick}=flight()
     Object.assign(p,{motion,y:220,deploy:motion==='chute'?1:undefined})
-    for(let frame=0;frame<52;frame++)tick(input)
+    for(let frame=0;frame<frames;frame++)tick(input)
     assert.equal(p.motion,motion)
     return {vertical:-p.vy*3.6,horizontal:Math.hypot(p.vx,p.vz)*3.6}
   }
-  const glide=pace('fall',{pitch:-.325,moveZ:1,sprint:true})
+  const entering=pace('fall',{pitch:-.325,moveZ:1,sprint:true},45)
   const dive=pace('fall',{pitch:-1.49,moveZ:1,sprint:true})
   const coast=pace('chute',{})
   const forward=pace('chute',{moveZ:1})
   const fast=pace('chute',{pitch:-1.49,moveZ:1,sprint:true})
-  for(const [actual,lo,hi] of [[glide.vertical,177,194],[dive.vertical,218,235],
+  for(const [actual,lo,hi] of [[entering.vertical,177,194],[dive.vertical,218,235],
     [coast.vertical,22,24],[forward.vertical,32,34],[fast.vertical,50,52]]){
     assert.ok(actual>=lo&&actual<=hi,`${actual.toFixed(2)} not in [${lo},${hi}]`)
   }
-  assert.ok(dive.horizontal<glide.horizontal)
+  assert.equal(dive.horizontal,0)
   assert.ok(fast.horizontal<forward.horizontal)
   assert.equal(coast.horizontal,0)
 })

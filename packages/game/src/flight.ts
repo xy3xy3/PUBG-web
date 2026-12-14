@@ -106,17 +106,20 @@ export function steerFlight(s:State,p:Player,i:Input,dt:number,manual:boolean) {
     p.deploy=0
   }
   if(p.motion==='chute')return flyCanopy(p,i,altitude,dt)
-  const pitch=diveAngle(p.pitch,p.sprint)
+  // Freefall sprint commands a vertical dive, not forward thrust. Keep the
+  // existing velocity easing so inherited plane/glide speed bleeds off,
+  // rather than snapping in place or rotating with the pilot's view.
+  const pitch=diveAngle(p.pitch)
   const dive=Math.max(0,pitch),lift=Math.max(0,-pitch)
   const norm=Math.max(1,Math.hypot(i.moveX,i.moveZ))
-  const horizontal=p.sprint?26*(1-.95*dive**1.7+.35*lift):(i.walk?8:19)*(1-.82*dive+.73*lift)
+  const horizontal=p.sprint?0:(i.walk?8:19)*(1-.82*dive+.73*lift)
   const scale=horizontal/norm
   const ease=1-Math.exp(-dt*(i.walk?5:3.3))
   const sn=Math.sin(i.yaw),cs=Math.cos(i.yaw)
   p.vx+=((sn*i.moveZ+cs*i.moveX)*scale-p.vx)*ease
   p.vz+=((sn*i.moveX-cs*i.moveZ)*scale-p.vz)*ease
-  const terminal=i.walk?22:p.sprint?39+26*dive-19*lift:32+18*dive-19*lift
-  const accel=i.walk?16:p.sprint?24+11*dive:20+12*dive
+  const terminal=i.walk?22:p.sprint?65:32+18*dive-19*lift
+  const accel=i.walk?16:p.sprint?35:20+12*dive
   p.vy+=clamp(-terminal-p.vy,-accel*dt,38*dt)
 }
 

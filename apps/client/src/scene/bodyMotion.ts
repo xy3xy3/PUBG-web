@@ -449,10 +449,10 @@ export class BodyMotion {
     // Separate orientation from its blend weight so opening the canopy
     // does not apply the dive twice or carry a head-down tilt into the glide.
     if(this.falling<1e-5&&motion!=='fall'&&(motion!=='chute'||open===1))this.falling=0
-    // Pitch controls the body and boots. Arm closure also responds to
-    // Shift directly: sprinting shallow and gliding at the same pitch
-    // must not give the same silhouette.
-    const input=this.falling?diveAngle(p.pitch,p.sprint):0
+    // The hands close immediately. As inherited glide speed falls away,
+    // the torso and legs follow the dive, even when looking at the horizon.
+    const vertical=motion==='fall'&&p.sprint?smoothstep(-p.vy,8,30)*(1-smoothstep(speed,1,14)):0
+    const input=this.falling?lerp(diveAngle(p.pitch,p.sprint),1,vertical):0
     const fold=input<=0?input:lerp(input,smoothstep(input,.4,1),.82)
     this.dive=this.falling?blend(this.dive,fold,9):0
     const armTarget=motion==='fall'?(p.sprint?lerp(.86,1,max(0,fold)):lerp(.68,1,smoothstep(input,.72,.99))*max(0,fold)):0

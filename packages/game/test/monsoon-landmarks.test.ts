@@ -1,3 +1,4 @@
+import {quarryLabel} from '../src/monsoonQuarry.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {architecture,BLUE_ZONE_CLOSE_TIME,createGame,ground,nearby,neutral,predict,promptFor,
@@ -72,6 +73,7 @@ test('Monsoon: walk the Pai Nan road bridge and the dry quarry ramps with the wh
   // The haul road follows a diagonal grade, not a flat overlay.
   cross(-106,90,-30,90)
   cross(-30,90,-106,90)
-  cross(72,253,148,177)
-  cross(148,177,72,253)
+  const {x,z}=quarryLabel
+  cross(x-40,z+40,x+33,z-33)
+  cross(x+33,z-33,x-40,z+40)
 })

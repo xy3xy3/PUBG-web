@@ -56,7 +56,7 @@ function atlas(mode:MapId){
         pixels.data[i]=y<0?20+39*shore:road?239:50+hill+108*shore
         pixels.data[i+1]=y<0?118+28*shore+5*y:road?199:90+hill+63*shore
         pixels.data[i+2]=y<0?132+24*shore+4*y:road?120:56+hill*.7+41*shore
-        const chalk=Math.max(0,Math.min(1,(62-Math.hypot(x-113,(z-212)*1.14))/19))
+        const chalk=Math.max(0,Math.min(1,(62-Math.hypot(x-224,(z-44)*1.14))/19))
         if(y>=0&&!road&&chalk>0){
           pixels.data[i]=pixels.data[i]*(1-chalk)+(176+shade*3)*chalk
           pixels.data[i+1]=pixels.data[i+1]*(1-chalk)+(155+shade*3)*chalk

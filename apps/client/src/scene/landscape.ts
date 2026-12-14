@@ -149,7 +149,7 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
         vec3 laterite=mix(gravel,field,.14)*vec3(1.16,.67,.39)*(1.-.25*wheel);
         dirt=mix(dirt*vec3(1.18,1.13,.92),laterite,asphalt);
         turf*=mix(vec3(.68,1.33,.84),vec3(.53,1.14,.96),canopy);
-        float chalk=1.-smoothstep(43.,62.,length((worldXZ-vec2(113.,212.))*vec2(1.,1.14)));
+        float chalk=1.-smoothstep(43.,62.,length((worldXZ-vec2(224.,44.))*vec2(1.,1.14)));
         vec3 limestone=rock*vec3(1.6,1.45,1.18);
         turf=mix(turf,limestone,chalk*.91);
         dirt=mix(dirt,mix(limestone,gravel*vec3(1.3,1.15,.87),.34),chalk*.85);

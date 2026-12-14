@@ -1,9 +1,15 @@
+import {buildSouth,buildDocks,insideSouth} from './monsoonSouth.js'
+import {buildEast} from './monsoonEast.js'
+import {buildWest} from './monsoonWest.js'
+import {buildNorth} from './monsoonNorth.js'
+import {monsoonSiteNames} from './monsoonReference.js'
+import {buildCave,caveLabel,insideCave} from './monsoonCave.js'
 import type {MonsoonLayout} from './monsoonLayout.js'
 import {buildBootcamp} from './monsoonBootcamp.js'
 import {buildParadise} from './resort.js'
 import {buildPaiNan,insidePaiNan} from './monsoonPaiNan.js'
 import {buildQuarry,inQuarry,quarryLabel,quarryTrackDistance} from './monsoonQuarry.js'
-import {sanhokSites,sanhokBridges,sanhokGround,sanhokRoadDistance} from './sanhok.js'
+import {docksPad,sanhokSites,sanhokBridges,sanhokGround,sanhokRoadDistance} from './sanhok.js'
 export {sanhokRoads,sanhokBridges,sanhokBoatSpawns,sanhokGliderSpawn,sanhokBikeSpawns} from './sanhok.js'
 import {indoorRange} from './indoorRange.js'
 import {buildDuelHall} from './duelHall.js'
@@ -346,9 +352,9 @@ export function world(mode:MapId):World {
       vehicles.push({x:x-5,z:z+9})
     }
   } else if(mode==='sanhok'){
-    map.places=sanhokSites.map(({x,z,name})=>({x,z,name}))
+    map.places=sanhokSites.map(({x,z,name})=>({x,z,name:monsoonSiteNames[name]??name}))
     // These are visual map labels, separate from the authoritative district/circle list.
-    map.landmarks=[{x:-110,z:90,name:'Pai Nan'},{...quarryLabel,name:'Quarry'}]
+    map.landmarks=[{x:-110,z:90,name:'Pai Nan'},{...quarryLabel,name:'Quarry'},caveLabel,{x:docksPad.x,z:docksPad.z,name:'Docks'}]
     const part=(kind:string,x:number,y:number,z:number,w:number,h:number,d:number)=>
       boxes.push({kind,x,y,z,w,h,d,id:String(boxes.length)})
     const landmark:MonsoonLayout={box,part,building,loot:(x,z)=>{loot.push({x,z})},
@@ -362,7 +368,8 @@ export function world(mode:MapId):World {
     }
     // Build each district around an open cross street. Preserve clear
     // cardinal approaches for final circles, vehicles and squad drops.
-    for(const {x,z,kind} of sanhokSites){
+    for(const {x,z,kind,name} of sanhokSites){
+      if(buildWest(landmark,name)||buildNorth(landmark,name)||buildSouth(landmark,name)||buildEast(landmark,name))continue
       if(kind==='camp'){buildBootcamp(landmark);continue}
       if(kind==='resort'){buildParadise(landmark);continue}
       for(const dx of [-1,1])for(const dz of [-1,1]){
@@ -395,6 +402,8 @@ export function world(mode:MapId):World {
     }
     buildPaiNan(landmark)
     buildQuarry(landmark)
+    buildCave(landmark)
+    buildDocks(landmark)
   } else if (mode==='foundry') {
     map.places=[
       {x:0,z:-34,name:'Twin Stacks'}, {x:0,z:0,name:'Gantry'},
@@ -538,7 +547,7 @@ export function world(mode:MapId):World {
     if (ground(mode,x,z)<.7 || roadDistance(mode,x,z)<6) continue
     if (island) {
       const towns=mode==='sanhok'?sanhokSites:sites
-      if(mode==='sanhok'&&(insidePaiNan(x,z)||inQuarry(x,z)))continue
+      if(mode==='sanhok'&&(insidePaiNan(x,z)||inQuarry(x,z)||insideCave(x,z)||insideSouth(x,z)||Math.hypot(x-docksPad.x,z-docksPad.z)<docksPad.radius+2))continue
       if (towns.some(s=>(s.x-x)**2+(s.z-z)**2<(s.radius+2)**2)) continue
     } else if (mode==='foundry' ? abs(x)<50 && abs(z)<49 :
        mode==='tdm' ? abs(x)<49 && abs(z)<41 :

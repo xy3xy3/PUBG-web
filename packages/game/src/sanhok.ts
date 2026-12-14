@@ -1,3 +1,4 @@
+import {caveGround} from './monsoonCave.js'
 import {gradePaiNan} from './monsoonPaiNan.js'
 import {quarryGround} from './monsoonQuarry.js'
 import type {Point} from './types.js'
@@ -17,17 +18,20 @@ export const sanhokSites=[
   {name:'Pearl Docks',  x: 249,z: 182,elevation: 5,radius:44,kind:'port'},
   {name:'Reed Bay',     x:  34,z: 277,elevation: 5,radius:38,kind:'village'},
   {name:'Rain Mill',    x:-214,z: 219,elevation: 8,radius:38,kind:'mill'},
-  {name:'Shell Market', x: 111,z:  90,elevation:10,radius:39,kind:'market'}
+  {name:'Shell Market', x: 111,z:  35,elevation:10,radius:39,kind:'market'}
 ] as const
 
 // Keep the approaches cardinal through each town, with curves between.
 // The west and south coast routes cross tidal flats on raised causeways.
 // Two transverse spurs bridge the deep channel, leaving boat clearance.
+export const docksPad={x:249,z:277,elevation:5,radius:44,kind:'port',name:'Docks'} as const
+const groundedSites=[...sanhokSites,docksPad]
+
 export const sanhokRoads:ReadonlyArray<ReadonlyArray<readonly [number,number]>>=[
   [[-302,-111],[-302,-165],[-270,-179],[-195,-179],[0,-179]],
   [[0,-254],[72,-254],[117,-236],[162,-249],[205,-249],[254,-249],
     [289,-208],[302,-151],[302,-43],[302,56],[280,98],[249,131],[249,182]],
-  [[249,182],[249,228],[213,265],[150,289],[82,277],[34,277],
+  [[249,182],[249,277],[199,277],[150,289],[82,277],[34,277],
     [-44,277],[-110,247],[-143,219],[-214,219],[-265,219],[-302,161],[-302,-111]],
   [[-302,90],[-201,90],[0,90],[111,90],[168,90],[206,111],[249,131]],
   [[-201,90],[-201,134],[-214,169],[-214,219]],
@@ -44,7 +48,8 @@ export const sanhokBridges=[
 ] as const
 export const sanhokBoatSpawns:Point[]=[
   {x:-84,z:-285},{x:-98,z:-110},{x:-60,z:138},{x:-105,z:310},
-  {x:-222,z:-39},{x:361,z:38},{x:55,z:374},{x:-377,z:-45}
+  {x:-222,z:-39},{x:361,z:38},{x:55,z:374},{x:-377,z:-45},
+  {x:322,z:273},{x:335,z:188}
 ]
 // Park beside the eastbound runway, not across through traffic.
 export const sanhokGliderSpawn:Point={x:24,z:-128}
@@ -97,7 +102,7 @@ function hill(x:number,z:number,rx:number,rz:number,height:number){
 export function sanhokGround(x:number,z:number){
   const ax=abs(x),az=abs(z)
   if(ax>430||az>430)return -8
-  for(const p of sanhokSites){
+  for(const p of groundedSites){
     if(abs(x-p.x)<p.radius&&abs(z-p.z)<p.radius&&(x-p.x)**2+(z-p.z)**2<p.radius**2)
       return p.elevation
   }
@@ -116,7 +121,7 @@ export function sanhokGround(x:number,z:number){
   // A constant grade at junctions avoids abrupt wheel height changes
   // when the nearest segment switches. Pads blend onto this same grade.
   y+=(6-y)*fade((26-road)/21)
-  for(const p of sanhokSites){
+  for(const p of groundedSites){
     // The western bridge abutment is just 22 m from Ironwood's pad.
     const blend=p.name==='Ironwood'?18:31
     const dx=x-p.x,dz=z-p.z,reach=p.radius+blend
@@ -130,5 +135,5 @@ export function sanhokGround(x:number,z:number){
     const bed=b.y-(b.y+8)*fade((xIn-3)/16)
     y+=(bed-y)*fade((27-verge)/21)*fade((xIn+10)/10)
   }
-  return quarryGround(x,z,gradePaiNan(x,z,y))
+  return caveGround(x,z,quarryGround(x,z,gradePaiNan(x,z,y)))
 }

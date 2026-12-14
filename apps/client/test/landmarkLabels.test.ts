@@ -14,3 +14,14 @@ test('mobile tactical labels keep all four landmarks readable without letting ne
   }
   assert.equal(map.places.length,12,'the two new map labels do not change authoritative circle candidates')
 })
+
+test('new coast and cave landmarks are drawn at their in-world positions on the large chart',()=>{
+  const map=world('sanhok')
+  const places=[...map.places,...(map.landmarks??[])]
+  const labels=landmarkLabels(places,{x:0,z:0},450,12,name=>name.length*6.6)
+  for(const name of ['Ruins','Camp Alpha','Ha Tinh','Khao','Mongnai','Camp Bravo','Kampong','Docks','Cave','Camp Charlie','Sahmee','Bhan']){
+    const point=places.find(p=>p.name===name),label=labels.find(p=>p.name===name)
+    assert.ok(label&&point,name)
+    assert.ok(Math.abs(label.x-point.x)<45 && Math.abs(label.z-point.z)<46,name)
+  }
+})

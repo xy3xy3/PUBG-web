@@ -2,7 +2,7 @@ import type {MonsoonLayout} from './monsoonLayout.js'
 
 // An open limestone works below the old southeast ridge. Keep the active
 // floor and haul grades in the simulation height field, not render-only slabs.
-export const quarryLabel={name:'Chalk Quarry',x:113,z:212}
+export const quarryLabel={name:'Chalk Quarry',x:224,z:44}
 const {x:cx,z:cz}=quarryLabel
 const {abs,max,min,sqrt}=Math
 const floor=1.8
@@ -31,6 +31,12 @@ export function quarryTrackDistance(x:number,z:number){
 
 export function quarryGround(x:number,z:number,y:number){
   const u=x-cx,v=z-cz
+  // Lower only the old hills around the industrial site, blending before the
+  // boundary. A haul road should not meet the previous hill as a vertical cliff.
+  if(abs(u)<90&&abs(v)<90){
+    const grading=1-ease(66,90,Math.hypot(u,v))
+    y-=max(0,y-6.75)*grading
+  }
   if(abs(u)>=61||abs(v)>=54)return y
   const r=radius(u,v)
   if(r>=61)return y
@@ -48,7 +54,7 @@ export function quarryGround(x:number,z:number,y:number){
   // Flared junctions at the loading bench. A continuous 9 m wide road
   // avoids the cliff faces, with both exits blending into natural ground.
   const ramp=floor+3.4*ease(9,29,r)+.8*ease(35,52,r)
-  const verge=ramp+(y-ramp)*ease(51,61,r)
+  const verge=ramp+(y-ramp)*ease(40,61,r)
   return verge+(rim-verge)*ease(6.5,18,abs(u+v))-poolDepth
 }
 

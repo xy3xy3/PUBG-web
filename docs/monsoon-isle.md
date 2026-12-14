@@ -53,3 +53,27 @@ is a second reference for the resort's courtyard and galleries.
 
 The new Pai Nan and Quarry labels are informational. They do not change the
 safe-circle center candidates or automatically generate supplies in water.
+
+## Extending the map without moving each new point by eye
+
+Reference order is taken from the [PUBGMAPS plan view](https://pubgmaps.gg/zh/map/sanhok)
+and checked against [the available reported map coordinates](https://pubg.gs/maps/sanhok/tables/).
+The source uses the north-west corner as `(0,0)` and the south-east as
+`(4000,4000)`; our centered, north-up coordinates use
+`x=(sourceX−2000)×0.225`, `z=(sourceZ−2000)×0.225`. See
+[`monsoonReference.ts`](../packages/game/src/monsoonReference.ts) for the nominal
+reference data. Use those positions as new placement targets, then check
+relative order, roads, water, and routes against the actual game geometry.
+References without geometry (such as Tat Mok, Tambang, and Lakawi) are not
+rendered as finished locations.
+
+This revision puts Quarry north of Pai Nan, Cave south of Quarry, and the Docks
+south of Cave. Kampong keeps the earlier eastern village pad; Docks uses a
+separate harbour pad on the south-eastern shore. Neither the new cave nor the
+harbour is added to the 12 existing safe-circle centers. Terrain and building
+dimensions remain authored for the smaller playable island.
+
+Classic appearance references include the [17.1 update with comparison stills](https://www.pubg.com/en/news/1715),
+the [accompanying official video](https://www.youtube.com/watch?v=T5j0e9zCDVY),
+and the [8.1 Steam write-up](https://store.steampowered.com/news/posts/?appids=578080&enddate=1596589207&feed=steam_community_announcements)
+for recognizable circulation and layout features, not for importing textures.

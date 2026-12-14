@@ -13,6 +13,10 @@ Riftfall keeps its existing deployment, collision and landing rules.
 Presentation and steering are separate:
 
 - Freefall blends an open, face-down glide toward a more compact dive.
+  The hands are open in freefall and grip the risers after deployment.
+  [Spread hands](https://steamcommunity.com/sharedfiles/filedetails/?id=1750558099)
+  and a [recent head-down pose](https://steamcommunity.com/sharedfiles/filedetails/?id=3561502569)
+  are silhouette references, not source artwork or joint data.
 - After opening, the pilot, lines and canopy turn together. Steering does
   not yank one hand or stretch one side of the canopy.
 - The chase camera eases into the steering arc and the wider deployed

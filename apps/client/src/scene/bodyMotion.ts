@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {GlideHand,glideGlove} from './glideHands.js'
 import {breastStroke,swimCadence} from './swimPose.js'
 import {diveAngle,ground,terrainHeight,guns,needsCycle,surfaceSidearm,leanPose,stanceBlend,clearanceStance,type MapId,type Player} from '@rift/game'
 import * as suit from './flightSuit.js'
@@ -181,7 +182,8 @@ class Leg extends Chain {
 type ArmGoal={point:T.Vector3;rotation:T.Quaternion;brace?:number;anchor?:T.Vector3}
 
 class Arm extends Chain {
-  constructor(lib:Limbs,private side:number) {
+  private palm?:GlideHand
+  constructor(private lib:Limbs,private side:number) {
     super(lib.get('sleeve',suit.sleeve),lib.get('arm',suit.forearm),lib.get('glove',suit.glove),.304,.351)
     this.upper.scale.x=side
     this.tip.scale.x=-side
@@ -226,8 +228,9 @@ class Arm extends Chain {
     if(falling){
       // Sweep both hands in an arc: a straight blend from outspread to
       // tucked would pull the wrists through the ribs halfway through.
-      const sweep=.43-1.84*tuck+.43*recover+.025*body.wind
-      const span=.55+.064*tuck
+      const glide=(1-recover)*(1-tuck)
+      const sweep=.43-1.84*tuck+.43*recover+.025*body.wind+(.145-.013*body.wind)*glide
+      const span=.55+.064*tuck-.042*glide
       reach.lerp(new V(s*span*cos(sweep),span*sin(sweep),.042+.036*tuck)
         .applyQuaternion(chest.quaternion).add(shoulder),falling)
     }
@@ -276,7 +279,17 @@ class Arm extends Chain {
     }
     if(cast)this.tip.quaternion.slerp(grip.rotation,cast)
     if(s<0&&body.pickup)this.tip.quaternion.slerp(palmDown,body.pickup)
-    if(falling)this.tip.quaternion.slerp(this.lower.quaternion,falling)
+    // Keep the solved wrist and riser anchor intact. Close the hand before
+    // the lines become visible; other activities still use the normal grip.
+    const open=p.motion==='fall'?1:p.motion==='chute'?1-smoothstep(p.deploy??1,0,.14):0
+    this.tip.visible=!open
+    if(open){
+      if(!this.palm){
+        this.palm=new GlideHand(this.lib.get('glideGlove',glideGlove),s)
+        this.tip.parent!.add(this.palm.mesh)
+      }
+      this.palm.pose(this.lower,this.tip,chest,tuck,open)
+    }else if(this.palm)this.palm.mesh.visible=false
   }
 }
 

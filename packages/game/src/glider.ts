@@ -98,7 +98,9 @@ export function flyGlider(s:State,c:Car,input:Input|undefined,dt:number){
     const next={...c,x,y:Math.max(y,floor),z,yaw}
     const edge=Math.max(Math.abs(x),Math.abs(z))>radius||floor>c.y+.55||!c.airborne&&floor<c.y-.55
     if(edge||blocked(s,next)||
-      s.players.some(p=>p.alive&&touchesCar(next,p))){
+      // An avatar can stop forward travel, but is not a landing surface.
+      // Once stalled, settle vertically rather than parking above the avatar.
+      !stopped&&s.players.some(p=>p.alive&&touchesCar(next,p))){
       c.speed=c.power=0
       if(stopped){
         c.airborne=false

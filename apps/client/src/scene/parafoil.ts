@@ -8,6 +8,23 @@ const {smoothstep}=T.MathUtils
 const sides=[-1,1]
 const rim=0x202d39,orange=0xff6422,pearl=0xf0e9d8
 
+// Bank in heading space around the harness, not the feet. The wing's
+// filtered steering already eases in and out; don't filter it a second
+// time or pull either wrist away from the other side of the rig.
+export function placePilot(root:T.Group,p:Player,approach=0){
+  const bank=p.motion==='chute'?p.wing?.bank??0:0
+  // The simulation already ramps bank through inflation. Show a readable
+  // lean at partial input while rounding off the peak, then level for landing.
+  const lean=2*smoothstep(bank,-1,1)-1
+  const roll=bank?-42*T.MathUtils.DEG2RAD*lean*(1-approach):0
+  root.rotation.set(0,-p.yaw-(p.wing?.turn??0),roll,'YXZ')
+  if(roll){
+    const pivot=.92
+    root.position.set(0,-pivot,0).applyQuaternion(root.quaternion).add(p)
+    root.position.y+=pivot
+  }else root.position.copy(p)
+}
+
 // The two skins meet at the trailing edge. Quilted cells share the same
 // rib positions, including the suspension anchors along the lower skin.
 function surface(u:number,v:number,top:boolean){
@@ -84,7 +101,7 @@ export class Parafoil {
     this.root.visible=p.motion==='chute'&&open>.035
     if(!this.root.visible)return
     const sail=this.sail
-    // Steering turns the whole pilot; only fore/aft trim moves the canopy locally.
+    // Bank is shared with the pilot. Only fore/aft trim moves the canopy locally.
     const pitch=.37*trim*rise
     sail.position.set(0,1.64+3.84*rise*Math.cos(pitch),.26-3.84*sin(pitch))
     sail.scale.set(.04+.96*spread,.06+.94*spread,.14+.86*rise)

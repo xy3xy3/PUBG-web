@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LineSegments,Mesh,Vector3} from 'three'
-import {createGame,type Player} from '@rift/game'
+import {createGame,neutral,steerFlight,type Player} from '@rift/game'
 import {Pilot,type Models} from '../src/scene/pilot.js'
 
-const initial=createGame({mode:'training',teamSize:1,seed:6,bots:false,difficulty:'normal'},
-  [{name:'Pilot',id:'pilot',team:0}]).players[0]
+const scene=createGame({mode:'training',teamSize:1,seed:6,bots:false,difficulty:'normal'},
+  [{name:'Pilot',id:'pilot',team:0}])
+const initial=scene.players[0]
 
 // Use the live rig, including its two-bone IK, without a WebGL context.
 function rig(){
@@ -46,6 +47,61 @@ test('turning under canopy rotates the pilot and sail together without pulling e
       assert.deepEqual(pose.points.array,neutral.points.array)
     }
   }
+})
+
+test('bank sweeps the canopy toward the turn around a fixed harness; both wrists stay attached in world space',()=>{
+  for(const side of [-1,1]){
+    const {pilot,p,sail,hands,pose}=rig()
+    const {points,lines}=pose(1,side,.85,1)
+    const span=new Vector3(1,0,0).transformDirection(sail.matrixWorld)
+    const degrees=-Math.asin(span.y)*180/Math.PI
+    assert.ok(side*degrees>35&&side*degrees<50)
+    const pivot=new Vector3(0,.92,0).applyMatrix4(pilot.root.matrixWorld)
+    assert.ok(pivot.distanceTo(new Vector3(p.x,p.y+.92,p.z))<1e-6)
+    const centre=sail.getWorldPosition(new Vector3()).sub(pivot)
+    const yaw=p.yaw+p.wing!.turn
+    assert.ok(side*centre.dot(new Vector3(Math.cos(yaw),0,Math.sin(yaw)))>2.5)
+    for(let i=0;i<points.count;i+=2){
+      const grip=new Vector3().fromBufferAttribute(points,i).applyMatrix4(lines.matrixWorld)
+      const wrist=hands[i<points.count/2?0:1].getWorldPosition(new Vector3())
+      assert.ok(grip.distanceTo(wrist)<1e-6)
+    }
+    p.motion='ground'
+    pilot.update(p,1/60,1.1)
+    assert.equal(pilot.root.rotation.z,0)
+    assert.equal(pilot.root.position.distanceTo(p),0)
+  }
+})
+
+test('live steering banks during inflation, settles on release and levels before touchdown',()=>{
+  const {p,pilot}=rig()
+  p.y=initial.y+80
+  p.deploy=0
+  const input=neutral(),dt=1/30
+  let time=0
+  function tick(axis:number){
+    input.moveX=axis
+    steerFlight(scene,p,input,dt,false)
+    const before={...p.wing}
+    pilot.update(p,dt,time+=dt,0,scene)
+    assert.deepEqual(p.wing,before)
+    return -pilot.root.rotation.z*180/Math.PI
+  }
+  for(let i=0;i<19;i++)tick(1)
+  assert.ok(tick(1)>30&&p.deploy<1)
+  for(let i=0;i<12;i++)tick(1)
+  assert.ok(tick(1)>40)
+  const release=tick(0)
+  assert.ok(release>30&&release<42)
+  for(let i=0;i<30;i++)tick(0)
+  assert.ok(Math.abs(tick(0))<1)
+  for(let i=0;i<30;i++)tick(-1)
+  assert.ok(tick(-1)<-40)
+  for(let i=0;i<=45;i++){
+    p.y=initial.y+6-i*.13
+    tick(-1)
+  }
+  assert.ok(Math.abs(tick(-1))<1)
 })
 
 test('opening retains inflation and pitch, with each visible riser attached to its solved hand',()=>{

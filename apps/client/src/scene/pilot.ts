@@ -5,7 +5,7 @@ import {gearModel,hood,Outfit} from './gear.js'
 import {textile} from './tailoring.js'
 import {detail} from './expedition.js'
 import {BodyMotion,actionTime,armBeat,cyclePose,envelope,pickupPose,strideLength,transformPoint} from './bodyMotion.js'
-import {Parafoil,fabric} from './parafoil.js'
+import {Parafoil,fabric,placePilot} from './parafoil.js'
 import {isScope,surfaceSidearm,type Player,type Weapon,type MapId,throwables,modType,tuning,leanPose,wallPitch} from '@rift/game'
 import {Batch,hoop,padded,tube,wear} from './geometry.js'
 import {kitModel,kitCell} from './kitModels.js'
@@ -191,14 +191,13 @@ export class Pilot {
       this.lib.tailor(this.root,near)
     }
     const {task,motion}=p
-    this.root.position.copy(p)
-    this.root.rotation.y=-p.yaw-(p.wing?.turn??0)
     const fly=motion==='chute',dive=motion==='fall'
     const {slot,travel:swap}=handPose(p)
     const loaded=slot===5||!!p.slots[slot]
     this.upper.visible=!legsOnly
     const body=this.body
     body.update(p,dt,time,this.chest,this.helmet,loaded,state,legsOnly)
+    placePilot(this.root,p,body.approach)
     if(legsOnly)return
     for(const [n,hand] of this.carried.entries()){
       const side=n?-1:1

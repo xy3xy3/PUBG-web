@@ -129,3 +129,33 @@ test('the Haven shop keeps its door and five map-authored window openings free o
     }
   }
 })
+
+test('ground-floor trim and wall have just one exterior skin at every sampled height',()=>{
+  // Front faces only: an almost coplanar second face can win depth testing
+  // as the camera moves, even when it cannot be seen at close range.
+  const skin=new T.MeshBasicMaterial()
+  const materials={get:()=>skin} as unknown as SiteMaterials
+  for(const map of ['training','tdm','foundry','br','sanhok'] as const){
+    for(const b of architecture(map)){
+      const site=new DistrictBatch()
+      site.building(b)
+      const meshes=[site.trim.mesh(skin),...site.surfaces.meshes(materials)]
+      for(const p of b.parts){
+        if(p.y!==b.y||(p.kind!=='wall'&&p.kind!=='sill'))continue
+        const side=p.w<p.d
+        const normal=side?new T.Vector3(Math.sign(p.x-b.x),0,0):new T.Vector3(0,0,Math.sign(p.z-b.z))
+        const origin=new T.Vector3(p.x,p.y,p.z).addScaledVector(normal,(side?p.w:p.d)/2+.04)
+        const ray=new T.Raycaster(origin,normal.negate(),0,.08)
+        for(const h of [.106,.272,.395,.615]){
+          ray.ray.origin.y=p.y+h
+          const hits=ray.intersectObjects(meshes,false)
+          const label:string=map+' '+b.style+' '+p.kind+' '+p.id+' at '+h
+          assert.equal(hits.length,1,label)
+          assert.ok(Math.abs(hits[0].distance-.04)<.00005,label)
+        }
+      }
+      for(const mesh of meshes)mesh.geometry.dispose()
+    }
+  }
+  skin.dispose()
+})

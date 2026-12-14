@@ -119,15 +119,20 @@ export class DistrictBatch {
       const {x:a,y:j,z:k,w:u,d:v,h:t,kind}=part
       if(kind==='wall' || kind==='sill') {
         const wallTint=new T.Color(base).multiplyScalar(.95+rng()*.09)
-        if(paint&&levels>1&&j<y+h){
-          this.surfaces.get('brick').box(levels===2?0xffdfd0:0xe2ded6,a,j+t/2,k,u,t,v)
-        }else wall.box(wallTint,a,j+t/2,k,u,t,v)
-        if(paint&&j===y){
-          this.surfaces.get('cement').box(0x8d8b7f,a,j+.194,k,u+.027,.372,v+.027)
-          m.box(slate,a,j+.399,k,u+.066,.056,v+.066)
-        }else if(j===y) {
-          this.surfaces.get('cement').box(accent,a,j+.46,k,u+.014,.78,v+.014)
-          m.box(steel,a,j+.083,k,u+.026,.16,v+.026)
+        // Stack courses on one footprint. A cosmetic shell just 7 mm above
+        // another face can share its depth value at long viewing distances.
+        const band=j===y?Math.min(t,paint ? .427 : .85):0
+        if(band>0){
+          const cement=this.surfaces.get('cement')
+          const split=Math.min(band,paint ? .371 : .163)
+          const foot=paint?cement:m, skirt=paint?m:cement
+          foot.box(paint?0x8d8b7f:steel,a,j+split/2,k,u,split,v)
+          if(band>split) skirt.box(paint?slate:accent,a,j+(split+band)/2,k,u,band-split,v)
+        }
+        if(t>band){
+          const brick=paint&&levels>1&&j<y+h
+          const finish=brick?this.surfaces.get('brick'):wall
+          finish.box(brick?(levels===2?0xffdfd0:0xe2ded6):wallTint,a,j+(band+t)/2,k,u,t-band,v)
         }
         if(kind==='sill') {
           if(b.home){facadeWindow(b,part,this,accent);continue}

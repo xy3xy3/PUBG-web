@@ -1,5 +1,6 @@
 export * from './types.js'
 export * from './protocol.js'
+export type {PeerSignal, PeerClientPacket, PeerServerPacket} from './peerProtocol.js'
 export * from './boost.js'
 export { canUseMedicine } from './inventory.js'
 export { MAX_AIR, SUBMERGED_Y, submerged, hasSidearm, surfaceSidearm } from './swim.js'

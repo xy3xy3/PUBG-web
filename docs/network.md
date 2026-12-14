@@ -54,7 +54,7 @@ Verify `curl http://127.0.0.1:3000/health` and check that developer tools show H
 
 Each guest connects to the host independently, not to every other guest. The server pairs them on `/peer`. A successful ICE connection carries game traffic over an ordered WebRTC data channel (**WebRTC direct**). If WebRTC is unavailable, negotiation takes over five seconds, or a working channel fails, that guest switches to **Server relay** on the existing WebSocket for the rest of the session. The host can have both routes at once. This relay is **not TURN**: the Node process forwards messages, does not take over the simulation and can read the relayed payloads. The signaling socket stays open even on direct connections.
 
-Keep the host tab active and the device awake. Leaving, reloading or closing it ends the room. A lost signaling connection can also end the session. There is no host migration, dedicated-room reconnect token or reserved reconnect seat in this mode. Use dedicated rooms for untrusted players, large groups or when the host may switch apps.
+Keep the host tab active and the device awake. Leaving, reloading or closing it ends the room. A lost signaling connection can also end the session. There is no host migration, dedicated-room reconnect token or reserved reconnect seat in this mode. Use dedicated rooms for untrusted players, large groups or when the host may switch apps. The first match snapshot starts a one-time, 90-second startup grace period for a cold graphics load. It does not keep a closed room alive or change dedicated-server timeouts.
 
 ### Connectivity and privacy
 

@@ -1,6 +1,6 @@
 import { OPEN, type ArenaSocket } from './transport.js'
 import {
-  ARENA_CAPACITY, createGame, forfeit, INTERPOLATION_TIME, isArena, mapId, neutral, NETWORK_HZ, SNAPSHOT_TICKS, step,
+  ARENA_CAPACITY, HOSTED_MATCH_START_GRACE_MS, createGame, forfeit, INTERPOLATION_TIME, isArena, mapId, neutral, NETWORK_HZ, SNAPSHOT_TICKS, step,
   type ClientPacket, type Config, type Input, type InputFrame,
   validKit, type StartingKit, type Member, type Room, type ServerPacket, type State
 } from '@rift/game'
@@ -128,6 +128,7 @@ class Match {
   countdown: number | null = null
   deadline = 0
   finished = 0
+  hostedStartupUntil = 0
 
   constructor(
     readonly code: string, readonly config: Config, public hidden: boolean,
@@ -455,7 +456,7 @@ export class Arena {
         if (now - p.lastSeen > graceMs) {
           this.leave(p)
         }
-      } else if (now - p.lastSeen > 12_000) p.socket.terminate()
+      } else if (now - p.lastSeen > 12_000 && now >= (p.match?.hostedStartupUntil ?? 0)) p.socket.terminate()
       else if (p.pingAt <= p.lastSeen && now - p.pingAt > 2000 && p.socket.readyState === OPEN) {
         p.pingAt = now
         p.socket.ping()
@@ -473,6 +474,7 @@ export class Arena {
           room.state = createGame(room.config, room.peers.map(p => ({
             id:p.id, name:p.member.name, team:p.member.team, kit:p.kit
           })))
+          if(this.options.hosted)room.hostedStartupUntil=now+HOSTED_MATCH_START_GRACE_MS
           room.sendState()
           this.refresh()
         }

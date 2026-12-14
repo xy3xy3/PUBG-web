@@ -1,6 +1,6 @@
 import test, {type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
-import type {Config,PeerClientPacket} from '@rift/game'
+import {createGame,type Config,type PeerClientPacket} from '@rift/game'
 import {Network} from '../src/network.js'
 
 const config:Config={mode:'br',bots:true,teamSize:2,difficulty:'normal',seed:1}
@@ -169,4 +169,36 @@ test('guest refuses host-supplied markup before it can enter the lobby',async t=
   raw.emit({kind:'relay',from:'host',data:'2:{"type":"error","message":"<b>not trusted</b>"}'})
   assert.equal(guest.hosted,null)
   assert.deepEqual(errors,['Invalid host data'])
+})
+
+test('only the first valid match snapshot grants bounded room startup time',async t=>{
+  const {network,open,errors}=fixture(t)
+  const guest=network()
+  const self='1234567890abcdef',owner='abcdef1234567890'
+  let now=100
+  t.mock.method(performance,'now',()=>now)
+  t.mock.timers.enable({apis:['setInterval']})
+  const rawPromise=(()=>{
+    guest.joinHosted('Guest',invite)
+    return open()
+  })()
+  const raw=await rawPromise
+  let sequence=0
+  const send=(body:unknown)=>raw.emit({kind:'relay',from:'host',data:++sequence+':'+(typeof body==='string'?body:JSON.stringify(body))})
+  send('!join:ABCDEF')
+  send({type:'hello',id:self,token:'not-a-dedicated-token',resumed:false})
+  const mode:Config={...config,mode:'tdm',teamSize:5,bots:false}
+  const members=[{id:owner,name:'Host',team:0,ready:true,connected:true},{id:self,name:'Guest',team:1,ready:true,connected:true}]
+  send({type:'room',room:{code:'ABCDEF',private:true,managed:true,host:owner,config:mode,members,capacity:10,countdown:0}})
+  const state=createGame(mode,members)
+  send({type:'state',state,ack:0,ping:0})
+  assert.ok(guest.state)
+  now+=35_000
+  t.mock.timers.tick(1000)
+  assert.ok(guest.hosted)
+  send({type:'state',state,ack:1,ping:0})
+  now+=56_000
+  t.mock.timers.tick(1000)
+  assert.equal(guest.hosted,null)
+  assert.deepEqual(errors,['Peer room timed out'])
 })

@@ -125,3 +125,30 @@ test('hosted bridge rejects binary, malformed and oversized frames before accept
     assert.deepEqual(channel.frames,[])
   }
 })
+
+test('browser map startup tolerates a cold render stall but does not extend dead sessions indefinitely',t=>{
+  let now=100
+  t.mock.method(performance,'now',()=>now)
+  const arena=new Arena(0,{hosted:true})
+  const host=connect(arena,'host'),guest=connect(arena,'guest')
+  host.receive({type:'create',name:'host',config,private:true})
+  guest.receive({type:'join',name:'guest',code:host.latest('room').room!.code})
+  for(const p of [host,guest])p.receive({type:'ready',value:true})
+  now+=100
+  arena.pump(now)
+  assert.equal(guest.latest('state').state.phase,'countdown')
+
+  guest.ping=()=>{} // guest page cannot process application messages while loading
+  now+=35_000
+  arena.pump(now)
+  assert.equal(host.readyState,1)
+  assert.equal(guest.readyState,1)
+
+  now+=50_000
+  arena.pump(now) // healthy host can answer its own ping
+  now+=6_000
+  arena.pump(now)
+  assert.equal(guest.code,1006)
+  assert.equal(host.latest('room').room!.members.length,1)
+  host.close()
+})

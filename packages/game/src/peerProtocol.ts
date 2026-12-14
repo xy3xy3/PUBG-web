@@ -1,3 +1,7 @@
+// A browser host renders and simulates on the same main thread. The first
+// map load gets a bounded allowance; idle lobby and live deadlines stay short.
+export const HOSTED_MATCH_START_GRACE_MS = 90_000
+
 // Private browser rooms have a separate socket and namespace from Arena.
 // Routing metadata is never forwarded from untrusted client fields.
 export type PeerSignal =

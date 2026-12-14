@@ -1,4 +1,4 @@
-import type {Config, PeerClientPacket, PeerServerPacket, Room, ServerPacket} from '@rift/game'
+import {HOSTED_MATCH_START_GRACE_MS, type Config, type PeerClientPacket, type PeerServerPacket, type Room, type ServerPacket} from '@rift/game'
 import {Arena, type ArenaSocket} from '../../server/src/arena.js'
 import {PeerLink} from './peerLink.js'
 
@@ -77,6 +77,7 @@ export class HostedRoom {
   private pump?: ReturnType<typeof setInterval>
   private watchdog?: ReturnType<typeof setInterval>
   private lastActivity = performance.now()
+  private startupUntil = 0
   readyState = 0
 
   constructor(private request:HostedRequest, private name:string, private status:HostedStatus, private events:Events){}
@@ -94,7 +95,8 @@ export class HostedRoom {
     ws.onclose = ()=>this.fail('Peer room disconnected')
     ws.onerror = ()=>this.fail('Peer service unavailable')
     this.watchdog=setInterval(()=>{
-      if(performance.now()-this.lastActivity>15_000)this.fail('Peer room timed out')
+      const now=performance.now()
+      if(now>=this.startupUntil&&now-this.lastActivity>15_000)this.fail('Peer room timed out')
     },1000)
   }
 
@@ -213,10 +215,12 @@ export class HostedRoom {
         if(packet.type==='state'){
           if(!validConfig(packet.state.config)||!packet.state.players.some(p=>p.id===this.self))
             return this.fail('Invalid host data')
+          if(!this.playerCount)this.startupUntil=performance.now()+HOSTED_MATCH_START_GRACE_MS
           this.playerCount=frame.players.length
         }else if(!this.playerCount||frame.players.length!==this.playerCount||
             packet.delta.unset?.some(([i,key])=>!Number.isInteger(i)||i<0||i>=this.playerCount||typeof key!=='string'))
           return this.fail('Invalid host delta')
+        this.lastActivity=performance.now()
       }else if(packet.type!=='latency'||!Number.isFinite(packet.ping))return this.fail('Invalid host data')
       this.events.packet(packet)
     }catch{this.fail('Invalid host data')}

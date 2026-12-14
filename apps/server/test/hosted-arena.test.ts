@@ -152,3 +152,42 @@ test('browser map startup tolerates a cold render stall but does not extend dead
   assert.equal(host.latest('room').room!.members.length,1)
   host.close()
 })
+
+test('local sandbox capabilities are never granted by dedicated or hosted room packets',()=>{
+  for(const hosted of [false,true]) {
+    const arena=new Arena(0,{hosted})
+    const host=connect(arena,'host'),guest=connect(arena,'guest')
+    const roomConfig={...config,mode:'br',brMap:'br',teamSize:1,sandbox:true,flight:true} as const
+    host.emit('message',JSON.stringify({type:'create',name:'host',config:{...roomConfig,mode:'sandbox'},private:true}),false)
+    assert.equal(host.frames.at(-1)?.type,'error')
+    host.receive({type:'create',name:'host',config:roomConfig,private:true})
+    const room=host.latest('room').room!
+    assert.equal('sandbox' in room.config||'flight' in room.config,false)
+    guest.receive({type:'join',name:'guest',code:room.code})
+    for(const channel of [host,guest])channel.receive({type:'ready',value:true})
+    const now=performance.now()
+    arena.pump(now+100)
+    const initial=host.latest('state').state
+    assert.equal(initial.phase,'countdown')
+    assert.ok(initial.players.every(p=>p.motion==='plane'))
+    // Advance past the countdown so this exercises live commands, not the ready gate.
+    for(let i=2;i<=33;i++)arena.pump(now+i*100)
+    assert.ok(host.frames.some(m=>m.type==='delta'&&m.delta.phase==='playing'))
+    const input={...neutral(),sandbox:true,lift:1,actions:['fly'],commands:[
+      {op:'spawn',kind:'npc',id:'normal'},{op:'sandbox',id:'sedan'},{op:'practice',id:'supplies'}
+    ]}
+    for(const channel of [host,guest])channel.emit('message',JSON.stringify({type:'input',seq:1,input}),false)
+    arena.pump(now+3500)
+    for(const channel of [host,guest]){
+      assert.equal(channel.latest('delta').ack,1)
+      for(const m of channel.frames)if(m.type==='delta'){
+        assert.equal(m.delta.players.length,2)
+        assert.ok(m.delta.players.every(p=>!p.motion||p.motion==='plane'))
+        assert.equal(m.delta.cars?.length??initial.cars.length,initial.cars.length)
+        assert.equal(m.delta.add?.length??0,0)
+      }
+    }
+    guest.close()
+    host.close()
+  }
+})

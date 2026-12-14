@@ -92,6 +92,7 @@ test('cut power, empty fuel, loss of driver or a different occupant invalidates 
   assert.ok(ride(s,p,c,1))
   run(go)
   assert.ok(!c.speed&&!c.launch)
+  for(let n=0;n<30;n++)step(s,{p:neutral()},dt)
   assert.ok(ride(s,p,c,0))
   run(hold,45)
   s.players=[{...p,id:'new'}]
@@ -127,4 +128,29 @@ test('on each frame, predicted and fractional launches preserve snapshots and ma
       assert.deepEqual(client.cars[0].launch,c.launch)
     }
   }
+})
+
+test('starting the engine waits for the hold; a blocked return cannot prime a passenger launch',()=>{
+  const {s,p,c}=strip()
+  const tick=(i:Input)=>step(s,{p:i},dt)
+  c.engineOff=true
+  tick({...neutral(),seatRequest:1})
+  for(let n=0;n<12;n++)tick({...hold,seatRequest:0})
+  assert.equal(p.seat,1)
+  assert.equal(c.engineOff,true)
+  assert.equal(c.launch,undefined)
+  for(let n=0;n<19;n++)tick(neutral())
+  tick({...hold,seatRequest:0})
+  assert.equal(p.seat,0)
+  for(let n=1;n<7;n++)tick(hold)
+  assert.equal(c.engineOff,true)
+  assert.equal(c.launch,undefined)
+  tick(hold)
+  assert.equal(c.engineOff,undefined)
+  assert.ok(c.launch)
+  assert.equal(c.speed,0)
+  tick({...go,actions:['handbrake']})
+  assert.equal(c.handbrake,true)
+  assert.equal(c.launch,undefined)
+  assert.equal(c.speed,0)
 })

@@ -43,3 +43,19 @@ test('Monsoon resort: both wings and the hotel can vault onto the gallery and ba
     assert.equal(p.y,top)
   }
 })
+
+test('Monsoon resort: garden stones leave both wing approaches and the outer walks open',()=>{
+  const s=room()
+  for(const side of [-1,1]){
+    const stones=world('sanhok').boxes.filter(b=>b.kind==='rock'&&
+      (b.x-x)*side>24&&(b.x-x)*side<38&&b.z>z-18&&b.z<z-6.4)
+    assert.equal(stones.length,1)
+    const stone=stones[0]
+    assert.ok(stone.y<elevation&&stone.y+stone.h>elevation+.8)
+    assert.ok(!clear(s,stone.x,elevation,stone.z,1.82))
+    for(let v=-16.5;v<=-8;v+=.5){
+      assert.ok(clear(s,x+side*25,elevation,z+v,1.82,.6))
+      assert.ok(clear(s,x+side*36,elevation,z+v,1.82,.6))
+    }
+  }
+})

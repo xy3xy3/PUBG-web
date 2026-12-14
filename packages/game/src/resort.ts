@@ -34,6 +34,11 @@ export function buildParadise(a:MonsoonLayout){
     a.spawn(x+side*8,z)
   }
 
+  // Weathered granite on the outside of each palm garden. The larger
+  // west stone sits back from its tree; neither crosses the wing doors.
+  a.box('rock',x-33,z-14.6,3.4,2.2,1.82,-.42)
+  a.box('rock',x+29.5,z-10.7,2.4,1.9,1.27,-.35)
+
   // Staggered annexes and a recessed spa court. The east parking bay is
   // deliberately outside both the through lane and the cottage doorways.
   a.building(x-32,z+17,12,12,-1,'lodge')

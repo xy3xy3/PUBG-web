@@ -139,5 +139,8 @@ scale or circle authority, or include original game assets.
 - **Checked without moving major features:** the [Ruins 2018
   launch-era drop](https://youtu.be/c6BNqXVDrKk?t=15) supports the existing
   stepped main terrace; the [Pai Nan opening](https://youtu.be/t11sYEAzN4I?t=20)
-  and [2019 Paradise Resort landing](https://youtu.be/jmz7LOyQJxM?t=83)
-  were checked as references. Footprints are not inferred from excerpts.
+  supports the existing river crossing and roof arrangement. They were checked as references; footprints are not inferred from excerpts.
+- **Paradise Resort:** [chocoTaco's 2019 landing](https://youtu.be/jmz7LOyQJxM?t=83)
+  and the [comparison's classic view](https://youtu.be/LAiGX94U3ME?t=75)
+  complement one another. The latter shows garden rocks; the resulting
+  small stone groups keep the central courtyard and both side gates free.

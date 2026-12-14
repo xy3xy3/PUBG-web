@@ -45,7 +45,7 @@ function scene(width:number,height:number,overrides:Partial<Player>={},settings:
       top=Math.min(top,.5-vtx.y*.5)
     }
   })
-  return {head,top,minX,maxX,x:.5+center.x*.5,hip:.5-waist.y*.5,initial,frame,camera,v,p}
+  return {pilot,head,top,minX,maxX,x:.5+center.x*.5,hip:.5-waist.y*.5,initial,frame,camera,v,p}
 }
 
 test('first-person stays at the eye and keeps the same look direction through both leans',()=>{
@@ -304,5 +304,50 @@ test('narrow views retain the outer wing tip during a deep bank',()=>{
       tip.project(camera)
       assert.ok(Math.abs(tip.x)<1&&Math.abs(tip.y)<1)
     }
+  }
+})
+
+test('a running crouch pair dips the chase camera before the body, without rolling or pulsing the lens',()=>{
+  for(const hz of [30,60,90]){
+    const s=structuredClone(state),frames=new LocalFrames()
+    const {pilot,frame,camera}=scene(1280,720,{pitch:-.16})
+    const ys:number[]=[],heights:number[]=[]
+    // Let go of W, press C, resume W and press C again two ticks later.
+    for(let n=-30;n<18;n++){
+      const input={...neutral(),sprint:true,pitch:-.16,moveZ:n===-1||n===0?0:1,crouch:n===0||n===1}
+      if(n===0||n===2)input.actions.push('crouchPress')
+      frames.capture(s)
+      step(s,{p:input},1/30)
+      for(let i=1;i<=hz/30;i++){
+        const view=frames.sample(s,i/hz,'p'),p=view.players[0]
+        frame(p,1/hz)
+        pilot.update(p,1/hz,view.time,2,view)
+        if(n< -1)continue
+        const head=pilot.helmet.getWorldPosition(new Vector3()).project(camera)
+        ys.push(.5-.5*head.y)
+        heights.push(camera.position.y-p.y)
+        assert.ok(Math.abs(camera.rotation.z)<.001&&Math.abs(camera.rotation.x+.16)<.015)
+        assert.ok(Math.abs(camera.fov-73)<.25)
+      }
+    }
+    const high=Math.min(...ys),low=Math.max(...ys)
+    assert.ok(high>.39&&high<ys[0]-.04&&low>ys[0]+.02&&low<.8)
+    assert.ok(ys.indexOf(high)<ys.indexOf(low))
+    assert.ok(heights[0]-Math.min(...heights)>.25&&heights[0]-Math.min(...heights)<.56)
+    assert.ok(Math.abs(heights[0]-heights.at(-1)!)<.05)
+  }
+})
+
+test('chase-camera lead cannot lower a first-person eye or transfer to another pilot',()=>{
+  const mover={stance:'crouch',stanceVisual:{crouch:.12,prone:0},vz:-4,crouchWindow:.19} as const
+  for(const fpp of [true,false]){
+    const shot=scene(1280,720,mover,{fpp}),control=scene(1280,720,{...mover,crouchWindow:undefined},{fpp})
+    for(let i=0;i<4;i++){shot.frame();control.frame()}
+    if(fpp)assert.ok(shot.camera.position.distanceTo(control.camera.position)<1e-5)
+    else assert.ok(shot.camera.position.y<control.camera.position.y-.1)
+    const next={...control.p,id:'next'}
+    shot.frame(next)
+    control.frame(next)
+    assert.ok(shot.camera.position.distanceTo(control.camera.position)<1e-5)
   }
 })

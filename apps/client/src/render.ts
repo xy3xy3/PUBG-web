@@ -1,7 +1,8 @@
 import * as T from 'three'
+import {slideCarry} from './slideStep.js'
 import {AerialCamera,aerialArm,aerialPitch} from './aerialCamera.js'
 import {PilotVisibility} from './scene/pilotVisibility.js'
-import {mapId,landingHeight,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
+import {CROUCH_CARRY_SECONDS,mapId,landingHeight,trace,eye,leanPose,tuning,viewPulse,type MapId,type State,type Player,type Vec} from '@rift/game'
 import {focusSway,clearanceStance} from '@rift/game'
 import {focusZoom} from './focusZoom.js'
 import {Landscape} from './scene/landscape.js'
@@ -144,6 +145,7 @@ export class Renderer {
   private leftShoulder=0
   private compressed=false
   private runOut=0
+  private stepLead=0
   coverDot:{x:number;z:number}|null=null
   private gliding=0
   private spread=0
@@ -242,6 +244,7 @@ export class Renderer {
       this.leftShoulder=left
       this.compressed=false
       this.runOut=+p.sprint
+      this.stepLead=0
       this.offset=+(orbit||(!v.fpp&&!ads))
       this.height=viewHeight
       this.gliding=+falling
@@ -257,8 +260,18 @@ export class Renderer {
     this.gliding=damp(this.gliding,+falling,10,dt)
     this.spread=aerialView.opening
     this.height=pose?viewHeight:damp(this.height,viewHeight,18,dt)
+    // The chase pivot leads a running crouch by a few frames. Start on
+    // the accepted first edge, release as the body folds, and never add a
+    // second dip on top of a held crouch. Eye, aim and inputs are untouched.
+    const strideView=pose&&!v.fpp&&p.aim==='hip'&&p.alive&&!p.task&&!p.launched&&!pose.prone&&!p.lean&&!this.compressed
+    const pressing=p.crouchWindow&&p.stance==='crouch'
+    const lead=pressing?1:p.stance==='stand'?T.MathUtils.smoothstep(slideCarry(p)/CROUCH_CARRY_SECONDS,.5,.9):0
+    this.stepLead=strideView?damp(this.stepLead,.92*lead,lead?16:24,dt):0
+    if(pose&&this.stepLead>pose.crouch)this.height=1.66-.56*this.stepLead
     const speed=Math.min(1,Math.hypot(p.vx,p.vz)*.21)
-    this.runOut=damp(this.runOut,p.sprint?speed:0,9,dt)
+    // Releasing sprint for a short crouch pair should not pump the lens.
+    const running=p.sprint||!!(strideView&&p.sprintStop&&speed>.95)
+    this.runOut=damp(this.runOut,running?speed:0,9,dt)
     this.stride+=dt*speed*13
     const bounce=pose?1-.37*pose.crouch-.72*pose.prone:1
     const step=p.motion==='ground'&&!(v.fpp&&held?.id==='orb')?Math.sin(this.stride*2)*.014*speed*bounce*(1-this.ads*.78):0
@@ -323,7 +336,7 @@ export class Renderer {
     // in third person and never move the eye point to create the tilt.
     if(v.fpp&&p.motion==='ground'&&p.lean)cam.rotateZ(lean.roll*.115*(1-this.ads)*(1-this.offset))
     const zoom=vehicle&&!passengerAim?1:lerp(1,Math.max(1.2,focusZoom(p,v.zoom)),this.ads)+this.shoulder*.22
-    const target=inside?v.fov:(orbit?66:v.fov)+(p.sprint?4:0)+Math.min(5,Math.abs(car?.speed??0)*.3)
+    const target=inside?v.fov:(orbit?66:v.fov)+(running?4:0)+Math.min(5,Math.abs(car?.speed??0)*.3)
     this.angle=this.angle?damp(this.angle,target,13,dt):target
     cam.fov=2*T.MathUtils.radToDeg(Math.atan(Math.tan(T.MathUtils.degToRad(this.angle)*.5)/zoom))
     cam.updateProjectionMatrix()

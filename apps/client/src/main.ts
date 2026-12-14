@@ -12,6 +12,8 @@ import './touchHud.css'
 import {lobby,profile,config,matchConfig,options,connection} from './lobby.js'
 import {armory} from './armory.js'
 import {RangeDrill,type DrillMode} from './rangeDrill.js'
+import {IndoorDrill,type IndoorDistance} from './indoorDrill.js'
+import {indoorMenu,indoorHud} from './indoorPanel.js'
 import {drillMenu,drillHud,finishDrill} from './drillPanel.js'
 import {matchKit,saveStartingKit,tdmKit} from './presets.js'
 import {rooms,listings,party,copyInvite,inviteCode,peerInviteCode,peerConnecting,management,clearRoomUI} from './rooms.js'
@@ -97,8 +99,10 @@ function pause(){
     </div>${state&&isArena(state.config.mode)?loadouts(me()):''}`,false,fullscreenTool())
 }
 let drill:RangeDrill|undefined
+let indoor:IndoorDrill|undefined
 function clearDrill(){
   drill=undefined
+  indoor=undefined
   el('drillStats')?.remove()
 }
 function chooseDrill(mode?:DrillMode){
@@ -113,7 +117,22 @@ function chooseDrill(mode?:DrillMode){
     controls.clear()
     controls.yaw=controls.pitch=0
     if(travel)controls.commands.push({op:'practice',id:'station:range'})
+    clearDrill()
     drill=next
+  }else clearDrill()
+  resume()
+}
+function chooseIndoor(distance?:IndoorDistance){
+  if(!state||online||state.config.mode!=='training'||view!=='bench')return
+  if(distance!==undefined){
+    const p=me()
+    const next=new IndoorDrill(distance,state,p.id)
+    if(!canPractice(p)||(!next.inRange(p)&&!canTravelTraining(p))){toast('Range unavailable');return}
+    controls.clear()
+    controls.yaw=controls.pitch=0
+    if(!next.inRange(p))controls.commands.push({op:'practice',id:'station:indoor-range'})
+    clearDrill()
+    indoor=next
   }else clearDrill()
   resume()
 }
@@ -127,7 +146,7 @@ function rangeBench(){
     controls.commands.push({op:'practice',id})
     resume()
   }})
-  if(!online)drillMenu(!!drill,chooseDrill)
+  if(!online){drillMenu(!!drill,chooseDrill);indoorMenu(indoor,chooseIndoor)}
 }
 function leave(){
   clearDrill()
@@ -237,6 +256,7 @@ function frame(now:number){
       const underCanopy=me()?.motion==='chute'
       if(carry<tick)frames.capture(state)
       step(state,{[playerId]:input},tick)
+      if(indoor&&!indoor.update(state))clearDrill()
       if(drill){
         const status=drill.update(state)
         if(status!=='active'){
@@ -283,7 +303,7 @@ function frame(now:number){
     const scale=resolution.sample(renderDt,p.frameLimit,p.values.scale/100,p.adaptiveResolution,inGame()&&!document.hidden)
     const observed=botView.sample(target,observing&&target!==viewer,renderDt)
     renderer.render(displayed,target,{
-      drillTarget:drill?.target(state.time),
+      drillTarget:indoor?.target(state.time)??drill?.target(state.time),
       fpp:controls.fpp,yaw:target===viewer?controls.yaw+controls.offsetX:observed.yaw,
       pitch:target===viewer?controls.pitch+controls.offsetY:observed.pitch,
       cameraSide:p.cameraSide,aerialLookPitch:target===viewer?controls.offsetY:0,
@@ -297,6 +317,7 @@ function frame(now:number){
     const latency=!online?'Local match':!net.connected?'Reconnecting':(net.ping||'--')+' ms'+path
     hud(displayed,target,viewer,latency,v=>renderer!.project(v),renderer.bearing,renderer.focalLength,now,renderer.coverDot)
     if(drill)drillHud(drill,state.time)
+    if(indoor)indoorHud(indoor)
     spectatorBar(displayed,viewer,target)
   }
   sound.update(state,target,profile.muted||paused||view==='result'?0:p.values.volume/100,renderer.bearing,p.values.effectsVolume/100,p.values.ambientVolume/100)

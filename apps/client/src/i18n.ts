@@ -43,6 +43,8 @@ const chinese:Record<string,string>={
   'Vertical grip':'垂直握把','Thumb grip':'拇指握把','Half grip':'半截握把','Tilted grip':'倾斜握把','Light grip':'轻型握把',
   'Cheek pad':'托腮板','Ammo loops':'子弹袋',Choke:'收束器',Duckbill:'鸭嘴枪口','Quickdraw mag':'快速弹匣','Extended quickdraw mag':'快速扩容弹匣',
   Compensator:'补偿器','Muzzle brake':'制退器','Flash hider':'消焰器',
+  'Indoor Range':'室内靶场','Choose a distance to enter or clear the board.':'选距离进入靶位或清空记录。',
+  'End indoor practice':'结束室内练习','Recent impacts':'最近命中分布',
   '30s challenges':'30 秒挑战','Moving target':'移动靶','Random pop-ups':'随机弹出靶','End challenge':'结束挑战',
   'Return to range with current gear. One trace per shot.':'带当前装备回靶场，每次只计首条轨迹。','Ready in {0}':'准备 · {0}',
   'Local best':'本机最佳','New local best':'刷新本机纪录','First hit':'首次命中',Hits:'次命中',Accuracy:'命中率',

@@ -1,3 +1,4 @@
+import {indoorRange} from './indoorRange.js'
 import type {MapId, World, Point, Box} from './types.js'
 
 // Level pads blend into ridges over 24 m. Both rendering and collision sample this height field.
@@ -432,6 +433,26 @@ export function world(mode:MapId):World {
       for(const side of [-1,1])box('cargo',-52+side*2.1,z,1.45,2.5,clearance)
       box('cargo',-52,z,5.65,2.5,2.4,clearance)
     }
+    // Covered lane: operable entrance, solid sides and a continuous backstop.
+    // Add this outside the original range so its fixtures do not change.
+    const {x:ix,z:iz,name:indoorName}=indoorRange
+    const lane:Building={x:ix,z:iz-26,w:10,d:53,y:ground(mode,ix,iz),front:1,
+      h:4.5,levels:1,style:'depot',parts:[],seed:741}
+    function lanePart(kind:string,x:number,z:number,w:number,d:number,h:number,off=0){
+      const part={kind,x,z,w,d,h,y:lane.y+off,id:String(boxes.length)}
+      lane.parts.push(part)
+      boxes.push(part)
+    }
+    for(const side of [-1,1]){
+      lanePart('wall',ix+side*5.05,iz-26,.32,53,4.5)
+      lanePart('wall',ix+side*3.35,iz+.5,3.5,.32,4.5)
+    }
+    lanePart('door',ix,iz+.5,3.2,.22,2.5)
+    lanePart('wall',ix,iz+.5,3.2,.3,2,2.5)
+    lanePart('wall',ix,iz-52,10.4,.46,4.5)
+    lanePart('roof',ix,iz-26,10.6,53.3,.27,4.5)
+    buildings.push(lane)
+    map.places.push({x:ix,z:iz,name:indoorName})
     // An optional weaving lane inside the circuit, leaving the outer lap clear.
     for(let i=0;i<7;i++)crate(-83+(i%2?1.3:-1.3),20-i*14,1.15)
   }

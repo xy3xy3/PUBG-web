@@ -1,5 +1,5 @@
 import PF from 'pathfinding'
-import {aircraftAt, closestPass} from './flight.js'
+import {aircraftAt, closestPass, landingHeight} from './flight.js'
 import { isArena, mapId, neutral, type Input, type Player, type Point, type State, type Vec, type Loot } from './types.js'
 import { clamp, distance, point } from './events.js'
 import { guns, items, magSize } from './items.js'
@@ -440,7 +440,7 @@ function chooseSlot(p: Player,d: number) {
   return slot
 }
 
-type DropPlan={district:Point;offset:Point;landing:Point;marker?:Point;review:number}
+type DropPlan={district:Point;offset:Point;landing:Point;marker?:Point;review:number;entryYaw?:number}
 const drops=new WeakMap<Player,DropPlan>()
 
 // One deterministic ordering per flight. Spread entry approaches by their
@@ -508,7 +508,7 @@ function landingSite(s:State,p:Player,plan:DropPlan,goal:Point):Point {
   return plan.district
 }
 
-function descend(s: State,p: Player,i: Input) {
+function descend(s: State,p: Player,i: Input,dt:number) {
   let plan=drops.get(p)
   if (!plan) { plan=dropPlan(s,p); drops.set(p,plan) }
   const leader=s.players.find(v=>!v.bot && v.team===p.team && v.alive)
@@ -530,14 +530,45 @@ function descend(s: State,p: Player,i: Input) {
     return
   }
   const d=horizontal(p,plan.landing)
-  if (d>.35) {
-    i.yaw=direction(p,plan.landing)
-    i.moveZ=Math.min(1,d*.36)
-    // Keep the canopy gliding until a steeper descent still reaches the street.
-    i.sprint=p.motion==='chute' && d>19 && d<.94*(p.y-ground('br',plan.landing.x,plan.landing.z))
-    i.walk=p.motion==='chute' && d<6
+  const height=Math.max(0,Math.min(p.y-ground('br',plan.landing.x,plan.landing.z),p.y-landingHeight(s,p.x,p.z)))
+  const side=Number(p.id.replace(/^bot/,''))%2===0?1:-1
+  if(p.motion==='fall'){
+    // Keep an inbound lane available after deployment. A freefall aimed
+    // straight at the final spot used to finish the entire horizontal leg.
+    plan.entryYaw??=d>21?direction(plan.landing,p):s.flight.yaw+side*Math.PI*.63
+    const x=plan.landing.x+Math.sin(plan.entryYaw)*39,z=plan.landing.z-Math.cos(plan.entryYaw)*39
+    const entry=ground('br',x,z)>0?{x,z}:plan.landing
+    const toEntry=horizontal(p,entry)
+    const early=(d>75&&d>height*1.16)||(follow&&leader.motion==='chute'&&d>height*.8)
+    const heading=early?direction(p,plan.landing):toEntry>.5?direction(p,entry):p.yaw
+    const error=delta(p.yaw,heading)
+    i.yaw=p.yaw+clamp(error,-dt*3.25,dt*3.25)
+    i.moveZ=early?1:Math.min(1,toEntry*.095)
+    i.pitch=-.34
+    // Face into the approach before manually deploying. The normal
+    // altitude safety still handles roofs and steep terrain.
+    if(early&&Math.abs(error)<.42)i.actions.push('interact')
+    return
   }
-  if (p.motion==='fall' && (d>72 || follow && leader.motion==='chute')) i.actions.push('interact')
+  if(d<.25&&height<2.5)return
+  let heading=direction(p,plan.landing)
+  const widen=height>20&&d<height*.57
+  if(widen){
+    // A brief bank onto a wider approach rather than hanging over the spot.
+    const radius=clamp(height*.29,8,24)
+    heading+=side*(Math.PI/2+clamp((radius-d)/radius,-1,1)*.77)
+  }
+  const wing=p.wing?.turn??0
+  const error=delta(p.yaw+wing,heading)
+  i.yaw=p.yaw+clamp(error,-dt*2.45,dt*2.45)
+  i.moveX=clamp(error*.42,-.62,.62)
+  i.sprint=height>11&&(widen||d<height*.91)
+  i.pitch=i.sprint?-.24:0
+  // Let the final lane consume the remaining distance over the descent.
+  // Only brake the canopy when low and already lined up with the pad.
+  i.walk=height<3&&d<1.8
+  i.moveZ=widen?.63:i.walk?Math.min(1,d*.32):clamp(d/Math.max(1.9,height*1.29),.065,1)
+
 }
 
 export function botInput(s: State,p: Player,dt: number): Input {
@@ -545,7 +576,7 @@ export function botInput(s: State,p: Player,dt: number): Input {
   i.yaw=p.yaw
   if (!p.alive) return i
   if (p.motion==='plane' || p.motion==='fall' || p.motion==='chute') {
-    descend(s,p,i)
+    descend(s,p,i,dt)
     return i
   }
   let m=memories.get(p)

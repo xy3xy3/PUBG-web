@@ -543,25 +543,14 @@ function dropPlan(s:State,p:Player):DropPlan {
   return {district,offset,landing:district,review:-Infinity}
 }
 
-function landingSite(s:State,p:Player,plan:DropPlan,goal:Point,independent:boolean):Point {
+function landingSite(s:State,p:Player,plan:DropPlan,goal:Point):Point {
   let {x,z}=goal
   const d=Math.hypot(x-p.x,z-p.z)
   if (p.motion!=='plane' && d>15) {
-    const height=Math.max(0,p.y-ground('br',x,z))
-    const range=Math.max(6,height*(p.motion==='chute'&&independent?1.05:1.96))
+    const range=Math.max(6,(p.y-ground('br',x,z))*1.96)
     if (d>range) {
-      // With the faster descent a straight-line point can land in a field.
-      // An independent bot tries another within-reach approach to buildings
-      // first, without changing human waypoints or looking inside containers.
-      let alternate:Point|undefined,best=Infinity
-      if(independent&&p.motion==='chute')for(const a of approaches(s)){
-        const reach=Math.max(10,(p.y-ground('br',a.x,a.z))*1.04)
-        if(horizontal(p,a)>reach)continue
-        const cost=horizontal(a,goal)+.3*horizontal(p,a)
-        if(cost<best){alternate=a;best=cost}
-      }
-      x=alternate?.x??(p.x+(x-p.x)*range/d)
-      z=alternate?.z??(p.z+(z-p.z)*range/d)
+      x=p.x+(x-p.x)*range/d
+      z=p.z+(z-p.z)*range/d
     }
   }
   for(let n=0;n<70;n++) {
@@ -589,7 +578,7 @@ function descend(s: State,p: Player,i: Input,dt:number) {
       (!inPlane && s.time>=plan.review && p.y-ground('br',p.x,p.z)>8)) {
     const rallyPoint=marker ?? (follow ? leader : undefined)
     const aim=rallyPoint?{x:rallyPoint.x+plan.offset.x,z:rallyPoint.z+plan.offset.z}:plan.district
-    plan.landing=landingSite(s,p,plan,aim,!rallyPoint)
+    plan.landing=landingSite(s,p,plan,aim)
     plan.marker=marker
     plan.review=s.time+.55
   }
@@ -632,11 +621,13 @@ function descend(s: State,p: Player,i: Input,dt:number) {
   i.yaw=p.yaw+clamp(error,-dt*2.45,dt*2.45)
   i.moveX=clamp(error*.42,-.62,.62)
   i.sprint=height>11&&(widen||d<height*.91)
-  i.pitch=i.sprint?-.24:0
-  // Let the final lane consume the remaining distance over the descent.
-  // Only brake the canopy when low and already lined up with the pad.
+  // A longer approach uses the canopy's existing pitch trade-off, not a
+  // bot-only speed multiplier or prolonged walking-mode crawl.
+  const lift=height>12?clamp((d/height-1)*4,0,1):0
+  const pitch=i.sprint?-.24:1.2*lift
+  i.pitch=p.pitch+clamp(pitch-p.pitch,-dt*3.25,dt*3.25)
   i.walk=height<3&&d<1.8
-  i.moveZ=widen?.63:i.walk?Math.min(1,d*.32):clamp(d/Math.max(1.9,height*1.29),.065,1)
+  i.moveZ=widen?.63:i.walk?Math.min(1,d*.32):clamp(d/Math.max(1.9,height*1.12),.065,1)
 
 }
 

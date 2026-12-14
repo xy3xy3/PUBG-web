@@ -24,6 +24,8 @@ function remote(){
   return {p,parts,frame}
 }
 
+const grip=(i:number)=>i?new Vector3(.017,-.084,.014):new Vector3(-.036,-.059,-.199)
+
 test('remote Q/E keeps both sleeves bent and palms on the prop from all sides',()=>{
   const camera=new PerspectiveCamera(65,16/9,.05,100)
   for(const slot of [1,2])for(const lean of [-1,1])for(const stance of ['stand','crouch'] as const){
@@ -39,7 +41,7 @@ test('remote Q/E keeps both sleeves bent and palms on the prop from all sides',(
         assert.ok(shoulder.distanceTo(wrist)<.615,'elbow cannot lock straight')
         const local=elbow.clone().sub(parts.jacket[0].position).applyQuaternion(parts.jacket[0].quaternion.clone().invert())
         assert.ok((i?1:-1)*local.x>.02,'elbow stays on its own side')
-        const goal=prop.localToWorld(i?new Vector3(.017,-.084,.014):new Vector3(-.036,-.059,-.199))
+        const goal=prop.localToWorld(grip(i))
         const palm=parts.glove[i].getWorldPosition(new Vector3())
         assert.ok(palm.distanceTo(goal)<1e-6)
         for(const bearing of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
@@ -116,5 +118,44 @@ test('walking with either lean keeps the animated neck close to its resting leng
     assert.deepEqual(eye(p),eyeBefore)
     assert.ok(Math.max(...lengths)-Math.min(...lengths)<.045)
     assert.ok(Math.max(...lengths)<.215,`${stance} ${lean} ${aim}: ${Math.min(...lengths)}–${Math.max(...lengths)}`)
+  }
+})
+
+test('moving through neutral between Q and E never locks the elbow or loses a two-hand grip',()=>{
+  for(const stance of ['stand','crouch'])for(const aim of ['hip','shoulder','ads']){
+    for(const [slot,vx,vz,pitch] of [[1,-1.6,0,.62],[2,0,-1.6,0],[1,1.6,0,-.62]]){
+      const {p,parts,frame}=remote()
+      Object.assign(p,{stance,aim,slot,vx,vz,pitch,yaw:0,lean:-1})
+      // Settle the prop, then walk while leaning left, right and back through both LODs.
+      const advance=(distance:number)=>{
+        p.x+=vx/60
+        p.z+=vz/60
+        return frame(distance)
+      }
+      for(let i=0;i<60;i++)advance(2)
+      const prev:{elbow:Vector3;angle:number;plane:Vector3}[]=[]
+      for(let tick=0;tick<=120;tick++){
+        p.lean=1-Math.abs(60-tick)/30
+        const prop=advance(tick<=60?2:36)
+        for(const i of [0,1]){
+          const elbow=parts.arm[i].position,hand=parts.glove[i]
+          const upper=parts.sleeve[i].position.clone().sub(elbow),lower=hand.position.clone().sub(elbow)
+          const angle=upper.angleTo(lower),plane=upper.clone().cross(lower).normalize()
+          const context=[stance,aim,slot,vx,vz,pitch,tick,i].join(' ')
+          assert.ok(hand.getWorldPosition(new Vector3()).distanceTo(prop.localToWorld(grip(i)))<1e-6,'lost grip '+context)
+          assert.ok(Math.abs(upper.length()-.304)<1e-6&&Math.abs(lower.length()-.351)<1e-6,'stretch '+context)
+          assert.ok(angle>.3&&angle<2.5,'joint limit '+context)
+          const jacket=parts.jacket[0]
+          const local=elbow.clone().sub(jacket.position).applyQuaternion(jacket.quaternion.clone().invert())
+          assert.ok((i?1:-1)*local.x>0,'elbow crossed the chest '+context)
+          const last=prev[i]
+          if(last){
+            assert.ok(last.elbow.distanceTo(elbow)<.045,'elbow jump '+context)
+            assert.ok(Math.abs(last.angle-angle)<.18&&last.plane.angleTo(plane)<.22,'bend jump '+context)
+          }
+          prev[i]={elbow:elbow.clone(),angle,plane}
+        }
+      }
+    }
   }
 })

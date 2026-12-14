@@ -44,7 +44,8 @@ test('both boot toes really project in front of the trousers and TPP restores th
   const legs=pose(pilot,p)
   assert.deepEqual(legs.map(m=>m.userData.garment).sort(),['boot','boot','lowerLeg','lowerLeg','thigh','thigh'])
   const boots=legs.filter(m=>m.userData.garment==='boot')
-  const anchors=boots.map(m=>m.matrixWorld.clone())
+  const shapes=(ms:Mesh[])=>ms.filter(m=>['boot','lowerLeg','thigh'].includes(m.userData.garment)).map(m=>m.matrixWorld.clone())
+  const unchanged=shapes(pose(new Pilot(models),p,1,false))
   for(const aspect of [16/9,9/16])for(const m of boots){
     const camera=lens(p,aspect,p.pitch)
     const point=new Vector3(0,0,-.15).applyMatrix4(m.matrixWorld).project(camera)
@@ -56,7 +57,7 @@ test('both boot toes really project in front of the trousers and TPP restores th
   const full=pose(pilot,p,1,false)
   assert.ok(full.includes(pilot.helmet)&&full.length>legs.length)
   assert.ok(legs.every(m=>m.scale.y===1&&m.castShadow))
-  assert.deepEqual(boots.map(m=>m.matrixWorld),anchors)
+  assert.deepEqual(shapes(full),unchanged)
   assert.equal(pose(pilot,p).length,6)
 })
 
@@ -81,5 +82,26 @@ test('the horizon gate occurs outside the frame and the planted boots animate wi
       }
     }
     assert.ok(stride.size>2)
+  }
+})
+
+test('first-person trousers are broader and a neutral stand is balanced above both boots',()=>{
+  const pilot=new Pilot(models)
+  for(const yaw of [0,Math.PI/2,Math.PI,3*Math.PI/2]){
+    const actor={...p,yaw,lean:0,vx:0,vz:0}
+    const world=pose(new Pilot(models),actor,1,false)
+    const legs=pose(pilot,actor)
+    for(const garment of ['thigh','lowerLeg']){
+      const full=world.filter(m=>m.userData.garment===garment)
+      const local=legs.filter(m=>m.userData.garment===garment)
+      for(let i=0;i<2;i++){
+        assert.ok(Math.abs(local[i].scale.x)>1.15*Math.abs(full[i].scale.x))
+        assert.ok(local[i].scale.z>full[i].scale.z)
+      }
+    }
+    const feet=legs.filter(m=>m.userData.garment==='boot')
+    assert.ok(Math.abs(feet[0].position.z-feet[1].position.z)<.045)
+    assert.ok(Math.abs(feet[0].position.x+feet[1].position.x)<.01)
+    assert.ok(Math.abs(feet[0].position.y-feet[1].position.y)<.01)
   }
 })

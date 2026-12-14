@@ -72,7 +72,7 @@ class Leg extends Chain {
     super(lib.get('thigh',suit.thigh),lib.get('lowerLeg',suit.shin),lib.get('boot',suit.boot),.437,.421)
     this.upper.scale.x=side
   }
-  pose(p:Player,mode:MapId,hip:T.Vector3,body:BodyMotion,state?:State) {
+  pose(p:Player,mode:MapId,hip:T.Vector3,body:BodyMotion,state?:State,legsOnly=false) {
     const {walk,phase,pace,crouch,prone,swimming,falling,jump,mantle,sprint,chute,
       side,front,contact,run,launched}=body
     const s=this.side
@@ -89,6 +89,10 @@ class Leg extends Chain {
     // Keep the original planted stance until each leg takes its turn to
     // stretch back. The same path runs in reverse when getting up.
     const bend=prone<1?min(1,crouch/(1-prone)):0
+    // A relaxed offset reads nicely from behind but looks like a leg is
+    // skewed when seen almost directly from above. Settle the first-person
+    // stand only; crouch, lean and planted walking feet keep the shared pose.
+    const neutralStance=legsOnly?(1-smoothstep(walk,0,.21))*(1-bend)*(1-prone)*(1-clamp(abs(body.lean),0,1)):0
     const kneel=bend*(1-smoothstep(walk,0,.52))*(1-jump)
     const step=s>0?smoothstep(kneel,.38,1):smoothstep(kneel,0,.55)
     const extend=prone+s*.16*sin(PI*prone)
@@ -99,7 +103,7 @@ class Leg extends Chain {
     const toe=roll-lift*(.36+.42*run)*sin(PI*swing+.61)-.65*trailing
     const rise=lift*(.093+.095*run+.104*sprint)*(1+.34*cos(PI*swing))
     const foot=new V(offset+side*stride,.106+rise+max(-.175*toe,.076*toe)-.017*trailing+.035*sin(PI*step),
-      .111*s*(1-.9*walk)+(s>0?.22:-.17)*step-front*stride)
+      .111*s*(1-.9*walk)*(1-.84*neutralStance)+(s>0?.22:-.17)*step-front*stride)
     foot.x=s*max(.09,s*foot.x)
 
     // Pin contacts in world-space, including during turns. Re-acquire an
@@ -144,8 +148,8 @@ class Leg extends Chain {
     }
     const tuck=Math.max(0,body.dive)
     foot.lerp(new V((.42-.29*tuck)*s,.98+.08*cycle+.74*body.dive,.77-.58*tuck*tuck),falling)
-    const hipJoint=hip.clone().add(new V(.094*s,0,0))
-    const pole=new V(s*(.222+.22*bend-.26*kneel)+.42*side*walk,.03*run,-1)
+    const hipJoint=hip.clone().add(new V((.094+.024*neutralStance)*s,0,0))
+    const pole=new V(s*(.222-.10*neutralStance+.22*bend-.26*kneel)+.42*side*walk,.03*run,-1)
     pole.lerp(new V(1.89*s,-.69,-.11),extend)
     // Keep the knee outside its ankle as the foot passes under the hip.
     pole.x+=s*.65*sin(PI*extend)
@@ -162,7 +166,7 @@ class Leg extends Chain {
     }
     this.solve(hipJoint,foot,pole,trailing*(1-extend)**2*(1-(kick?.weight??0)))
     this.tip.rotation.set(slope+lerp(toe,-1.33,extend)+(kick?kick.weight*(.25+.9*kick.press):0)-.38*jump-.31*chute-1.14*(swimming+falling)-body.dive*1.45,
-      -.13*s-.36*side*walk,.11*s*prone)
+      -.13*s*(1-.62*neutralStance)-.36*side*walk,.11*s*prone)
   }
 }
 
@@ -435,16 +439,18 @@ export class BodyMotion {
     this.neck.scale.y=axis.length()
     this.neck.quaternion.setFromUnitVectors(up,axis.normalize())
     for(const leg of this.legs){
-      leg.pose(p,this.mode,this.hip,this,state)
-      leg.upper.scale.y=leg.lower.scale.y=1
+      leg.pose(p,this.mode,this.hip,this,state,legsOnly)
+      const mirrored=Math.sign(leg.upper.scale.x)
+      leg.upper.scale.set(mirrored*(legsOnly?1.20:1),1,legsOnly?1.17:1)
+      leg.lower.scale.set(legsOnly?1.20:1,1,legsOnly?1.13:1)
       leg.upper.visible=leg.lower.visible=leg.tip.visible=!legsOnly||this.prone<.58
       leg.upper.castShadow=leg.lower.castShadow=leg.tip.castShadow=!legsOnly
       if(legsOnly&&leg.tip.visible){
         // Keep the planted shoes in world space. Pull the knee back a little
         // and continue the trouser leg below the frame instead of exposing a
         // cut hip where the hidden torso would normally connect.
-        leg.upper.position.z+=.74
-        leg.lower.position.z+=.18
+        leg.upper.position.z+=.59
+        leg.lower.position.z+=.21
         const axis=this.neckAxis.subVectors(leg.lower.position,leg.upper.position)
         leg.upper.scale.y=axis.length()/.437
         leg.upper.quaternion.setFromUnitVectors(down,axis.normalize())

@@ -157,10 +157,45 @@ async function check(width:number,height:number){
   await p.close()
   console.log('Inventory touch OK',width,height)
 }
+async function checkDesktopDrops(page:Page){
+  const list=page.locator('#nearby [data-item=drink] button:first-child')
+  const near=await page.locator('#nearby').boundingBox(),pack=await page.locator('#backpack').boundingBox()
+  const worn=await page.locator('.worn').boundingBox()
+  assert.ok(near&&pack&&worn)
+  const y=pack.y+pack.height/2
+  const commands=()=>page.evaluate<Command[]>('readCommands()')
+  const drag=async(x:number,y:number,highlight?:string)=>{
+    const from=await list.boundingBox()
+    assert.ok(from)
+    await page.mouse.move(from.x+from.width/2,from.y+from.height/2)
+    await page.mouse.down()
+    await page.mouse.move(x,y,{steps:10})
+    // Native Chromium DnD requires a second move at the destination.
+    await page.mouse.move(x,y)
+    const active=highlight?await page.locator(highlight).count():0
+    await page.mouse.up()
+    if(highlight)assert.equal(active,1)
+  }
+  const taken=[{op:'take',id:'stack',pickup:'drag'}]
+  await drag(pack.x+pack.width/2,y,'#backpack.dropTarget')
+  assert.deepEqual(await commands(),taken)
+  await drag((near.x+near.width+pack.x)/2,y,'#backpack.dropTarget')
+  assert.deepEqual(await commands(),taken)
+  await drag(pack.x+pack.width+8,y,'#backpack.dropTarget')
+  assert.deepEqual(await commands(),taken)
+  await drag(worn.x+worn.width/2,worn.y+worn.height/2)
+  assert.deepEqual(await commands(),[])
+  await drag(pack.x+pack.width/2,pack.y+pack.height+8)
+  assert.deepEqual(await commands(),[])
+  await drag(near.x+near.width/2,y)
+  assert.deepEqual(await commands(),[])
+  assert.equal(await page.locator('.inventory.dragging,.dropTarget').count(),0)
+}
 try{
   const desktop=await browser.newPage({viewport:{width:1440,height:900}})
   await fixture(desktop)
   await checkMedicine(desktop)
+  await checkDesktopDrops(desktop)
   await desktop.close()
   await check(360,780)
   await check(390,844)

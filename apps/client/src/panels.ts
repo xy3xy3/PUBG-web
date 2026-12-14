@@ -245,7 +245,7 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
     }
     form.scrollIntoView({block:'nearest'})
   }
-  let dragCustom=false
+  let dragCustom=false,nativeEntry:string|undefined
   function quickSplit(e:MouseEvent,c:Command,row:HTMLElement,altRight=false){
     const loot=c.op==='take'?local.find(l=>l.id===c.id):undefined
     const total=c.op==='take'?loot?.count:p.bag[c.id]
@@ -263,8 +263,9 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
   panel.ondragstart=e=>{
     const row=(e.target as HTMLElement).closest<HTMLElement>('[data-entry]')
     if(!row||!e.dataTransfer)return
+    nativeEntry=row.dataset.entry!
     dragCustom=e.ctrlKey||e.metaKey
-    e.dataTransfer.setData(dragType,row.dataset.entry!)
+    e.dataTransfer.setData(dragType,nativeEntry)
     e.dataTransfer.effectAllowed='move'
     beginDrag(row)
   }
@@ -289,13 +290,31 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
   panel.ondragend=endDrag
   function endDrag(){
     dragCustom=false
+    nativeEntry=undefined
     highlight(null)
     panel.classList.remove('dragging')
     panel.querySelectorAll('.compatible').forEach(node=>node.classList.remove('compatible'))
   }
+  function mouseDestination(event:DragEvent){
+    const hit=event.target instanceof Element?event.target:null
+    const direct=hit?.closest<HTMLElement>('[data-target]')
+    if(direct&&panel.contains(direct))return direct
+    const cmd=nativeEntry===undefined?undefined:all[Number(nativeEntry)]
+    // Forgive slight undershoot/overshoot only when moving something into
+    // the pack. Explicit slots and gear cells never become implicit pickups.
+    if((cmd?.op!=='take'&&cmd?.op!=='detach')||
+       !matchMedia('(min-width:1001px) and (min-height:641px)').matches||
+       !hit||!panel.contains(hit)||hit.closest('[data-gear],#equipped,button,input'))return null
+    const pack=panel.querySelector<HTMLElement>('#backpack')!
+    const nearby=panel.querySelector<HTMLElement>('#nearby')!.getBoundingClientRect()
+    const box=pack.getBoundingClientRect()
+    const {clientX:x,clientY:y}=event
+    if(y<box.top||y>=box.bottom)return null
+    return (x>=nearby.right&&x<box.left)||(x>=box.right&&x<=box.right+36)?pack:null
+  }
   panel.ondragover=e=>{
     if(!panel.classList.contains('dragging'))return
-    const target=(e.target as HTMLElement).closest<HTMLElement>('[data-target]')
+    const target=mouseDestination(e)
     highlight(target)
     if(target){
       e.preventDefault()
@@ -310,9 +329,9 @@ export function inventory(s:State,p:Player,current:()=>State=()=>s){
   panel.ondrop=e=>{
     e.preventDefault()
     if(!panel.classList.contains('dragging'))return
-    const target=(e.target as HTMLElement).closest<HTMLElement>('[data-target]')?.dataset.target
+    const target=mouseDestination(e)?.dataset.target
     const idx=e.dataTransfer?.getData(dragType)
-    if(idx)dropItem(e,idx,target)
+    if(idx&&idx===nativeEntry)dropItem(e,idx,target)
     endDrag()
   }
   inventoryDrag(panel,beginDrag,highlight,endDrag,dropItem)

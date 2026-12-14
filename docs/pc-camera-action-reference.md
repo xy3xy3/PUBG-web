@@ -1,0 +1,26 @@
+# PC camera and parachute reference
+
+Riftfall uses original game animation and geometry. These sources are
+for behavior and framing, not for assets or exact measurements.
+
+- [KRAFTON: TPP Aim Camera Position](https://www.youtube.com/watch?v=DEwHxojgcpk&t=106s)
+  presents a remembered aiming shoulder at 1:06 and demonstrates moving between
+  third-person poses and the scoped view at 1:08–1:22. Riftfall preserves
+  the old fixed-side and follow-lean settings and adds two opt-in settings:
+  a remembered third-person peek or a remembered third-person shoulder view.
+  Neutral posture, scoped view and manual FPP don't overwrite the stored side.
+  The state resets with a change of observed character.
+- [KRAFTON's PC perspective guide](https://support.pubg.com/hc/en-us/articles/115004198834-How-to-play-PUBG)
+  lists V as the perspective control within a TPP match. The option above
+  changes presentation only: no new input protocol or changes to character,
+  wall, window, physical eye or gameplay contact constraints.
+- [Q/E reference with keyboard camera](https://www.youtube.com/watch?v=aBfF5rK6CFw&t=82s)
+  is useful for press / release and window behavior, not an exact skeletal
+  angle reference: that section is mainly first person.
+- [KRAFTON: Parachute Overhaul](https://www.youtube.com/watch?v=J0hwTM8fePg&t=48s)
+  shows canopy turn and rider sway around 0:48–0:56, open-limb glide around
+  1:04–1:14 and a head-down dive around 2:30. The public previews cover
+  posture but are too sparse to measure a transition duration. The
+  [official parachute guide](https://support.pubg.com/hc/en-us/articles/115004171393-Parachute-System)
+  distinguishes a freefall sprint dive from faster descent under canopy,
+  and distinguishes slower landings from roll recovery at faster speeds.

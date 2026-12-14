@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {LineSegments,Mesh,Vector3} from 'three'
 import {createGame,neutral,steerFlight,type Player} from '@rift/game'
 import {Pilot,type Models} from '../src/scene/pilot.js'
+import {fabric} from '../src/scene/parafoil.js'
+import {AerialCamera} from '../src/aerialCamera.js'
 
 const scene=createGame({mode:'training',teamSize:1,seed:6,bots:false,difficulty:'normal'},
   [{name:'Pilot',id:'pilot',team:0}])
@@ -28,7 +30,7 @@ function rig(){
     p.wing={bank,turn:bank*.9,rate:bank*2,swing:-.87*bank,trim}
     pilot.update(p,1/60,time)
     pilot.root.updateMatrixWorld(true)
-    assert.equal(pilot.root.rotation.y,-p.yaw-p.wing.turn)
+    assert.ok(Math.abs(pilot.root.rotation.y+p.yaw+p.wing.turn)<.130001)
     const lines=sail.parent!.children.find(o=>o instanceof LineSegments)!
     const points=lines.geometry.getAttribute('position')
     return {lines,points,local:[...parts,sail].map(m=>m.matrix.toArray())}
@@ -110,11 +112,11 @@ test('opening retains inflation and pitch, with each visible riser attached to i
   for(let frame=0;frame<=60;frame++){
     const deploy=Math.min(1,frame/48)
     const {lines,points}=pose(deploy,1,0,frame/60)
-    assert.equal(sail.parent!.visible,deploy>.035)
+    assert.equal(sail.parent!.visible,deploy>.16)
     if(!sail.parent!.visible)continue
     assert.ok(sail.scale.x>=width)
     width=sail.scale.x
-    assert.equal(lines.visible,deploy>.14)
+    assert.equal(lines.visible,deploy>.27)
     if(!lines.visible)continue
     assert.equal(points.count,56)
     for(let i=0;i<points.count;i+=2){
@@ -133,4 +135,74 @@ test('opening retains inflation and pitch, with each visible riser attached to i
   p.motion='ground'
   pilot.update(p,1/60,1.3)
   assert.ok(!sail.parent!.visible)
+})
+
+test('the lines load before the cells spread; the body swings beneath the steady wing only after an observed deployment',()=>{
+  const {pilot,p,sail,pose}=rig()
+  pose(.58,0,0,.58*.8)
+  assert.ok(sail.scale.x<=.21)
+  assert.ok(sail.getWorldPosition(new Vector3()).y>p.y+5.4)
+  pose(.82,0,0,.82*.8)
+  assert.equal(sail.scale.x,1)
+  const fixed=sail.matrixWorld.clone()
+  for(const time of [.8,1.38,2.4]){
+    pose(1,0,0,time)
+    if(time===.8)assert.ok(pilot.root.rotation.x<-.15)
+    if(time===1.38)assert.ok(pilot.root.rotation.x>.35)
+    if(time===2.4)assert.ok(Math.abs(pilot.root.rotation.x)<1e-6)
+    const matrix=sail.matrixWorld.elements
+    assert.ok(matrix.every((v,i)=>Math.abs(v-fixed.elements[i])<1e-6))
+  }
+  const spectator=rig()
+  spectator.pose(1,0,0,1.38)
+  assert.equal(spectator.pilot.root.rotation.x,0)
+})
+
+test('full A/D reversal sweeps across centre without snapping, the chase yaw follows the rig and release never rebounds',()=>{
+  for(const hz of [30,60,90]){
+    const {pilot,p}=rig(),camera=new AerialCamera(),input=neutral(),dt=1/hz
+    p.y=initial.y+80
+    p.deploy=1
+    let last=0,peak=0,cross=0
+    for(let i=0;i<4*hz;i++){
+      input.moveX=i<hz?1:i<2*hz?-1:0
+      steerFlight(scene,p,input,dt,false)
+      pilot.update(p,dt,i*dt,0,scene)
+      const {turn}=camera.sample(true,p.wing!.turn,80,1,dt)
+      assert.ok(Math.abs(turn+p.yaw+pilot.root.rotation.y)<1e-6)
+      assert.ok(Math.abs(turn-p.wing!.turn)<=.130001)
+      const degrees=-pilot.root.rotation.z*180/Math.PI
+      if(i===hz-1)assert.ok(degrees>40)
+      if(i>=hz&&i<2*hz){
+        peak=Math.max(peak,Math.abs(degrees-last)*hz)
+        if(!cross&&degrees<=0)cross=(i-hz+1)*dt
+      }
+      if(i===2*hz-1)assert.ok(degrees<-40)
+      if(i>=2*hz)assert.ok(degrees>=last&&degrees<=0)
+      last=degrees
+    }
+    assert.ok(cross>.28&&cross<.38)
+    assert.ok(peak<=152)
+    assert.ok(Math.abs(last)<.01)
+  }
+})
+
+test('a low turning canopy clears the landing plane across trim extremes and levels only on final approach',()=>{
+  const points=fabric().getAttribute('position'),vertex=new Vector3()
+  for(const side of [-1,1])for(const trim of [-1,0,1]){
+    const {p,pilot,sail}=rig()
+    p.wing={bank:side,trim,turn:1,rate:0,swing:side}
+    p.deploy=1
+    for(let i=0;i<=60;i++){
+      p.y=initial.y+6-i*.1
+      pilot.update(p,1/60,i/60,0,scene)
+      pilot.root.updateMatrixWorld(true)
+      if(i===25)assert.ok(Math.abs(pilot.root.rotation.z)>.7)
+      for(let j=0;j<points.count;j++){
+        vertex.fromBufferAttribute(points,j).applyMatrix4(sail.matrixWorld)
+        assert.ok(vertex.y>initial.y+.5)
+      }
+    }
+    assert.ok(Math.abs(pilot.root.rotation.z)<.01)
+  }
 })

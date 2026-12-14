@@ -6,6 +6,7 @@ import {textile} from './tailoring.js'
 import {detail} from './expedition.js'
 import {BodyMotion,actionTime,armBeat,cyclePose,envelope,pickupPose,strideLength,transformPoint} from './bodyMotion.js'
 import {Parafoil,fabric,placePilot} from './parafoil.js'
+import {ChuteAttitude} from '../chuteAttitude.js'
 import {isScope,surfaceSidearm,type Player,type Weapon,type MapId,throwables,modType,tuning,leanPose,wallPitch} from '@rift/game'
 import {Batch,hoop,padded,tube,wear} from './geometry.js'
 import {kitModel,kitCell} from './kitModels.js'
@@ -159,6 +160,8 @@ export class Pilot {
   private parachutePack:T.Mesh
   private outfit:Outfit
   private canopy?:Parafoil
+  private deployAt?:number
+  private attitude=new ChuteAttitude()
   private body:BodyMotion
   private tool:Hand
   private carried:Hand[]
@@ -198,7 +201,10 @@ export class Pilot {
     this.upper.visible=!legsOnly
     const body=this.body
     body.update(p,dt,time,this.chest,this.helmet,loaded,state,legsOnly)
-    placePilot(this.root,p,body.approach)
+    if(!fly)this.deployAt=undefined
+    else if(p.deploy!==undefined&&p.deploy<1)this.deployAt=time-.8*p.deploy
+    const pose=this.attitude.sample(fly,p.wing?.turn??0,p.wing?.bank??0,dt,false,p.deploy)
+    placePilot(this.root,p,pose,body.approach,this.deployAt===undefined?Infinity:time-this.deployAt)
     if(legsOnly)return
     for(const [n,hand] of this.carried.entries()){
       const side=n?-1:1
@@ -294,7 +300,7 @@ export class Pilot {
       this.canopy=new Parafoil(this.lib,body.risers)
       this.upper.add(this.canopy.root)
     }
-    this.canopy?.update(p)
+    this.canopy?.update(p,this.root.rotation.x)
   }
 }
 

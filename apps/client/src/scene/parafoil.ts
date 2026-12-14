@@ -1,25 +1,25 @@
 import * as T from 'three'
 import type {Player} from '@rift/game'
 import type {Models} from './pilot.js'
+import type {ChuteAttitude} from '../chuteAttitude.js'
 
 const cells=13
 const {sin,PI,abs}=Math
 const {smoothstep}=T.MathUtils
 const sides=[-1,1]
 const rim=0x202d39,orange=0xff6422,pearl=0xf0e9d8
+const pivot=.92,across=new T.Vector3(1,0,0)
 
-// Bank in heading space around the harness, not the feet. The wing's
-// filtered steering already eases in and out; don't filter it a second
-// time or pull either wrist away from the other side of the rig.
-export function placePilot(root:T.Group,p:Player,approach=0){
-  const bank=p.motion==='chute'?p.wing?.bank??0:0
-  // The simulation already ramps bank through inflation. Show a readable
-  // lean at partial input while rounding off the peak, then level for landing.
-  const lean=2*smoothstep(bank,-1,1)-1
-  const roll=bank?-42*T.MathUtils.DEG2RAD*lean*(1-approach):0
-  root.rotation.set(0,-p.yaw-(p.wing?.turn??0),roll,'YXZ')
-  if(roll){
-    const pivot=.92
+// Bank in heading space around the harness, keeping the rig and pilot together.
+export function placePilot(root:T.Group,p:Player,{turn,bank}:ChuteAttitude,approach=0,age=Infinity){
+  // Let the knees begin to rise before the bank levels for touchdown.
+  const roll=bank?-42*T.MathUtils.DEG2RAD*bank*(1-smoothstep(approach,.48,1)):0
+  // When the lines load, feet trail briefly, swing past vertical once,
+  // then settle. No impulse when first observing an already open canopy.
+  const swing=age<2.4?-.4*Math.cos((age-.7)*PI/.68)*
+    smoothstep(age,.42,1.05)*(1-smoothstep(age,1.38,2.4))*(1-approach):0
+  root.rotation.set(swing,-p.yaw-turn,roll,'YZX')
+  if(roll||swing){
     root.position.set(0,-pivot,0).applyQuaternion(root.quaternion).add(p)
     root.position.y+=pivot
   }else root.position.copy(p)
@@ -94,20 +94,29 @@ export class Parafoil {
     this.lines.frustumCulled=false
     this.root.add(this.sail,this.lines)
   }
-  update(p:Player){
+  update(p:Player,swing=0){
     const open=p.deploy??1
     const trim=p.wing?.trim??0
-    const spread=smoothstep(open,.07,1),rise=smoothstep(open,0,.7)
-    this.root.visible=p.motion==='chute'&&open>.035
+    // First draw out the lines with the cells gathered. The arch fills
+    // before the tips spread apart, independent of left/right steering.
+    const rise=smoothstep(open,.19,.6),loft=smoothstep(open,.53,.7),spread=smoothstep(open,.58,.81)
+    this.root.visible=p.motion==='chute'&&open>.16
     if(!this.root.visible)return
     const sail=this.sail
     // Bank is shared with the pilot. Only fore/aft trim moves the canopy locally.
     const pitch=.37*trim*rise
     sail.position.set(0,1.64+3.84*rise*Math.cos(pitch),.26-3.84*sin(pitch))
-    sail.scale.set(.04+.96*spread,.06+.94*spread,.14+.86*rise)
-    sail.rotation.set(-pitch,0,0,'YXZ')
+    sail.scale.set(.12+.08*rise+.8*spread,.12+.10*rise+.78*loft,.18+.19*rise+.63*spread)
+    // Only the suspended body swings. Keep the fabric on its trim path
+    // and draw each line back to its actual moving wrist below.
+    if(swing){
+      sail.position.y-=pivot
+      sail.position.applyAxisAngle(across,-swing)
+      sail.position.y+=pivot
+    }
+    sail.rotation.set(-pitch-swing,0,0,'YXZ')
     sail.updateMatrix()
-    this.lines.visible=open>.14
+    this.lines.visible=open>.27
     for(const [i,{at,grip}] of this.anchors.entries()){
       const end=this.point.copy(at).applyMatrix4(sail.matrix)
       this.points.setXYZ(i*2,grip.x,grip.y,grip.z)

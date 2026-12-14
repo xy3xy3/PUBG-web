@@ -1,40 +1,21 @@
 import {MathUtils} from 'three'
+import {ChuteAttitude} from './chuteAttitude.js'
 
 /** Presentation only: look input and authoritative flight heading stay untouched. */
 export class AerialCamera {
-  private turn=0
-  private correction=0
+  private attitude=new ChuteAttitude()
   private approach=0
   private opening=0
-  private inChute=false
 
   sample(chute:boolean,turn:number,clearance:number,deploy:number,elapsed:number,reset=false){
     const dt=Math.max(0,Math.min(.16,elapsed))
     const opening=chute?MathUtils.smoothstep(deploy,0,1):0
     // Smooth over roof edges; do not make the camera jump with the floor probe.
     const approach=chute?1-MathUtils.smoothstep(clearance,1.4,5.5):0
-    if(reset){
-      this.approach=approach
-      this.correction=0
-      this.opening=opening
-      this.turn=turn
-      this.inChute=chute
-    }else{
-      if(chute&&this.inChute){
-        const delta=MathUtils.euclideanModulo(this.turn-turn+Math.PI,2*Math.PI)-Math.PI
-        this.correction=MathUtils.clamp(this.correction+delta,-.13,.13)
-      }
-      // Follow short steering pulses without carrying the previous turn
-      // through a reversal. Free-look yaw is added outside this filter.
-      // When the chute ends, the control system already transfers the
-      // wing heading into mouse yaw. Only the small display error survives.
-      this.correction=MathUtils.damp(this.correction,0,chute?25:17,dt)
-      this.approach=MathUtils.damp(this.approach,approach,7,dt)
-      this.opening=MathUtils.damp(this.opening,opening,chute?15:8,dt)
-      this.turn=turn
-      this.inChute=chute
-    }
-    return {turn:turn+this.correction,approach:this.approach,opening:this.opening}
+    const pose=this.attitude.sample(chute,turn,0,dt,reset)
+    this.approach=reset?approach:MathUtils.damp(this.approach,approach,7,dt)
+    this.opening=reset?opening:MathUtils.damp(this.opening,opening,chute?15:8,dt)
+    return {turn:pose.turn,approach:this.approach,opening:this.opening}
   }
 }
 

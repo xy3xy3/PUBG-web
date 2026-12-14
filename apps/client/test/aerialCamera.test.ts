@@ -14,7 +14,7 @@ test('the first turn accelerates smoothly',()=>{
   }
   assert.ok(steps[0]>.006&&steps[0]<.008)
   assert.ok(steps[39]>.019&&steps[39]<.021)
-  assert.ok(.8-last<.045)
+  assert.ok(.8-last>.06&&.8-last<.075)
 })
 
 test('deployment, release and a change of spectator do not snap the presentation',()=>{

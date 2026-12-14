@@ -41,3 +41,30 @@ for(const [x,z,yaw] of [[-87,-225,0],[239,-78,0],[236,262,Math.PI]]){
     assert.ok(Math.hypot(car.x-x,car.z-z)>3)
   })
 }
+
+test('diagonal climbs reduce the effective uphill pitch but trade height gain for pace',()=>{
+  function climb(yaw:number){
+    const s=createGame({mode:'br',seed:47,bots:false,teamSize:1,difficulty:'normal'},[{id:'driver',name:'Driver',team:0}])
+    const x=-265,z=-255
+    const car:Car={id:'jeep',kind:'rover',x,y:ground('br',x,z),z,yaw,speed:4,hp:420,fuel:100}
+    s.cars=[car]
+    s.phase='playing'
+    pose(s,car)
+    const {pitch,roll,y}=car
+    assert.ok(!obstructed(s,car)&&ride(s,s.players[0],car,0))
+    const input={...neutral(),yaw,moveZ:1}
+    for(let frame=0;frame<20;frame++){
+      const preview=previewMotion(s,s.players[0],input,1/30,car).car
+      settleVehicles(s,{driver:input},1/30)
+      assert.deepEqual(preview,car)
+      assert.ok(car.hp===420&&!car.flip&&car.speed>0)
+    }
+    return {pitch:pitch!,bank:Math.abs(roll!),gain:car.y-y,speed:car.speed}
+  }
+  const direct=climb(Math.PI/2)
+  for(const diagonal of [climb(Math.PI/4),climb(Math.PI*3/4)]){
+    assert.ok(diagonal.pitch>0&&diagonal.pitch<direct.pitch*.85)
+    assert.ok(diagonal.bank>direct.bank&&diagonal.speed>direct.speed+.4)
+    assert.ok(diagonal.gain>0&&diagonal.gain<direct.gain)
+  }
+})

@@ -11,7 +11,7 @@ proposed changes. Apply it only if you want those keys; the previous
 bindings and aim mode can be restored. Other settings are not part of
 this preset.
 
-- Space jumps; left Ctrl climbs/vaults on foot. Ctrl still dives in water.
+- Space jumps; left Ctrl climbs/vaults on foot. Ctrl still dives in water and slows descent in the air.
 - Left Alt walks; free look moves to the rear mouse side button. Hold the
   right mouse button for ADS or the front side button for shoulder aim.
   Front/rear correspond to browser buttons 4/3; users can rebind them if
@@ -26,6 +26,6 @@ this preset.
   passenger, and Q selects the first rear seat. Existing usable passenger
   bindings remain as secondary shortcuts; the fourth seat is not changed.
 - The profile does not repurpose optic magnification or vehicle controls
-  as reticle selection, inspect or zeroing. Remaining conflicting stock
+  as reticle selection, inspect, special actions or zeroing. Remaining conflicting stock
   actions move to an available fallback when one exists. Check the
   preview for any displaced custom binding.

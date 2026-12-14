@@ -327,8 +327,8 @@ export class Controls{
     // Complete an explicit Shift+drive chord in either key order. This
     // supports returning to the driver seat without releasing movement.
     const shiftEdge=down&&aboard&&!movingOnMap&&(code==='ShiftLeft'||code==='ShiftRight')
-    const forward=this.prefs.bind.forward.keys.filter(k=>this.held.has(k))
-    const back=this.prefs.bind.back.keys.filter(k=>this.held.has(k))
+    const forward=shiftEdge?this.prefs.bind.forward.keys.filter(k=>this.held.has(k)):[]
+    const back=shiftEdge?this.prefs.bind.back.keys.filter(k=>this.held.has(k)):[]
     const direction=forward.length&&!back.length?forward:back.length&&!forward.length?back:[]
     const seat=directSeat??(shiftEdge&&direction.some(k=>this.prefs.bind.seat1.keys.includes(chord(k,mod('Control'),mod('Alt'),true)))?'seat1':undefined)
     for(const k of keys){
@@ -348,7 +348,8 @@ export class Controls{
       if(down&&(k==='walk'&&swimming || k==='dive'&&!swimming&&(current||code!=='touch:dive')))continue
       // The optional PC preset shares Ctrl for climbing and swimming.
       // The swimming action takes precedence when both use this key.
-      if(down&&swimming&&k==='vault'&&this.prefs.bind.dive.keys.includes(code))continue
+      if(down&&(swimming||current?.motion==='fall'||current?.motion==='chute')&&k==='vault'&&
+        this.prefs.bind.dive.keys.includes(code)&&this.prefs.bind.vault.keys.includes(code))continue
       if(!down&&!this.downAt.has(k)&&!this.sharedAim)continue
       if(down&&(k==='forward'||k==='back'))this.autoRunning=false
       if(k==='fire'&&down)this.meleePress=false
@@ -560,7 +561,12 @@ export class Controls{
       // signal even outside ADS, so closing the sight cannot reset fatigue.
       const pressed=keysWithFallback(this.prefs,'focus','sprint').some(code=>this.held.has(code))
       if(pressed||i.sprint||this.prefs.bind.focus.keys.some(Boolean))i.focusKey=pressed
-      i.walk=!swimming&&this.on('walk')
+      // Ctrl can be climb on foot, dive in water, and the existing slow
+      // input in the air. Sharing it in the preset need not lose the last.
+      const air=current?.motion==='fall'||current?.motion==='chute'
+      const sharedAirSlow=air&&this.prefs.bind.vault.keys.some(code=>
+        this.prefs.bind.dive.keys.includes(code)&&this.held.has(code))
+      i.walk=!swimming&&(this.on('walk')||sharedAirSlow)
       if(this.piloting){
         // Adjust the lever only while physically held, not from a stored
         // sprint/walk toggle, a joystick auto-run or an old footstep.

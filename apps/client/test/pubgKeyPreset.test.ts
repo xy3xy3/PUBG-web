@@ -45,6 +45,14 @@ test('preset separates jump, vault, look, mouse aim and walking; swim retains Ct
   assert.equal(swim.dive,true)
   assert.deepEqual(swim.actions,[])
   up('ControlLeft')
+  for(const motion of ['fall','chute'] as const){
+    p.motion=motion
+    down('ControlLeft')
+    const air=sample()
+    assert.equal(air.walk,true)
+    assert.deepEqual(air.actions,[])
+    up('ControlLeft')
+  }
 })
 
 test('tutorial number keys reach the intended game slots and inventory shortcuts',()=>{

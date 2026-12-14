@@ -4,6 +4,7 @@ import {PerspectiveCamera} from 'three'
 import {createGame,defaultKit,FOCUS_SECONDS,neutral,step,type Player,type State} from '@rift/game'
 import {Controls,preferences} from '../src/controls.js'
 import {focusZoom} from '../src/focusZoom.js'
+import {AerialCamera} from '../src/aerialCamera.js'
 import {Renderer,type View} from '../src/render.js'
 
 function scene(optic:string,fpp=false){
@@ -15,7 +16,7 @@ function scene(optic:string,fpp=false){
   c.route('Mouse2',false,60)
   const camera=new PerspectiveCamera(65,16/9,.043,2800)
   // Use the runtime projection and input path, omitting only the GL constructor.
-  const rig=Object.assign(Object.create(Renderer.prototype),{camera,stride:0,angle:0}) as {
+  const rig=Object.assign(Object.create(Renderer.prototype),{camera,stride:0,angle:0,aerialCamera:new AerialCamera()}) as {
     frame(s:State,p:Player,v:View,dt:number):unknown
   }
   const view:View={fpp,yaw:0,pitch:0,zoom:p.zoom,fov:fpp?76:69,quality:'low',shadows:false,distance:200,scale:1,aa:false,post:false}

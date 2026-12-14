@@ -4,6 +4,7 @@ import {Mesh,MeshBasicMaterial,PerspectiveCamera,Vector3} from 'three'
 import {createGame,eye,neutral,stanceBlend,step,trace,type Player,type State} from '@rift/game'
 import {LocalFrames} from '../src/frames.js'
 import {cameraReach,compressedView,coverMarker,followArm,type coverContact} from '../src/camera.js'
+import {AerialCamera} from '../src/aerialCamera.js'
 import {Renderer,type View} from '../src/render.js'
 import {Models,Pilot} from '../src/scene/pilot.js'
 
@@ -18,7 +19,7 @@ function scene(width:number,height:number,overrides:Partial<Player>={},settings:
   const camera=new PerspectiveCamera(65,width/height,.043,2800)
   // Exercise the production frame rather than duplicating FOV, convergence,
   // lean or collision math. Skip only the GPU constructor.
-  const rig=Object.assign(Object.create(Renderer.prototype),{camera,stride:0,angle:0}) as {
+  const rig=Object.assign(Object.create(Renderer.prototype),{camera,stride:0,angle:0,aerialCamera:new AerialCamera()}) as {
     frame(s:State,p:Player,v:View,dt:number):{first:boolean;contact:ReturnType<typeof coverContact>}
   }
   const p={...state.players[0],yaw:0,pitch:0,...overrides}

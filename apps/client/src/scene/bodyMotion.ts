@@ -72,7 +72,7 @@ class Leg extends Chain {
     super(lib.get('thigh',suit.thigh),lib.get('lowerLeg',suit.shin),lib.get('boot',suit.boot),.437,.421)
     this.upper.scale.x=side
   }
-  pose(p:Player,mode:MapId,hip:T.Vector3,body:BodyMotion,state?:State,legsOnly=false) {
+  pose(p:Player,mode:MapId,hip:T.Vector3,chest:T.Mesh,body:BodyMotion,state?:State,legsOnly=false) {
     const {walk,phase,pace,crouch,prone,swimming,falling,jump,mantle,sprint,chute,
       side,front,contact,run,launched}=body
     const s=this.side
@@ -145,14 +145,22 @@ class Leg extends Chain {
       kick.lerp(new V(.18*s,1.16+cycle*.192,1.05),body.crawl)
       foot.lerp(kick,swimming)
     }
-    const tuck=Math.max(0,body.dive)
-    foot.lerp(new V((.42-.29*tuck)*s,.98+.08*cycle+.74*body.dive,.77-.58*tuck*tuck),falling)
     const hipJoint=hip.clone().add(new V((.094+.024*neutralStance)*s,0,0))
     const pole=new V(s*(.222-.10*neutralStance+.22*bend-.26*kneel)+.42*side*walk,.03*run,-1)
     pole.lerp(new V(1.89*s,-.69,-.11),extend)
     // Keep the knee outside its ankle as the foot passes under the hip.
     pole.x+=s*.65*sin(PI*extend)
-    pole.lerp(new V(s*(.08+.6*swimming*(1-body.crawl)),-1,.01),swimming+falling)
+    pole.lerp(new V(s*(.08+.6*swimming*(1-body.crawl)),-1,.01),swimming)
+    const tuck=max(0,body.dive)
+    if(falling){
+      // Relative to the pelvis, not to the floor: flared thighs and folded
+      // shins straighten together. Keep the knee pole on the belly side
+      // of the suit even when the ankles point almost straight upwards.
+      const heel=.051+(.316+.014*body.wind)*(1-tuck)
+      foot.lerp(new V(s*(.282-.258*tuck),-.56-.285*tuck,heel)
+        .applyQuaternion(chest.quaternion).add(hipJoint),falling)
+      pole.lerp(new V(.31*s,0,-1).applyQuaternion(chest.quaternion),falling)
+    }
     const kick=s>0&&body.gesture?.id==='kick'?body.gesture:undefined
     if(kick){
       const {weight,press,jumpKick}=kick
@@ -164,7 +172,8 @@ class Leg extends Chain {
       foot.lerp(hipJoint.clone().add(new V(-.08,-.46,.27)),body.gesture.weight*jump)
     }
     this.solve(hipJoint,foot,pole,trailing*(1-extend)**2*(1-(kick?.weight??0)))
-    this.tip.rotation.set(slope+lerp(toe,-1.33,extend)+(kick?kick.weight*(.25+.9*kick.press):0)-.38*jump-.31*chute-1.14*(swimming+falling)-body.dive*1.45,
+    const boot=slope+lerp(toe,-1.33,extend)+(kick?kick.weight*(.25+.9*kick.press):0)-.38*jump-.31*chute-1.14*swimming
+    this.tip.rotation.set(lerp(boot,chest.rotation.x-1.22+.62*tuck,falling),
       -.13*s*(1-.62*neutralStance)-.36*side*walk,.11*s*prone)
   }
 }
@@ -208,9 +217,20 @@ class Arm extends Chain {
       const travel=(m.to.x-p.x)*sin(p.yaw)-(m.to.z-p.z)*cos(p.yaw)
       reach.lerp(new V(.267*s,m.top-p.y+.063,-travel+.78),mantle)
     }
-    reach.lerp(new V(.332*s,1.857,-.179),chute)
-    const tuck=max(0,body.dive)
-    reach.lerp(new V((.812-.48*tuck)*s,1.152-.17*tuck,-.15+.39*tuck),falling)
+    // Recover out to the sides as the harness lifts. Blend the opening
+    // from the last airborne target, not a second blend via the idle pose.
+    const harness=min(1,chute/max(1e-6,1-falling))
+    reach.lerp(new V(.332*s,1.857,-.179),harness)
+    const recover=smoothstep(chute,0,.67)
+    const tuck=max(0,body.dive)*(1-recover)
+    if(falling){
+      // Sweep both hands in an arc: a straight blend from outspread to
+      // tucked would pull the wrists through the ribs halfway through.
+      const sweep=.43-1.84*tuck+.43*recover+.025*body.wind
+      const span=.55+.064*tuck
+      reach.lerp(new V(s*span*cos(sweep),span*sin(sweep),.042+.036*tuck)
+        .applyQuaternion(chest.quaternion).add(shoulder),falling)
+    }
     if(swimming){
       const {reach:extension,out,recovery}=breastStroke(phase*PI*2)
       const stroke=new V(s*(.098+.49*out+.085*(1-extension)),1.26+.055*out-.13*recovery,-.39-.475*extension)
@@ -225,7 +245,9 @@ class Arm extends Chain {
     if(grip.brace)pole.lerp(new V(s<0?-.95:.34,-1,s<0?-.12:.14).applyQuaternion(chest.quaternion),grip.brace)
     if(!loaded)pole.lerp(new V(s*(.3+.18*sprint),-.42,1),1-healing)
     pole.lerp(new V(s*.6,-1,.16),prone)
-    pole.lerp(new V(s,-.02,.43),falling+swimming+chute)
+    pole.lerp(new V(s,-.02,.43),swimming+harness)
+    if(falling)pole.lerp(new V(s*(.43+.57*tuck),tuck-1,.26+.58*sin(PI*tuck))
+      .applyQuaternion(chest.quaternion),falling)
     const gesture=body.gesture
     if(gesture){
       const {x,y,z,weight,press}=gesture
@@ -254,6 +276,7 @@ class Arm extends Chain {
     }
     if(cast)this.tip.quaternion.slerp(grip.rotation,cast)
     if(s<0&&body.pickup)this.tip.quaternion.slerp(palmDown,body.pickup)
+    if(falling)this.tip.quaternion.slerp(this.lower.quaternion,falling)
   }
 }
 
@@ -305,6 +328,7 @@ export class BodyMotion {
   crawl=0
   falling=0
   dive=0
+  wind=0
   mantle=0
   sprint=0
   chute=0
@@ -383,7 +407,11 @@ export class BodyMotion {
     this.crawl=blend(this.crawl,motion==='swim'&&p.sprint,10)
     const open=motion==='chute'?smoothstep(p.deploy??1,0,.72):0
     this.falling=blend(this.falling,motion==='fall'?1:motion==='chute'?1-open:0)
-    this.dive=blend(this.dive,diveAngle(p.pitch,p.sprint)*this.falling,12)
+    // Separate orientation from its blend weight so opening the canopy
+    // does not apply the dive twice or carry a head-down tilt into the glide.
+    if(this.falling<1e-5&&motion!=='fall'&&(motion!=='chute'||open===1))this.falling=0
+    this.dive=this.falling?blend(this.dive,diveAngle(p.pitch,p.sprint),9):0
+    this.wind=this.falling?sin(time*2.35)*(1-.67*max(0,this.dive)):0
     this.mantle=blend(this.mantle,motion==='vault'?envelope(actionTime(p),.14):0,22)
     this.chute=blend(this.chute,open)
     this.armed=blend(this.armed,(onFoot||surfaceSidearm(p))&&loaded&&!p.down&&!use,19)
@@ -391,14 +419,15 @@ export class BodyMotion {
     this.shoulder=blend(this.shoulder,p.aim!=='hip',16)
     this.pace=strideLength(speed,this.side,this.crouch)
     this.contact=min(.56,(.68-.37*abs(this.side))/this.pace)
-    const cadence=motion==='swim'?swimCadence(p):motion==='fall'?.29:stepping?speed/this.pace:0
+    const cadence=motion==='swim'?swimCadence(p):stepping?speed/this.pace:0
     this.phase=(this.phase+dt*cadence)%1
     const gait=2*PI*this.phase
     this.swing=cos(gait+.24)*this.walk
     const sway=sin(gait-.4)*this.walk
     const strafe=this.walk*this.side
     // Keep the leg kick while the upper body rises to tread water.
-    const proneBody=min(1,this.falling+this.swimming*(1-.8*this.armed)+this.prone)
+    const lowBody=min(1,this.swimming*(1-.8*this.armed)+this.prone)
+    const proneBody=min(1,this.falling+lowBody)
     const bounce=cos(gait*2-.49)*this.walk*(.02+.023*this.run+.016*this.sprint)*(1-.39*this.crouch)
     let height=.928-.174*this.landing+.009*sin(time*2.1)-bounce-.038*this.sprint-.069*this.walk*(1-this.crouch)
     height=lerp(height,.173,this.prone)-.429*min(this.crouch,1-this.prone)
@@ -413,7 +442,9 @@ export class BodyMotion {
     const travelTilt=this.front*(.104*this.run+.187*this.sprint)
     const tilt=-.082-travelTilt-.23*this.landing-.42*this.mantle-.13*this.healing
       +.14*clamp(p.pitch,-1,1)+.55*this.launched*this.front
-    const pitch=lerp(tilt,-1.207+.022*cos(gait),proneBody)-.34*min(this.crouch,1-proneBody)-1.59*this.dive-.35*(p.wing?.trim??0)*this.chute
+    const normal=lerp(tilt,-1.207+.022*cos(gait),lowBody)-.34*min(this.crouch,1-proneBody)
+    const freefall=-1.337-.38*min(0,this.dive)-1.54*max(0,this.dive)+.012*this.wind
+    const pitch=lerp(normal,freefall,this.falling)-.35*(p.wing?.trim??0)*this.chute
     const roll=lean.roll+.045*sway*(1-.75*tuck)-.065*strafe*(1-abs(this.lean))+.58*this.launched*this.side
       +.145*this.crawl*sin(gait)
     chest.rotation.set(pitch,twist,roll,'ZXY')
@@ -432,13 +463,14 @@ export class BodyMotion {
       head.position.copy(local.sub(chest.position).applyQuaternion(chest.quaternion.clone().invert()))
     }
     if(state&&stepping)fitHead(state,p,chest,head,lean.head)
-    head.rotation.set(.066+p.pitch*.81+.16*this.crouch+.69*travelTilt+.94*proneBody-.21*this.healing+.51*this.dive,-twist,-roll*.48)
+    const look=.066+p.pitch*.81+.16*this.crouch+.69*travelTilt+.94*lowBody-.21*this.healing
+    head.rotation.set(lerp(look,.79-.32*this.dive,this.falling),-twist,-roll*.48)
     if(!this.neck.parent)chest.add(this.neck)
     const axis=this.neckAxis.set(0,-.052,.014).applyQuaternion(head.quaternion).add(head.position).sub(this.neck.position)
     this.neck.scale.y=axis.length()
     this.neck.quaternion.setFromUnitVectors(up,axis.normalize())
     for(const leg of this.legs){
-      leg.pose(p,this.mode,this.hip,this,state,legsOnly)
+      leg.pose(p,this.mode,this.hip,chest,this,state,legsOnly)
       const mirrored=Math.sign(leg.upper.scale.x)
       leg.upper.scale.set(mirrored*(legsOnly?1.20:1),1,legsOnly?1.17:1)
       leg.lower.scale.set(legsOnly?1.20:1,1,legsOnly?1.13:1)

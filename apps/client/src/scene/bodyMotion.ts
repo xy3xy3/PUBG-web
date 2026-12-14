@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {slideStep} from '../slideStep.js'
+import {slideDrive} from '../slideStep.js'
 import {GlideHand,glideGlove} from './glideHands.js'
 import {breastStroke,swimCadence} from './swimPose.js'
 import {diveAngle,ground,terrainHeight,guns,needsCycle,surfaceSidearm,leanPose,stanceBlend,clearanceStance,type MapId,type Player} from '@rift/game'
@@ -419,6 +419,7 @@ export class BodyMotion {
     this.pickup=pickupPose(p,time)
     // Local and remote frames already contain eased weights. Sample them
     // directly, including the first settled frame after a transition ends.
+    const priorCrouch=this.crouch
     const sample=!!(p.stanceTransition||p.stanceVisual)
     if(stepping&&!p.down&&task?.kind!=='revive'&&(sample||this.sampledStance||gap>.18)){
       const pose=state?clearanceStance(state,p):stanceBlend(p)
@@ -431,11 +432,13 @@ export class BodyMotion {
     this.sampledStance=sample
     // A low, asymmetric push off the right knee, then settle back into the
     // ongoing stride. Do not double a full crouch or force a first-person leg.
-    const dip=legsOnly?0:slideStep(p)
+    const dip=legsOnly?0:.91*slideDrive(p)
     this.slide=stepping&&!p.down&&p.stance!=='prone'&&!legsOnly?
-      blend(this.slide,dip,dip>this.slide?26:11):0
+      blend(this.slide,dip,dip?11:10):0
     if(this.slide<.001)this.slide=0
-    this.crouch=max(this.crouch,this.slide)
+    // Continue from a partially bent knee on a slower pair. Starting a
+    // second blend at zero here would briefly raise the hips between taps.
+    if(this.slide)this.crouch=max(this.crouch,this.slide,blend(priorCrouch,dip,dip?11:10))
     this.lean=p.lean*(1-this.prone)
     const lean=leanPose(this.lean)
     this.jump=blend(this.jump,motion==='air',9)

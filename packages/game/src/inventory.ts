@@ -15,6 +15,28 @@ export function spawnLoot(s:State,pos:Vec,item:string,count=1,container?:string,
   return entry
 }
 
+// A bot asks for pickup candidates on almost every ground tick. All world
+// stacks enter via spawnLoot; removals shrink the array. Check both revision
+// and length so a same-tick exchange cannot leave a stale candidate list.
+type LootWindow={source:Loot[];size:number;serial:number|undefined;x:number;z:number;rows:Loot[]}
+const windows=new WeakMap<Player,LootWindow>()
+export function nearbyForAutoPickup(s:State,p:Player){
+  if(!p.bot||s.config.mode!=='br'||s.loot.length<64)return nearby(s,p)
+  const serial=counters.get(s)
+  let window=windows.get(p)
+  if(!window||window.source!==s.loot||window.size!==s.loot.length||window.serial!==serial||
+      Math.abs(window.x-p.x)>8||Math.abs(window.z-p.z)>8){
+    // 8 units of motion plus the 3-unit pickup envelope in each axis.
+    // Keep live stack references in array order; airdrops can change height.
+    const rows:Loot[]=[]
+    for(const l of s.loot)if(Math.abs(l.x-p.x)<=11&&Math.abs(l.z-p.z)<=11)rows.push(l)
+    window={source:s.loot,size:s.loot.length,serial,x:p.x,z:p.z,rows}
+    windows.set(p,window)
+  }
+  // Movement, doors, Y distance and sort ties are still checked every tick.
+  return nearby(s,p,window.rows)
+}
+
 // Do not auto-equip the very item this player just put on the ground.
 // It remains available for manual pickup and to everyone else.
 export function landTool(s:State,owner:string,at:Vec,id:string){

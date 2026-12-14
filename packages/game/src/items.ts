@@ -226,14 +226,14 @@ export function attachmentTarget(p:Player,id:string,training:boolean,slot=0){
   }
 }
 
-export function nearby(s:State,p:Player):Loot[] {
+export function nearby(s:State,p:Player,stacks:Loot[]=s.loot):Loot[] {
   const {x,y,z}=p
   const result:Loot[]=[]
   // Several supplies share a spawn or cache position. Reuse the distance
   // and obstruction check only within this query: doors and drops can change
   // between two players' turns, even on the same simulation tick.
   let previous:Loot|undefined,accessible=false
-  for(const l of s.loot){
+  for(const l of stacks){
     if(Math.abs(l.x-x)>=3 || Math.abs(l.z-z)>=3)continue
     if(!previous||l.x!==previous.x||l.y!==previous.y||l.z!==previous.z){
       accessible=Math.hypot(l.x-x,l.y-y,l.z-z)<2.9 && reachable(s,p,l)

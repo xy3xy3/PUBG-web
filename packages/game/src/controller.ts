@@ -8,7 +8,7 @@ import { vehicleSpec, watercraft } from './vehicles.js'
 import { task, effect, distance, clamp } from './events.js'
 import {canRevive,rescueTarget} from './revive.js'
 import {hasSidearm,remainingAir,submerged,surfaceSidearm} from './swim.js'
-import { command, consume, setSlot, startUse, take, refillTraining, practice } from './inventory.js'
+import { command, consume, setSlot, startUse, take, refillTraining, practice, nearbyForAutoPickup } from './inventory.js'
 import { magSize, guns, needsCycle, throwables, nearby, items, reloadPlan } from './items.js'
 import {zoomRange} from './optics.js'
 import { fire, prepareThrow, release, handleToolThrow } from './combat.js'
@@ -298,7 +298,7 @@ function actions(s:State,p:Player,i:Input,dt:number,predicted:boolean) {
     if (p.task) return
     if (a.includes('interact')) { interaction(s,p,true); return }
     if (i.autoPickup && p.motion==='ground'&&!hasPendingPickup(p)&&p.pickupAt!==s.time)
-      for (const l of nearby(s,p)) if (take(s,p,l,l.count,0,true)) break
+      for (const l of nearbyForAutoPickup(s,p)) if (take(s,p,l,l.count,0,true)) break
   }
   if (p.task) { p.burst=0; return }
   if (a.includes('heal') || a.includes('boost')) {

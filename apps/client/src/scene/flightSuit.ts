@@ -1,4 +1,4 @@
-import {padded as clothPad,soft as clothTrim,beltCut,calfCut,cargo,denim,facing,jacketCut,seatCut,shirtDetails,sleeveCut,sleevePatch,sleeveRoll,sleeveX,thighCut,twill,yoke} from './fieldWear.js'
+import {padded as clothPad,soft as clothTrim,beltCut,calfCut,cargo,denim,facing,forearmCut,jacketCut,seatCut,shirtDetails,sleeveCut,sleevePatch,sleeveRoll,sleeveX,thighCut,twill,yoke} from './fieldWear.js'
 import * as T from 'three'
 import {Batch,hoop,oval,padded,soft,suitProfile,tube} from './geometry.js'
 
@@ -160,18 +160,17 @@ export function sleeve(){
   const b=new Batch()
     .part(fabric(sleeveCut,.022),twill,sleeveX,0,0,1,1,1,0,0,sleeveRoll)
     .part(fabric([[.078,.051,.058],[.061,.121,.133],[.027,.15,.16],[-.039,.165,.175]],.007),yoke,sleeveX,0,.002,1,1,1,0,0,sleeveRoll)
-    .part(tube,0x514f43,-.009,-.196,0,.16,.024,.17,0,0,sleeveRoll)
-    .part(clothPad,facing,0,-.285,.05,.12,.111,.061,.25)
+    .part(tube,0x514f43,-.009,-.196,0,.153,.024,.162,0,0,sleeveRoll)
   sleevePatch(b)
   return b
 }
 export function forearm(){
   return new Batch()
-    .part(fabric([[.041,.117,.133],[-.019,.146,.155],[-.082,.148,.143],[-.149,.128,.133],[-.213,.119,.116],[-.276,.105,.106],[-.324,.086,.093]],.034),0x736e5b,0,0,0)
-    .part(clothPad,graphite,0,-.047,.058,.111,.166,.072)
-    .part(tube,rubber,0,-.236,0,.134,.076,.139)
-    .part(tube,0x5b564b,0,-.235,0,.136,.011,.141)
-    .part(tube,graphite,0,-.313,0,.113,.085,.113)
+    .part(fabric(forearmCut,.021),0x736e5b,0,0,0)
+    .part(clothPad,graphite,0,-.052,.054,.088,.134,.049)
+    .part(tube,rubber,0,-.247,0,.108,.062,.113)
+    .part(tube,0x5b564b,0,-.248,0,.11,.011,.115)
+    .part(tube,graphite,0,-.313,0,.098,.085,.104)
 }
 export function glove() {
   const b=new Batch().part(clothPad,rubber,0,0,.004,.095,.112,.11)

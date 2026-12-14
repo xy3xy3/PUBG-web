@@ -1,4 +1,4 @@
-import {padded,soft,beltCut,calfCut,cargo,denim,facing,jacketCut,seatCut,shirtDetails,sleeveCut,sleevePatch,sleeveRoll,sleeveX,thighCut,twill,yoke} from './fieldWear.js'
+import {padded,soft,beltCut,calfCut,cargo,denim,facing,forearmCut,jacketCut,seatCut,shirtDetails,sleeveCut,sleevePatch,sleeveRoll,sleeveX,thighCut,twill,yoke} from './fieldWear.js'
 import {Tailor} from './tailoring.js'
 import {oval,tube} from './geometry.js'
 const soot=0x171b1b,carbon=0x34383a,flax=0x9d9985,olive=0x75735e,canvas=0x716c5d,seam=0x514f43
@@ -127,10 +127,8 @@ function sleeve(){
   const b=new Tailor()
   b.panel(twill,sleeveCut,{n:20,fold:.028,spacing:.013},sleeveX,0,0,sleeveRoll)
    .panel(yoke,[[.078,.051,.058],[.061,.121,.133],[.031,.147,.158],[-.01,.159,.168,.002],[-.039,.161,.17,.003]],{n:18,fold:.009,spacing:.013},sleeveX,0,0,sleeveRoll)
-   .panel(seam,[[-.182,.149,.164],[-.19,.159,.17],[-.202,.161,.17],[-.209,.15,.155]],{n:20,fold:.012},sleeveX,0,0,sleeveRoll)
+   .panel(seam,[[-.182,.149,.159],[-.19,.154,.162],[-.202,.152,.16],[-.209,.141,.149]],{n:20,fold:.012},sleeveX,0,0,sleeveRoll)
   sleevePatch(b)
-  b.part(padded,canvas,0,-.296,0,.138,.116,.145)
-    .part(padded,facing,0,-.285,.048,.12,.111,.061,.25)
   for(const s of both){
     b.cord(facing,.0025,[[.019,.051,s*.043],[.034,.012,s*.048],[.047,-.043,s*.046],[.053,-.124,s*.048]])
     b.cord(flax,.0014,[[.023,.048,s*.042],[.037,.012,s*.047],[.049,-.044,s*.045],[.056,-.125,s*.046]])
@@ -140,21 +138,21 @@ function sleeve(){
 
 function arm(){
   const b=new Tailor()
-  b.panel(canvas,[[.052,.058,.076],[.032,.132,.137],[-.012,.147,.153],[-.063,.15,.158],[-.122,.142,.142],[-.185,.117,.116],[-.219,.111,.121],[-.241,.117,.104],[-.271,.104,.096],[-.303,.087,.09],[-.323,.069,.074]],{fold:.035,spacing:.012,n:20})
-    .panel(carbon,[[.015,.044,.056],[-.012,.1,.062],[-.061,.117,.063],[-.124,.102,.051],[-.14,.057,.022]],{roundness:.67,n:16,fold:.032},0,0,.056)
-    .panel(seam,[[-.164,.123,.141],[-.168,.139,.153],[-.185,.137,.147],[-.189,.121,.14]],{n:20,fiber:.75,fold:.03})
-    .panel(rubber,[[-.217,.115,.126],[-.226,.133,.139],[-.275,.127,.127],[-.281,.107,.113]],{n:22,fold:.024})
-    .panel(0x60594b,[[-.243,.136,.143],[-.254,.132,.138]],{n:18,fold:.018})
-    .panel(carbon,[[-.273,.106,.112],[-.279,.116,.117],[-.302,.112,.105],[-.321,.095,.11],[-.348,.089,.099],[-.351,.058,.071]],{fold:.038,spacing:.006})
+  b.panel(canvas,forearmCut,{fold:.021,spacing:.012,n:20})
+    .panel(carbon,[[.015,.044,.04],[-.012,.087,.047],[-.061,.09,.048],[-.106,.071,.041],[-.12,.043,.028]],{roundness:.8,n:16,fold:.016},0,0,.055)
+    .panel(seam,[[-.164,.112,.12],[-.168,.119,.124],[-.185,.116,.12],[-.189,.106,.11]],{n:20,fold:.015})
+    .panel(rubber,[[-.217,.1,.106],[-.226,.109,.114],[-.275,.104,.108],[-.281,.095,.099]],{n:22,fold:.013})
+    .panel(0x60594b,[[-.243,.111,.116],[-.254,.109,.113]],{n:18,fold:.009})
+    .panel(carbon,[[-.273,.1,.104],[-.279,.103,.107],[-.302,.1,.104],[-.321,.095,.105],[-.348,.089,.099],[-.351,.058,.071]],{fold:.022,spacing:.006})
   for(const s of both){
-    b.cord(seam,.005,[[s*.063,-.013,-.034],[s*.078,-.087,-.014],[s*.061,-.145,-.032],[s*.055,-.211,-.023]])
-    b.cord(flax,.0016,[[s*.066,-.013,-.034],[s*.081,-.087,-.013],[s*.064,-.145,-.032],[s*.058,-.207,-.022]])
+    b.cord(seam,.0026,[[s*.056,-.013,-.029],[s*.065,-.067,-.014],[s*.058,-.126,-.022],[s*.046,-.211,-.023]])
+    b.cord(flax,.0012,[[s*.058,-.013,-.029],[s*.067,-.067,-.013],[s*.06,-.126,-.022],[s*.048,-.207,-.022]])
   }
   // Overlapping cuff tab and two bar tacks, not a bright screen on
   // both wrists. All cloth details share the existing arm batch.
-  b.part(padded,seam,0,-.246,-.063,.076,.044,.018)
-    .part(soft,carbon,0,-.246,-.072,.067,.034,.009)
-  for(const s of both)b.box(olive,s*.022,-.246,-.077,.003,.026,.002)
+  b.part(padded,seam,0,-.246,-.05,.068,.044,.016)
+    .part(soft,carbon,0,-.246,-.058,.059,.034,.009)
+  for(const s of both)b.box(olive,s*.02,-.246,-.063,.003,.026,.002)
   return b
 }
 function glove(){

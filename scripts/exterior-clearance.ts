@@ -18,6 +18,7 @@ import {exteriorGeorgopolNorth} from '../packages/game/src/exteriorGeorgopolNort
 import {exteriorPochinki} from '../packages/game/src/exteriorPochinki.js'
 import {exteriorCampAlpha} from '../packages/game/src/exteriorCampAlpha.js'
 import {exteriorCampBravo} from '../packages/game/src/exteriorCampBravo.js'
+import {exteriorCampCharlie} from '../packages/game/src/exteriorCampCharlie.js'
 import {exteriorRozhok} from '../packages/game/src/exteriorRozhok.js'
 import {exteriorYasnaya} from '../packages/game/src/exteriorYasnaya.js'
 
@@ -37,6 +38,7 @@ const districts:Record<string,District>={
   Pochinki:{map:'br',shells:()=>[exteriorPochinki(),...exteriorPochinki().houses]},
   CampAlpha:{map:'sanhok',shells:()=>[exteriorCampAlpha(),...exteriorCampAlpha().buildings]},
   CampBravo:{map:'sanhok',shells:()=>[exteriorCampBravo(),...exteriorCampBravo().buildings]},
+  CampCharlie:{map:'sanhok',shells:()=>[exteriorCampCharlie(),...exteriorCampCharlie().buildings]},
   Rozhok:{map:'br',shells:()=>[exteriorRozhok(),...exteriorRozhok().buildings]},
   Yasnaya:{map:'br',shells:()=>[exteriorYasnaya(),...exteriorYasnaya().buildings]},
 }

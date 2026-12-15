@@ -1,6 +1,7 @@
 import {exteriorAirfield,exteriorAirfieldArea} from './exteriorAirfield.js'
 import {exteriorCampAlpha,exteriorCampAlphaArea} from './exteriorCampAlpha.js'
 import {exteriorCampBravo,exteriorCampBravoArea} from './exteriorCampBravo.js'
+import {exteriorCampCharlie,exteriorCampCharlieArea} from './exteriorCampCharlie.js'
 import {exteriorCampHall} from './exteriorCampHall.js'
 import {exteriorCampOutworks} from './exteriorCampOutworks.js'
 import {exteriorCave,exteriorCaveArea} from './exteriorCave.js'
@@ -32,6 +33,7 @@ let resort:ReturnType<typeof exteriorParadise>|undefined,docks:ReturnType<typeof
 let cave:ReturnType<typeof exteriorCave>|undefined
 let alpha:ReturnType<typeof exteriorCampAlpha>|undefined
 let bravo:ReturnType<typeof exteriorCampBravo>|undefined
+let charlie:ReturnType<typeof exteriorCampCharlie>|undefined
 let school:ReturnType<typeof exteriorSchool>|undefined
 let harbor:ReturnType<typeof exteriorGeorgopol>|undefined
 let northbank:ReturnType<typeof exteriorGeorgopolNorth>|undefined
@@ -84,6 +86,10 @@ function nearby(map:ExplorerState['map'],x:number,z:number){
     return inside(school.bounds,x,z,.55)?school:undefined
   }
   if(map!=='sanhok')return
+  if(inside(exteriorCampCharlieArea,x,z,.55)){
+    charlie??=exteriorCampCharlie()
+    return inside(charlie.bounds,x,z,.55)?charlie:undefined
+  }
   if(inside(exteriorCampBravoArea,x,z,.55)){
     bravo??=exteriorCampBravo()
     return inside(bravo.bounds,x,z,.55)?bravo:undefined
@@ -173,7 +179,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // wedges the walker overhead.
   if(ceiling<Infinity){
     const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya?'br':
-      hall===alpha||hall===bravo||hall===cave||hall===docks||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
+      hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
     if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
   }
   return {top,ceiling}

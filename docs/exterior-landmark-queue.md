@@ -68,13 +68,13 @@ and buildings are separate from that ground.
 These are names in the project, **not** completed surveys. Choose an original
 route at each site after checking its surroundings. Smaller settlements follow
 the larger districts. Once both sides of Georgopol are verified, continue
-with Camp Charlie, then Mylta Power. These are priorities, not claims
+with Mylta Power, then Khao. These are priorities, not claims
 of completed reference surveys.
 
 | Sanhok | Erangel |
 | --- | --- |
 | | [ ] Stalber |
-| [ ] Camp Charlie | |
+| [x] [Camp Charlie](exterior-camp-charlie.md) | |
 | [ ] Ha Tinh | |
 | [ ] Khao | [ ] Mylta Power |
 | [ ] Mongnai | [ ] Novorepnoye |

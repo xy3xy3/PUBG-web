@@ -107,5 +107,9 @@ export const exteriorHighways:Record<keyof typeof exteriorBlueprint,readonly (re
     [[160,417],[184,410],[211,398],[236,383],[253,368],[263,356],[281,351]],
     [[352,359],[368,357]],
     [[350,458],[365,479],[384,499],[402,513],[413,536],[425,541],[453,555]],
+    // Camp's northern freight yard lies across this local perimeter lane.
+    // The ends meet the existing bridge approach and the north-south road.
+    [[349,358.6619718309859],[348.4,353.5],[348.4,346],[349.9,343],
+     [351.9,340.5],[356,340.2],[362,340.25],[370.5,340.5]],
   ],
 }

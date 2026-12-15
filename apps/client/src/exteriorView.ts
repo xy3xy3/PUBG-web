@@ -25,6 +25,7 @@ import {primorskGeometry,primorskSite} from './exteriorPrimorsk.js'
 import {myltaTownGeometry,myltaTownSite} from './exteriorMylta.js'
 import {hospitalGeometry,hospitalSite} from './exteriorHospital.js'
 import {sahmeeGeometry,sahmeeSite} from './exteriorSahmee.js'
+import {tatMokGeometry,tatMokSite} from './exteriorTatMok.js'
 import {kampongGeometry,kampongSite} from './exteriorKampong.js'
 import {novorepnoyeGeometry,novorepnoyeSite} from './exteriorNovorepnoye.js'
 import {QuarryPools} from './exteriorQuarry.js'
@@ -60,6 +61,7 @@ export class ExteriorView{
   private readonly novo?:FieldHall
   private readonly kampong?:FieldHall
   private readonly sahmee?:FieldHall
+  private readonly tatMok?:FieldHall
   private readonly hospital?:FieldHall
   private readonly myltaTown?:FieldHall
   private readonly primorsk?:FieldHall
@@ -90,6 +92,7 @@ export class ExteriorView{
       const khao=map==='sanhok'?khaoSite():undefined
       const kampong=map==='sanhok'?kampongSite():undefined
       const sahmee=map==='sanhok'?sahmeeSite():undefined
+      const tatMok=map==='sanhok'?tatMokSite():undefined
       const hospital=map==='br'?hospitalSite():undefined
       const myltaTown=map==='br'?myltaTownSite():undefined
       const mongnai=map==='sanhok'?mongnaiSite():undefined
@@ -101,8 +104,8 @@ export class ExteriorView{
       const ruins=map==='sanhok'?ruinsSite():undefined
       const docks=map==='sanhok'?docksSite():undefined
       const cave=map==='sanhok'?caveSite():undefined
-      this.cover=landCover(map,site,town,grounds,ruins,docks,cave,north,pochinki,alpha,rozhok,bravo,yasnaya,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown)
-      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,grounds,docks,cave,north,pochinki,bravo,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown)
+      this.cover=landCover(map,site,town,grounds,ruins,docks,cave,north,pochinki,alpha,rozhok,bravo,yasnaya,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown,tatMok)
+      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,grounds,docks,cave,north,pochinki,bravo,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown,tatMok)
       const {dome,sea,land,common}=this.skin
       this.hall=map==='sanhok'?new FieldHall(site,common):new FieldHall(site,common,schoolGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
@@ -128,6 +131,8 @@ export class ExteriorView{
       if(hospital)this.hospital=new FieldHall(hospital,common,hospitalGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       if(sahmee)this.sahmee=new FieldHall(sahmee,common,sahmeeGeometry,true,
+        {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
+      if(tatMok)this.tatMok=new FieldHall(tatMok,common,tatMokGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       if(kampong)this.kampong=new FieldHall(kampong,common,kampongGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
@@ -241,6 +246,7 @@ export class ExteriorView{
     this.novo?.update(this.scene,camera.position)
     this.kampong?.update(this.scene,camera.position)
     this.sahmee?.update(this.scene,camera.position)
+    this.tatMok?.update(this.scene,camera.position)
     this.hospital?.update(this.scene,camera.position)
     this.myltaTown?.update(this.scene,camera.position)
     this.primorsk?.update(this.scene,camera.position)
@@ -280,6 +286,7 @@ export class ExteriorView{
     this.novo?.dispose()
     this.kampong?.dispose()
     this.sahmee?.dispose()
+    this.tatMok?.dispose()
     this.hospital?.dispose()
     this.myltaTown?.dispose()
     this.primorsk?.dispose()

@@ -30,6 +30,7 @@ import {exteriorKampong} from '../packages/game/src/exteriorKampong.js'
 import {exteriorHospital} from '../packages/game/src/exteriorHospital.js'
 import {exteriorSahmee} from '../packages/game/src/exteriorSahmee.js'
 import {exteriorMylta} from '../packages/game/src/exteriorMylta.js'
+import {exteriorTatMok} from '../packages/game/src/exteriorTatMok.js'
 
 type District={map:ExplorerState['map'];shells:()=>readonly CampHall[]}
 const districts:Record<string,District>={
@@ -59,6 +60,7 @@ const districts:Record<string,District>={
   Hospital:{map:'br',shells:()=>[exteriorHospital(),...exteriorHospital().buildings,exteriorHospital().connector]},
   Sahmee:{map:'sanhok',shells:()=>[exteriorSahmee(),...exteriorSahmee().buildings]},
   Mylta:{map:'br',shells:()=>[exteriorMylta(),...exteriorMylta().buildings]},
+  TatMok:{map:'sanhok',shells:()=>[exteriorTatMok(),...exteriorTatMok().buildings]},
 }
 const dt=1/15
 function canLeave(s:ExplorerState,yaw:number){

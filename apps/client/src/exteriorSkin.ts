@@ -178,7 +178,7 @@ const localSun=(site:HallSite|undefined,id:string)=>site?
 
 type StreetSite=HallSite&{street:{x:number,z:number,w:number,d:number}}
 export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,
-  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite,mongnai?:HallSite,primorsk?:HallSite,kampong?:HallSite,hospital?:HallSite,sahmee?:HallSite,myltaTown?:HallSite){
+  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite,mongnai?:HallSite,primorsk?:HallSite,kampong?:HallSite,hospital?:HallSite,sahmee?:HallSite,myltaTown?:HallSite,tatMok?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -379,6 +379,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   const grove=map==='sanhok'&&mongnai?ground(mongnai,true):undefined
   const hamlet=map==='sanhok'&&kampong?ground(kampong,true):undefined
   const veranda=map==='sanhok'&&sahmee?ground(sahmee,true):undefined
+  const loggingYard=map==='sanhok'&&tatMok?ground(tatMok,true):undefined
   const hillWard=map==='br'&&hospital?ground(hospital,false,true):undefined
   const townLane=map==='br'&&myltaTown?ground(myltaTown,false,true):undefined
   const parish=map==='br'&&primorsk?ground(primorsk,false,true):undefined
@@ -400,6 +401,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     if(grove&&mongnai&&touches(mongnai))return grove
     if(hamlet&&kampong&&touches(kampong))return hamlet
     if(veranda&&sahmee&&touches(sahmee))return veranda
+    if(loggingYard&&tatMok&&touches(tatMok))return loggingYard
     if(hillWard&&hospital&&touches(hospital))return hillWard
     if(townLane&&myltaTown&&touches(myltaTown))return townLane
     if(parish&&primorsk&&touches(primorsk))return parish

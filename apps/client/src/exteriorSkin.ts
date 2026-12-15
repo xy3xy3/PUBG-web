@@ -179,7 +179,7 @@ const localSun=(site:HallSite|undefined,id:string)=>site?
 type StreetSite=HallSite&{street:{x:number,z:number,w:number,d:number}}
 type ActivitySite=HallSite&{activity:{x:number,z:number,w:number,d:number}}
 export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,
-  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite,mongnai?:HallSite,primorsk?:HallSite,kampong?:HallSite,hospital?:HallSite,sahmee?:HallSite,myltaTown?:HallSite,tatMok?:HallSite,prison?:ActivitySite){
+  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite,mongnai?:HallSite,primorsk?:HallSite,kampong?:HallSite,hospital?:HallSite,sahmee?:HallSite,myltaTown?:HallSite,tatMok?:HallSite,prison?:ActivitySite,lakawi?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -213,7 +213,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     {pochinkiLane:{value:new T.Vector4(little.x,little.z,little.w*.5,little.d*.5)}}:{}
   const cover={mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
     grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')}
-  const ground=(site:HallSite|undefined,clay=false,slate=false,court?:ActivitySite['activity'])=>new T.ShaderMaterial({
+  const ground=(site:HallSite|undefined,clay=false,slate=false,court?:ActivitySite['activity'],salt=false)=>new T.ShaderMaterial({
     uniforms:{...common,...site?.uniforms,...localSun(town,'River'),...localSun(resort,'Garden'),
       ...localSun(cave,'Cave'),...localSun(north,'North'),...lane,...localSun(pochinki,'Pochinki'),...littleLane,...stoneCut,...cover,
       ...court&&{activity:{value:new T.Vector4(court.x,court.z,court.w*.5,court.d*.5)}}},
@@ -299,7 +299,18 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             vec3 apron=mix(vec3(.127,.126,.115),vec3(.176,.177,.163),weather)*(.61+.54*wet);
             apron=mix(apron,grain*.84,.44*smoothstep(.13,.28,grass.g));
             `:`vec3 apron=grain*mix(vec3(1.36,1.07,.78),vec3(1.07,.97,.84),weather)*(.68+.43*growth);`}
-            lit=mix(lit,apron,amount*(1.-.48*road));
+            ${salt?`
+              // Dry sediment only on two marked strips. No added mesh,
+              // specular liquid, raised bed or changes to the sea shader.
+              float oldRoad=1.-smoothstep(.10,.40,road);
+              float dryPlot=smoothstep(.49,.79,pad)*smoothstep(2.4,3.3,world.y)*oldRoad;
+              float dustness=smoothstep(.052,.245,grain.g+.24*rock.g);
+              vec3 salts=mix(vec3(.166,.164,.139),vec3(.292,.292,.256),dustness);
+              salts*=.88+.23*smoothstep(.05,.17,grass.g+.36*grain.r);
+              vec3 shoulder=apron*vec3(1.03,.94,.86);
+              lit=mix(lit,shoulder,amount*.73*oldRoad);
+              lit=mix(lit,salts,dryPlot*.9);
+            `:`lit=mix(lit,apron,amount*(1.-.48*road));`}
             ${court?`
             // Mark the worn public recreation pad in the ground material,
             // antialiased at distance. Keep the original road atlas intact.
@@ -401,6 +412,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   const loggingYard=map==='sanhok'&&tatMok?ground(tatMok,true):undefined
   const hillWard=map==='br'&&hospital?ground(hospital,false,true):undefined
   const pavilion=map==='br'&&prison?ground(prison,false,true,prison.activity):undefined
+  const saltGround=map==='sanhok'&&lakawi?ground(lakawi,false,false,undefined,true):undefined
   const townLane=map==='br'&&myltaTown?ground(myltaTown,false,true):undefined
   const parish=map==='br'&&primorsk?ground(primorsk,false,true):undefined
   function landAt(origin:{x:number,z:number}){
@@ -425,6 +437,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     if(hillWard&&hospital&&touches(hospital))return hillWard
     if(townLane&&myltaTown&&touches(myltaTown))return townLane
     if(pavilion&&prison&&touches(prison))return pavilion
+    if(saltGround&&lakawi&&touches(lakawi))return saltGround
     if(parish&&primorsk&&touches(primorsk))return parish
     return land
   }
@@ -476,7 +489,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   dome.renderOrder=2
   return {land,landAt,dome,sea,common,dispose(){
     for(const t of assets)t.dispose()
-    land.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose();veranda?.dispose();townLane?.dispose();pavilion?.dispose()
+    land.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose();veranda?.dispose();townLane?.dispose();pavilion?.dispose();saltGround?.dispose()
     for(const mesh of [dome,sea]){mesh.geometry.dispose();mesh.material.dispose()}
   }}
 }

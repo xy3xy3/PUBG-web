@@ -100,10 +100,10 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // Standing on a raised floor must leave headroom too, not just enough
   // space for the eye at the previous elevation.
   if(ceiling<Math.max(feet,top)+body-epsilon)return
-  // The coast rises underneath some of the elevated dock slabs. Check
-  // the destination's terrain before the step lifts the walker into a
-  // slab and leaves neither horizontal axis with a valid exit.
-  if(hall===docks&&ceiling<Infinity&&ceiling<exteriorHeight('sanhok',x,z)+body-epsilon)return
+  // Banks rise under elevated dock slabs and riverside stilt floors.
+  // Check the next terrain step before it wedges the walker overhead.
+  if(ceiling<Infinity&&(hall===docks||inside(exteriorPaiNanArea,x,z))&&
+    ceiling<exteriorHeight('sanhok',x,z)+body-epsilon)return
   return {top,ceiling}
 }
 

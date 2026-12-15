@@ -61,6 +61,24 @@ test('all 12 village doors and market portals are walkable from both directions'
   }
 })
 
+test('the north bank under the west stilt house blocks low headroom without trapping the return',()=>{
+  const foundation=village.find(b=>b.id==='west-landing-house')!.floors[0]
+  const soffit=foundation.y-foundation.h*.5
+  for(const fps of [15,30,60,90]){
+    const s=createExplorer('sanhok'),start=foundation.z-foundation.d/2-2.47
+    placeExplorer(s,foundation.x-1.65,start,0);s.yaw=Math.PI
+    const step=(forward:number)=>{
+      stepExplorer(s,{forward,fast:true},1/fps)
+      if(Math.abs(s.z-foundation.z)<=foundation.d*.5+.30)
+        assert.ok(s.y+.17<=soffit+1e-6,'head inside the stilt floor')
+    }
+    for(let i=0;i<2*fps;i++)step(1)
+    assert.ok(s.grounded&&s.z>start+2&&s.z<foundation.z-3,'reached the bank under the house')
+    for(let i=0;i<fps&&s.z>start;i++)step(-1)
+    assert.ok(s.z<=start,'reversing returns to the dry approach')
+  }
+})
+
 test('both two-storey houses have a genuine internal stairs loop',()=>{
   for(const b of village.filter(b=>b.style==='masonry')){
     const ramp=b.stairs.at(-1)!,door=b.doors[0]

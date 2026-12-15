@@ -67,6 +67,22 @@ show a pale wall, a doorway and an interior. They do not show that
 the interior is in the red house. [04:50–05:10](https://www.youtube.com/watch?v=wOdvKD-xnc8&t=290s)
 shows a balcony, a flat roof, taller apartment fronts and indoor stairs.
 
-The PC examples are five-second timeline previews. The plots, room
-arrangements and route here are original. No reference image, floor plan
-or extracted asset is packaged with the game.
+[베릴륨, September 2026, 00:40–01:00](https://www.youtube.com/watch?v=difALL5KtE4&t=40s)
+identifies the north bank on the map, then shows streets parallel to
+the water, apartment blocks and a red facade. At
+[01:20–01:40](https://www.youtube.com/watch?v=difALL5KtE4&t=80s) a line
+of pale apartments follows the bend of an inner street.
+
+[TheHollywoodBob, September 2026, 01:40–02:00](https://www.youtube.com/watch?v=D_wvF9rohAw&t=100s)
+shows a grass path between homes, short steps at a red wall and an
+older interior. At [02:20–02:50](https://www.youtube.com/watch?v=D_wvF9rohAw&t=140s)
+low walls and pitched roofs break up the taller blocks.
+[03:30–04:20](https://www.youtube.com/watch?v=D_wvF9rohAw&t=210s)
+shows worn plaster, patterned interior walls and multiple windows
+overlooking a short street. These residential views are distinct from
+the [south-bank cargo sheds](exterior-georgopol.md).
+
+The first PC video was sampled every five seconds, the other two every
+ten. These are separate glimpses, not continuous routes or measurements.
+The plots, floor counts, doorways and walking routes here are original.
+No reference image, floor plan or extracted asset is packaged with the game.

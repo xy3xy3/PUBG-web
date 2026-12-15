@@ -108,3 +108,22 @@ export function exteriorHeight(map:Island,x:number,z:number){
   const tx=u-i,tz=v-j
   return (1-tz)*(height[k]*(1-tx)+height[k+1]*tx)+tz*(height[k+size]*(1-tx)+height[k+size+1]*tx)
 }
+
+export const exteriorTileSize=200
+export type ExteriorLOD=0|1|2|3
+
+/** A bounded renderer-ready tile. It is always sampled in world metres, so
+ * adjacent tiles and shared LOD vertices read identical values, including
+ * coasts and cuts. A renderer may add skirts where fine and coarse edges meet. */
+export function exteriorTile(map:Island,column:number,row:number,lod:ExteriorLOD){
+  const edge=exteriorBlueprint[map].extent/2,side=exteriorTileSize
+  const cells=exteriorBlueprint[map].extent/side
+  if(![column,row,lod].every(Number.isInteger)||column<0||row<0||column>=cells||row>=cells||lod<0||lod>3)
+    throw new RangeError('Exterior tile outside the selected map')
+  const origin={x:-edge+column*side,z:-edge+row*side}
+  const subdivisions=64>>lod,stride=subdivisions+1,delta=side/subdivisions
+  const heights=new Float32Array(stride*stride)
+  for(let i=0;i<stride;i++)for(let j=0;j<stride;j++)
+    heights[i*stride+j]=exteriorHeight(map,origin.x+j*delta,origin.z+i*delta)
+  return {origin,stride,delta,heights}
+}

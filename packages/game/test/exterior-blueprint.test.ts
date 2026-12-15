@@ -48,3 +48,16 @@ test('full-scale height prototype has dry bridge approaches and actual submerged
     }
   }
 })
+
+test('metric chunks query a bounded window with consistent seam heights across LODs',async()=>{
+  const {exteriorTile}=await import('../src/exteriorElevation.js')
+  for(const [map,index] of [['br',20],['sanhok',10]] as const){
+    const fine=exteriorTile(map,index-1,index,0),coarse=exteriorTile(map,index,index,2)
+    assert.equal(fine.origin.x+200,coarse.origin.x)
+    assert.ok(fine.heights.byteLength<=17*1024)
+    for(let z=0;z<coarse.stride;z++)
+      assert.equal(fine.heights[(z*4+1)*fine.stride-1],coarse.heights[z*coarse.stride])
+    assert.throws(()=>exteriorTile(map,-1,index,0),RangeError)
+    assert.throws(()=>exteriorTile(map,index*2,index,0),RangeError)
+  }
+})

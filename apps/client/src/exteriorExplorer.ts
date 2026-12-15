@@ -1,6 +1,7 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorHighways,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
+import {exteriorChartNetwork} from './exteriorChartNetwork.js'
 import {language,t} from './i18n.js'
 import {el,esc,icon} from './ui.js'
 
@@ -48,10 +49,18 @@ function paintChart(canvas:HTMLCanvasElement,map:BrMap){
     points.forEach(([u,v],i)=>i?c.lineTo(u,v):c.moveTo(u,v))
     if(closed)c.closePath()
   }
+  const network=exteriorChartNetwork(map,oldCoordinates)
   c.lineCap='round';c.lineJoin='round';c.lineWidth=2;c.strokeStyle='#cead83'
-  for(const road of exteriorHighways[map]){path(road);c.stroke()}
-  c.strokeStyle='#ffe4af'
-  for(const bridge of [...model.crossings,...(model.riverCrossings??[])]){path(bridge);c.stroke()}
+  for(const road of network.roads){path(road);c.stroke()}
+  // Flat caps stop the bright span at the true deck joints, even on a diagonal.
+  c.save()
+  c.lineCap='butt'
+  for(const bridge of network.bridges){
+    path(bridge)
+    c.lineWidth=4;c.strokeStyle='#16262a';c.stroke()
+    c.lineWidth=2;c.strokeStyle='#ffe4af';c.stroke()
+  }
+  c.restore()
   c.lineWidth=1;c.strokeStyle='#ecf2d633'
   const span=extent/1000
   for(let i=1;i<span;i++){

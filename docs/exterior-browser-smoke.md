@@ -34,7 +34,9 @@ keyboard and D-pad paths:
 Use the optional last argument `keyboard` or `touch` to check only one
 input. By default both run. `visit` is the option value in the on-foot
 picker, or `#button-id` for an older shortcut. The arrival export must
-return `{x,z,yaw}` with a cardinal heading. A waypoint may set
+return `{x,z,yaw}`. The `x` and `z` axes require a cardinal arrival. For an
+angled arrival use `forward` and `right`: their targets are signed distances
+from the arrival along the initial facing and rightward directions. A waypoint may set
 `"fast": false` to walk rather than jog. `CHROME` may point to Chromium,
 or install Playwright's browser with `pnpm exec playwright install chromium`.
 For a machine without GPU or its usual browser install, set

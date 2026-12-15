@@ -51,10 +51,12 @@ try {
       const click=async sel=>touch?p.locator(sel).tap():p.locator(sel).click()
       const act=name=>click('[data-do="'+name+'"]:visible')
       const position=()=>p.locator(scene).evaluate(n=>({pos:n.dataset.position.split(',').map(Number),flight:n.dataset.flight}))
-      const waitFoot=(axis,dir,goal)=>p.waitForFunction(({scene,axis,dir,goal})=>{
+      const waitFoot=({ux,uz,origin},dir,goal)=>p.waitForFunction(({scene,ux,uz,origin,dir,goal})=>{
         const n=document.querySelector(scene)
-        return n?.dataset.flight==='false'&&dir*(+n.dataset.position.split(',')[axis]-goal)>=0
-      },{scene,axis,dir,goal},{timeout})
+        if(n?.dataset.flight!=='false')return false
+        const [x,,z]=n.dataset.position.split(',').map(Number)
+        return dir*(ux*x+uz*z-origin-goal)>=0
+      },{scene,ux,uz,origin,dir,goal},{timeout})
       const inspect=async()=>{
         const {controls,view}=await p.locator(chart+' [role=dialog]').evaluate(dialog=>({
           view:[innerWidth,innerHeight],
@@ -106,17 +108,21 @@ try {
       const steps=plan.walk?.[input]??[]
       assert(steps.length,'Missing '+input+' walking route')
       for(const step of steps){
-        const axis=step.axis==='x'?0:2,goal=step.target,pace=step.fast!==false
-        assert(['x','z'].includes(step.axis)&&Number.isFinite(goal),'Invalid waypoint')
+        const goal=step.target,pace=step.fast!==false
+        const dirs={x:[1,0],z:[0,1],forward:[Math.sin(yaw),-Math.cos(yaw)],right:[Math.cos(yaw),Math.sin(yaw)]}
+        assert(Object.hasOwn(dirs,step.axis)&&Number.isFinite(goal),'Invalid waypoint')
+        const [ux,uz]=dirs[step.axis],origin=step.axis==='x'||step.axis==='z'?0:x*ux+z*uz
+        const progress=([px,,pz])=>ux*px+uz*pz-origin
         for(let attempt=0;attempt<4;attempt++){
           const before=await position()
-          if(Math.abs(before.pos[axis]-goal)<.4)break
-          const sign=Math.sign(goal-before.pos[axis])
-          const dir=Math.atan2(axis===0?sign:0,axis===0?0:-sign)
+          const along=progress(before.pos)
+          if(Math.abs(along-goal)<.4)break
+          const sign=Math.sign(goal-along)
+          const dir=Math.atan2(ux*sign,-uz*sign)
           const turn=(dir-yaw)/(Math.PI/2), cardinal=Math.round(turn)
-          assert(Math.abs(turn-cardinal)<.001,'Arrival heading is not cardinal')
+          assert(Math.abs(turn-cardinal)<.001,'Use forward/right axes for a noncardinal arrival')
           const k='wdsa'[((cardinal%4)+4)%4]
-          const fast=pace&&Math.abs(before.pos[axis]-goal)>2
+          const fast=pace&&Math.abs(along-goal)>2
           if(cdp){
             const points=[await point('Key'+k.toUpperCase(),1)]
             if(fast)points.push(await point('ShiftLeft',2))
@@ -126,7 +132,7 @@ try {
             await p.keyboard.down(k)
           }
           try{
-            await waitFoot(axis,sign,goal-sign*(fast ? .38 : .2))
+            await waitFoot({ux,uz,origin},sign,goal-sign*(fast ? .38 : .2))
           }finally{
             if(cdp)await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
             else {await p.keyboard.up(k);if(fast)await p.keyboard.up('Shift')}
@@ -138,7 +144,7 @@ try {
         }
         const at=await position()
         assert.equal(at.flight,'false')
-        assert(Math.abs(at.pos[axis]-goal)<.78,input+' missed '+step.name+' '+at.pos)
+        assert(Math.abs(progress(at.pos)-goal)<.78,input+' missed '+step.name+' '+at.pos)
         if(step.eye!==undefined)assert(Math.abs(at.pos[1]-step.eye)<.4,input+' wrong floor '+step.name+' '+at.pos)
         console.log(input,'WAYPOINT',step.name,at.pos)
       }

@@ -10,7 +10,8 @@ for(const seed of [771,2,37,509,9001])test('solo canopies glide on final approac
     [{id:'human',team:0,name:'Pilot'}])
   s.phase='playing'
   const bots=s.players.filter(p=>p.bot)
-  assert.equal(bots.length,23)
+  assert.equal(bots.length,99)
+  const arrivals=new Set<string>()
   let cruise=0,approach=0,continuous=0,flare=0,nearby=0
   // Isolate the actual bot controller and flight physics. Stop each solo
   // trace at touchdown so combat or a post-landing jog cannot count as glide.
@@ -36,6 +37,7 @@ for(const seed of [771,2,37,509,9001])test('solo canopies glide on final approac
       peak=Math.max(peak,speed)
     }
     assert.equal(p.motion,'ground',p.id)
+    arrivals.add(p.x.toFixed(1)+':'+p.z.toFixed(1))
     assert.ok(open&&low,p.id)
     assert.equal(p.slots.some(Boolean),false)
     if(distance(open,p)>8)cruise++
@@ -44,10 +46,11 @@ for(const seed of [771,2,37,509,9001])test('solo canopies glide on final approac
     if(Math.hypot(p.vx,p.vz)<peak*.8)flare++
     if(world('br').loot.some(site=>distance(site,p)<20))nearby++
   }
+  assert.ok(arrivals.size>=90,'only '+arrivals.size+' distinct landings')
   // Evaluate per flight: a few short routes must not be hidden by long
   // cross-island outliers, nor should an artificial detour pass on its own.
   for(const [metric,n] of Object.entries({cruise,approach,continuous,flare,nearby})){
-    assert.ok(n>=21,metric+' passed for only '+n+'/'+bots.length+' pilots')
+    assert.ok(n>=91,metric+' passed for only '+n+'/'+bots.length+' pilots')
   }
 })
 

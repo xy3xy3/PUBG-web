@@ -102,8 +102,8 @@ test('independent BR arrivals spread across streets and collect nearby real drop
   const s=createGame(config,[human])
   const bots=s.players.filter(p=>p.bot)
   const landed=new Map<Player,{x:number;z:number}>(),collected=new Set<Player>()
-  assert.equal(bots.length,23)
-  for(let n=0;n<1900&&s.time<55&&collected.size<23;n++){
+  assert.equal(bots.length,99)
+  for(let n=0;n<1900&&s.time<55&&collected.size<bots.length;n++){
     step(s,{},dt)
     for(const p of bots){
       if(!landed.has(p)&&p.motion==='ground')landed.set(p,{x:p.x,z:p.z})
@@ -114,8 +114,8 @@ test('independent BR arrivals spread across streets and collect nearby real drop
       }
     }
   }
-  assert.equal(landed.size,23)
+  assert.equal(landed.size,bots.length)
   const spread=new Set([...landed.values()].map(p=>Math.round(p.x/90)+':'+Math.round(p.z/90)))
   assert.ok(spread.size>=6)
-  assert.ok(collected.size>=17,'only '+collected.size+' obtained a real drop')
+  assert.ok(collected.size>=74,'only '+collected.size+' obtained a real drop')
 })

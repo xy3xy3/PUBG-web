@@ -5,7 +5,7 @@ import {tickTrainingTour} from './trainingTour.js'
 import {newTires} from './tires.js'
 import { MathUtils } from 'three'
 import {duelPad} from './duelHall.js'
-import { ARENA_CAPACITY, isDuel, duelObserver, isArena, neutral, mapId, type Config, type Input, type State, type Player, type Mode, type MatchKit, type StartingGear } from './types.js'
+import { ARENA_CAPACITY, BR_CAPACITY, isDuel, duelObserver, isArena, neutral, mapId, type Config, type Input, type State, type Player, type Mode, type MatchKit, type StartingGear } from './types.js'
 import {clear} from './collision.js'
 import { ground, world } from './world.js'
 import {spawnMotorcycles} from './motorcycle.js'
@@ -174,9 +174,12 @@ export function createGame(config:Config,humans:Human[]):State {
   if (training || bots) {
     const size=training?map.spawns.length-1:br?teamSize:mode==='ffa'?1:5
     let count=0
-    for (let team=training?1:0;team<(br?24/size:mode==='ffa'?ARENA_CAPACITY:2);team++) {
+    for (let team=training?1:0;team<(br?BR_CAPACITY/size:mode==='ffa'?ARENA_CAPACITY:2);team++) {
       for(let n=teamCount(team);n<size;n++) {
-        const bot=spawn(s,team,n,'bot'+count,aliases[count],true,pick(primary))
+        const alias=aliases[count%aliases.length]
+        const name=count<aliases.length?alias:alias+'-'+(1+Math.floor(count/aliases.length))
+        // Drop bots start empty; don't let their count move the seeded loot stream.
+        const bot=spawn(s,team,n,'bot'+count,name,true,br?'pulse':pick(primary))
         // Don't consume the gameplay RNG to choose an outfit.
         bot.appearance=(config.seed+count)%2===0?'female':'male'
         s.players.push(bot)

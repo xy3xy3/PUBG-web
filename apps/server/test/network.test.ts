@@ -244,7 +244,7 @@ test('quick matching respects public mode, squad size and bot preference', { tim
   const br: Config = { ...config, mode:'br', teamSize:2, bots:true }
   a.send({ type:'quick', name:'Atlas', config:br })
   const match=(await a.read('room')).room!
-  assert.equal(match.capacity,24)
+  assert.equal(match.capacity,100)
   assert.equal(match.managed,false)
   a.send({type:'visibility',private:true})
   assert.match((await a.read('error')).message,/host/)

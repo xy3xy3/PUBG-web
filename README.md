@@ -163,7 +163,7 @@ For browser checks, leave `pnpm dev` running in one terminal and run `pnpm playt
 
 After building, run `pnpm test:offline` to install the production release in a fresh browser profile. The test closes its temporary server, disables network access and checks loading art and deployment on all four maps from fresh tabs.
 
-`pnpm playtest rooms` checks live filters, invitations, host controls, readiness and lobby reconnects with two browsers and fills a 24-seat Duo lobby with 22 additional WebSocket clients. Use `node scripts/capture-maps.mjs` to regenerate the four map previews or append one or more IDs (`br`, `tdm`, `foundry`, `training`) to render a subset.
+`pnpm playtest rooms` checks live filters, invitations, host controls, readiness and lobby reconnects with two browsers and fills a 100-seat Duo lobby with 98 additional WebSocket clients. Use `node scripts/capture-maps.mjs` to regenerate the four map previews or append one or more IDs (`br`, `tdm`, `foundry`, `training`) to render a subset.
 
 `pnpm playtest tactical` exercises desktop and mobile map views, pin placement, anchored zoom, panning and marker removal. The live socket tests cover squad-only marker distribution and reconnects.
 

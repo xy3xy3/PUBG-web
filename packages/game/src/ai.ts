@@ -552,7 +552,20 @@ function dropPlan(s:State,p:Player):DropPlan {
   const offset={x:Math.cos(angle)*spread,z:Math.sin(angle)*spread}
   // At the edge of the flight corridor, prefer a nearby squad offset
   // over assigning the final member an entrance in a different town.
-  const district=member===0?center:local?.[member]??{x:center.x+offset.x,z:center.z+offset.z}
+  const entrance=member===0?center:local?.[member]??{x:center.x+offset.x,z:center.z+offset.z}
+  // More pilots than doors, and nearby squadmates can pick the same door
+  // as another team. Spread repeated approaches without reading live enemy
+  // positions or actual drops. landingSite checks the chosen patch for safety.
+  let district=entrance
+  for(let n=1;n<=16;n++){
+    if(!s.players.some(a=>{
+      const assigned=drops.get(a)?.district
+      return assigned&&horizontal(assigned,district)<4.5
+    }))break
+    const angle=n*2.4+p.team
+    const radius=5.5*Math.sqrt(n)
+    district={x:entrance.x+Math.cos(angle)*radius,z:entrance.z+Math.sin(angle)*radius}
+  }
   return {district,offset,landing:district,review:-Infinity}
 }
 

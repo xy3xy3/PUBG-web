@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {botSkill,botSkillBase} from '../src/botSkill.js'
-import {canSee,createGame,ground,NETWORK_HZ,step,weapon} from '../src/index.js'
+import {BR_CAPACITY,canSee,createGame,ground,NETWORK_HZ,step,weapon} from '../src/index.js'
 
 const difficulties=['easy','normal','hard'] as const
-const ids=Array.from({length:24},(_,n)=>'bot'+n)
+const ids=Array.from({length:BR_CAPACITY},(_,n)=>'bot'+n)
 
 test('each roster samples a spread of skills around its difficulty, reproducibly',()=>{
   for(const difficulty of difficulties)for(const seed of [1,5,17,42,9001]){

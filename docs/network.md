@@ -67,7 +67,7 @@ The loopback smoke test needs Chromium (`pnpm exec playwright install chromium`,
 
 ## Dedicated rooms and sessions
 
-- Battle royale supports up to 24 seats, organized as solo players, pairs or squads of four. Team deathmatch has two teams with five seats each. Training is single-player.
+- Both Battle Royale islands support 100 participants: 100 solos, 50 duos or 25 squads of four. Dedicated rooms accept up to 100 people. Browser hosts still accept at most three guests, plus the host. AI fill completes the roster to 100; with fill disabled, only joined players enter. Sandbox stays separate at four people with no automatic fill. Team deathmatch has two teams with five seats each. Training is single-player.
 - Quick matching joins a compatible public room or creates one. It compares mode, arena, team size, bot fill and, for bot matches, difficulty. Quick players start ready.
 - Team deathmatch has separate queues for Switchyard and Foundry. A client that omits the arena joins Switchyard. Public listings include the configured arena; joining by room code or reconnecting uses the room's map.
 - Private rooms do not appear in the browser. A room code grants entry while slots are open. Display names are not accounts; do not treat a private room as authenticated access.

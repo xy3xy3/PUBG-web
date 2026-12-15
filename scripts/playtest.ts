@@ -2,7 +2,7 @@ import {chromium,type Page} from 'playwright'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {guns,weapon,magSize,reloadTime} from '@rift/game'
+import {BR_CAPACITY,guns,weapon,magSize,reloadTime} from '@rift/game'
 import {shotCues,cycleCues,spriteSeconds} from '../apps/client/src/shotCues.js'
 
 const host=process.env.GAME_URL??'http://localhost:5173'
@@ -1270,7 +1270,7 @@ async function islandSelection(p:Page){
     await click(p,'close')
     await click(p,'deploy')
     await p.waitForFunction('rift.view==="match"&&rift.me.motion==="plane"',null,{timeout:120000})
-    assert.deepEqual(await p.evaluate('[rift.state.config.brMap,rift.state.players.length,rift.state.players.filter(q=>q.team===rift.me.team).length]'),[id,24,size])
+    assert.deepEqual(await p.evaluate('[rift.state.config.brMap,rift.state.players.length,rift.state.players.filter(q=>q.team===rift.me.team).length]'),[id,BR_CAPACITY,size])
     await p.keyboard.press('m')
     await p.locator('.flightTime').waitFor()
     assert.equal(await p.locator('.heading h2').textContent(),name)
@@ -1414,7 +1414,7 @@ async function results(p:Page){
   assert.equal(await count(),before+1)
   await snap(p,'eliminated')
   await click(p,'result:board')
-  assert.equal(await p.locator('#standings tr').count(),24)
+  assert.equal(await p.locator('#standings tr').count(),BR_CAPACITY)
   await snap(p,'live-standings')
   await click(p,'spectate')
   await wait(p,'rift.view==="spectating"')
@@ -1469,6 +1469,9 @@ async function dropRooms(p:Page){
   const checkRoom=async(size:number)=>{
     await wait(p,'rift.net.room?.config.brMap==="sanhok"&&rift.net.room.config.teamSize==='+size)
     assert.equal(await p.locator('.matchArt h3').textContent(),await p.locator('#dropMap').textContent())
+    assert.equal(await p.evaluate('rift.net.room.capacity'),BR_CAPACITY)
+    assert.match(await p.locator('.botCount').innerText(),/99.*100/)
+    assert.match(await p.locator('.squadLabel').innerText(),size===1?/1 \/ 4/:/1 \/ 100/)
     assert.ok((await p.locator('.matchArt span').innerText()).endsWith(await p.locator('#dropSize').innerText()))
     await click(p,'leave')
     await wait(p,'!rift.net.room&&rift.net.connected')
@@ -1561,12 +1564,12 @@ async function rooms(p:Page){
   await q.press('#code','Enter')
   await wait(q,'rift.net.room?.private')
   assert.equal(await q.locator('[data-do=manage]').count(),0)
-  await click(q,'team:2')
+  await click(q,'team:49')
   await click(q,'ready')
-  await wait(p,'rift.net.room.members.some(m=>m.team===2&&m.ready)')
+  await wait(p,'rift.net.room.members.some(m=>m.team===49&&m.ready)')
   await snap(p,'manage-room')
   await q.reload()
-  await wait(q,'rift.net.room?.members.some(m=>m.team===2&&m.ready&&m.id===rift.net.id)')
+  await wait(q,'rift.net.room?.members.some(m=>m.team===49&&m.ready&&m.id===rift.net.id)')
   await click(p,'roster:false')
   await wait(q,'!rift.net.room.config.bots&&rift.net.room.members.every(m=>!m.ready)')
   await p.evaluate(()=>{
@@ -1585,7 +1588,7 @@ async function rooms(p:Page){
   assert.equal(await p.locator('[data-do=manage]').count(),0)
   const endpoint=new URL('/ws',host)
   endpoint.protocol=endpoint.protocol==='https:'?'wss:':'ws:'
-  const others=Array.from({length:22},(_,i)=>{
+  const others=Array.from({length:BR_CAPACITY-2},(_,i)=>{
     const socket=new WebSocket(endpoint)
     socket.onopen=()=>socket.send(JSON.stringify({type:'hello'}))
     socket.onmessage=e=>{
@@ -1595,9 +1598,9 @@ async function rooms(p:Page){
     return socket
   })
   try{
-    await wait(q,'rift.net.room.members.length===24')
-    assert.equal(await q.locator('.teamPick button:disabled').count(),12)
-    assert.equal(await q.locator('.member').count(),24)
+    await wait(q,'rift.net.room.members.length==='+BR_CAPACITY)
+    assert.equal(await q.locator('.teamPick button:disabled').count(),BR_CAPACITY/2)
+    assert.equal(await q.locator('.member').count(),BR_CAPACITY)
     await snap(q,'duo-room-phone')
     await snap(p,'duo-room')
     await fits(q)
@@ -1611,7 +1614,7 @@ async function rooms(p:Page){
     await click(q,'confirmMember:remove:'+hostId)
     await wait(p,'rift.view==="home"&&!rift.net.room')
     await wait(p,'window.contexts[0].state==="closed"')
-    await wait(q,'rift.net.room.members.length===23')
+    await wait(q,'rift.net.room.members.length==='+(BR_CAPACITY-1))
   }finally{
     for(const socket of others){
       if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'leave'}))

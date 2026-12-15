@@ -2,7 +2,7 @@
 // node --import tsx scripts/bot-step-sample.ts [rounds]
 // Measures authoritative step() only, not networking, rendering or profiling.
 import {createHash} from 'node:crypto'
-import {createGame,NETWORK_HZ,step} from '../packages/game/src/index.js'
+import {BR_CAPACITY,createGame,NETWORK_HZ,step} from '../packages/game/src/index.js'
 
 const rounds=Number(process.argv[2]??1)
 if(!Number.isSafeInteger(rounds)||rounds<1||rounds>30)throw Error('Use 1–30 rounds')
@@ -13,7 +13,7 @@ function play(bots:number,warmup=false) {
   let r=seed
   try{
     Math.random=()=>((r=Math.imul(1664525,r)+1013904223)>>>0)/4294967296
-    const humans=Array.from({length:24-bots},(_,team)=>({id:'h'+team,name:'Pilot'+team,team}))
+    const humans=Array.from({length:BR_CAPACITY-bots},(_,team)=>({id:'h'+team,name:'Pilot'+team,team}))
     const s=createGame({mode:'br',seed,difficulty:'normal',bots:true,teamSize:1},humans)
     const dt=1/NETWORK_HZ
     while(s.phase==='countdown')step(s,{},dt)
@@ -39,8 +39,9 @@ function play(bots:number,warmup=false) {
   }finally{Math.random=saved}
 }
 
-play(23,true)
-const orders=[[0,12,23],[23,0,12],[12,23,0]]
+const half=BR_CAPACITY/2,solo=BR_CAPACITY-1
+play(solo,true)
+const orders=[[0,half,solo],[solo,0,half],[half,solo,0]]
 const groups=new Map<number,ReturnType<typeof play>[]>()
 for(let i=0;i<rounds;i++)for(const bots of orders[i%orders.length]){
   if(!groups.has(bots))groups.set(bots,[])

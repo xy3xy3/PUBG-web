@@ -8,6 +8,10 @@ export type Config = {mode:Mode; arena?:Arena; brMap?:BrMap; teamSize:number; bo
 // Sessions created before arena selection use the original 'tdm' world key.
 export const isArena=(mode:Mode):mode is 'tdm'|'ffa'=>mode==='tdm'||mode==='ffa'
 export const ARENA_CAPACITY=10
+// Both islands use the same roster. A human replaces one bot, not a whole squad.
+export const BR_CAPACITY=100
+// Browser hosting limits connections, not the number of simulated players.
+export const HOSTED_SEATS=4
 export const isDuel=(config:Config)=>config.mode==='ffa'&&config.arena==='duel'
 export const duelObserver=(config:Config,seat:number)=>isDuel(config)&&seat>=2
 // Older saves and room packets omit brMap and select the first island.

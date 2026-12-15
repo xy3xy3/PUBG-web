@@ -116,7 +116,7 @@ test('hosted match uses validated inputs, ordered snapshots and the regular disc
   const guest = connect(arena,'guest')
   host.receive({type:'create',name:'host',config:{...config,mode:'br',teamSize:4},private:true})
   const room = host.latest('room').room!
-  assert.equal(room.capacity,24)
+  assert.equal(room.capacity,100)
   guest.receive({type:'join',name:'guest',code:room.code})
   assert.equal(guest.latest('room').room!.members[1].team,1)
   for (const channel of [host,guest]) channel.receive({type:'ready',value:true})
@@ -218,4 +218,29 @@ test('config and input fields cannot grant sandbox privileges in an ordinary or 
     guest.close()
     host.close()
   }
+})
+
+test('dedicated full-lobby bursts publish the latest roster before the first game frame',t=>{
+  let now=1000
+  t.mock.method(performance,'now',()=>now)
+  const arena=new Arena(0)
+  const players=Array.from({length:100},()=>connect(arena,'guest'))
+  const host=players[0]
+  host.receive({type:'create',name:'Pilot',config:{...config,mode:'br',teamSize:2,bots:true},private:true})
+  const code=host.latest('room').room!.code
+  for(const [i,p] of players.entries())if(i)p.receive({type:'join',code,name:'P'+i})
+  const extra=connect(arena,'guest')
+  extra.receive({type:'join',name:'Overflow',code})
+  assert.match(extra.latest('error').message,/full/)
+  arena.pump(now+=50)
+  assert.equal(host.latest('room').room?.members.length,100)
+  assert.equal(players.at(-1)!.latest('room').room?.members.at(-1)?.team,49)
+  const previous=host.frames.length
+  for(const p of players)p.receive({type:'ready',value:true})
+  arena.pump(now+=50)
+  assert.deepEqual(host.frames.slice(previous).map(p=>p.type),['room','state'])
+  assert.ok(host.latest('room').room?.members.every(m=>m.ready))
+  const roster=host.latest('state').state.players
+  assert.equal(roster.length,100)
+  assert.ok(roster.every(p=>!p.bot))
 })

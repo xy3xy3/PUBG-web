@@ -1,6 +1,6 @@
 import test, {type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
-import {createGame,type Config,type PeerClientPacket} from '@rift/game'
+import {createGame,makeDelta,type Config,type PeerClientPacket} from '@rift/game'
 import {Network} from '../src/network.js'
 
 const config:Config={mode:'br',bots:true,teamSize:2,difficulty:'normal',seed:1}
@@ -232,10 +232,37 @@ test('host cannot change the announced island or party size in a keyframe',async
     send({type:'hello',id,token:'peer',resumed:false})
     const announced={...config,brMap:'sanhok'}
     const members=[{id:owner,name:'Host',team:0},{id,name:'Guest',team:1}]
-    send({type:'room',room:{code:'ABCDEF',private:true,managed:true,host:owner,config:announced,members,capacity:24,countdown:0}})
+    send({type:'room',room:{code:'ABCDEF',private:true,managed:true,host:owner,config:announced,members,capacity:100,countdown:0}})
     assert.equal(guest.room?.config.brMap,'sanhok')
     send({type:'state',ack:0,ping:0,state:{players:members,config:{...announced,...changed}}})
     assert.equal(guest.hosted,null)
     assert.equal(errors.at(-1),'Invalid host data')
   }
+})
+
+test('a four-person browser link accepts full BR snapshots and deltas, but not a 101st actor',async t=>{
+  const {network,open,errors}=fixture(t)
+  const guest=network()
+  guest.joinHosted('Guest',invite)
+  const raw=await open()
+  let sequence=0
+  const send=(body:unknown)=>raw.emit({kind:'relay',from:'host',data:++sequence+':'+(typeof body==='string'?body:JSON.stringify(body))})
+  const id='1234567890abcdef',owner='abcdef1234567890'
+  send('!join:ABCDEF')
+  send({type:'hello',id,token:'peer',resumed:false})
+  const members=[{id:owner,name:'Host',team:0},{id,name:'Guest',team:49}]
+  send({type:'room',room:{code:'ABCDEF',private:true,managed:true,host:owner,config,members,capacity:100,countdown:0}})
+  const state=createGame(config,members)
+  send({type:'state',state,ack:0,ping:0})
+  assert.equal(guest.state?.players.length,100)
+  const next=structuredClone(state)
+  next.players[99].yaw+=.75
+  next.time+=.1
+  send({type:'delta',delta:makeDelta(state,next),ack:1,ping:0})
+  assert.equal(guest.state?.players[99].yaw,next.players[99].yaw)
+  assert.deepEqual(errors,[])
+  state.players.push({...state.players[99],id:'overflow'})
+  send({type:'state',state,ack:2,ping:0})
+  assert.equal(guest.hosted,null)
+  assert.deepEqual(errors,['Invalid host data'])
 })

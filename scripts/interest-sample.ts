@@ -4,12 +4,12 @@
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {WebSocket,WebSocketServer} from 'ws'
-import {applyDelta,createGame,NETWORK_HZ,neutral,SNAPSHOT_TICKS,step,type Input,type ServerPacket,type State} from '@rift/game'
+import {BR_CAPACITY,applyDelta,createGame,NETWORK_HZ,neutral,SNAPSHOT_TICKS,step,type Input,type ServerPacket,type State} from '@rift/game'
 import {broadcast,type Subscriber} from '../apps/server/src/broadcast.js'
 
 const [count=2,seconds=0,keyframeEvery=0]=process.argv.slice(2).map(Number)
-assert([count,seconds,keyframeEvery].every(n=>Number.isInteger(n)&&n>=0)&&count>=1&&count<=24&&seconds<=600&&keyframeEvery<=600,
-  'Use 1–24 peers and non-negative integer seconds (0 = full match; 0 = no forced keyframes)')
+assert([count,seconds,keyframeEvery].every(n=>Number.isInteger(n)&&n>=0)&&count>=1&&count<=BR_CAPACITY&&seconds<=600&&keyframeEvery<=600,
+  'Use 1–'+BR_CAPACITY+' peers and non-negative integer seconds (0 = full match; 0 = no forced keyframes)')
 const seed=42
 const humans=Array.from({length:count},(_,team)=>({id:'h'+team,name:'Pilot'+team,team}))
 const server=new WebSocketServer({host:'127.0.0.1',port:0,perMessageDeflate:false})

@@ -1,5 +1,9 @@
 # Crowd and room performance
 
+> The measurements below are historical, from the 24-seat build. Current BR
+> benchmarks run at 100 seats (0, 50 or 99 initial bots for the step sampler).
+> Use the matching revision's scripts when reproducing the old numbers.
+
 The performance pass keeps all 24 seats, the same bot decisions, regular
 snapshot frequency, and the existing rendering quality. Static collision
 queries and within-tick AI visibility/loot checks avoid repeated work. The

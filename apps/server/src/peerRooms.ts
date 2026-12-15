@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { WebSocket, WebSocketServer } from 'ws'
-import type { PeerClientPacket, PeerServerPacket, PeerSignal } from '@rift/game'
+import { HOSTED_SEATS, type PeerClientPacket, type PeerServerPacket, type PeerSignal } from '@rift/game'
 
 type Room = { code:string; host:WebSocket; guests:Map<string,WebSocket> }
 const KiB = 1024
@@ -106,7 +106,7 @@ export function createPeerRooms() {
         } else if (packet.kind === 'join' && typeof packet.code === 'string') {
           const target = rooms.get(packet.code)
           if (!target || target.host.readyState !== WebSocket.OPEN) return reject(ws,'房间不存在或已关闭')
-          if (target.guests.size >= 3) return reject(ws,'房间已满')
+          if (target.guests.size >= HOSTED_SEATS - 1) return reject(ws,'房间已满')
           room = target
           do { id = randomId() } while (room.guests.has(id))
           room.guests.set(id,ws)

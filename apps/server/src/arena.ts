@@ -2,7 +2,7 @@ import { OPEN, type ArenaSocket } from './transport.js'
 import {
   createSandboxGame, removeSandboxPlayer, sandboxPlayer, setSandboxFlight, sandboxFlying,
   sandboxLift, sandboxCounts, spawnSandbox, clearSandboxSpawns,
-  ARENA_CAPACITY, HOSTED_MATCH_START_GRACE_MS, createGame, forfeit, hasRoadEngine, INTERPOLATION_TIME, isArena, isDuel, duelObserver, mapId, neutral, NETWORK_HZ, SNAPSHOT_TICKS, step,
+  ARENA_CAPACITY, BR_CAPACITY, HOSTED_SEATS, HOSTED_MATCH_START_GRACE_MS, createGame, forfeit, hasRoadEngine, INTERPOLATION_TIME, isArena, isDuel, duelObserver, mapId, neutral, NETWORK_HZ, SNAPSHOT_TICKS, step,
   type Car, type ClientPacket, type Config, type Input, type InputFrame,
   validKit, type MatchKit, type Member, type Room, type ServerPacket, type State
 } from '@rift/game'
@@ -12,7 +12,6 @@ import {broadcast,squadState} from './broadcast.js'
 export type { ArenaSocket } from './transport.js'
 
 const utf8 = new TextEncoder()
-const hostedSeats = 4
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const graceMs = 45_000
 const interval = 1000 / NETWORK_HZ
@@ -155,12 +154,13 @@ class Match {
   deadline = 0
   finished = 0
   hostedStartupUntil = 0
+  lobbyDirty = false
 
   constructor(
     readonly code: string, readonly config: Config, public hidden: boolean,
     readonly managed: boolean, public host: string, readonly sandbox=false
   ) {
-    this.capacity = sandbox ? 4 : isDuel(config) ? 4 : isArena(config.mode) ? ARENA_CAPACITY : config.mode === 'br' ? 24 : 1
+    this.capacity = sandbox ? 4 : isDuel(config) ? 4 : isArena(config.mode) ? ARENA_CAPACITY : config.mode === 'br' ? BR_CAPACITY : 1
   }
 
   get room(): Room {
@@ -206,8 +206,10 @@ class Match {
   }
 
   sync() {
-    const room = this.room
-    for (const p of this.peers) p.send({ type: 'room', room })
+    this.lobbyDirty=false
+    // A full lobby shares one payload across all seats.
+    const text=JSON.stringify({type:'room',room:this.room} satisfies ServerPacket)
+    for (const p of this.peers) if (p.socket.readyState === OPEN) p.socket.send(text)
   }
 
   sendState() {
@@ -285,7 +287,7 @@ export class Arena {
       if (!user) {
         clearTimeout(timeout)
         if (msg.type !== 'hello') return socket.close(1008)
-        if (this.options.hosted && this.peers.size >= hostedSeats) return socket.close(1008)
+        if (this.options.hosted && this.peers.size >= HOSTED_SEATS) return socket.close(1008)
         user = this.hello(socket, msg.token)
         return
       }
@@ -349,6 +351,12 @@ export class Arena {
     if (!m.state) {
       m.countdown = m.ready() ? this.countdownSeconds : null
       m.deadline = m.countdown === null ? 0 : performance.now() + m.countdown * 1000
+      // Coalesce join/ready bursts in crowded lobbies. Authoritative checks
+      // stay synchronous; publish the final roster before any game frame.
+      if(m.peers.length>ARENA_CAPACITY){
+        m.lobbyDirty=true
+        return
+      }
       this.refresh()
     }
     m.sync()
@@ -542,6 +550,10 @@ export class Arena {
     }
     for (const room of this.rooms.values()) {
       if (!room.state) {
+        if(room.lobbyDirty){
+          room.sync()
+          this.refresh()
+        }
         if (room.countdown === null) continue
         const left = Math.max(0, Math.ceil((room.deadline - now) / 1000))
         if (left !== room.countdown) {

@@ -1,4 +1,4 @@
-import {duelObserver,isArena,isDuel,mapId,mapNames,type Config,type Room} from '@rift/game'
+import {HOSTED_SEATS,duelObserver,isArena,isDuel,mapId,mapNames,type Config,type Room} from '@rift/game'
 import {esc,el,icon,modal,tool,modes,toast,choices} from './ui.js'
 import {t} from './i18n.js'
 import {kitPicker,mapTitle,profile} from './lobby.js'
@@ -157,6 +157,7 @@ export function party(room:Room,id:string,peer?:PeerRoomLabel|null){
     needTeams?'Waiting for opponents':t('{0} / {1} ready',ready,entrants.length)
   const manage=host&&managing
   const scroll=el('memberList')?.scrollTop??0
+  const teamScroll=document.querySelector('.teamPick')?.scrollTop??0
   const top=el('party')?.closest('section')?.scrollTop??0
   modal(room.sandbox?'Sandbox room':peer?'Browser-hosted room':room.managed?'Match lobby':'Matchmaking',`<div id="party">
     <div class="lobbyBar row">
@@ -184,9 +185,9 @@ export function party(room:Room,id:string,peer?:PeerRoomLabel|null){
         teamPicker(room,member.team)+(isArena(config.mode)&&!watching?kitPicker():'')}
       </section>
       <section class="roomRight">
-        <div class="squadLabel"><h3>${t('Roster')}</h3><span>${icon('Users',16)} ${room.members.length} / ${peer?Math.min(4,room.capacity):room.capacity}</span></div>
+        <div class="squadLabel"><h3>${t('Roster')}</h3><span>${icon('Users',16)} ${t('Human players')} ${room.members.length} / ${peer?Math.min(HOSTED_SEATS,room.capacity):room.capacity}</span></div>
         <div id="memberList">${members(room,id,host,!!peer)}</div>
-        ${config.bots&&room.capacity>room.members.length?`<div class="botCount">${icon('Bot',16)} ${t('{0} AI slots',room.capacity-room.members.length)}</div>`:''}
+        ${config.bots&&room.capacity>room.members.length?`<div class="botCount">${icon('Bot',16)} ${t('{0} AI · {1} total',room.capacity-room.members.length,room.capacity)}</div>`:''}
         ${pending&&subject?`<div class="confirmMember">
           <p>${t(pending.type==='remove'?'Remove {0} from this room?':'Make {0} the room host?',esc(subject.name))}</p>
           <button data-do="cancelMember">${t('Cancel')}</button>
@@ -198,5 +199,7 @@ export function party(room:Room,id:string,peer?:PeerRoomLabel|null){
     </div>
   </div>`,true)
   el('memberList').scrollTop=scroll
+  const picker=document.querySelector('.teamPick')
+  if(picker)picker.scrollTop=teamScroll
   el('party').closest('section')!.scrollTop=top
 }

@@ -1,4 +1,4 @@
-import {HOSTED_MATCH_START_GRACE_MS, isBrMap, isBrTeamSize, mapId, type Config, type PeerClientPacket, type PeerServerPacket, type Room, type ServerPacket} from '@rift/game'
+import {ARENA_CAPACITY, BR_CAPACITY, HOSTED_SEATS, HOSTED_MATCH_START_GRACE_MS, isBrMap, isBrTeamSize, mapId, type Config, type PeerClientPacket, type PeerServerPacket, type Room, type ServerPacket} from '@rift/game'
 import {Arena, type ArenaSocket} from '../../server/src/arena.js'
 import {PeerLink} from './peerLink.js'
 
@@ -60,9 +60,9 @@ const validConfig=(c:Config)=>!!c&&typeof c==='object'&&['br','tdm','ffa','train
 const sameLayout=(a:Config,b:Config)=>a.mode===b.mode&&mapId(a)===mapId(b)&&a.teamSize===b.teamSize
 function validRoom(room:Room,self:string){
   return typeof room.code==='string'&&/^[A-Z0-9]{6}$/.test(room.code)&&room.private===true&&room.managed===true&&
-    validConfig(room.config)&&Number.isInteger(room.capacity)&&room.capacity>0&&room.capacity<=24&&
+    validConfig(room.config)&&Number.isInteger(room.capacity)&&room.capacity>0&&room.capacity<=(room.config.mode==='br'?BR_CAPACITY:ARENA_CAPACITY)&&
     (room.countdown===null||Number.isInteger(room.countdown))&&
-    Array.isArray(room.members)&&room.members.length<=4&&room.members.length<=room.capacity&&
+    Array.isArray(room.members)&&room.members.length<=HOSTED_SEATS&&room.members.length<=room.capacity&&
     room.members.some(m=>m.id===self)&&room.members.some(m=>m.id===room.host)&&
     room.members.every(m=>validId(m.id)&&typeof m.name==='string'&&m.name.length<=16&&
       Number.isInteger(m.team)&&m.team>=0&&m.team<room.capacity/room.config.teamSize)
@@ -217,7 +217,8 @@ export class HostedRoom {
       }else if(packet.type==='state'||packet.type==='delta'){
         const frame=packet.type==='state'?packet.state:packet.delta
         const room=this.roomConfig
-        if(!this.joined||!room||!Array.isArray(frame.players)||frame.players.length>24||
+        const limit=room?.mode==='br'?(room.bots?BR_CAPACITY:HOSTED_SEATS):ARENA_CAPACITY
+        if(!this.joined||!room||!Array.isArray(frame.players)||frame.players.length>limit||
            frame.config!==undefined&&(!validConfig(frame.config)||!sameLayout(room,frame.config))||
            !Number.isSafeInteger(packet.ack))
           return this.fail('Invalid host data')

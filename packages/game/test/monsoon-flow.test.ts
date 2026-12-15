@@ -12,10 +12,14 @@ test('both islands start all three local queue sizes with the intended roster',(
   for(const map of ['br','sanhok'] as const)for(const size of [1,2,4] as const){
     const state=build(map,size,91)
     assert.equal(mapId(state.config),map)
-    assert.equal(state.players.length,24)
+    assert.equal(state.players.length,100)
+    assert.equal(state.players.filter(p=>p.bot).length,99)
+    assert.equal(new Set(state.players.map(p=>p.id)).size,100)
+    assert.equal(new Set(state.players.map(p=>p.name)).size,100)
+    assert.ok(state.players.every(p=>p.name&&p.name.length<=16))
     const groups=new Map<number,number>()
     for(const p of state.players)groups.set(p.team,(groups.get(p.team)??0)+1)
-    assert.equal(groups.size,24/size)
+    assert.equal(groups.size,100/size)
     assert.ok(Array.from(groups.values()).every(n=>n===size))
     assert.ok(state.players.every(p=>p.motion==='plane'))
     assert.ok(state.loot.length>20)
@@ -80,4 +84,20 @@ test('local terrain changes use new island heights, not old island shoreline or 
     break site
   }
   assert.equal(state.terrainCuts?.length,1)
+})
+
+test('the legacy first island, players-only rooms and AI fill share a seeded map without changing supplies',()=>{
+  for(const brMap of [undefined,'sanhok'] as const){
+    const config:Config={mode:'br',brMap,teamSize:4,bots:false,difficulty:'normal',seed:91}
+    const pilots=[{id:'lead',name:'Lead',team:0},{id:'last',name:'Last',team:24}]
+    const humanOnly=createGame(config,pilots)
+    const filled=createGame({...config,bots:true},pilots)
+    assert.equal(mapId(humanOnly.config),brMap??'br')
+    assert.equal(humanOnly.players.length,2)
+    assert.ok(humanOnly.players.every(p=>!p.bot))
+    assert.equal(filled.players.length,100)
+    assert.equal(filled.players.filter(p=>p.bot).length,98)
+    for(const team of [0,24])assert.equal(filled.players.filter(p=>p.team===team).length,4)
+    assert.deepEqual(humanOnly.loot,filled.loot)
+  }
 })

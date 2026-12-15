@@ -15,7 +15,7 @@
 .roomListing span{overflow-wrap:anywhere}
 .roomListing small{display:block;font-size:14px;color:var(--faded);margin-top:4px}
 .listingRules,.listingHost{font-size:16px}
-.listingCount{color:#a0e1ce;font-size:16px}
+.listingCount{color:#a0e1ce;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lobbyBar{min-height:55px}
 .lobbyBar b{font:700 22px var(--fit)}
 #party #inviteFallback{width:100%;margin-bottom:12px;user-select:text}
@@ -30,7 +30,7 @@
 .roomFacts,.squadLabel,.botCount,.memberStatus{font:700 16px var(--fit);text-transform:uppercase;color:var(--faded)}
 .roomFacts{justify-content:space-between;flex-wrap:wrap;gap:5px;padding:10px 0;border-bottom:1px solid var(--line)}
 .roomFacts svg{margin-right:5px}
-.teamPick{display:grid;grid-template-columns:repeat(auto-fit,minmax(47px,1fr));gap:5px}
+.teamPick{max-height:min(24dvh,206px);overflow:auto;scrollbar-width:thin;display:grid;grid-template-columns:repeat(auto-fit,minmax(47px,1fr));gap:5px}
 .teamPick button{display:flex;flex-direction:column;font-size:17px;padding:5px 2px;gap:4px}
 .teamPick button[aria-pressed=true]{opacity:1}
 .teamPick span{display:flex;gap:2px}

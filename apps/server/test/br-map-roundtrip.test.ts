@@ -45,6 +45,7 @@ test('public BR matching keeps all three team sizes and the two islands independ
     p.send({type:'quick',config:mk(size,map),name:'Sample'})
     const {room}=await p.until('room',p=>!!p.room)
     assert(room)
+    assert.equal(room.capacity,100)
     assert.equal(room.config.teamSize,size)
     assert.equal(mapId(room.config),map)
     rooms.set(map+'/'+size,room.code)
@@ -71,7 +72,8 @@ test('an invited private squad starts on the selected island on every client',{t
   for(const {state} of states){
     assert.equal(mapId(state.config),'sanhok')
     assert.equal(state.config.teamSize,4)
-    assert.equal(state.players.length,24)
+    assert.equal(state.players.length,100)
+    assert.equal(state.players.filter(p=>p.bot).length,98)
     assert.equal(state.players.find(p=>p.id===a.hello.id)?.motion,'plane')
     assert.equal(state.players.find(p=>p.id===b.hello.id)?.motion,'plane')
   }

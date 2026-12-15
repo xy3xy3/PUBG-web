@@ -6,7 +6,7 @@
 // have identical sizes, but the recovery sample sends seat zero a keyframe.
 import assert from 'node:assert/strict'
 import {WebSocket} from 'ws'
-import {createGame,makeDelta,NETWORK_HZ,SNAPSHOT_TICKS,step,type State} from '@rift/game'
+import {BR_CAPACITY,createGame,makeDelta,NETWORK_HZ,SNAPSHOT_TICKS,step,type State} from '@rift/game'
 import {broadcast,type Subscriber} from '../apps/server/src/broadcast.js'
 
 // Reference: server 55a8139. Keep the old filtering and clone independent.
@@ -68,7 +68,7 @@ function sample(count:number){
     Math.random=()=>((random=Math.imul(1664525,random)+1013904223)>>>0)/4294967296
     const humans=Array.from({length:count},(_,team)=>({id:'h'+team,name:'Pilot'+team,team}))
     const s=createGame({mode:'br',teamSize:1,difficulty:'normal',seed,bots:true},humans)
-    assert.equal(s.players.length,24)
+    assert.equal(s.players.length,BR_CAPACITY)
     const a=recorder(count),b=recorder(count)
     const windows:Row[][]=[[],[],[]]
     let flip=false
@@ -112,13 +112,13 @@ function sample(count:number){
       windows[Math.floor((tick-1)/width)].push(row)
     }
     const combined=windows.flat()
-    return {node:process.version,seed,humans:count,bots:24-count,ticks:tick-1,keyframe,recovery,overall:describe(combined),
+    return {node:process.version,seed,humans:count,bots:s.players.length-count,ticks:tick-1,keyframe,recovery,overall:describe(combined),
       windows:windows.map((rows,i)=>rows.length?{from:i*30,...describe(rows)}:null)}
   }finally{Math.random=saved}
 }
 
 const counts=process.argv.slice(2).map(Number)
-for(const n of counts.length?counts:[24,12,1]){
-  if(!Number.isInteger(n)||n<1||n>24)throw new Error('Use 1 to 24 human seats')
+for(const n of counts.length?counts:[BR_CAPACITY,BR_CAPACITY/2,1]){
+  if(!Number.isInteger(n)||n<1||n>BR_CAPACITY)throw new Error('Use 1 to '+BR_CAPACITY+' human seats')
   console.log(JSON.stringify(sample(n)))
 }

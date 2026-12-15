@@ -2,7 +2,7 @@ import {esc, el, tool, icon, modes, modal, hide, toast, choices, languagePicker}
 import {t} from './i18n.js'
 import {fullscreenTool} from './fullscreen.js'
 import type {Appearance,BrMap,Config} from '@rift/game'
-import {guns,isStarter,isArena,isDuel,mapId,mapNames} from '@rift/game'
+import {BR_CAPACITY,guns,isStarter,isArena,isDuel,mapId,mapNames} from '@rift/game'
 import {inventoryCharacter} from './inventoryCharacter.js'
 import {loadStartingKit} from './presets.js'
 const islands:BrMap[]=['br','sanhok']
@@ -97,6 +97,7 @@ export function pickDrop(action:'quickMap'|'brMap'|'quickSize'|'size',value:stri
 export function lobby(){
   const {mode}=config
   const p=profile
+  const roster=mode==='br'&&(!p.online||p.bots)?' · '+t('{0} players',BR_CAPACITY):''
   const map=t(mapNames[mapId(config)])
   mapTitle()
   const size=mode==='br'?parties.find(p=>p.size===config.teamSize)?.label??'Solo':mode==='tdm'?'5 vs 5':mode==='ffa'?'10 players':'Practice'
@@ -119,7 +120,7 @@ export function lobby(){
       <div class="eyebrow"><i></i>${t('Season 01')} <span>/</span> ${t('Cold Front')}</div>
       <h1>${modes[mode].title}</h1>
       <div class="details">${icon('MapPin',17)} ${isArena(mode)?`<button class="mapChoice" data-do="options" title="${t('Change arena')}">${map} ${icon('ChevronDown',16)}</button>`:`<span id="dropMap">${map}</span>`} <b></b> ${icon(mode==='training'?'Crosshair':'Users',18)}
-        <span id="dropSize">${t(size)}</span> <b></b> ${icon(p.online?'Globe':'Bot',18)} ${t(!p.online?'Local AI':p.bots?'Online + AI':'Online')}</div>
+        <span id="dropSize">${t(size)}</span> <b></b> ${icon(p.online?'Globe':'Bot',18)} ${t(!p.online?'Local AI':p.bots?'Online + AI':'Online')}${roster}</div>
       <div class="mode-list">${Object.entries(modes).map(([id,m])=>`<button data-do="mode:${id}" aria-pressed="${id===mode}" class="mode ${id}">${icon(m.icon,32)}<strong>${m.title}</strong></button>`).join('')}
         <button data-do="sandbox" class="mode sandboxEntry">${icon('SlidersHorizontal',32)}<strong>${t('Sandbox')}</strong></button>
       </div>
@@ -140,7 +141,7 @@ export function options(create=false,hosted=false){
     ${hosted?`<p class="peerNote">${t('Private room for up to four people. Direct peers may see each other’s IP addresses. Keep the host tab open.')}</p>`:
     `<label>${t('Visibility')}</label>${choices('privacy',String(profile.private),['false','true'],['Public','Private'])}`}`:
     `<label>${t('Connection')}</label>${choices('online',String(profile.online),['false','true'],['Local match','Online matchmaking'])}`}
-    ${config.mode==='br'?`<label>${t('Map')} · ${t('Team size')}</label>${dropPicker()}`:''}
+    ${config.mode==='br'?`<label>${t('Map')} · ${t('Team size')}${!profile.online&&!create||profile.bots?' · '+t('{0} players',BR_CAPACITY):''}</label>${dropPicker()}`:''}
     ${isArena(config.mode)?`<label>${t('Arena')}</label>${choices('arena',config.arena??'switchyard',['switchyard','foundry'],[mapNames.tdm,mapNames.foundry])}${kitPicker()}`:''}
     ${profile.online||create?`<label>${t('Roster')}</label>${choices('bots',String(profile.bots),['true','false'],['Fill with AI','Players only'])}`:''}
     ${!profile.online&&!create||profile.bots?`<label>${t('AI difficulty')}</label>${choices('level',config.difficulty,['easy','normal','hard'],['Easy','Normal','Hard'])}`:''}

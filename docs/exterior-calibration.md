@@ -17,6 +17,11 @@ resolve a dry arrival separately rather than putting land under the text.
   lengths. [Update 21.2](https://www.pubg.com/en/news/4552) documents earlier
   links from the northwest island to the east and southwest. These are
   different revisions, not a single survey.
+- For side-profile comparisons, [PUBGMAPS's 3D Sanhok view](https://pubgmaps.gg/zh/map/sanhok)
+  is a supplementary visual reference. Record the revision from its
+  [changelog](https://pubgmaps.gg/updates) before comparing a location with
+  older footage; newer terrain can legitimately differ. This pass does not
+  import that site's terrain and has not calibrated elevations against it.
 
 ## What Riftfall builds and checks
 

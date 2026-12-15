@@ -103,20 +103,47 @@ function rock(b:Box){
   return flat
 }
 
+// Tint the exposed lip once when baking the batch. The existing rock
+// shader still supplies the grain, wet edge, algae and directional shade.
+function tintRim(g:T.BufferGeometry,caps:[number,number][],sky:ReturnType<typeof exteriorCave>['skylight']){
+  const {position:p,normal:n,color:c}=g.attributes
+  const chalk=new T.Color(0xb7b39f),olive=new T.Color(0x90905f),crag=new T.Color(0x595749)
+  const pigment=new T.Color(),base=new T.Color()
+  for(const [begin,end] of caps)for(let i=begin;i<end;i++){
+    const x=p.getX(i)-sky.x,z=p.getZ(i)-sky.z
+    const distance=Math.hypot(Math.max(0,Math.abs(x)-sky.w/2),Math.max(0,Math.abs(z)-sky.d/2))
+    const rim=1-T.MathUtils.smoothstep(distance,.5,4.5)
+    if(!rim)continue
+    base.setRGB(c.getX(i),c.getY(i),c.getZ(i))
+    if(n.getY(i)>.98){
+      const patch=.5+.5*Math.sin(.66*x+.29*z)*Math.cos(.48*z-.32*x)
+      base.lerp(pigment.copy(chalk).lerp(olive,patch),rim)
+    }else{
+      // Leave outer faces and the underside of the passage alone.
+      const facing=-(x*n.getX(i)+z*n.getZ(i))/Math.max(1,Math.hypot(x,z))
+      if(Math.abs(n.getY(i))>.6||facing<=.45)continue
+      base.lerp(crag,rim*T.MathUtils.smoothstep(facing,.45,.9))
+    }
+    c.setXYZ(i,base.r,base.g,base.b)
+  }
+}
+
 export function caveGeometry(site:HallSite,light:Light,stone:T.Texture,grit=stone){
   const meshParts=new Batch(),surface:number[]=[],rng=random(2331)
+  const caps:[number,number][]=[]
   let indices=0
   function part(g:T.BufferGeometry,b:Box,tint:number,kind:number){
     meshParts.part(g,tint,b.x,b.y,b.z,b.w,b.h,b.d)
     indices+=g.index?.count??g.attributes.position.count
     while(surface.length<meshParts.vertexCount)surface.push(kind)
   }
-  function block(b:Box,tint:number){
-    const chunk=rock(b)
+  function block(b:CampHallBox,tint:number){
+    const chunk=rock(b),begin=meshParts.vertexCount
     part(chunk,{...b,w:1,h:1,d:1},tint,0)
+    if(b.kind==='roof')caps.push([begin,meshParts.vertexCount])
     chunk.dispose()
   }
-  const {walls,floors}=site.hall,{pool}=exteriorCave()
+  const {walls,floors}=site.hall,{pool,skylight}=exteriorCave()
   for(const b of floors){
     if(b.kind==='floor')part(cube,b,0x926846,1)
     else block(b,b.h<.6?0x72705b:0x897e6a)
@@ -152,6 +179,7 @@ export function caveGeometry(site:HallSite,light:Light,stone:T.Texture,grit=ston
   }
   chip.dispose()
   const mesh=meshParts.mesh(rockMaterial(site,light,stone,grit))
+  tintRim(mesh.geometry,caps,skylight)
   mesh.geometry.setAttribute('surface',new T.Uint8BufferAttribute(surface,1))
   mesh.geometry.computeBoundingSphere()
   return {mesh,shell}

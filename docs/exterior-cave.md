@@ -35,6 +35,20 @@ on it, or over open water beside the boardwalk to drop through the skylight.
 the crossing, the two exits from the water, the cap and the skylight.
 The heights, exits and boardwalk are original design choices.
 
+## Skylight rim
+
+From above the pool, compare the mottled olive-grey rock on top with the
+darker faces just inside the opening. From the boardwalk, look up to see
+where those faces meet the light. The [rock material](../apps/client/src/exteriorCave.ts)
+changes the colour and contrast of the existing ledges. The opening,
+landing surfaces, water and swim route stay the same.
+
+The [official Sanhok Cave flyover at 00:05](https://wstatic-prod.pubg.com/web/live/main_8054603/videos/video-spot4.c2e2322.mp4#t=5)
+shows pale stone and patches of green around the rim, with deep shade on
+the inner wall. The clip does not identify the recording build or give
+dimensions. We used it for the contrast between the two surfaces, not to
+trace the outline or place paths and buildings.
+
 ## What the sources establish
 
 The [official island overview](https://www.pubg.com/en/game-info/maps/sanhok)

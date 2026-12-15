@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {exteriorBlueprint,exteriorBridges,exteriorRoads,exteriorHeight,exteriorTileSize as side,type ExteriorBridge} from '@rift/game'
 import {Batch,random} from './scene/geometry.js'
-import {hallShadow,type HallSite} from './exteriorHall.js'
+import {hallShadow,hallTreeOverlap,type HallSite} from './exteriorHall.js'
 import type {Island} from './exteriorGrid.js'
 
 export type Copse=Array<{x:number,y:number,z:number,h:number,angle:number}>
@@ -64,8 +64,7 @@ export function landCover(map:Island,site?:HallSite){
       const radius=treeWidth(map,h)*stemRatio
       if(decks.some(b=>stemTouchesDeck(b,x,z,radius)))continue
       if(site){
-        const b=site.bounds,margin=treeWidth(map,h)*.5+1
-        if(Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin)continue
+        if(hallTreeOverlap(site.cleared,x,z,treeWidth(map,h)*.5+1))continue
       }
       trees.push({x,y,z,h,angle})
       // Soft oblique shade extends away from the high north-west sun.
@@ -184,8 +183,9 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             float amount=1.-smoothstep(1.,11.,border+change*6.+(cover.g-.1)*7.);
             vec3 apron=grain*vec3(1.32,1.02,.71)*(.61+.52*growth);
             lit=mix(lit,apron,amount*(1.-.42*road));
-            lit*=1.-.62*inShade(world,n);
-          }`:''}
+          }
+          vec2 shadow=abs(xz-(sunOrigin.xz+sunSize*.5));
+          if(max(shadow.x,shadow.y)<sunSize*.5)lit*=1.-.62*inShade(world,n);`:''}
         gl_FragColor=vec4(air(lit),1.);
         `+finish+`
       }`

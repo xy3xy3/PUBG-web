@@ -1,20 +1,25 @@
 import * as T from 'three'
-import {exteriorCampHall} from '@rift/game'
+import {exteriorCampHall,exteriorCampOutworks} from '@rift/game'
 import {Batch,cube} from './scene/geometry.js'
 
 type Hall=ReturnType<typeof exteriorCampHall>
 type Flight=Hall['stairs'][number]
 type Box=Pick<Hall['walls'][number],'x'|'y'|'z'|'w'|'h'|'d'>
+type Slot={x:number,z:number,w:number,d:number}
+type Finish='red'|'blue'|'rust'|'plaster'
 
-// Preserve the courtyard, not just the building: a canopy on the steps
-// would intersect the walkable upper gallery even if its root were clear.
+// Main courtyard welcomes the player but smaller buildings clear just
+// their physical footprint. Distant districts must not move this forest.
 export function hallBounds(hall:Hall){
-  const solids=[...hall.walls,...hall.floors]
+  const solids=[...hall.walls,...hall.floors,...hall.stairs]
   const left=Math.min(...solids.map(b=>b.x-b.w/2)),right=Math.max(...solids.map(b=>b.x+b.w/2))
   const north=Math.min(...solids.map(b=>b.z-b.d/2)),south=Math.max(...solids.map(b=>b.z+b.d/2))
   return {x:(left+right)/2,z:(north+south)/2,w:right-left,d:south-north}
 }
 
+export function hallTreeOverlap(bounds:readonly Slot[],x:number,z:number,margin:number){
+  return bounds.some(b=>Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin)
+}
 // The walker uses a continuous ramp. Centre each tread on the ramp so
 // transitions at either end are at most half a riser from that surface.
 export function hallTreads(s:Flight):Box[]{
@@ -33,11 +38,13 @@ export function hallTreads(s:Flight):Box[]{
 // axis-aligned solids only once. A local 8-bit texture avoids a shadow pass
 // over every page of the island and works through the actual window holes.
 export function hallSun(boxes:Box[]){
-  const n=384
   const bottom=Math.min(...boxes.map(b=>b.y-b.h/2))-1
   const span=Math.max(...boxes.map(b=>b.y+b.h/2))-bottom+1
   const u=Math.min(...boxes.map(b=>b.x-b.w/2))-1,v=Math.min(...boxes.map(b=>b.z-b.d/2))-1
   const size=Math.max(...boxes.map(b=>Math.max(b.x+b.w/2-u,b.z+b.d/2-v)))+span+1
+// Match the old ~20cm penumbra when the outbuildings extend the chart.
+  // Bound the texture on low-memory mobile browsers.
+  const n=Math.min(768,Math.max(384,Math.ceil(size/.23)))
   const step=size/n,depth=new Uint8Array(n*n)
   for(const {x,y,z,w,h,d} of boxes){
     const lo=y-bottom-h/2,hi=lo+h
@@ -74,21 +81,26 @@ export const hallShadow=`
   float inShade(vec3 world,vec3 n){
     vec3 p=world-sunOrigin+n*sunStep;
     vec2 uv=(p.xz+vec2(.74,.47)*p.y)/sunSize;
+    if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return 0.;
     vec2 tap=vec2(.6,.24)*sunStep/sunSize;
     return .25*(occluded(uv+tap,p.y)+occluded(uv-tap,p.y)+
       occluded(uv+vec2(tap.y,-tap.x),p.y)+occluded(uv+vec2(-tap.y,tap.x),p.y));
   }
 `
 
-export function hallSite(){
-  const hall=exteriorCampHall(),bounds=hallBounds(hall),steps=hall.stairs.flatMap(hallTreads)
-  const sun=hallSun([...hall.walls,...hall.floors,...steps])
+export function hallSite(outworks=exteriorCampOutworks()){
+  const hall=exteriorCampHall()
+  const section=(model:Hall,finish:Finish)=>({
+    model,bounds:hallBounds(model),steps:model.stairs.flatMap(hallTreads),finish,
+  })
+  const sections=[section(hall,'red'),...outworks.map(b=>section(b,b.finish??'plaster'))]
+  const bounds=sections[0].bounds,cleared=sections.map(s=>s.bounds)
+  const sun=hallSun(sections.flatMap(({model,steps})=>[...model.walls,...model.floors,...steps]))
   const {x,z,w,d}=bounds
   const uniforms={sunHeight:{value:sun.tex},sunOrigin:{value:sun.origin},sunSize:{value:sun.size},
     sunSpan:{value:sun.span},sunStep:{value:sun.step},courtyard:{value:new T.Vector4(x,z,w/2,d/2)}}
-  return {hall,bounds,steps,uniforms}
+  return {hall,bounds,sections,cleared,uniforms}
 }
-
 export type HallSite=ReturnType<typeof hallSite>
 type Light={density:T.IUniform<number>,fogTint:T.IUniform<T.Color>}
 
@@ -131,14 +143,14 @@ function hallMaterial(site:HallSite,light:Light,plaster:T.Texture){
           paint=mix(paint,vec3(.058,.098,.10),band*.72);
           paint*=.59+.41*smoothstep(.0,.68,floorY+.24*stain);
         }
-        if(finish>1.5&&n.y>.5){
+        if(finish>1.5&&finish<2.5&&n.y>.5){
           // Slab seams disappear once they fall below a screen pixel.
           vec2 q=(world.xz-courtyard.xy)/3.;
           vec2 seam=abs(fract(q+.5)-.5);
           float line=1.-smoothstep(.002,.006,min(seam.x,seam.y));
           paint*=1.-.42*line*(1.-smoothstep(.003,.016,fwidth(q.x)+fwidth(q.y)));
         }
-        paint*=clamp(1.+grain*2.4+stain*1.7,.31,1.42);
+        paint*=clamp(1.+grain*2.1+stain*1.28,.45,1.38);
         float shade=inShade(world,n);
         float sun=max(0.,dot(n,normalize(vec3(-.74,1.,-.47))));
         vec3 ambient=mix(vec3(.259,.234,.209),vec3(.57,.639,.69),.5+.5*n.y);
@@ -153,42 +165,63 @@ function hallMaterial(site:HallSite,light:Light,plaster:T.Texture){
 // One indexed draw. The main structure remains legible from the air; omit
 // fine metalwork beyond the distance where it would flicker across pixels.
 export function hallGeometry(site:HallSite,light:Light,plaster:T.Texture){
-  const {walls,floors,stairs}=site.hall
   const batch=new Batch(),surface:number[]=[]
   const add=(b:Box,tint:number,finish=0)=>{
     batch.box(tint,b.x,b.y,b.z,b.w,b.h,b.d)
     while(surface.length<batch.vertexCount)surface.push(finish)
   }
-  for(const b of floors)add(b,b.kind==='roof'?0x797a74:0x99968b,2)
-  for(const b of walls)add(b,b.kind==='rail'||b.kind==='column'?0x858579:0xb6b1a4,b.kind==='rail'||b.kind==='column'?0:1)
-  for(const b of site.steps)add(b,0x9c9c91)
-  const shell=(walls.length+floors.length+site.steps.length)*cube.index!.count
-  for(const b of walls){
-    const acrossX=b.w>b.d
-    if(b.kind==='rail'||b.kind==='sill'){
-      add({...b,y:b.y+b.h/2-.04,w:b.w+(acrossX?0:.085),h:.1,d:b.d+(acrossX?.085:0)},0x4b504c)
-    }
-    if(b.kind!=='lintel')continue
-    // Keep frames entirely over the surrounding solid. The actual width
-    // and headroom of a portal match the walker's clearance.
-    const sill=walls.find(a=>a.kind==='sill'&&a.x===b.x&&a.z===b.z&&b.y-a.y>0&&b.y-a.y<3)
-    const top=b.y-b.h/2
-    const height=top-(sill?sill.y+sill.h/2:Math.max(...floors.map(f=>f.y+f.h/2).filter(y=>y<top)))
-    const coat=sill?0x455253:0x34494c
-    add({...b,y:top+.075,h:.15,w:b.w+(acrossX?.23:.10),d:b.d+(acrossX?.10:.23)},coat)
-    for(const side of [-1,1]){
-      const post={x:b.x+(acrossX?side*(b.w/2+.05):0),y:top-height/2,
-        z:b.z+(acrossX?0:side*(b.d/2+.05)),w:acrossX?.1:b.w+.07,h:height,d:acrossX?b.d+.07:.1}
-      add(post,coat)
-      if(!sill)add({...post,y:top-.34,w:post.w+.012,d:post.d+.012,h:.36},0xd3a54b)
-    }
+  const exteriorFinish={
+    red:{wall:0xb6b1a4,roof:0x797a74},
+    blue:{wall:0x969b96,roof:0x626d70},
+    rust:{wall:0xa1a196,roof:0x805d4b},
+    plaster:{wall:0xa6aea2,roof:0x72746c},
   }
-  for(const s of stairs){
-    const alongX=s.up.endsWith('x'),sign=s.up.startsWith('-')?-1:1
-    for(const b of hallTreads(s)){
-      const nose=sign*((alongX?b.w:b.d)/2-.026)
-      add({x:b.x-(alongX?nose:0),z:b.z-(alongX?0:nose),y:b.y+b.h/2-.01,
-        w:alongX?.052:b.w-.08,d:alongX?b.d-.08:.052,h:.036},0xc49e58)
+  for(const {model,steps,finish} of site.sections){
+    const tone=exteriorFinish[finish]
+    for(const b of model.floors)add(b,b.kind==='roof'?tone.roof:0x99968b,2)
+    for(const b of model.walls){
+      const stone=b.kind==='rail'||b.kind==='column'
+      add(b,stone?0x858579:tone.wall,!stone&&finish==='red'?1:0)
+    }
+    for(const b of steps)add(b,0x9c9c91)
+  }
+  const shell=batch.vertexCount/cube.attributes.position.count*cube.index!.count
+  for(const {model,steps,finish} of site.sections){
+    const {walls,floors}=model
+    for(const b of walls){
+      const acrossX=b.w>b.d
+      const top=b.y+b.h/2
+      const trim=0x4b504c
+      if(finish==='red'&&b.kind==='sill')add({...b,y:top-.055,h:.11,w:b.w+(acrossX?0:.04),d:b.d+(acrossX?.04:0)},trim)
+      if(b.kind!=='lintel')continue
+      // Keep frames entirely over the surrounding solid. The actual width
+      // and headroom of a portal match the walker's clearance.
+      const head=b.y-b.h/2
+      const sill=walls.find(a=>a.kind==='sill'&&a.x===b.x&&a.z===b.z&&a.y+a.h/2<head&&a.y+a.h/2>head-3)
+      // Service buildings' high windows already read as deep concrete
+      // recesses. Keep only the floor-height entrance casings out here.
+      if(sill&&finish!=='red')continue
+      const floor=Math.max(...floors.map(f=>f.y+f.h/2).filter(y=>y<head&&y>=head-4))
+      const height=head-(sill?sill.y+sill.h/2:Number.isFinite(floor)?floor:head-2.45)
+      const coat=sill?0x455253:0x34494c
+      add({...b,y:head+.075,h:.15,w:b.w+(acrossX?.23:.10),d:b.d+(acrossX?.10:.23)},coat)
+      for(const side of [-1,1]){
+        const post={x:b.x+(acrossX?side*(b.w/2+.05):0),y:head-height/2,
+          z:b.z+(acrossX?0:side*(b.d/2+.05)),w:acrossX?.1:b.w+.07,h:height,d:acrossX?b.d+.07:.1}
+        add(post,coat)
+        if(finish==='red'&&!sill)add({...post,y:head-.34,w:post.w+.012,d:post.d+.012,h:.36},0xd3a54b)
+      }
+    }
+    let i=0
+    for(const s of model.stairs){
+      const alongX=s.up.endsWith('x'),sign=s.up.startsWith('-')?-1:1
+      const count=Math.ceil((s.high-s.low)/.18)
+      for(const b of steps.slice(i,i+count)){
+        const nose=sign*((alongX?b.w:b.d)/2-.026)
+        add({x:b.x-(alongX?nose:0),z:b.z-(alongX?0:nose),y:b.y+b.h/2-.01,
+          w:alongX?.052:b.w-.08,d:alongX?b.d-.08:.052,h:.036},0xc49e58)
+      }
+      i+=count
     }
   }
   const mesh=batch.mesh(hallMaterial(site,light,plaster))
@@ -204,8 +237,10 @@ export class FieldHall{
   update(scene:T.Scene,eye:T.Vector3){
     const {x,z}=this.site.bounds
     const distance2=(eye.x-x)**2+(eye.z-z)**2+(eye.y-this.site.hall.stairs[0].high)**2
-    if(distance2>1900**2){
-      if(this.view)this.view.mesh.visible=false
+    // A release band avoids uploading the district again while hovering
+    // at the streaming boundary. The terrain shadow atlas is independent.
+    if(distance2>(this.view?2050:1900)**2){
+      this.unload()
       return
     }
     if(!this.view){
@@ -218,16 +253,20 @@ export class FieldHall{
       scene.add(this.view.mesh)
     }
     const {mesh,shell}=this.view
-    mesh.visible=true
     mesh.geometry.setDrawRange(0,distance2<270**2?Infinity:shell)
   }
-  dispose(){
+  private unload(){
     if(this.view){
       this.view.mesh.removeFromParent()
       this.view.mesh.geometry.dispose()
       this.view.mesh.material.dispose()
+      this.view=undefined
     }
     this.texture?.dispose()
+    this.texture=undefined
+  }
+  dispose(){
+    this.unload()
     this.site.uniforms.sunHeight.value.dispose()
   }
 }

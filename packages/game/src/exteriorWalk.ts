@@ -27,6 +27,7 @@ import {exteriorRuins,exteriorRuinsArea} from './exteriorRuins.js'
 import {exteriorSahmee,exteriorSahmeeArea,exteriorSahmeeRoofHeight} from './exteriorSahmee.js'
 import {exteriorShelter,exteriorShelterArea,exteriorShelterRoofHeight} from './exteriorShelter.js'
 import {exteriorSchool,exteriorSchoolArea} from './exteriorSchool.js'
+import {exteriorTambang,exteriorTambangArea,exteriorTambangRoofHeight} from './exteriorTambang.js'
 import {exteriorTatMok,exteriorTatMokArea,exteriorTatMokRoofHeight} from './exteriorTatMok.js'
 import {exteriorYasnaya,exteriorYasnayaArea,exteriorYasnayaRoofHeight} from './exteriorYasnaya.js'
 import type {ExplorerState} from './explorer.js'
@@ -63,6 +64,7 @@ let prison:ReturnType<typeof exteriorPrison>|undefined
 let hospital:ReturnType<typeof exteriorHospital>|undefined
 let mongnai:ReturnType<typeof exteriorMongnai>|undefined
 let sahmee:ReturnType<typeof exteriorSahmee>|undefined
+let tambang:ReturnType<typeof exteriorTambang>|undefined
 let lakawi:ReturnType<typeof exteriorLakawi>|undefined
 let tatMok:ReturnType<typeof exteriorTatMok>|undefined
 let kampong:ReturnType<typeof exteriorKampong>|undefined
@@ -140,6 +142,10 @@ function nearby(map:ExplorerState['map'],x:number,z:number){
     return inside(school.bounds,x,z,.55)?school:undefined
   }
   if(map!=='sanhok')return
+  if(inside(exteriorTambangArea,x,z,.55)){
+    tambang??=exteriorTambang()
+    return inside(tambang.bounds,x,z,.55)?tambang:undefined
+  }
   if(inside(exteriorLakawiArea,x,z,.55)){
     lakawi??=exteriorLakawi()
     return inside(lakawi.bounds,x,z,.55)?lakawi:undefined
@@ -232,6 +238,7 @@ function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number){
   if(hall===primorsk)return exteriorPrimorskRoofHeight(b,x,z)??flat
   if(hall===mongnai)return exteriorMongnaiRoofHeight(b,x,z)??flat
   if(hall===sahmee)return exteriorSahmeeRoofHeight(b,x,z)??flat
+  if(hall===tambang)return exteriorTambangRoofHeight(b,x,z)??flat
   if(hall===lakawi)return exteriorLakawiRoofHeight(b,x,z)??flat
   if(hall===tatMok)return exteriorTatMokRoofHeight(b,x,z)??flat
   if(hall===kampong)return exteriorKampongRoofHeight(b,x,z)??flat
@@ -268,7 +275,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // wedges the walker overhead.
   if(ceiling<Infinity){
     const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta||hall===myltaTown||hall===novo||hall===primorsk||hall===hospital||hall===shelter?'br':
-      hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||hall===khao||hall===mongnai||hall===kampong||hall===sahmee||hall===tatMok||hall===lakawi||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
+      hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||hall===khao||hall===mongnai||hall===kampong||hall===sahmee||hall===tatMok||hall===lakawi||hall===tambang||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
     if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
   }
   return {top,ceiling}

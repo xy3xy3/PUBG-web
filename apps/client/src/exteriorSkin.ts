@@ -179,7 +179,7 @@ const localSun=(site:HallSite|undefined,id:string)=>site?
 type StreetSite=HallSite&{street:{x:number,z:number,w:number,d:number}}
 type ActivitySite=HallSite&{activity:{x:number,z:number,w:number,d:number}}
 export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,
-  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite,mongnai?:HallSite,primorsk?:HallSite,kampong?:HallSite,hospital?:HallSite,sahmee?:HallSite,myltaTown?:HallSite,tatMok?:HallSite,prison?:ActivitySite,lakawi?:HallSite,shelter?:HallSite){
+  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite,mongnai?:HallSite,primorsk?:HallSite,kampong?:HallSite,hospital?:HallSite,sahmee?:HallSite,myltaTown?:HallSite,tatMok?:HallSite,prison?:ActivitySite,lakawi?:HallSite,shelter?:HallSite,tambang?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -422,6 +422,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   const pavilion=map==='br'&&prison?ground(prison,false,true,prison.activity):undefined
   const saltGround=map==='sanhok'&&lakawi?ground(lakawi,false,false,undefined,true):undefined
   const shelterGround=map==='br'&&shelter?ground(shelter,false,false,undefined,false,true):undefined
+  const tambangYard=map==='sanhok'&&tambang?ground(tambang,true):undefined
   const townLane=map==='br'&&myltaTown?ground(myltaTown,false,true):undefined
   const parish=map==='br'&&primorsk?ground(primorsk,false,true):undefined
   function landAt(origin:{x:number,z:number}){
@@ -448,6 +449,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     if(pavilion&&prison&&touches(prison))return pavilion
     if(saltGround&&lakawi&&touches(lakawi))return saltGround
     if(shelterGround&&shelter&&touches(shelter))return shelterGround
+    if(tambangYard&&tambang&&touches(tambang))return tambangYard
     if(parish&&primorsk&&touches(primorsk))return parish
     return land
   }
@@ -499,7 +501,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   dome.renderOrder=2
   return {land,landAt,dome,sea,common,dispose(){
     for(const t of assets)t.dispose()
-    land.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose();veranda?.dispose();townLane?.dispose();pavilion?.dispose();saltGround?.dispose();shelterGround?.dispose()
+    land.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose();veranda?.dispose();townLane?.dispose();pavilion?.dispose();saltGround?.dispose();shelterGround?.dispose();tambangYard?.dispose()
     for(const mesh of [dome,sea]){mesh.geometry.dispose();mesh.material.dispose()}
   }}
 }

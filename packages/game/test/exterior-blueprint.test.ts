@@ -61,3 +61,18 @@ test('metric chunks query a bounded window with consistent seam heights across L
     assert.throws(()=>exteriorTile(map,index*2,index,0),RangeError)
   }
 })
+
+test('outlined terrain admits dry survey positions near every reference marker',async()=>{
+  const {exteriorAnchors,dryExteriorAnchor}=await import('../src/exteriorAnchors.js')
+  const {exteriorHeight}=await import('../src/exteriorElevation.js')
+  for(const [map,count] of [['br',26],['sanhok',20]] as const){
+    const anchors=exteriorAnchors(map)
+    assert.equal(anchors.length,count)
+    assert.equal(new Set(anchors.map(p=>p.name)).size,count)
+    for(const a of anchors){
+      const site=dryExteriorAnchor(a,(x,z)=>exteriorHeight(map,x,z))
+      assert.ok(site?.y&&site.y>=1.25,map+': '+a.name)
+      assert.ok(site.shift<=180,map+': '+a.name+' needs a finer survey')
+    }
+  }
+})

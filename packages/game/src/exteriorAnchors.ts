@@ -36,3 +36,25 @@ export function exteriorAnchors(map:BrMap):ExteriorAnchor[]{
     name,role,east:(x/grid-.5)*nominal,south:(z/grid-.5)*nominal,
   }))
 }
+
+/**
+ * Resolve a labelled marker into a dry survey candidate. Harbour markers
+ * intentionally sit near water, and the overview is not survey-grade.
+ * Record the shift; don't silently move the original reference centroid.
+ */
+export function dryExteriorAnchor(
+  anchor:ExteriorAnchor, height:(east:number,south:number)=>number, maxShift=180,
+){
+  const y=height(anchor.east,anchor.south)
+  if(y>=1.25)return {east:anchor.east,south:anchor.south,y,shift:0}
+  for(let shift=8;shift<=maxShift;shift+=8){
+    const samples=Math.max(16,Math.ceil(shift*Math.PI/6))
+    for(let i=0;i<samples;i++){
+      const angle=i*2*Math.PI/samples
+      const east=anchor.east+Math.cos(angle)*shift,south=anchor.south+Math.sin(angle)*shift
+      const y=height(east,south)
+      if(y>=1.25)return {east,south,y,shift}
+    }
+  }
+  return null
+}

@@ -439,7 +439,11 @@ async function enterExterior(map:'br'|'sanhok'){
   panel('exteriorLoading')
   modal('Full-size exploration',`<p role="status">${t('Loading terrain…')}</p>`)
   try {
-    const {launchExterior}=await import('./exteriorExplorer.js')
+    const [{launchExterior},{prepareExterior}]=await Promise.all([
+      import('./exteriorExplorer.js'),import('./exteriorPrepare.js'),
+    ])
+    if(ticket.signal.aborted)return
+    await prepareExterior(map,ticket.signal)
     // Give the loading UI a frame before the first terrain bake when a
     // browser must fall back to doing it on the main thread.
     await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))

@@ -9,6 +9,7 @@ import {exteriorDocks,exteriorDocksArea} from './exteriorDocks.js'
 import {exteriorHeight} from './exteriorElevation.js'
 import {exteriorGeorgopol,exteriorGeorgopolArea} from './exteriorGeorgopol.js'
 import {exteriorGeorgopolNorth,exteriorGeorgopolNorthArea,exteriorGeorgopolNorthRoofHeight} from './exteriorGeorgopolNorth.js'
+import {exteriorHospital,exteriorHospitalArea} from './exteriorHospital.js'
 import {exteriorKampong,exteriorKampongArea,exteriorKampongRoofHeight} from './exteriorKampong.js'
 import {exteriorKhao,exteriorKhaoArea,exteriorKhaoRoofHeight} from './exteriorKhao.js'
 import {exteriorMyltaPower,exteriorMyltaPowerArea,exteriorMyltaPowerRoofHeight} from './exteriorMyltaPower.js'
@@ -50,6 +51,7 @@ let yasnaya:ReturnType<typeof exteriorYasnaya>|undefined
 let mylta:ReturnType<typeof exteriorMyltaPower>|undefined
 let novo:ReturnType<typeof exteriorNovorepnoye>|undefined
 let primorsk:ReturnType<typeof exteriorPrimorsk>|undefined
+let hospital:ReturnType<typeof exteriorHospital>|undefined
 let mongnai:ReturnType<typeof exteriorMongnai>|undefined
 let kampong:ReturnType<typeof exteriorKampong>|undefined
 let khao:ReturnType<typeof exteriorKhao>|undefined
@@ -69,6 +71,10 @@ function camp(x:number,z:number){
 }
 function nearby(map:ExplorerState['map'],x:number,z:number){
   if(map==='br'){
+    if(inside(exteriorHospitalArea,x,z,.55)){
+      hospital??=exteriorHospital()
+      return inside(hospital.bounds,x,z,.55)?hospital:undefined
+    }
     if(inside(exteriorPrimorskArea,x,z,.55)){
       primorsk??=exteriorPrimorsk()
       return inside(primorsk.bounds,x,z,.55)?primorsk:undefined
@@ -220,7 +226,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // Read the destination's grade, on the right island, before a step
   // wedges the walker overhead.
   if(ceiling<Infinity){
-    const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta||hall===novo||hall===primorsk?'br':
+    const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta||hall===novo||hall===primorsk||hall===hospital?'br':
       hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||hall===khao||hall===mongnai||hall===kampong||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
     if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
   }

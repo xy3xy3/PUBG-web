@@ -108,7 +108,7 @@ const chinese:Record<string,string>={
   'terrain tiles':'个地形块','Choose a point on the map or select a landmark.':'点击地图或选择一个地标前往。',
   'Landmark':'地标','Choose a landmark':'选择地标',
   'Visit the Bootcamp main hall':'到自闭城主楼入口','Walk the Pai Nan riverbank':'到派南河岸','Walk the Quarry':'到采石场','Walk Paradise Resort':'到天堂度假村',
-  'More on foot':'更多步行地标','Walk the Ruins':'到萨诺遗迹','Walk the Docks':'到萨诺码头','Walk the Cave':'到萨诺洞穴','Walk Camp Alpha':'到萨诺 Camp Alpha','Walk Camp Bravo':'到萨诺 Camp Bravo','Walk Camp Charlie':'到萨诺 Camp Charlie','Walk Khao':'到萨诺 Khao 海岸村','Walk the School':'到艾伦格学校','Walk Georgopol Freight Yard':'到 G 港南岸仓区','Walk Georgopol North Bank':'到 G 港北岸住宅街','Walk the Sosnovka Airfield':'到南岛机场','Walk Pochinki':'到 P 城步行街','Walk Rozhok':'到 R 城坡街','Walk Yasnaya Polyana':'到 Y 城南院','Walk Mylta Power':'到艾伦格发电厂',
+  'More on foot':'更多步行地标','Walk the Ruins':'到萨诺遗迹','Walk the Docks':'到萨诺码头','Walk the Cave':'到萨诺洞穴','Walk Camp Alpha':'到萨诺 Camp Alpha','Walk Camp Bravo':'到萨诺 Camp Bravo','Walk Camp Charlie':'到萨诺 Camp Charlie','Walk Khao':'到萨诺 Khao 海岸村','Walk the School':'到艾伦格学校','Walk Georgopol Freight Yard':'到 G 港南岸仓区','Walk Georgopol North Bank':'到 G 港北岸住宅街','Walk the Sosnovka Airfield':'到南岛机场','Walk Pochinki':'到 P 城步行街','Walk Rozhok':'到 R 城坡街','Walk Yasnaya Polyana':'到 Y 城南院','Walk Mylta Power':'到艾伦格发电厂','Walk Novorepnoye':'到艾伦格 N 港',
   'Rise':'上升',
   'WASD · Look with mouse · Space / Ctrl · Shift to boost · M for map':'WASD 移动 · 鼠标看向 · 空格/Ctrl 升降 · Shift 加速 · M 地图',
   'Battle Royale':'生存竞技','Team Deathmatch':'团队竞技','Training Ground':'训练场','Erangel':'艾伦格','Sanhok':'萨诺','Skeld Island':'斯凯尔德岛','Monsoon Isle':'潮雨岛',Switchyard:'调车场',Breakwater:'防波堤',Foundry:'铸造厂',

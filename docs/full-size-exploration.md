@@ -43,6 +43,7 @@ Choose **Walk Pochinki** for the [sloped street, yards and enterable homes](exte
 Choose **Walk Rozhok** for the [uphill lane, terrace and slopes](exterior-rozhok.md).
 Choose **Walk Yasnaya Polyana** for the [south courtyard, apartment and detached house](exterior-yasnaya.md).
 Choose **Walk Mylta Power** for the [industrial hall, upper gallery and annex](exterior-mylta-power.md).
+Choose **Walk Novorepnoye** for the [hillside freight hall, service shed and cargo court](exterior-novorepnoye.md).
 Choose **Walk the Sosnovka Airfield** for the [south-island apron, high bay and service roof stair](exterior-airfield.md).
 See the [landmark queue](exterior-landmark-queue.md) for remaining sites.
 Buildings are original, reference-based geometry. Other landmark interiors are not implemented. This mode is still

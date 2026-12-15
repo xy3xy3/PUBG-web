@@ -178,7 +178,7 @@ const localSun=(site:HallSite|undefined,id:string)=>site?
 
 type StreetSite=HallSite&{street:{x:number,z:number,w:number,d:number}}
 export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,
-  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite){
+  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -212,7 +212,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     {pochinkiLane:{value:new T.Vector4(little.x,little.z,little.w*.5,little.d*.5)}}:{}
   const cover={mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
     grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')}
-  const ground=(site:HallSite|undefined,clay=false)=>new T.ShaderMaterial({
+  const ground=(site:HallSite|undefined,clay=false,slate=false)=>new T.ShaderMaterial({
     uniforms:{...common,...site?.uniforms,...localSun(town,'River'),...localSun(resort,'Garden'),
       ...localSun(cave,'Cave'),...localSun(north,'North'),...lane,...localSun(pochinki,'Pochinki'),...littleLane,...stoneCut,...cover},
     vertexShader,
@@ -292,7 +292,10 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             `:`
             float amount=smoothstep(.17,.84,pad+change*.36);
             float weather=smoothstep(.05,.25,cover.r);
-            vec3 apron=grain*mix(vec3(1.36,1.07,.78),vec3(1.07,.97,.84),weather)*(.68+.43*growth);
+            ${slate?`float wet=smoothstep(.073,.212,grain.r*.78+rock.r*.49);
+            vec3 apron=mix(vec3(.127,.126,.115),vec3(.176,.177,.163),weather)*(.61+.54*wet);
+            apron=mix(apron,grain*.84,.44*smoothstep(.13,.28,grass.g));
+            `:`vec3 apron=grain*mix(vec3(1.36,1.07,.78),vec3(1.07,.97,.84),weather)*(.68+.43*growth);`}
             lit=mix(lit,apron,amount*(1.-.48*road));
             lit*=1.-.62*inShade(world,n);
             `}
@@ -372,6 +375,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   const saddle=map==='sanhok'&&charlie?ground(charlie,true):undefined
   const apron=map==='br'&&mylta?ground(mylta):undefined
   const cove=map==='sanhok'&&khao?ground(khao,true):undefined
+  const wharf=map==='br'&&novo?ground(novo,false,true):undefined
   function landAt(origin:{x:number,z:number}){
     if(yard&&bravo){
       const {x,z}=bravo.bounds
@@ -386,6 +390,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     if(saddle&&charlie&&touches(charlie))return saddle
     if(apron&&mylta&&touches(mylta))return apron
     if(cove&&khao&&touches(khao))return cove
+    if(wharf&&novo&&touches(novo))return wharf
     return land
   }
   const sea=new T.Mesh(new T.PlaneGeometry(48000,48000).rotateX(-Math.PI/2),new T.ShaderMaterial({
@@ -436,7 +441,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   dome.renderOrder=2
   return {land,landAt,dome,sea,common,dispose(){
     for(const t of assets)t.dispose()
-    land.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose()
+    land.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose()
     for(const mesh of [dome,sea]){mesh.geometry.dispose();mesh.material.dispose()}
   }}
 }

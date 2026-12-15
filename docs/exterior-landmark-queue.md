@@ -68,7 +68,7 @@ and buildings are separate from that ground.
 These are names in the project, **not** completed surveys. Choose an original
 route at each site after checking its surroundings. Smaller settlements follow
 the larger districts. Once both sides of Georgopol are verified, continue
-with Novorepnoye, then Mongnai. These are priorities, not claims
+with Mongnai, then Primorsk. These are priorities, not claims
 of completed reference surveys.
 
 | Sanhok | Erangel |
@@ -77,7 +77,7 @@ of completed reference surveys.
 | [x] [Camp Charlie](exterior-camp-charlie.md) | |
 | [ ] Ha Tinh | |
 | [x] [Khao](exterior-khao.md) | [x] [Mylta Power](exterior-mylta-power.md) |
-| [ ] Mongnai | [ ] Novorepnoye |
+| [ ] Mongnai | [x] [Novorepnoye](exterior-novorepnoye.md) |
 | [ ] Kampong | [ ] Primorsk |
 | [ ] Sahmee | [ ] Hospital |
 | [ ] Tat Mok | [ ] Mylta |

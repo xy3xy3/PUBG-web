@@ -1,6 +1,6 @@
 import type {BrMap} from './types.js'
 import {exteriorBlueprint} from './exteriorBlueprint.js'
-import {exteriorHeight as exteriorSurface} from './exteriorElevation.js'
+import {exteriorHeight,exteriorSurface} from './exteriorElevation.js'
 
 // This is an offline survey camera, never a match Player or a network packet.
 // x runs east, z runs south. y is the eye (not feet), in simulation metres.
@@ -16,7 +16,7 @@ export type ExplorerInput={
 }
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 const axis=(v=0)=>Number.isFinite(v)?clamp(v,-1,1):0
-const eye=1.65,waterEye=.65,ceiling=1200
+const eye=1.65,waterEye=.65,ceiling=1200,stepHeight=.45
 
 // Start looking across a channel, not at a flat patch of the grid origin.
 // Keep the crossing close to the horizontal centre even in a portrait view.
@@ -70,12 +70,17 @@ export function stepExplorer(s:ExplorerState,input:ExplorerInput,dtSeconds:numbe
     const speed=s.flying?(input.fast?120:38):afloat?(input.fast?4.5:2.8):(input.fast?7.5:4.5)
     s.x=clamp(s.x+dx*speed*h,-s.radius,s.radius)
     s.z=clamp(s.z+dz*speed*h,-s.radius,s.radius)
-    const floor=Math.max(waterEye,exteriorSurface(s.map,s.x,s.z)+eye)
+    // A bridge has two traversable layers. A swimmer entering from the
+    // side stays below it, but a walker arriving from either bank stays on it.
+    const top=exteriorSurface(s.map,s.x,s.z)
+    const below=!s.flying&&top+eye>s.y+stepHeight
+    const floor=Math.max(waterEye,(below?exteriorHeight(s.map,s.x,s.z):top)+eye)
     if(s.flying){
       s.y=clamp(s.y+axis(input.up)*(input.fast?70:22)*h,floor,ceiling)
     }else{
       s.vy=Math.max(-42,s.vy-16*h)
       s.y+=s.vy*h
+      if(s.grounded&&s.y-floor>stepHeight)s.grounded=false
       if(s.grounded||s.y<=floor){
         s.y=floor
         s.grounded=floor>waterEye

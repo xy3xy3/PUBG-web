@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createExplorer,stepExplorer,placeExplorer,exteriorHeight,world,type ExplorerState,type ExplorerInput} from '../src/index.js'
+import {createExplorer,stepExplorer,placeExplorer,exteriorHeight,exteriorBridges,world,type ExplorerState,type ExplorerInput} from '../src/index.js'
 
 function advance(s:ExplorerState,input:ExplorerInput,seconds:number,hz=60){
   for(let i=0;i<seconds*hz;i++)stepExplorer(s,input,1/hz)
@@ -67,6 +67,45 @@ for(const [map,radius] of [['br',4000],['sanhok',2000]] as const){
       stepExplorer(s,{forward:NaN,up:Infinity,right:NaN},.1)
       assert.ok(Number.isFinite(s.x+s.y+s.z))
       assert.ok(s.pitch<Math.PI/2)
+    }
+  })
+
+  test(map+' walkers cross the raised deck, while swimmers can pass underneath',()=>{
+    const s=createExplorer(map)
+    for(const b of exteriorBridges(map)){
+      // Start on the graded approach and traverse both joints at walking speed.
+      const run=b.length/2+3
+      placeExplorer(s,b.x-b.dx*run,b.z-b.dz*run,0)
+      s.yaw=Math.atan2(b.dx,-b.dz)
+      let peak=0
+      for(let i=0;i<Math.ceil(run*2*30/7.5);i++){
+        const prev=s.y
+        stepExplorer(s,{forward:1,fast:true},1/30)
+        peak=Math.max(peak,Math.abs(s.y-prev))
+        assert.ok(s.grounded,b.id+' lost support')
+      }
+      assert.ok(peak<.25,b.id+' vertical jump: '+peak)
+      // Find an open channel along the span, including skewed crossings.
+      const span=b.width/2+1
+      let crossed=false
+      for(let d=-b.length/2+8;d<b.length/2-8;d+=4){
+        const x=b.x+b.dx*d,z=b.z+b.dz*d
+        const at=(off:number)=>exteriorHeight(map,x-b.dz*off,z+b.dx*off)
+        if([at(-span),at(0),at(span)].some(y=>y>-2))continue
+        placeExplorer(s,x+b.dz*span,z-b.dx*span,0)
+        s.yaw=Math.atan2(-b.dz,-b.dx)
+        for(let j=0;j<Math.ceil(2*span/2.8*30);j++){
+          stepExplorer(s,{forward:1},1/30)
+          assert.ok(s.y<2,b.id+' swimmer moved onto the deck')
+        }
+        placeExplorer(s,x,z,0)
+        near(s.y,b.y+1.65)
+        advance(s,{forward:1},2)
+        assert.ok(s.y<b.y+1.65,b.id+' edge failed to release walker')
+        crossed=true
+        break
+      }
+      assert.ok(crossed,b.id+' lacks a swimmable passage')
     }
   })
 

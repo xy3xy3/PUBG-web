@@ -54,4 +54,5 @@ export {type SandboxSpawn,spawnSandbox,clearSandboxSpawns,sandboxCounts,SANDBOX_
 export * from './exteriorBlueprint.js'
 export * from './exteriorElevation.js'
 export * from './exteriorAnchors.js'
+export * from './exteriorRoads.js'
 export * from './explorer.js'

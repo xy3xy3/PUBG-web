@@ -21,6 +21,7 @@ import {exteriorParadise,exteriorParadiseArea,exteriorParadiseRoofHeight} from '
 import {exteriorPochinki,exteriorPochinkiArea,exteriorPochinkiRoofHeight} from './exteriorPochinki.js'
 import {exteriorRozhok,exteriorRozhokArea,exteriorRozhokRoofHeight} from './exteriorRozhok.js'
 import {exteriorRuins,exteriorRuinsArea} from './exteriorRuins.js'
+import {exteriorSahmee,exteriorSahmeeArea,exteriorSahmeeRoofHeight} from './exteriorSahmee.js'
 import {exteriorSchool,exteriorSchoolArea} from './exteriorSchool.js'
 import {exteriorYasnaya,exteriorYasnayaArea,exteriorYasnayaRoofHeight} from './exteriorYasnaya.js'
 import type {ExplorerState} from './explorer.js'
@@ -53,6 +54,7 @@ let novo:ReturnType<typeof exteriorNovorepnoye>|undefined
 let primorsk:ReturnType<typeof exteriorPrimorsk>|undefined
 let hospital:ReturnType<typeof exteriorHospital>|undefined
 let mongnai:ReturnType<typeof exteriorMongnai>|undefined
+let sahmee:ReturnType<typeof exteriorSahmee>|undefined
 let kampong:ReturnType<typeof exteriorKampong>|undefined
 let khao:ReturnType<typeof exteriorKhao>|undefined
 function camp(x:number,z:number){
@@ -116,6 +118,10 @@ function nearby(map:ExplorerState['map'],x:number,z:number){
     return inside(school.bounds,x,z,.55)?school:undefined
   }
   if(map!=='sanhok')return
+  if(inside(exteriorSahmeeArea,x,z,.55)){
+    sahmee??=exteriorSahmee()
+    return inside(sahmee.bounds,x,z,.55)?sahmee:undefined
+  }
   if(inside(exteriorKampongArea,x,z,.55)){
     kampong??=exteriorKampong()
     return inside(kampong.bounds,x,z,.55)?kampong:undefined
@@ -193,6 +199,7 @@ function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number){
   if(hall===novo)return exteriorNovorepnoyeRoofHeight(b,x,z)??flat
   if(hall===primorsk)return exteriorPrimorskRoofHeight(b,x,z)??flat
   if(hall===mongnai)return exteriorMongnaiRoofHeight(b,x,z)??flat
+  if(hall===sahmee)return exteriorSahmeeRoofHeight(b,x,z)??flat
   if(hall===kampong)return exteriorKampongRoofHeight(b,x,z)??flat
   if(hall===khao)return exteriorKhaoRoofHeight(b,x,z)??flat
   return flat
@@ -227,7 +234,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // wedges the walker overhead.
   if(ceiling<Infinity){
     const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta||hall===novo||hall===primorsk||hall===hospital?'br':
-      hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||hall===khao||hall===mongnai||hall===kampong||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
+      hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||hall===khao||hall===mongnai||hall===kampong||hall===sahmee||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
     if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
   }
   return {top,ceiling}

@@ -178,7 +178,7 @@ const localSun=(site:HallSite|undefined,id:string)=>site?
 
 type StreetSite=HallSite&{street:{x:number,z:number,w:number,d:number}}
 export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,
-  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite,mongnai?:HallSite,primorsk?:HallSite,kampong?:HallSite,hospital?:HallSite){
+  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite,mongnai?:HallSite,primorsk?:HallSite,kampong?:HallSite,hospital?:HallSite,sahmee?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -378,6 +378,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   const wharf=map==='br'&&novo?ground(novo,false,true):undefined
   const grove=map==='sanhok'&&mongnai?ground(mongnai,true):undefined
   const hamlet=map==='sanhok'&&kampong?ground(kampong,true):undefined
+  const veranda=map==='sanhok'&&sahmee?ground(sahmee,true):undefined
   const hillWard=map==='br'&&hospital?ground(hospital,false,true):undefined
   const parish=map==='br'&&primorsk?ground(primorsk,false,true):undefined
   function landAt(origin:{x:number,z:number}){
@@ -397,6 +398,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     if(wharf&&novo&&touches(novo))return wharf
     if(grove&&mongnai&&touches(mongnai))return grove
     if(hamlet&&kampong&&touches(kampong))return hamlet
+    if(veranda&&sahmee&&touches(sahmee))return veranda
     if(hillWard&&hospital&&touches(hospital))return hillWard
     if(parish&&primorsk&&touches(primorsk))return parish
     return land
@@ -449,7 +451,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   dome.renderOrder=2
   return {land,landAt,dome,sea,common,dispose(){
     for(const t of assets)t.dispose()
-    land.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose()
+    land.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose();veranda?.dispose()
     for(const mesh of [dome,sea]){mesh.geometry.dispose();mesh.material.dispose()}
   }}
 }

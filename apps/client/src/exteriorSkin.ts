@@ -1,0 +1,204 @@
+import * as T from 'three'
+import {exteriorBlueprint,exteriorBridges,exteriorRoads,exteriorHeight,exteriorTileSize as side} from '@rift/game'
+import {Batch,random} from './scene/geometry.js'
+import type {Island} from './exteriorGrid.js'
+
+export type Copse=Array<{x:number,y:number,z:number,h:number,angle:number}>
+
+// R: signed verge distance; G: crown contact and directional shade. The
+// atlas has a fixed texel size (~4 m) and no per-frame writes or readbacks.
+export function landCover(map:Island){
+  const extent=exteriorBlueprint[map].extent,n=extent===8000?2048:1024,scale=n/extent
+  const data=new Uint8Array(n*n*2)
+  const col=(w:number)=>Math.floor(w*scale+n/2)
+  for(const {width,points} of exteriorRoads(map))for(let j=1;j<points.length;j++){
+    const {x,z}=points[j-1],dx=points[j].x-x,dz=points[j].z-z
+    const length=Math.hypot(dx,dz),steps=Math.ceil(length*scale)
+    if(!length)continue
+    // Rasterize only a small moving window, even on long diagonal roads.
+    const pad=Math.ceil((width/2+10)*scale)+1
+    let last=-1
+    for(let k=0;k<=steps;k++){
+      const x0=col(x+dx*k/steps),z0=col(z+dz*k/steps)
+      const key=z0*n+x0
+      if(key===last)continue
+      last=key
+      for(let v=Math.max(0,z0-pad);v<=Math.min(n-1,z0+pad);v++){
+        for(let u=Math.max(0,x0-pad);u<=Math.min(n-1,x0+pad);u++){
+          const a=(u+.5-n/2)/scale-x,b=(v+.5-n/2)/scale-z
+          const t=Math.max(0,Math.min(1,(a*dx+b*dz)/(length*length)))
+          const dist=Math.sqrt((a-dx*t)**2+(b-dz*t)**2)
+          const i=2*(n*v+u)
+          data[i]=Math.max(data[i],Math.min(255,128+(width/2-dist)*14))
+        }
+      }
+    }
+  }
+  const count=extent/side,tropic=map==='sanhok'
+  const forest:Copse[]=[]
+  for(let i=0;i<count*count;i++){
+    const trees:Copse=[],rng=random(0x56738+i*137)
+    const x0=(i%count-count/2)*side,z0=(Math.floor(i/count)-count/2)*side
+    forest.push(trees)
+    for(let k=0;k<(tropic?145:82);k++){
+      const x=x0+side*rng(),z=z0+side*rng()
+      const density=.45*Math.sin(.024*x+.013*z)+.31*Math.sin(.06*z-.037*x)+.24*Math.cos(.011*x-.026*z)
+      if(rng()>(tropic?.65:.38)+density*.84)continue
+      const u=col(x),v=col(z)
+      if(data[2*(v*n+u)]>48)continue
+      const y=exteriorHeight(map,x,z)
+      if(y<2.4||y>133)continue
+      const h=(tropic?7:8)+rng()*10
+      trees.push({x,y,z,h,angle:rng()*Math.PI})
+      // Soft oblique shade extends away from the high north-west sun.
+      const ox=x*scale+n/2-.5+h*scale*.4,oz=z*scale+n/2-.5+h*scale*.22
+      const w=h*scale*.32+.5
+      for(let j=Math.max(0,v-2);j<=Math.min(n-1,v+4);j++)for(let l=Math.max(0,u-2);l<=Math.min(n-1,u+5);l++){
+        const dx=l-ox,dz=j-oz,d=((dx+.56*dz)**2*.42+(dz-.56*dx)**2)/(w*w)
+        const index=2*(j*n+l)+1
+        data[index]=Math.max(data[index],212*(1-d))
+      }
+    }
+  }
+  const mask=new T.DataTexture(data,n,n,T.RGFormat)
+  mask.magFilter=mask.minFilter=T.LinearFilter
+  mask.needsUpdate=true
+  return {mask,forest}
+}
+
+// Bridge deck tops use the same metres, centre and local axes as walker
+// contact. Nothing raises the water bed to draw a crossing.
+export function bridges(map:Island){
+  const batch=new Batch()
+  for(const b of exteriorBridges(map)){
+    const angle=Math.atan2(b.dx,b.dz)
+    const box=(color:number,u:number,h:number,v:number,w:number,d:number,l:number)=>
+      batch.box(color,b.x+u*b.dz+v*b.dx,b.y+h,b.z-u*b.dx+v*b.dz,w,d,l,0,angle)
+    box(0x66645e,0,-.50,0,b.width,1,b.length)
+    for(const sign of [-1,1]){
+      const edge=sign*(b.width/2-.18)
+      box(0x9d9d91,edge,.13,0,.36,.26,b.length)
+      box(0x777c76,edge,.89,0,.13,.18,b.length)
+      box(0x504e47,edge,-.74,0,.43,1.13,b.length)
+      box(0xd7c9a6,edge*.87,.018,0,.12,.036,b.length)
+      for(let v=-b.length/2;v<b.length/2;v+=6)box(0x777c76,edge,.5,v,.13,.82,.16)
+    }
+    const spans=Math.max(2,Math.ceil(b.length/68))
+    for(let j=1;j<spans;j++){
+      const v=b.length*(j/spans-.5)
+      box(0x77786f,0,-1.64,v,b.width,1.3,3.6)
+      for(const sign of [-1,1])box(0x858377,sign*b.width*.31,-29,v,1.7,54,2.4)
+    }
+    for(let v=-b.length/2+3;v<b.length/2-2;v+=12)box(0xbfb89f,0,.017,v,.14,.035,4)
+  }
+  return batch.mesh(new T.MeshLambertMaterial({vertexColors:true}))
+}
+
+const finish=`
+  #include <colorspace_fragment>
+`
+const vertexShader=`
+  varying vec3 world,normalW;
+  void main(){
+    world=(modelMatrix*vec4(position,1.)).xyz; normalW=normal;
+    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+  }`
+
+export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture){
+  const loader=new T.TextureLoader()
+  const assets=new Set<T.Texture>()
+  const load=(name:string)=>{
+    const tex=loader.load('/art/'+name+'.jpg')
+    tex.colorSpace=T.SRGBColorSpace
+    tex.wrapS=tex.wrapT=T.RepeatWrapping
+    tex.anisotropy=2
+    assets.add(tex)
+    return {value:tex}
+  }
+  const common={span:{value:exteriorBlueprint[map].extent},fogTint:{value:new T.Color(0xc8d6dc)},
+    density:{value:.00045},tropic:{value:map==='sanhok'?1:0},clock:{value:0},sky:load('sky')}
+  const haze=`
+    varying vec3 world,normalW;
+    uniform float span,tropic,density,clock;
+    uniform sampler2D sky;
+    uniform vec3 fogTint;
+    vec3 air(vec3 color){
+      vec3 d=cameraPosition-world;
+      return mix(fogTint,color,exp(-dot(d,d)*density*density));
+    }
+  `
+  const land=new T.ShaderMaterial({
+    uniforms:{...common,mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
+      grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')},
+    vertexShader,
+    fragmentShader:haze+`
+      uniform sampler2D mask,turf,grit,stone;
+      void main(){
+        vec2 xz=world.xz;
+        vec2 atlas=texture2D(mask,xz/span+.5).rg;
+        vec3 n=normalize(normalW);
+        float slope=1.-n.y;
+        vec3 cover=texture2D(turf,xz/317.).rgb;
+        vec3 grain=texture2D(grit,xz/8.).rgb;
+        vec3 rock=texture2D(stone,xz/16.+world.y*.033).rgb;
+        vec3 grass=texture2D(turf,mat2(.8,.6,-.6,.8)*xz/22.).rgb;
+        float growth=smoothstep(.016,.26,cover.g);
+        vec3 dry=mix(vec3(.16,.105,.045),vec3(.064,.127,.037),tropic);
+        vec3 green=mix(vec3(.072,.102,.036),vec3(.027,.081,.026),tropic);
+        vec3 base=mix(dry,green,growth)*(.48+3.2*grass.g)*(.76+1.6*cover.g);
+        float change=clamp((grain.r-.16)*2.,-.33,.36);
+        float cliff=smoothstep(.023,.16,slope+change*.038);
+        base=mix(base,rock*vec3(.82,.82,.78),cliff);
+        float beach=1.-smoothstep(.35,3.3,world.y+.92*change+6.*slope);
+        base=mix(base,grain*vec3(1.2,1.07,.88)*(.5+.5*smoothstep(.1,.83,world.y)),beach);
+        float road=atlas.r+change*.042;
+        vec3 lane=mix(vec3(.075,.071,.062),vec3(.205,.115,.062),tropic)*(.6+2.1*grain.r);
+        base=mix(base,grain*.66,smoothstep(.30,.53,road)*.78);
+        base=mix(base,lane,smoothstep(.435,.535,road));
+        // Fine road dust, canopy occlusion and sun share the existing draw.
+        vec3 lit=base*(1.-atlas.g*.55)*(.44+.99*max(dot(n,normalize(vec3(-.74,1.,-.47))),0.));
+        gl_FragColor=vec4(air(lit),1.);
+        `+finish+`
+      }`
+  })
+  const sea=new T.Mesh(new T.PlaneGeometry(48000,48000).rotateX(-Math.PI/2),new T.ShaderMaterial({
+    uniforms:{...common,depth:{value:depth},samples:{value:depth.image.width}},
+    vertexShader,
+    fragmentShader:haze+`
+      uniform sampler2D depth;
+      uniform float samples;
+      void main(){
+        vec2 xz=world.xz;
+        float metres=(texture2D(depth,xz/span*((samples-1.)/samples)+.5).r-.502)*42.;
+        vec3 view=normalize(cameraPosition-world);
+        float ripples=sin(.53*xz.x+.77*xz.y+clock)*sin(.94*xz.y-.4*clock);
+        float broad=sin(.105*xz.x+.023*xz.y+.47*clock)*cos(.19*xz.y);
+        vec3 n=normalize(vec3(.034*ripples,1.,.033*broad));
+        vec3 ray=reflect(-view,n);
+        vec3 clouds=texture2D(sky,vec2(atan(ray.z,ray.x)/6.283+.5,asin(clamp(ray.y,-1.,1.))/3.1416+.5)).rgb;
+        vec3 nearWater=mix(vec3(.052,.17,.17),vec3(.032,.213,.198),tropic);
+        vec3 farWater=mix(vec3(.012,.058,.094),vec3(.011,.091,.123),tropic);
+        vec3 water=mix(nearWater,farWater,smoothstep(-1.,14.,metres+.42*broad));
+        float fresnel=.12+.7*pow(1.-max(0.,dot(view,n)),4.);
+        float glint=pow(max(0.,dot(ray,normalize(vec3(-.74,1.,-.47)))),126.);
+        gl_FragColor=vec4(air(mix(water,clouds,fresnel)+glint*vec3(.83,.74,.59)),1.);
+        `+finish+`
+      }`
+  }))
+  const dome=new T.Mesh(new T.SphereGeometry(15000,32,16),new T.ShaderMaterial({
+    uniforms:common,vertexShader,side:T.BackSide,depthWrite:false,
+    fragmentShader:haze+`
+      void main(){
+        vec3 r=normalize(world-cameraPosition);
+        vec3 color=texture2D(sky,vec2(atan(r.z,r.x)/6.283+.5,asin(clamp(r.y,-1.,1.))/3.1416+.5)).rgb;
+        gl_FragColor=vec4(mix(fogTint,color,smoothstep(.015,.38,r.y)),1.);
+        `+finish+`
+      }`
+  }))
+  dome.renderOrder=2
+  return {land,dome,sea,common,dispose(){
+    for(const t of assets)t.dispose()
+    land.dispose()
+    for(const mesh of [dome,sea]){mesh.geometry.dispose();mesh.material.dispose()}
+  }}
+}

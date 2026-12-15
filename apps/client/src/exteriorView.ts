@@ -1,0 +1,123 @@
+import * as T from 'three'
+import {exteriorTile} from '@rift/game'
+import {DistantIsland,farLod,makeTerrainPage,planTiles,stitchPage,type Detail,type Island,type TilePlan} from './exteriorGrid.js'
+import {bridges,islandSkin,landCover} from './exteriorSkin.js'
+import {IslandTrees} from './exteriorTrees.js'
+
+type CameraPose={x:number,y:number,z:number,yaw:number,pitch:number}
+type Page={lod:Detail,tile:ReturnType<typeof exteriorTile>,mesh:T.Mesh,edges:number}
+
+/** A metric terrain viewer, not a second match renderer. No match, avatar,
+ * authoritative world or networking is instantiated here. */
+export class ExteriorView{
+  private readonly renderer:T.WebGLRenderer
+  private readonly scene=new T.Scene()
+  private readonly camera=new T.PerspectiveCamera(65,1,.22,19000)
+  private readonly overview:DistantIsland
+  private readonly cover:ReturnType<typeof landCover>
+  private readonly skin:ReturnType<typeof islandSkin>
+  private readonly crossings:ReturnType<typeof bridges>
+  private readonly trees:IslandTrees
+  private readonly fog=new T.FogExp2(0xc8d6dc,.0005)
+  private readonly pages=new Map<number,Page>()
+  private pending:TilePlan[]=[]
+  private cx=Infinity
+  private cz=Infinity
+  private closed=false
+  readonly stats={tiles:0,triangles:0,calls:0,pending:0,ready:false}
+
+  constructor(private readonly canvas:HTMLCanvasElement,private readonly map:Island){
+    this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
+    this.overview=new DistantIsland(map)
+    this.cover=landCover(map)
+    this.skin=islandSkin(map,this.cover.mask,this.overview.depth)
+    const {dome,sea,land,common}=this.skin
+    this.trees=new IslandTrees(map,common.density,common.fogTint)
+    this.crossings=bridges(map)
+    this.scene.background=common.fogTint.value
+    this.scene.fog=this.fog
+    const sun=new T.DirectionalLight(0xfff4dc,2.05)
+    sun.position.set(-.74,1,-.47)
+    this.scene.add(new T.Mesh(this.overview.geometry,land),dome,sea,this.crossings,this.trees.mesh,
+      new T.HemisphereLight(0xe9f5ff,0x888570,1.63),sun)
+  }
+
+  private stream(x:number,z:number){
+    const cx=Math.round(x/40),cz=Math.round(z/40)
+    let changed=false
+    if(cx!==this.cx||cz!==this.cz){
+      this.cx=cx;this.cz=cz
+      const plan=planTiles(this.map,x,z,this.pages)
+      const wanted=new Set(plan.map(t=>t.key))
+      for(const [key,p] of this.pages)if(!wanted.has(key)){
+        this.overview.cover(key,false)
+        this.scene.remove(p.mesh);p.mesh.geometry.dispose()
+        this.pages.delete(key)
+        changed=true
+      }
+      this.pending=plan.filter(t=>this.pages.get(t.key)?.lod!==t.lod)
+    }
+    const start=performance.now()
+    for(let i=0;i<6&&this.pending.length&&(i===0||performance.now()-start<4);i++){
+      const {column,row,key,lod}=this.pending.shift()!
+      const tile=exteriorTile(this.map,column,row,lod)
+      const mesh=new T.Mesh(makeTerrainPage(tile),this.skin.land)
+      const old=this.pages.get(key)
+      if(old){this.scene.remove(old.mesh);old.mesh.geometry.dispose()}
+      else this.overview.cover(key,true)
+      this.scene.add(mesh)
+      this.pages.set(key,{tile,mesh,lod,edges:-1})
+      changed=true
+    }
+    if(!changed)return
+    const n=this.overview.count
+    const level=(k:number)=>this.pages.get(k)?.lod??farLod
+    for(const [key,p] of this.pages){
+      const ns=[level(key-n),key%n===n-1?farLod:level(key+1),level(key+n),key%n===0?farLod:level(key-1)]
+      const edge=ns[0]|ns[1]<<2|ns[2]<<4|ns[3]<<6
+      if(edge!==p.edges){
+        stitchPage(p.mesh.geometry,p.tile,p.lod,ns)
+        p.edges=edge
+      }
+    }
+    this.trees.update(this.cover.forest,this.pages.keys())
+  }
+
+  render(state:CameraPose,dt:number){
+    if(this.closed)return
+    const {canvas,camera,renderer,skin}=this
+    const w=canvas.clientWidth||1,h=canvas.clientHeight||1
+    const scale=Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(2150000/(w*h)))
+    const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale))
+    if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
+    if(camera.aspect!==w/h){camera.aspect=w/h;camera.updateProjectionMatrix()}
+    camera.position.set(state.x,state.y,state.z)
+    camera.rotation.set(state.pitch,-state.yaw,0,'YXZ')
+    skin.dome.position.copy(camera.position)
+    skin.common.clock.value+=Math.min(.1,dt)
+    this.fog.density=skin.common.density.value=1/(1710+Math.max(0,state.y)*2.42)
+    this.stream(state.x,state.z)
+    renderer.render(this.scene,camera)
+    const stats=this.stats
+    stats.tiles=this.pages.size
+    stats.pending=this.pending.length
+    stats.calls=renderer.info.render.calls
+    stats.triangles=renderer.info.render.triangles
+    // The far mesh is complete even before local refinement is finished.
+    stats.ready=stats.tiles>0&&stats.triangles>0
+  }
+
+  dispose(){
+    if(this.closed)return
+    this.closed=true
+    this.pending.length=0
+    for(const p of this.pages.values())p.mesh.geometry.dispose()
+    this.pages.clear()
+    this.overview.dispose();this.skin.dispose();this.trees.dispose()
+    this.cover.mask.dispose();this.cover.forest.length=0
+    this.crossings.geometry.dispose();this.crossings.material.dispose()
+    this.scene.clear()
+    this.renderer.dispose()
+    this.renderer.forceContextLoss()
+  }
+}

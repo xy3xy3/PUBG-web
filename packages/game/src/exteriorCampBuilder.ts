@@ -1,4 +1,5 @@
 import {exteriorHeight} from './exteriorElevation.js'
+import type {BrMap} from './types.js'
 import type {CampHallBox,CampHallStair} from './exteriorCampHall.js'
 
 export type Point=Readonly<{x:number;z:number}>
@@ -10,10 +11,10 @@ export type Opening=readonly [mid:number,width:number,sill?:number,head?:number]
 
 // Camp footprints are local metres. Keep the visible surface and walking
 // support identical: a single set of boxes, split openings and ramp runs.
-export function campBuilder(centre:Point){
+export function campBuilder(centre:Point,map:BrMap='sanhok'){
   const at=(x:number,z:number):Point=>({x:centre.x+x,z:centre.z+z})
   const rect=(l:number,r:number,n:number,s:number):Bounds=>({...at((l+r)/2,(n+s)/2),w:r-l,d:s-n})
-  const ground=(x:number,z:number)=>{const p=at(x,z);return exteriorHeight('sanhok',p.x,p.z)}
+  const ground=(x:number,z:number)=>{const p=at(x,z);return exteriorHeight(map,p.x,p.z)}
   function builder(){
     const walls:CampHallBox[]=[],floors:CampHallBox[]=[],stairs:CampHallStair[]=[],doors:Door[]=[]
     function solid(kind:Kind,l:number,r:number,n:number,s:number,lo:number,hi:number){

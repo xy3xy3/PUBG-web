@@ -14,6 +14,7 @@ import {exteriorPochinki,exteriorPochinkiArea,exteriorPochinkiRoofHeight} from '
 import {exteriorRozhok,exteriorRozhokArea,exteriorRozhokRoofHeight} from './exteriorRozhok.js'
 import {exteriorRuins,exteriorRuinsArea} from './exteriorRuins.js'
 import {exteriorSchool,exteriorSchoolArea} from './exteriorSchool.js'
+import {exteriorYasnaya,exteriorYasnayaArea,exteriorYasnayaRoofHeight} from './exteriorYasnaya.js'
 import type {ExplorerState} from './explorer.js'
 
 type Hall=ReturnType<typeof exteriorCampHall>
@@ -37,6 +38,7 @@ let northbank:ReturnType<typeof exteriorGeorgopolNorth>|undefined
 let airfield:ReturnType<typeof exteriorAirfield>|undefined
 let pochinki:ReturnType<typeof exteriorPochinki>|undefined
 let rozhok:ReturnType<typeof exteriorRozhok>|undefined
+let yasnaya:ReturnType<typeof exteriorYasnaya>|undefined
 function camp(x:number,z:number){
   const hall=exteriorCampHall()
   if(Math.abs(x-hall.entry.x)>78||Math.abs(z-hall.entry.z)>130)return
@@ -53,6 +55,10 @@ function camp(x:number,z:number){
 }
 function nearby(map:ExplorerState['map'],x:number,z:number){
   if(map==='br'){
+    if(inside(exteriorYasnayaArea,x,z,.55)){
+      yasnaya??=exteriorYasnaya()
+      return inside(yasnaya.bounds,x,z,.55)?yasnaya:undefined
+    }
     if(inside(exteriorRozhokArea,x,z,.55)){
       rozhok??=exteriorRozhok()
       return inside(rozhok.bounds,x,z,.55)?rozhok:undefined
@@ -134,6 +140,7 @@ function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number){
   if(hall===northbank)return exteriorGeorgopolNorthRoofHeight(b,x,z)??flat
   if(hall===pochinki)return exteriorPochinkiRoofHeight(b,x,z)??flat
   if(hall===rozhok)return exteriorRozhokRoofHeight(b,x,z)??flat
+  if(hall===yasnaya)return exteriorYasnayaRoofHeight(b,x,z)??flat
   return flat
 }
 
@@ -165,7 +172,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // Read the destination's grade, on the right island, before a step
   // wedges the walker overhead.
   if(ceiling<Infinity){
-    const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok?'br':
+    const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya?'br':
       hall===alpha||hall===bravo||hall===cave||hall===docks||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
     if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
   }

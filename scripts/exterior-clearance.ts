@@ -19,6 +19,7 @@ import {exteriorPochinki} from '../packages/game/src/exteriorPochinki.js'
 import {exteriorCampAlpha} from '../packages/game/src/exteriorCampAlpha.js'
 import {exteriorCampBravo} from '../packages/game/src/exteriorCampBravo.js'
 import {exteriorRozhok} from '../packages/game/src/exteriorRozhok.js'
+import {exteriorYasnaya} from '../packages/game/src/exteriorYasnaya.js'
 
 type District={map:ExplorerState['map'];shells:()=>readonly CampHall[]}
 const districts:Record<string,District>={
@@ -37,6 +38,7 @@ const districts:Record<string,District>={
   CampAlpha:{map:'sanhok',shells:()=>[exteriorCampAlpha(),...exteriorCampAlpha().buildings]},
   CampBravo:{map:'sanhok',shells:()=>[exteriorCampBravo(),...exteriorCampBravo().buildings]},
   Rozhok:{map:'br',shells:()=>[exteriorRozhok(),...exteriorRozhok().buildings]},
+  Yasnaya:{map:'br',shells:()=>[exteriorYasnaya(),...exteriorYasnaya().buildings]},
 }
 const dt=1/15
 function canLeave(s:ExplorerState,yaw:number){

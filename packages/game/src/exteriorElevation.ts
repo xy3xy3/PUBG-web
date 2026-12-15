@@ -1,3 +1,4 @@
+import {buildExteriorNetwork} from './exteriorInfrastructure.js'
 import {exteriorBlueprint,type OverviewPoint} from './exteriorBlueprint.js'
 
 type Island=keyof typeof exteriorBlueprint
@@ -111,7 +112,7 @@ function bake(map:Island){
 }
 
 /** Draft exterior only. Runtime rounds the same four samples on client/server once integrated. */
-export function exteriorHeight(map:Island,x:number,z:number){
+function exteriorBed(map:Island,x:number,z:number){
   let b=cache.get(map)
   if(!b){b=bake(map);cache.set(map,b)}
   const {extent,height,size}=b
@@ -120,6 +121,27 @@ export function exteriorHeight(map:Island,x:number,z:number){
   const i=Math.min(Math.floor(u),size-2),j=Math.min(Math.floor(v),size-2),k=j*size+i
   const tx=u-i,tz=v-j
   return (1-tz)*(height[k]*(1-tx)+height[k+1]*tx)+tz*(height[k+size]*(1-tx)+height[k+size+1]*tx)
+}
+
+const routes=new Map<Island,ReturnType<typeof buildExteriorNetwork>>()
+export function exteriorNetwork(map:Island){
+  let layout=routes.get(map)
+  if(!layout){
+    layout=buildExteriorNetwork(map,(x,z)=>exteriorBed(map,x,z))
+    routes.set(map,layout)
+  }
+  return layout
+}
+
+/** Continuous ground and riverbed, including road cuts but never a raised deck. */
+export function exteriorHeight(map:Island,x:number,z:number){
+  return exteriorNetwork(map).height(x,z)
+}
+
+/** Top surface for walkers; boats and the terrain mesh use exteriorHeight. */
+export function exteriorSurface(map:Island,x:number,z:number){
+  const layout=exteriorNetwork(map)
+  return layout.deck(x,z)??layout.height(x,z)
 }
 
 export const exteriorTileSize=200

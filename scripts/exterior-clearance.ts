@@ -24,6 +24,7 @@ import {exteriorYasnaya} from '../packages/game/src/exteriorYasnaya.js'
 import {exteriorMyltaPower} from '../packages/game/src/exteriorMyltaPower.js'
 import {exteriorKhao} from '../packages/game/src/exteriorKhao.js'
 import {exteriorNovorepnoye} from '../packages/game/src/exteriorNovorepnoye.js'
+import {exteriorMongnai} from '../packages/game/src/exteriorMongnai.js'
 
 type District={map:ExplorerState['map'];shells:()=>readonly CampHall[]}
 const districts:Record<string,District>={
@@ -47,6 +48,7 @@ const districts:Record<string,District>={
   MyltaPower:{map:'br',shells:()=>[exteriorMyltaPower(),...exteriorMyltaPower().buildings]},
   Khao:{map:'sanhok',shells:()=>[exteriorKhao(),...exteriorKhao().buildings]},
   Novorepnoye:{map:'br',shells:()=>[exteriorNovorepnoye(),...exteriorNovorepnoye().buildings]},
+  Mongnai:{map:'sanhok',shells:()=>[exteriorMongnai(),...exteriorMongnai().buildings]},
 }
 const dt=1/15
 function canLeave(s:ExplorerState,yaw:number){

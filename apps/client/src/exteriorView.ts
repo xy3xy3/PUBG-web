@@ -16,6 +16,7 @@ import {pochinkiGeometry,pochinkiSite} from './exteriorPochinki.js'
 import {campAlphaGeometry,campAlphaSite} from './exteriorCampAlpha.js'
 import {campBravoGeometry,campBravoSite} from './exteriorCampBravo.js'
 import {campCharlieGeometry,campCharlieSite} from './exteriorCampCharlie.js'
+import {mongnaiGeometry,mongnaiSite} from './exteriorMongnai.js'
 import {khaoGeometry,khaoSite} from './exteriorKhao.js'
 import {rozhokGeometry,rozhokSite} from './exteriorRozhok.js'
 import {yasnayaGeometry,yasnayaSite} from './exteriorYasnaya.js'
@@ -46,6 +47,7 @@ export class ExteriorView{
   private readonly bravo?:FieldHall
   private readonly charlie?:FieldHall
   private readonly khao?:FieldHall
+  private readonly mongnai?:FieldHall
   private readonly pochinki?:FieldHall
   private readonly rozhok?:FieldHall
   private readonly yasnaya?:FieldHall
@@ -76,6 +78,7 @@ export class ExteriorView{
       const bravo=map==='sanhok'?campBravoSite():undefined
       const charlie=map==='sanhok'?campCharlieSite():undefined
       const khao=map==='sanhok'?khaoSite():undefined
+      const mongnai=map==='sanhok'?mongnaiSite():undefined
       const rozhok=map==='br'?rozhokSite():undefined
       const yasnaya=map==='br'?yasnayaSite():undefined
       const mylta=map==='br'?myltaPowerSite():undefined
@@ -83,8 +86,8 @@ export class ExteriorView{
       const ruins=map==='sanhok'?ruinsSite():undefined
       const docks=map==='sanhok'?docksSite():undefined
       const cave=map==='sanhok'?caveSite():undefined
-      this.cover=landCover(map,site,town,grounds,ruins,docks,cave,north,pochinki,alpha,rozhok,bravo,yasnaya,charlie,mylta,khao,novo)
-      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,grounds,docks,cave,north,pochinki,bravo,charlie,mylta,khao,novo)
+      this.cover=landCover(map,site,town,grounds,ruins,docks,cave,north,pochinki,alpha,rozhok,bravo,yasnaya,charlie,mylta,khao,novo,mongnai)
+      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,grounds,docks,cave,north,pochinki,bravo,charlie,mylta,khao,novo,mongnai)
       const {dome,sea,land,common}=this.skin
       this.hall=map==='sanhok'?new FieldHall(site,common):new FieldHall(site,common,schoolGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
@@ -110,6 +113,8 @@ export class ExteriorView{
       if(bravo)this.bravo=new FieldHall(bravo,common,campBravoGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       if(charlie)this.charlie=new FieldHall(charlie,common,campCharlieGeometry,true,
+        {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
+      if(mongnai)this.mongnai=new FieldHall(mongnai,common,mongnaiGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       if(khao)this.khao=new FieldHall(khao,common,khaoGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
@@ -203,6 +208,7 @@ export class ExteriorView{
     this.bravo?.update(this.scene,camera.position)
     this.charlie?.update(this.scene,camera.position)
     this.khao?.update(this.scene,camera.position)
+    this.mongnai?.update(this.scene,camera.position)
     this.pochinki?.update(this.scene,camera.position)
     this.rozhok?.update(this.scene,camera.position)
     this.yasnaya?.update(this.scene,camera.position)
@@ -236,6 +242,7 @@ export class ExteriorView{
     this.bravo?.dispose()
     this.charlie?.dispose()
     this.khao?.dispose()
+    this.mongnai?.dispose()
     this.pochinki?.dispose()
     this.rozhok?.dispose()
     this.yasnaya?.dispose()

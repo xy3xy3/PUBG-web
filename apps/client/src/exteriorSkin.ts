@@ -178,7 +178,7 @@ const localSun=(site:HallSite|undefined,id:string)=>site?
 
 type StreetSite=HallSite&{street:{x:number,z:number,w:number,d:number}}
 export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,
-  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite){
+  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite,mongnai?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -376,6 +376,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   const apron=map==='br'&&mylta?ground(mylta):undefined
   const cove=map==='sanhok'&&khao?ground(khao,true):undefined
   const wharf=map==='br'&&novo?ground(novo,false,true):undefined
+  const grove=map==='sanhok'&&mongnai?ground(mongnai,true):undefined
   function landAt(origin:{x:number,z:number}){
     if(yard&&bravo){
       const {x,z}=bravo.bounds
@@ -391,6 +392,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     if(apron&&mylta&&touches(mylta))return apron
     if(cove&&khao&&touches(khao))return cove
     if(wharf&&novo&&touches(novo))return wharf
+    if(grove&&mongnai&&touches(mongnai))return grove
     return land
   }
   const sea=new T.Mesh(new T.PlaneGeometry(48000,48000).rotateX(-Math.PI/2),new T.ShaderMaterial({
@@ -441,7 +443,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   dome.renderOrder=2
   return {land,landAt,dome,sea,common,dispose(){
     for(const t of assets)t.dispose()
-    land.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose()
+    land.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose()
     for(const mesh of [dome,sea]){mesh.geometry.dispose();mesh.material.dispose()}
   }}
 }

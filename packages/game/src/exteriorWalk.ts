@@ -1,3 +1,4 @@
+import {exteriorAirfield,exteriorAirfieldArea} from './exteriorAirfield.js'
 import {exteriorCampHall} from './exteriorCampHall.js'
 import {exteriorCampOutworks} from './exteriorCampOutworks.js'
 import {exteriorCave,exteriorCaveArea} from './exteriorCave.js'
@@ -25,6 +26,7 @@ let resort:ReturnType<typeof exteriorParadise>|undefined,docks:ReturnType<typeof
 let cave:ReturnType<typeof exteriorCave>|undefined
 let school:ReturnType<typeof exteriorSchool>|undefined
 let harbor:ReturnType<typeof exteriorGeorgopol>|undefined
+let airfield:ReturnType<typeof exteriorAirfield>|undefined
 function camp(x:number,z:number){
   const hall=exteriorCampHall()
   if(Math.abs(x-hall.entry.x)>78||Math.abs(z-hall.entry.z)>130)return
@@ -41,6 +43,10 @@ function camp(x:number,z:number){
 }
 function nearby(map:ExplorerState['map'],x:number,z:number){
   if(map==='br'){
+    if(inside(exteriorAirfieldArea,x,z,.55)){
+      airfield??=exteriorAirfield()
+      return inside(airfield.bounds,x,z,.55)?airfield:undefined
+    }
     if(inside(exteriorGeorgopolArea,x,z,.55)){
       harbor??=exteriorGeorgopol()
       return inside(harbor.bounds,x,z,.55)?harbor:undefined
@@ -123,7 +129,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // Read the destination's grade, on the right island, before a step
   // wedges the walker overhead.
   if(ceiling<Infinity){
-    const map=hall===school||hall===harbor?'br':
+    const map=hall===school||hall===harbor||hall===airfield?'br':
       hall===cave||hall===docks||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
     if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
   }

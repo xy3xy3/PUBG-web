@@ -29,7 +29,7 @@ site. They describe this project's walks, not routes in the reference videos.
 | Site | What still needs checking | First route to exercise |
 | --- | --- | --- |
 | [x] Erangel / Georgopol south | The [freight-yard references](exterior-georgopol.md) show one broad warehouse, a loading platform and mixed open/closed containers; use the existing bridge. | Dry landing → warehouse → cargo aisles and open box → yard. |
-| [ ] Erangel / Sosnovka Military Base | The same overview identifies a base, not the dimensions of any building. Verify the island surface and approach. | Apron → hangar → detached service building. Keep a continuous strip of open ground. |
+| [x] Erangel / Sosnovka airfield grounds | The [Sosnovka footage and walking notes](exterior-airfield.md) distinguish the visible high bay and low buildings from an exact airfield plan. | Open ground → apron → high bay → service roof and back, without a new runway. |
 | [ ] Erangel / Georgopol north | The [official Erangel overview](https://www.pubg.com/en/game-info/maps/erangel) shows dense street blocks across the river. Check street and building footage before modeling. | Bridge approach → residential street → walkable building, then back to the river. |
 
 ## Ground checks before placing entrances

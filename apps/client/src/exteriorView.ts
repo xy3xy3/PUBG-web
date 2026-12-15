@@ -10,6 +10,7 @@ import {docksGeometry,docksSite} from './exteriorDocks.js'
 import {caveGeometry,caveSite} from './exteriorCave.js'
 import {schoolGeometry,schoolSite} from './exteriorSchool.js'
 import {georgopolGeometry,georgopolSite} from './exteriorGeorgopol.js'
+import {airfieldGeometry,airfieldSite} from './exteriorAirfield.js'
 import {QuarryPools} from './exteriorQuarry.js'
 import {IslandTrees} from './exteriorTrees.js'
 
@@ -29,7 +30,7 @@ export class ExteriorView{
   private readonly trees:IslandTrees
   private readonly hall?:FieldHall
   private readonly riverfront?:FieldHall
-  private readonly resort?:FieldHall
+  private readonly grounds?:FieldHall
   private readonly ruins?:FieldHall
   private readonly docks?:FieldHall
   private readonly cave?:FieldHall
@@ -48,18 +49,20 @@ export class ExteriorView{
       this.overview=new DistantIsland(map)
       const site=map==='sanhok'?hallSite():schoolSite()
       const town=map==='sanhok'?riverTownSite():georgopolSite()
-      const resort=map==='sanhok'?paradiseSite():undefined
+      const grounds=map==='sanhok'?paradiseSite():airfieldSite()
       const ruins=map==='sanhok'?ruinsSite():undefined
       const docks=map==='sanhok'?docksSite():undefined
       const cave=map==='sanhok'?caveSite():undefined
-      this.cover=landCover(map,site,town,resort,ruins,docks,cave)
-      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,resort,docks,cave)
+      this.cover=landCover(map,site,town,grounds,ruins,docks,cave)
+      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,grounds,docks,cave)
       const {dome,sea,land,common}=this.skin
       this.hall=map==='sanhok'?new FieldHall(site,common):new FieldHall(site,common,schoolGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       if(town)this.riverfront=map==='sanhok'?new FieldHall(town,common):new FieldHall(town,common,georgopolGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
-      if(resort)this.resort=new FieldHall(resort,common,paradiseGeometry,true)
+      this.grounds=map==='sanhok'?new FieldHall(grounds,common,paradiseGeometry,true):
+        new FieldHall(grounds,common,airfieldGeometry,true,
+          {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       if(ruins)this.ruins=new FieldHall(ruins,common,ruinsGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.turf.value})
       if(docks)this.docks=new FieldHall(docks,common,docksGeometry,true,
@@ -144,7 +147,7 @@ export class ExteriorView{
     this.fog.density=skin.common.density.value=1/(1710+Math.max(0,state.y)*2.42)
     this.hall?.update(this.scene,camera.position)
     this.riverfront?.update(this.scene,camera.position)
-    this.resort?.update(this.scene,camera.position)
+    this.grounds?.update(this.scene,camera.position)
     this.ruins?.update(this.scene,camera.position)
     this.docks?.update(this.scene,camera.position)
     this.cave?.update(this.scene,camera.position)
@@ -167,7 +170,7 @@ export class ExteriorView{
     this.pages.clear()
     this.hall?.dispose()
     this.riverfront?.dispose()
-    this.resort?.dispose()
+    this.grounds?.dispose()
     this.ruins?.dispose()
     this.docks?.dispose()
     this.cave?.dispose()

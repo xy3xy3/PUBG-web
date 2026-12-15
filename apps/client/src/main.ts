@@ -74,6 +74,7 @@ let resetTouch:(()=>void)|undefined
 function setView(name:string){
   if(playing()&&name!==view){resetTouch?.();sandbox?.clear()}
   view=name
+  el('home').inert=name==='exteriorPicker'||name==='exteriorLoading'||name==='exterior'
   document.documentElement.classList.toggle('gameInput',inGame())
 }
 function lock(){
@@ -425,7 +426,7 @@ function returnExterior(preserveRoom=false){
     // A late server notification is processed by onChange below. Don't use
     // the normal lobby exit path here: it would send a redundant leave.
     if(preserveRoom){hide();setView('home');mapTitle()}
-    else resume()
+    else{resume();document.querySelector<HTMLElement>('[data-do=exterior]')?.focus({preventScroll:true})}
   }
 }
 function chooseExterior(){
@@ -436,12 +437,15 @@ function chooseExterior(){
       <button type="button" data-do="exteriorMap:br" data-map="br">${t('Erangel')} <small>8 × 8 km</small></button>
       <button type="button" data-do="exteriorMap:sanhok" data-map="sanhok">${t('Sanhok')} <small>4 × 4 km</small></button>
     </div>`)
+  el('overlay').querySelector<HTMLElement>('[data-map]')?.focus({preventScroll:true})
 }
+const loadingExterior=()=>view==='exteriorLoading'
 async function enterExterior(map:'br'|'sanhok'){
   if(view!=='exteriorPicker'||state||net.room||net.hosted||net.state)return
   const ticket=exteriorLoading=new AbortController()
   panel('exteriorLoading')
   modal('Full-size exploration',`<p role="status">${t('Loading terrain…')}</p>`)
+  el('overlay').querySelector<HTMLElement>('[data-do=close]')?.focus({preventScroll:true})
   try {
     const [{launchExterior},{prepareExterior}]=await Promise.all([
       import('./exteriorExplorer.js'),import('./exteriorPrepare.js'),
@@ -451,7 +455,7 @@ async function enterExterior(map:'br'|'sanhok'){
     // Give the loading UI a frame before the first terrain bake when a
     // browser must fall back to doing it on the main thread.
     await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
-    if(ticket.signal.aborted||exteriorLoading!==ticket||state||net.room||net.hosted||net.state)return
+    if(ticket.signal.aborted||exteriorLoading!==ticket||!loadingExterior()||state||net.room||net.hosted||net.state)return
     disposeExterior=launchExterior(map,returnExterior)
     exteriorLoading=undefined
     el('home').hidden=true

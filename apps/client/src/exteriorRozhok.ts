@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {exteriorRozhok,type CampHallBox,type RozhokBuilding} from '@rift/game'
+import {exteriorRozhok,exteriorRozhokTerraces,type CampHallBox,type RozhokBuilding,type RozhokTerraceHouse} from '@rift/game'
 import {hallShadow,surveySite,type HallSite} from './exteriorHall.js'
 import {hippedRoof} from './exteriorHip.js'
 import {dockRail} from './exteriorDocks.js'
@@ -11,9 +11,16 @@ const finish={
   'grey-flat':{wall:0xb0b5a8,skirt:0x7b9585,roof:0x8c928b,trim:0x5a6760,base:0xa8a28f},
   'sand-plaster':{wall:0xc7a47f,skirt:0x966b53,roof:0xa15e45,trim:0xbca180,base:0xad8871},
   'blue-eave':{wall:0xbac0ad,skirt:0x93a19b,roof:0x869095,trim:0x476d84,base:0x969b94},
+  'blue-terrace':{wall:0x91a6a8,skirt:0x71898d,roof:0x8e9997,trim:0x587789,base:0x939e94},
+  'weathered-lime':{wall:0xc3bfb1,skirt:0x9f9584,roof:0x8b8276,trim:0x7b7769,base:0xaaa394},
+  'warm-clay':{wall:0xbe9978,skirt:0x976d55,roof:0x976e54,trim:0x877061,base:0xae967e},
+  'slate-plaster':{wall:0xb3b4a5,skirt:0x888e83,roof:0x677579,trim:0x777e74,base:0xa09e8e},
 }
 
-function slopeShade({roof:r,pitch}:RozhokBuilding):Box[]{
+type ArtHouse=RozhokBuilding|RozhokTerraceHouse
+type ArtSite=HallSite&{buildings:readonly ArtHouse[]}
+const hasBuildings=(site:HallSite):site is ArtSite=>'buildings' in site
+function slopeShade({roof:r,pitch}:ArtHouse):Box[]{
   if(!pitch)return []
   const {h,a,c}=pitch,n=9
   return Array.from({length:n},(_,i)=>{
@@ -26,8 +33,34 @@ export function rozhokSite(town=exteriorRozhok()){
   const parts=town.buildings.map(h=>({model:{...h,walls:h.walls.flatMap(dockRail)},finish:'plaster' as const}))
   // Retain the original northern bank, path textures and grass. Only
   // local architecture uses this small chart; nothing is imported.
-  return surveySite(parts,[],town.clearings,true,town.buildings.flatMap(slopeShade),0)
+  const site=surveySite(parts,[],town.clearings,true,town.buildings.flatMap(slopeShade),0)
+  return {...site,buildings:town.buildings}
 }
+
+export function rozhokTerracesSite(town=exteriorRozhokTerraces()){
+  const parts=[
+    ...town.houses.map(h=>({model:{...h,walls:h.walls.flatMap(b=>b.kind==='rail'&&b.y>h.roof.y?[b]:dockRail(b))},finish:'plaster' as const})),
+    ...town.groups.map(g=>({model:{walls:g.verges,floors:[],stairs:[],entry:g.entry},finish:'plaster' as const})),
+  ]
+  const paving=town.groups.flatMap(g=>g.paving),clearings=town.groups.flatMap(g=>g.clearings)
+  const receiver=Math.min(...town.houses.map(h=>h.base))-4.95
+  const site=surveySite(parts,paving,clearings,true,town.houses.flatMap(slopeShade),receiver,undefined,512)
+  return {...site,buildings:town.houses,rozhokTerracesSurface:true as const}
+}
+
+export const rozhokTerracesTint=`
+  // Two tiny worn approaches follow the native shelves. None of the
+  // old lane or bridge colour is replaced by an additional road strip.
+  float oldRoad=1.-smoothstep(.16,.42,road);
+  float edge=smoothstep(.004,.135,pad);
+  float coarse=smoothstep(.074,.243,.72*grain.r+.50*rock.r);
+  float grassMark=smoothstep(.13,.265,.87*grass.g+.35*cover.g);
+  vec3 earth=mix(vec3(.124,.101,.070),vec3(.195,.163,.111),coarse);
+  vec3 shale=mix(vec3(.127,.125,.111),vec3(.183,.176,.149),coarse);
+  vec3 worn=mix(earth,shale,smoothstep(.39,.88,pad+.39*change)*.61);
+  float amountSlope=edge*oldRoad*smoothstep(.16,.67,pad+.34*change)*(.91-.38*grassMark);
+  lit=mix(lit,worn,amountSlope);
+`
 
 function hillsideMaterial(site:HallSite,light:Light,stone:T.Texture,grit:T.Texture){
   return new T.ShaderMaterial({
@@ -91,7 +124,7 @@ function hillsideMaterial(site:HallSite,light:Light,stone:T.Texture,grit:T.Textu
 }
 
 export function rozhokGeometry(site:HallSite,light:Light,stone:T.Texture,grit=stone){
-  const town=exteriorRozhok(),batch=new Batch(),surface:number[]=[],datum:number[]=[]
+  const buildings=hasBuildings(site)?site.buildings:exteriorRozhok().buildings,batch=new Batch(),surface:number[]=[],datum:number[]=[]
   let count=0,level=0
   function mark(paint:number,elements:number){
     count+=elements
@@ -102,13 +135,21 @@ export function rozhokGeometry(site:HallSite,light:Light,stone:T.Texture,grit=st
     mark(style,36)
   }
   for(const [i,{model,steps}] of site.sections.entries()){
-    const b=town.buildings[i],v=finish[b.finish]
+    const b=buildings[i]
+    if(!b){
+      for(const v of model.walls){
+        level=v.y-v.h*.5
+        box(v,0x9a947e,1)
+      }
+      continue
+    }
+    const v=finish[b.finish]
     level=b.base
     for(const f of model.floors){
       if(f.kind==='roof'){
         box(f,b.finish==='blue-eave'?v.trim:v.roof,2)
         if(f===b.roof&&b.pitch){
-          const roof=hippedRoof(f,b.pitch)
+          const roof=hippedRoof(f,b.pitch,b.pitch.a>0)
           batch.part(roof,v.roof,f.x,f.y+f.h/2,f.z)
           mark(3,roof.attributes.position.count)
           roof.dispose()
@@ -118,7 +159,7 @@ export function rozhokGeometry(site:HallSite,light:Light,stone:T.Texture,grit=st
     for(const t of steps)box(t,v.base,b.pitch?1:2)
     for(const w of model.walls){
       const outside=Math.abs(w.x-b.bounds.x)>b.bounds.w/2+.02||Math.abs(w.z-b.bounds.z)>b.bounds.d/2+.02
-      if(w.kind==='rail')box(w,0x56645f,5)
+      if(w.kind==='rail')box(w,b.finish==='blue-terrace'&&w.y>b.roof.y?v.trim:0x56645f,5)
       else if(w.kind==='sill'&&Math.min(w.w,w.d)>.5)box(w,0x8f7965,4)
       else if(outside&&w.kind==='sill')box(w,0xa39888,1)
       else if(w.kind==='partition'||Math.min(w.w,w.d)<.22)box(w,0xbdb6a9)
@@ -128,13 +169,15 @@ export function rozhokGeometry(site:HallSite,light:Light,stone:T.Texture,grit=st
   }
   const shell=count
   for(const [i,{model}] of site.sections.entries()){
-    const b=town.buildings[i],v=finish[b.finish]
+    const b=buildings[i]
+    if(!b)continue
+    const v=finish[b.finish],upper=typeof b.upper==='number'?b.upper:b.upper?.y
     level=b.base
     box({...b.roof,w:b.roof.w+.059,d:b.roof.d+.059,h:.108,y:b.roof.y+.032},v.trim,5)
     for(const lintel of model.walls){
       if(lintel.kind!=='lintel'||Math.min(lintel.w,lintel.d)<.22)continue
       const across=lintel.w>lintel.d,w=Math.max(lintel.w,lintel.d),d=Math.min(lintel.w,lintel.d)
-      const head=lintel.y-lintel.h/2,base=b.upper!==undefined&&head>b.upper?b.upper:b.base
+      const head=lintel.y-lintel.h/2,base=upper!==undefined&&head>upper?upper:b.base
       const sill=model.walls.find(q=>q.kind==='sill'&&q.x===lintel.x&&q.z===lintel.z&&Math.abs(q.y-q.h/2-base)<.01)
       const foot=base+(sill?.h??0),height=head-foot
       function lip(u:number,y:number,span:number,t:number,h:number,coat:number){

@@ -1,3 +1,4 @@
+import {rozhokTerracesTint} from './exteriorRozhok.js'
 import {pochinkiSouthGroundTint} from './exteriorPochinki.js'
 import * as T from 'three'
 import {exteriorBlueprint,exteriorBridgeHeight,exteriorActiveBridges,exteriorActiveRoads,exteriorHeight,exteriorQuarryRockMask,exteriorTileSize as side,type ExteriorBridge} from '@rift/game'
@@ -221,7 +222,7 @@ const localSun=(site:HallSite|undefined,id:string)=>site?
 type StreetSite=HallSite&{street:{x:number,z:number,w:number,d:number}}
 type ActivitySite=HallSite&{activity:{x:number,z:number,w:number,d:number}}
 export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,
-  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite,mongnai?:HallSite,primorsk?:HallSite,kampong?:HallSite,hospital?:HallSite,sahmee?:HallSite,myltaTown?:HallSite,tatMok?:HallSite,prison?:ActivitySite,lakawi?:HallSite,shelter?:HallSite,tambang?:HallSite,bootcampSide?:HallSite,schoolEast?:HallSite,ruins?:HallSite,pochinkiSouth?:HallSite){
+  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite,mongnai?:HallSite,primorsk?:HallSite,kampong?:HallSite,hospital?:HallSite,sahmee?:HallSite,myltaTown?:HallSite,tatMok?:HallSite,prison?:ActivitySite,lakawi?:HallSite,shelter?:HallSite,tambang?:HallSite,bootcampSide?:HallSite,schoolEast?:HallSite,ruins?:HallSite,pochinkiSouth?:HallSite,rozhokTerraces?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -348,7 +349,8 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             apron=mix(apron,grain*.84,.44*smoothstep(.13,.28,grass.g));
             `:`vec3 apron=grain*mix(vec3(1.36,1.07,.78),vec3(1.07,.97,.84),weather)*(.68+.43*growth);`}
             ${site&&'bootcampSurface' in site?bootcampYardTint:schoolTone?schoolGroundTint:ruinsTone?ruinsGroundTint:docksTone?docksGroundTint:
-              'pochinkiSouthSurface' in site?pochinkiSouthGroundTint:salt?`
+              'pochinkiSouthSurface' in site?pochinkiSouthGroundTint:
+              'rozhokTerracesSurface' in site?rozhokTerracesTint:salt?`
               // The diffuse bed remains visible in the distant LOD
               // where bounded shallow film meshes are released.
               float oldRoad=1.-smoothstep(.13,.41,road);
@@ -386,7 +388,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             float ink=max(max(boundary,mid*.82),arc*.82)*(.15+.50*intact)*detail;
             lit=mix(lit,vec3(.258,.244,.207),ink*amount*(1.-smoothstep(.11,.4,road)));
             `:''}
-            lit*=1.-.62*inShade(world,n)${(schoolTone||ruinsTone||docksTone||'pochinkiSouthSurface' in site)?'*(1.-smoothstep(.13,.405,road))':''};
+            lit*=1.-.62*inShade(world,n)${(schoolTone||ruinsTone||docksTone||'pochinkiSouthSurface' in site||'rozhokTerracesSurface' in site)?'*(1.-smoothstep(.13,.405,road))':''};
             `}
           }`:''}
         ${perimeter?`
@@ -478,6 +480,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   const schoolWestYard=map==='br'&&schoolEast&&site&&'schoolSurface' in site?schoolYard(site):undefined
   const schoolEastYard=map==='br'&&schoolEast?schoolYard(schoolEast):undefined
   const southCourt=map==='br'&&pochinkiSouth?ground(pochinkiSouth):undefined
+  const rozhokPads=map==='br'&&rozhokTerraces?ground(rozhokTerraces):undefined
   const outerBootcamp=map==='sanhok'&&bootcampSide?ground(site,false,false,undefined,false,false,undefined,bootcampSide):undefined
   const dockYard=map==='sanhok'&&docks?ground(docks,false,false,undefined,false,false,undefined,undefined,false,false,true):undefined
   const oldStone=map==='sanhok'&&ruins?ground(ruins,false,false,undefined,false,false,undefined,undefined,false,true):undefined
@@ -535,6 +538,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     if(dockYard&&docks&&touches(docks))return dockYard
     if(oldStone&&ruins&&touches(ruins))return oldStone
     if(southCourt&&pochinkiSouth&&touches(pochinkiSouth))return southCourt
+    if(rozhokPads&&rozhokTerraces&&touches(rozhokTerraces))return rozhokPads
     if(schoolWestYard&&site&&touches(site))return schoolWestYard
     if(schoolEastYard&&schoolEast&&touches(schoolEast))return schoolEastYard
     if(outerBootcamp&&bootcampSide&&touches(bootcampSide))return outerBootcamp
@@ -592,7 +596,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   dome.renderOrder=2
   return {land,landAt,dome,sea,common,dispose(){
     for(const t of assets)t.dispose()
-    land.dispose();southCourt?.dispose();dockYard?.dispose();oldStone?.dispose();schoolWestYard?.dispose();schoolEastYard?.dispose();outerBootcamp?.dispose();paiNan?.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose();veranda?.dispose();townLane?.dispose();pavilion?.dispose();saltGround?.dispose();shelterGround?.dispose();tambangYard?.dispose()
+    land.dispose();southCourt?.dispose();rozhokPads?.dispose();dockYard?.dispose();oldStone?.dispose();schoolWestYard?.dispose();schoolEastYard?.dispose();outerBootcamp?.dispose();paiNan?.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose();veranda?.dispose();townLane?.dispose();pavilion?.dispose();saltGround?.dispose();shelterGround?.dispose();tambangYard?.dispose()
     for(const mesh of [dome,sea]){mesh.geometry.dispose();mesh.material.dispose()}
   }}
 }

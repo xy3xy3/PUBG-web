@@ -39,6 +39,21 @@ on separate foundations. The north slope remains grass. The upper
 landing looks back towards the east approach. The two flat roofs and
 the cottage ridge also support landings when you turn off flight.
 
+## The two additional terrace groups
+
+The [PC 31.2 north-up chart](https://github.com/pubg/api-assets/blob/32b13b51128b8d8909ae5e77f3b833e01230b24d/Assets/Maps/Erangel_Main_No_Text_High_Res.png)
+shows a wider high group beside the bend and a separate, narrower strip
+below the arterial road. The creator footage below distinguishes the
+changes in grade and roof height; it does not establish exact interiors or
+the height of a specific roof.
+
+The upper project group offsets a low blue-grey roof and a taller lime
+building on the existing slope. The lower group contains two shorter
+homes with different roof axes and a bounded front yard. Each group ties
+back to the existing dry approaches without introducing a new road or
+flattening the terrain. The earlier three houses, the river and old bridge
+remain in place. Doors and interiors are original game geometry.
+
 ## Reference views
 
 [TheHollywoodBob, 29 September 2026, 00:20–00:30](https://www.youtube.com/watch?v=Vd4sJUbXhFw&t=20s)

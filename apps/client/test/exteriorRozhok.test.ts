@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {exteriorRozhok,exteriorRozhokRoofHeight} from '@rift/game'
-import {rozhokGeometry,rozhokSite} from '../src/exteriorRozhok.js'
+import {exteriorRozhok,exteriorRozhokRoofHeight,exteriorRozhokTerraces,exteriorRozhokTerraceRoofHeight,exteriorTileSize} from '@rift/game'
+import {rozhokGeometry,rozhokSite,rozhokTerracesSite} from '../src/exteriorRozhok.js'
 import {FieldHall} from '../src/exteriorHall.js'
-import {islandSkin} from '../src/exteriorSkin.js'
+import {islandSkin,landCover} from '../src/exteriorSkin.js'
 
 const light={density:{value:.001},fogTint:{value:new T.Color()}}
 test('Rozhok has the same split floors and roof contact at both detail distances',()=>{
@@ -74,4 +74,69 @@ test('the hillside uses only a local chart, then unloads without disposing the s
   assert.equal(freed,0)
   skin.dispose();mask.dispose();depth.dispose()
   assert.equal(freed,count)
+})
+
+
+test('new terraces use the shared axis, curb and access geometry in one limited batch',()=>{
+  const town=exteriorRozhokTerraces(),site=rozhokTerracesSite(),texture=new T.Texture()
+  const {mesh,shell}=rozhokGeometry(site,light,texture),g=mesh.geometry,ray=new T.Raycaster()
+  assert.equal(site.buildings,town.houses)
+  assert.equal(g.groups.length,0)
+  assert.ok(g.index!.count>shell&&g.index!.count/3<9200&&shell/3<5400)
+  assert.ok(site.uniforms.sunHeight.value.image.width<=512)
+  for(const range of [Infinity,shell]){
+    g.setDrawRange(0,range)
+    for(const h of town.houses){
+      for(const {entry,inside,width} of h.doors){
+        const heading=new T.Vector3(inside.x-entry.x,0,inside.z-entry.z),length=heading.length()
+        heading.normalize()
+        const tangent=new T.Vector3(-heading.z,0,heading.x)
+        for(const inset of [0,width/2-.12,-width/2+.12]){
+          ray.set(new T.Vector3(entry.x,h.base+1.57,entry.z).addScaledVector(tangent,inset),heading)
+          ray.far=length
+          assert.equal(ray.intersectObject(mesh).length,0,h.id+' entrance at '+inset)
+        }
+      }
+      for(const b of h.floors.filter(p=>p.kind==='roof')){
+        for(const u of [-.41,-.11,.14,.40])for(const v of [-.42,.0,.41]){
+          const x=b.x+b.w*u,z=b.z+b.d*v
+          const y=exteriorRozhokTerraceRoofHeight(b,x,z)??b.y+b.h*.5
+          ray.set(new T.Vector3(x,y+.027,z),new T.Vector3(0,-1,0));ray.far=.058
+          assert.ok(ray.intersectObject(mesh).some(p=>Math.abs(p.point.y-y)<.003),h.id+' roof or shade '+u+' '+v)
+        }
+      }
+    }
+    for(const b of [...site.sections.flatMap(s=>s.steps),...town.groups.flatMap(g=>g.verges)]){
+      const y=b.y+b.h*.5
+      ray.set(new T.Vector3(b.x,y+.025,b.z),new T.Vector3(0,-1,0));ray.far=.057
+      assert.ok(ray.intersectObject(mesh).some(p=>Math.abs(p.point.y-y)<.003),'actual verge or step')
+    }
+  }
+  site.uniforms.sunHeight.value.dispose();mesh.material.dispose();g.dispose();texture.dispose()
+})
+
+test('terrace materials use only local terrain pages and preserve the old road and sea',t=>{
+  t.mock.method(T.TextureLoader.prototype,'load',()=>new T.Texture())
+  const old=rozhokSite(),terraces=rozhokTerracesSite(),before=landCover('br',old),after=landCover('br',old,terraces),depth=new T.DataTexture()
+  const args:Parameters<typeof islandSkin>=['br',before.mask,depth]
+  const bare=islandSkin(...args)
+  args[30]=terraces
+  const dressed=islandSkin(...args)
+  assert.equal(bare.land.fragmentShader,dressed.land.fragmentShader)
+  assert.equal(bare.sea.material.fragmentShader,dressed.sea.material.fragmentShader)
+  assert.equal(dressed.land.uniforms.sunHeight,undefined)
+  assert.equal(dressed.sea.material.uniforms.sunHeight,undefined)
+  for(const group of exteriorRozhokTerraces().groups){
+    const {x,z}=group.bounds
+    const origin={x:Math.floor(x/exteriorTileSize)*exteriorTileSize,z:Math.floor(z/exteriorTileSize)*exteriorTileSize}
+    const local=dressed.landAt(origin)
+    assert.notEqual(local,dressed.land)
+    assert.equal(local.uniforms.sunHeight.value,terraces.uniforms.sunHeight.value)
+    assert.match(local.fragmentShader,/oldRoad=1.-smoothstep/)
+    assert.match(local.fragmentShader,/amountSlope/)
+  }
+  assert.equal(dressed.landAt({x:1800,z:1800}),dressed.land)
+  for(let k=0;k<before.mask.image.data.length;k+=2)assert.equal(before.mask.image.data[k],after.mask.image.data[k])
+  bare.dispose();dressed.dispose();old.uniforms.sunHeight.value.dispose();terraces.uniforms.sunHeight.value.dispose()
+  depth.dispose();before.mask.dispose();after.mask.dispose()
 })

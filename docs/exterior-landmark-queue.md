@@ -28,7 +28,7 @@ site. They describe this project's walks, not routes in the reference videos.
 
 - [x] Sanhok / Camp Alpha — [concrete rooms, roof stair and open canopy](exterior-camp-alpha.md)
 
-- [x] Erangel / Rozhok — [sloped housing lane, terrace and west yard](exterior-rozhok.md)
+- [x] Erangel / Rozhok — [old housing lane plus high and low terrace groups](exterior-rozhok.md)
 
 - [x] Sanhok / Camp Bravo — [red court, four rooms and upper gallery](exterior-camp-bravo.md)
 

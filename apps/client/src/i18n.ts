@@ -100,6 +100,7 @@ const chinese:Record<string,string>={
   'Edit player profile':'编辑角色资料','Player profile':'角色资料',Appearance:'角色外观',Male:'男性',Female:'女性',
   'Edit callsign':'编辑昵称',Callsign:'昵称',Mute:'静音',Unmute:'取消静音','Season 01':'第 01 赛季','Cold Front':'寒锋',
   'Enter fullscreen':'进入全屏','Exit fullscreen':'退出全屏','Fullscreen unavailable':'当前无法切换全屏',
+  Orchard:'果园','East Wharf':'东码头',Airfield:'南岛机场','Mill Quarter':'磨坊街',Academy:'学院','Freight Bay':'货运湾','East End':'东城',Highpoint:'高地哨站','Pine Hill':'松岭镇',Stonecut:'石场','Dynamo Works':'发电厂','South Barracks':'南岛营区',
   'Battle Royale':'生存竞技','Team Deathmatch':'团队竞技','Training Ground':'训练场','Erangel':'艾伦格','Sanhok':'萨诺','Skeld Island':'斯凯尔德岛','Monsoon Isle':'潮雨岛',Switchyard:'调车场',Breakwater:'防波堤',Foundry:'铸造厂',
   'Free for All':'个人战','10 players':'10 人','Top score':'最高分',
   'Relay City':'中继城','Fen Station':'沼泽车站','Cinder Port':'烬港','Crown Camp':'王冠营地',Slipway:'船台','North Array':'北方阵列',Haven:'避风港','West Yard':'西部货场',Drift:'漂流镇',

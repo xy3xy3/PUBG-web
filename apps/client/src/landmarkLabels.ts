@@ -1,7 +1,7 @@
 import type {Point} from '@rift/game'
 export type MapPlace = Point & {name:string}
 type Label = MapPlace & {width:number}
-const classic=new Set(['Bootcamp','Pai Nan','Quarry','Paradise Resort'])
+const classic=new Set(['Bootcamp','Pai Nan','Quarry','Paradise Resort','Academy','Airfield','Dynamo Works','Relay City'])
 
 /** Prefer the classic sites and shift neighbouring small labels away from them. */
 export function landmarkLabels(places:readonly MapPlace[],center:Point,extent:number,font:number,

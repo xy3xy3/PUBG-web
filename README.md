@@ -33,7 +33,7 @@ Visit the production build once on localhost or HTTPS in a service-worker-capabl
 ## Play
 
 - **Island sandbox**: explore Erangel or Sanhok without a closing circle, fly freely, and place equipment, vehicles and NPCs. Play solo or [open a private room](docs/sandbox.md).
-- **Erangel**: solo, duo or four-person squads. Fly in, drop, gather supplies, and outlast the other teams as the rift closes. Downed teammates can be revived before they bleed out.
+- **[Erangel](docs/erangel.md)**: solo, duo or four-person squads. Fly in, drop, gather supplies, and outlast the other teams as the rift closes. Downed teammates can be revived before they bleed out.
 - The coastal bypass connects the island's settlements. South of Relay City, take the eastbound road across the inlet to Drift. The bridge supports cars, pedestrians and parachute landings. You can also swim between the piers below it. High graphics adds local water reflections on compatible GPUs.
 - **Swimming**: Move to breaststroke. Hold **Shift** (push the touch stick fully forward) to swim faster: freestyle in third person, quicker breaststroke in first person. Hold **Ctrl** (the down arrow on touch) to dive. Release to rise or tap **Space** for a faster ascent. The lung icon by your health drains underwater, then refills gradually at the surface. Running out costs health.
 - **Motorboats**: four-seat launches are moored off Erangel's coasts and in the inlet. Swim to the surface and press **F** to board. Steer with **A/D**, move with **W/S**, boost with **Shift** (72 to 90 km/h) and slow down before pressing **F** to leave. Pass through the middle of the bridge, not over the banks. Boats use fuel but have no road tires or trunk.

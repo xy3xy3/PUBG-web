@@ -19,7 +19,8 @@ export function stemTouchesDeck(b:ExteriorBridge,x:number,z:number,radius:number
 
 // R: signed verge distance; G: crown contact and directional shade. The
 // atlas has a fixed texel size (~4 m) and no per-frame writes or readbacks.
-export function landCover(map:Island,...sites:(HallSite|undefined)[]){
+type CoverSite=HallSite&{paleTracks?:readonly {x:number,z:number,w:number,d:number}[]}
+export function landCover(map:Island,...sites:(CoverSite|undefined)[]){
   const extent=exteriorBlueprint[map].extent,n=extent===8000?2048:1024,scale=n/extent
   const data=new Uint8Array(n*n*2)
   const col=(w:number)=>Math.floor(w*scale+n/2)
@@ -75,6 +76,23 @@ export function landCover(map:Island,...sites:(HallSite|undefined)[]){
         const index=2*(j*n+l)+1
         data[index]=Math.max(data[index],212*(1-d))
       }
+    }
+  }
+  // Wash a few Camp Alpha yard/approach metres into the existing
+  // world-space verge channel. It follows tile height and does not claim
+  // asphalt, collide, change tree placement, or require another sampler.
+  // The regional lane value is always stronger than this dry verge.
+  for(const site of sites)for(const b of site?.paleTracks??[]){
+    const fringe=3.2
+    const left=Math.max(0,col(b.x-b.w*.5-fringe)),right=Math.min(n-1,col(b.x+b.w*.5+fringe))
+    const top=Math.max(0,col(b.z-b.d*.5-fringe)),bottom=Math.min(n-1,col(b.z+b.d*.5+fringe))
+    for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
+      const x=(i+.5-n/2)/scale,z=(j+.5-n/2)/scale
+      const d=Math.max(Math.abs(x-b.x)-b.w*.5,Math.abs(z-b.z)-b.d*.5)
+      const worn=Math.max(0,Math.min(1,(fringe-d)/(fringe+1.25)))
+      const fleck=Math.sin(x*1.83+z*.456)*4
+      const k=2*(j*n+i)
+      data[k]=Math.max(data[k],Math.round((109+fleck)*worn))
     }
   }
   const mask=new T.DataTexture(data,n,n,T.RGFormat)

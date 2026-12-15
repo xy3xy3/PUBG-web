@@ -10,7 +10,8 @@ export function campAlphaSite(camp=exteriorCampAlpha()){
   const models=camp.buildings.map(model=>({model,finish:'plaster' as const}))
   // Hold the chart on the solids, not on the whole approach from the
   // regional road. Terrain keeps its original material and sampler budget.
-  return surveySite(models,[],camp.clearings,true,[],0)
+  const site=surveySite(models,[],camp.clearings,true,[],0)
+  return {...site,paleTracks:camp.paving}
 }
 
 function alphaMaterial(site:HallSite,light:Sun,stone:T.Texture,grit:T.Texture){

@@ -148,7 +148,7 @@ function buildSite():CampAlphaSite{
       g.solid('column',x-.105,x+.105,z-.12,z+.12,base,ceil)
     for(const z of [-56.49,-50.54])
       g.solid('lintel',-48.68,-35.30,z-.105,z+.105,ceil-.18,ceil)
-    g.solid('sill',-48.18,-45.23,-55.9,-54.85,base,base+.71)
+    g.solid('sill',-48.18,-45.23,-56.40,-55.72,base,base+.71)
     g.approach('east',r,-53.47,3.9,base)
     g.approach('west',l,-53.47,3.9,base)
     const roof=g.solid('roof',l-.36,r+.36,n-.36,s+.36,ceil,cap)!

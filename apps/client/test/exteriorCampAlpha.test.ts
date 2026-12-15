@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {exteriorCampAlpha} from '@rift/game'
+import {exteriorBlueprint,exteriorCampAlpha} from '@rift/game'
 import {campAlphaGeometry,campAlphaSite} from '../src/exteriorCampAlpha.js'
 import {FieldHall} from '../src/exteriorHall.js'
-import {islandSkin} from '../src/exteriorSkin.js'
+import {islandSkin,landCover} from '../src/exteriorSkin.js'
 
 const light={density:{value:.001},fogTint:{value:new T.Color()}}
 test('both Camp Alpha LODs preserve door widths, the open canopy, roof height and the access steps',()=>{
@@ -72,4 +72,25 @@ test('the local camp borrows two base textures and does not add a terrain or wat
   assert.equal(freed,0)
   skin.dispose();mask.dispose();depth.dispose()
   assert.equal(freed,count)
+})
+
+test('the shared verge atlas changes only dry approach texels, not the old road, trees or map materials',()=>{
+  const site=campAlphaSite(),baseline=landCover('sanhok',{...site,paleTracks:undefined})
+  const next=landCover('sanhok',site)
+  const {width,data:image}=next.mask.image
+  const old=baseline.mask.image.data,extent=exteriorBlueprint.sanhok.extent,scale=width/extent
+  assert.deepEqual(next.forest,baseline.forest)
+  assert.equal(image.byteLength,old.byteLength)
+  let changed=0
+  for(let i=0;i<image.length;i+=2){
+    assert.equal(image[i+1],old[i+1])
+    if(image[i]===old[i])continue
+    changed++
+    assert.equal(old[i],0,'an existing road or shoulder received a new value')
+    assert.ok(image[i]<=114)
+    const k=i/2,x=(k%width+.5-width/2)/scale,z=(Math.floor(k/width)+.5-width/2)/scale
+    assert.ok(site.paleTracks.some(r=>Math.max(Math.abs(r.x-x)-r.w/2,Math.abs(r.z-z)-r.d/2)<3.2))
+  }
+  assert.ok(changed>40&&changed<400)
+  baseline.mask.dispose();next.mask.dispose();site.uniforms.sunHeight.value.dispose()
 })

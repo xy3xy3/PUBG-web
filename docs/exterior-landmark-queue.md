@@ -68,7 +68,7 @@ and buildings are separate from that ground.
 These are names in the project, **not** completed surveys. Choose an original
 route at each site after checking its surroundings. Smaller settlements follow
 the larger districts. Once both sides of Georgopol are verified, continue
-with Mylta, then Tat Mok. These are priorities, not claims
+with Tat Mok, then Prison. These are priorities, not claims
 of completed reference surveys.
 
 | Sanhok | Erangel |
@@ -80,7 +80,7 @@ of completed reference surveys.
 | [x] [Mongnai](exterior-mongnai.md) | [x] [Novorepnoye](exterior-novorepnoye.md) |
 | [x] [Kampong](exterior-kampong.md) | [x] [Primorsk](exterior-primorsk.md) |
 | [x] [Sahmee](exterior-sahmee.md) | [x] [Hospital](exterior-hospital.md) |
-| [ ] Tat Mok | [ ] Mylta |
+| [ ] Tat Mok | [x] [Mylta](exterior-mylta.md) |
 | [ ] Lakawi | [ ] Prison |
 | [ ] Tambang | [ ] Shelter |
 | [ ] Na Kham | [ ] Ferry Pier |

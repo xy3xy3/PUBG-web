@@ -49,6 +49,7 @@ Choose **Walk Mylta Power** for the [industrial hall, upper gallery and annex](e
 Choose **Walk Novorepnoye** for the [hillside freight hall, service shed and cargo court](exterior-novorepnoye.md).
 Choose **Walk Primorsk** for the [two-tone hillside house, terrace and workshop](exterior-primorsk.md).
 Choose **Walk the Hospital** for the [main block, covered link and low wing](exterior-hospital.md).
+Choose **Walk Mylta** for the [two-storey street house, covered gallery and cottage](exterior-mylta.md).
 Choose **Walk the Sosnovka Airfield** for the [south-island apron, high bay and service roof stair](exterior-airfield.md).
 See the [landmark queue](exterior-landmark-queue.md) for remaining sites.
 Buildings are original, reference-based geometry. Other landmark interiors are not implemented. This mode is still

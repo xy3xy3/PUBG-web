@@ -12,6 +12,7 @@ import {exteriorGeorgopolNorth,exteriorGeorgopolNorthArea,exteriorGeorgopolNorth
 import {exteriorHospital,exteriorHospitalArea} from './exteriorHospital.js'
 import {exteriorKampong,exteriorKampongArea,exteriorKampongRoofHeight} from './exteriorKampong.js'
 import {exteriorKhao,exteriorKhaoArea,exteriorKhaoRoofHeight} from './exteriorKhao.js'
+import {exteriorMylta,exteriorMyltaArea,exteriorMyltaRoofHeight} from './exteriorMylta.js'
 import {exteriorMyltaPower,exteriorMyltaPowerArea,exteriorMyltaPowerRoofHeight} from './exteriorMyltaPower.js'
 import {exteriorMongnai,exteriorMongnaiArea,exteriorMongnaiRoofHeight} from './exteriorMongnai.js'
 import {exteriorNovorepnoye,exteriorNovorepnoyeArea,exteriorNovorepnoyeRoofHeight} from './exteriorNovorepnoye.js'
@@ -50,6 +51,7 @@ let pochinki:ReturnType<typeof exteriorPochinki>|undefined
 let rozhok:ReturnType<typeof exteriorRozhok>|undefined
 let yasnaya:ReturnType<typeof exteriorYasnaya>|undefined
 let mylta:ReturnType<typeof exteriorMyltaPower>|undefined
+let myltaTown:ReturnType<typeof exteriorMylta>|undefined
 let novo:ReturnType<typeof exteriorNovorepnoye>|undefined
 let primorsk:ReturnType<typeof exteriorPrimorsk>|undefined
 let hospital:ReturnType<typeof exteriorHospital>|undefined
@@ -73,6 +75,10 @@ function camp(x:number,z:number){
 }
 function nearby(map:ExplorerState['map'],x:number,z:number){
   if(map==='br'){
+    if(inside(exteriorMyltaArea,x,z,.55)){
+      myltaTown??=exteriorMylta()
+      return inside(myltaTown.bounds,x,z,.55)?myltaTown:undefined
+    }
     if(inside(exteriorHospitalArea,x,z,.55)){
       hospital??=exteriorHospital()
       return inside(hospital.bounds,x,z,.55)?hospital:undefined
@@ -196,6 +202,7 @@ function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number){
   if(hall===rozhok)return exteriorRozhokRoofHeight(b,x,z)??flat
   if(hall===yasnaya)return exteriorYasnayaRoofHeight(b,x,z)??flat
   if(hall===mylta)return exteriorMyltaPowerRoofHeight(b,x,z)??flat
+  if(hall===myltaTown)return exteriorMyltaRoofHeight(b,x,z)??flat
   if(hall===novo)return exteriorNovorepnoyeRoofHeight(b,x,z)??flat
   if(hall===primorsk)return exteriorPrimorskRoofHeight(b,x,z)??flat
   if(hall===mongnai)return exteriorMongnaiRoofHeight(b,x,z)??flat
@@ -233,7 +240,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // Read the destination's grade, on the right island, before a step
   // wedges the walker overhead.
   if(ceiling<Infinity){
-    const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta||hall===novo||hall===primorsk||hall===hospital?'br':
+    const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta||hall===myltaTown||hall===novo||hall===primorsk||hall===hospital?'br':
       hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||hall===khao||hall===mongnai||hall===kampong||hall===sahmee||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
     if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
   }

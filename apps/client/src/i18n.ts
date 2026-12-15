@@ -107,7 +107,7 @@ const chinese:Record<string,string>={
   'Loading terrain…':'正在加载地形…','Map preview unavailable':'暂时无法打开地图预览',
   'terrain tiles':'个地形块','Choose a point on the map or select a landmark.':'点击地图或选择一个地标前往。',
   'Landmark':'地标','Choose a landmark':'选择地标',
-  'Visit the Bootcamp main hall':'到自闭城主楼入口','Walk the Pai Nan riverbank':'到派南河岸','Walk the Quarry':'到采石场',
+  'Visit the Bootcamp main hall':'到自闭城主楼入口','Walk the Pai Nan riverbank':'到派南河岸','Walk the Quarry':'到采石场','Walk Paradise Resort':'到天堂度假村',
   'Rise':'上升',
   'WASD · Look with mouse · Space / Ctrl · Shift to boost · M for map':'WASD 移动 · 鼠标看向 · 空格/Ctrl 升降 · Shift 加速 · M 地图',
   'Battle Royale':'生存竞技','Team Deathmatch':'团队竞技','Training Ground':'训练场','Erangel':'艾伦格','Sanhok':'萨诺','Skeld Island':'斯凯尔德岛','Monsoon Isle':'潮雨岛',Switchyard:'调车场',Breakwater:'防波堤',Foundry:'铸造厂',

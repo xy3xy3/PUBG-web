@@ -19,7 +19,7 @@ export function stemTouchesDeck(b:ExteriorBridge,x:number,z:number,radius:number
 
 // R: signed verge distance; G: crown contact and directional shade. The
 // atlas has a fixed texel size (~4 m) and no per-frame writes or readbacks.
-export function landCover(map:Island,site?:HallSite,town?:HallSite){
+export function landCover(map:Island,site?:HallSite,town?:HallSite,resort?:HallSite){
   const extent=exteriorBlueprint[map].extent,n=extent===8000?2048:1024,scale=n/extent
   const data=new Uint8Array(n*n*2)
   const col=(w:number)=>Math.floor(w*scale+n/2)
@@ -47,7 +47,7 @@ export function landCover(map:Island,site?:HallSite,town?:HallSite){
     }
   }
   const count=extent/side,tropic=map==='sanhok',decks=exteriorBridges(map)
-  const forest:Copse[]=[],cleared=[...site?.cleared??[],...town?.cleared??[]]
+  const forest:Copse[]=[],cleared=[...site?.cleared??[],...town?.cleared??[],...resort?.cleared??[]]
   for(let i=0;i<count*count;i++){
     const trees:Copse=[],rng=random(0x56738+i*137)
     const x0=(i%count-count/2)*side,z0=(Math.floor(i/count)-count/2)*side
@@ -153,10 +153,12 @@ const vertexShader=`
   }`
 
 // Samplers must be selected statically on WebGL. Rename the exact local
-// symbols for the second district without adding a pass or a terrain mesh.
-const riverShader=(s:string)=>s.replace(/\b(sunHeight|sunOrigin|sunSize|sunSpan|sunStep|courtyard|occluded|inShade)\b/g,'$1River')
+// symbols for each district without adding a pass or a terrain mesh.
+const district=(s:string,id:string)=>s.replace(/\b(sunHeight|sunOrigin|sunSize|sunSpan|sunStep|courtyard|occluded|inShade)\b/g,'$1'+id)
+const localSun=(site:HallSite|undefined,id:string)=>site?
+  Object.fromEntries(Object.entries(site.uniforms).map(([key,value])=>[district(key,id),value])):{}
 
-export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite){
+export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -182,12 +184,13 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   const quarry=map==='sanhok'?quarrySurface():undefined
   if(quarry)assets.add(quarry.mask)
   const stoneCut:Record<string,T.IUniform>=quarry?{quarryMask:{value:quarry.mask},quarryRect:{value:quarry.rect}}:{}
-  const riverUniforms=town?Object.fromEntries(Object.entries(town.uniforms).map(([key,value])=>[riverShader(key),value])):{}
   const land=new T.ShaderMaterial({
-    uniforms:{...common,...site?.uniforms,...riverUniforms,...stoneCut,mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
+    uniforms:{...common,...site?.uniforms,...localSun(town,'River'),...localSun(resort,'Garden'),...stoneCut,
+      mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
       grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')},
     vertexShader,
-    fragmentShader:haze+(site?hallShadow:'')+(town?riverShader(hallShadow):'')+`
+    fragmentShader:haze+(site?hallShadow:'')+(town?district(hallShadow,'River'):'')+
+      (resort?district(hallShadow,'Garden'):'')+`
       uniform sampler2D mask,turf,grit,stone;
       ${quarry?'uniform sampler2D quarryMask; uniform vec4 quarryRect;':''}
       void main(){
@@ -258,6 +261,13 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             vec3 packed=grain*vec3(1.24,.99,.74)*(.71+.38*growth);
             lit=mix(lit,packed,dryBank*silt*(1.-.48*road));
             lit*=1.-.52*inShadeRiver(world,n);
+          }`:''}
+        ${resort?`
+          vec2 gardenUV=(xz-sunOriginGarden.xz)/sunSizeGarden;
+          if(all(greaterThan(gardenUV,vec2(0.)))&&all(lessThan(gardenUV,vec2(1.)))){
+            float verge=smoothstep(.12,.91,texture2D(sunHeightGarden,gardenUV).g+change*.68);
+            lit=mix(lit,grain*vec3(.99,.93,.73),.77*verge*(1.-road));
+            lit*=1.-.57*inShadeGarden(world,n);
           }`:''}
         gl_FragColor=vec4(air(lit),1.);
         `+finish+`

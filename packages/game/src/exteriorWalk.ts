@@ -1,6 +1,7 @@
 import {exteriorCampHall} from './exteriorCampHall.js'
 import {exteriorCampOutworks} from './exteriorCampOutworks.js'
 import {exteriorPaiNan,exteriorPaiNanArea} from './exteriorPaiNan.js'
+import {exteriorParadise,exteriorParadiseArea,exteriorParadiseRoofHeight} from './exteriorParadise.js'
 import type {ExplorerState} from './explorer.js'
 
 type Hall=ReturnType<typeof exteriorCampHall>
@@ -14,6 +15,7 @@ const inside=(p:Footprint,x:number,z:number,r=0)=>
 // ordinary walking and flying do not allocate or examine any building data.
 type Site={hall:Hall;bounds:Footprint}
 let campSites:readonly Site[]|undefined,paiSites:readonly Site[]|undefined
+let resort:ReturnType<typeof exteriorParadise>|undefined
 function camp(x:number,z:number){
   const hall=exteriorCampHall()
   if(Math.abs(x-hall.entry.x)>78||Math.abs(z-hall.entry.z)>130)return
@@ -30,6 +32,12 @@ function camp(x:number,z:number){
 }
 function nearby(map:ExplorerState['map'],x:number,z:number){
   if(map!=='sanhok')return
+  // One connected courtyard: both storeys and the stairs share a shell.
+  // Keep the detailed plan lazy for walkers elsewhere on the island.
+  if(inside(exteriorParadiseArea,x,z,.55)){
+    resort??=exteriorParadise()
+    return inside(resort.bounds,x,z,.55)?resort:undefined
+  }
   const sites=inside(exteriorPaiNanArea,x,z)?(paiSites??=exteriorPaiNan().map(hall=>({hall,bounds:hall.bounds}))):camp(x,z)
   if(!sites)return
   // Both shells can matter at a tight alley or between adjacent porches.
@@ -51,11 +59,17 @@ function ramp(b:Stair,x:number,z:number){
   return b.low+Math.max(0,Math.min(1,t))*(b.high-b.low)
 }
 
+// A pitched cap changes only the outside support. Keep the flat underside
+// of the ceiling for anyone in the room below it.
+function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number){
+  return b.kind==='roof'&&hall===resort?exteriorParadiseRoofHeight(b,x,z):b.y+b.h*.5
+}
+
 function room(hall:Hall,x:number,z:number,feet:number,step:number){
   let top=-Infinity,rim=-Infinity,ceiling=Infinity
   for(const boxes of [hall.floors,hall.walls])for(const b of boxes){
     if(!inside(b,x,z,radius))continue
-    const hi=b.y+b.h*.5,lo=b.y-b.h*.5
+    const hi=boxTop(hall,b,x,z),lo=b.y-b.h*.5
     if(hi<=feet+step+epsilon){
       if(boxes===hall.walls||inside(b,x,z))top=Math.max(top,hi)
       else rim=Math.max(rim,hi)
@@ -92,7 +106,7 @@ export function settleBuilding(s:ExplorerState,eye:number,step:number){
   }
   const heights:number[]=[]
   for(const b of [...hall.floors,...hall.walls])
-    if(inside(b,s.x,s.z,radius))heights.push(b.y+b.h*.5)
+    if(inside(b,s.x,s.z,radius))heights.push(boxTop(hall,b,s.x,s.z))
   for(const b of hall.stairs)
     if(inside(b,s.x,s.z,radius))heights.push(ramp(b,s.x,s.z))
   for(const y of heights.sort((a,b)=>a-b)){

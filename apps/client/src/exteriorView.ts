@@ -4,6 +4,7 @@ import {DistantIsland,farLod,makeTerrainPage,pageHeight,planTiles,stitchPage,typ
 import {bridges,islandSkin,landCover} from './exteriorSkin.js'
 import {FieldHall,hallSite} from './exteriorHall.js'
 import {riverTownSite} from './exteriorRiverTown.js'
+import {paradiseGeometry,paradiseSite} from './exteriorParadise.js'
 import {QuarryPools} from './exteriorQuarry.js'
 import {IslandTrees} from './exteriorTrees.js'
 
@@ -23,6 +24,7 @@ export class ExteriorView{
   private readonly trees:IslandTrees
   private readonly hall?:FieldHall
   private readonly pai?:FieldHall
+  private readonly resort?:FieldHall
   private readonly quarry?:QuarryPools
   private readonly fog=new T.FogExp2(0xc8d6dc,.0005)
   private readonly pages=new Map<number,Page>()
@@ -38,11 +40,13 @@ export class ExteriorView{
       this.overview=new DistantIsland(map)
       const site=map==='sanhok'?hallSite():undefined
       const town=map==='sanhok'?riverTownSite():undefined
-      this.cover=landCover(map,site,town)
-      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town)
+      const resort=map==='sanhok'?paradiseSite():undefined
+      this.cover=landCover(map,site,town,resort)
+      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,resort)
       const {dome,sea,land,common}=this.skin
       if(site)this.hall=new FieldHall(site,common)
       if(town)this.pai=new FieldHall(town,common)
+      if(resort)this.resort=new FieldHall(resort,common,paradiseGeometry,true)
       if(map==='sanhok')this.quarry=new QuarryPools(common)
       this.trees=new IslandTrees(map,common.density,common.fogTint)
       this.crossings=bridges(map)
@@ -121,6 +125,7 @@ export class ExteriorView{
     this.fog.density=skin.common.density.value=1/(1710+Math.max(0,state.y)*2.42)
     this.hall?.update(this.scene,camera.position)
     this.pai?.update(this.scene,camera.position)
+    this.resort?.update(this.scene,camera.position)
     this.quarry?.update(this.scene,camera.position)
     renderer.render(this.scene,camera)
     const stats=this.stats
@@ -140,6 +145,7 @@ export class ExteriorView{
     this.pages.clear()
     this.hall?.dispose()
     this.pai?.dispose()
+    this.resort?.dispose()
     this.quarry?.dispose()
     this.overview.dispose();this.skin.dispose();this.trees.dispose()
     this.cover.mask.dispose();this.cover.forest.length=0

@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorQuarryWater,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorQuarryWater,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -132,7 +132,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
         <canvas id="exteriorChartCanvas" aria-label="${t('Map')}"></canvas>
         <div class="extChartTravel">
         <label>${t('Landmark')} <select id="exteriorLandmarks"><option value="">${t('Choose a landmark')}</option>${landmarks.map((p,i)=>`<option value="${i}">${esc(landmarkLabel(map,p.name))}</option>`).join('')}</select></label>
-          ${map==='sanhok'?`<div class="extChartWalk"><button type="button" id="exteriorCampDoor">${t('Visit the Bootcamp main hall')}</button><button type="button" id="exteriorPaiNanDoor">${t('Walk the Pai Nan riverbank')}</button><button type="button" id="exteriorQuarryDoor">${t('Walk the Quarry')}</button></div>`:''}
+          ${map==='sanhok'?`<div class="extChartWalk"><button type="button" id="exteriorCampDoor">${t('Visit the Bootcamp main hall')}</button><button type="button" id="exteriorPaiNanDoor">${t('Walk the Pai Nan riverbank')}</button><button type="button" id="exteriorQuarryDoor">${t('Walk the Quarry')}</button><button type="button" id="exteriorParadiseDoor">${t('Walk Paradise Resort')}</button></div>`:''}
         </div>
       </section>
     </div>
@@ -206,6 +206,13 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
     state.pitch=-.08
     mapOpen(false)
   },{signal})
+  if(map==='sanhok')el('exteriorParadiseDoor').addEventListener('click',()=>{
+    const {x,z,yaw}=exteriorParadiseArrival()
+    placeExplorer(state,x,z,0)
+    state.yaw=yaw
+    state.pitch=-.04
+    mapOpen(false)
+  },{signal})
   chartCanvas.addEventListener('click',e=>{
     const r=chartCanvas.getBoundingClientRect()
     if(!r.width||!r.height)return
@@ -219,10 +226,11 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
     if(mark){
       const dry=dryExteriorAnchor(mark,(x,z)=>exteriorHeight(map,x,z))
       travel(dry?.east??mark.east,dry?.south??mark.south)
-      if(map==='sanhok'&&mark.name==='Bootcamp'){
-        const {entry}=exteriorCampHall()
-        state.yaw=Math.atan2(entry.x-state.x,state.z-entry.z)
-        state.pitch=-Math.atan2(65,Math.max(5,Math.hypot(entry.x-state.x,entry.z-state.z)))
+      const focus=map!=='sanhok'?undefined:mark.name==='Bootcamp'?exteriorCampHall().entry
+        :mark.name==='Paradise Resort'?exteriorParadise().centre:undefined
+      if(focus){
+        state.yaw=Math.atan2(focus.x-state.x,state.z-focus.z)
+        state.pitch=-Math.atan2(65,Math.max(5,Math.hypot(focus.x-state.x,focus.z-state.z)))
       }
     }
     select.value=''

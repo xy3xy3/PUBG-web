@@ -29,7 +29,7 @@
 #exteriorChartCanvas{width:min(86vw,72vh,780px);height:auto;max-width:100%;aspect-ratio:1;cursor:crosshair;align-self:center}
 .extChartTravel{display:grid;gap:8px}
 .extChartTravel button{min-height:36px}
-.extChartWalk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.extChartWalk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .extChartWalk button{justify-content:center;text-align:center;min-width:0;padding-inline:.35rem;overflow-wrap:anywhere}
 .extChart label{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .extChart select{max-width:78%}
@@ -52,13 +52,25 @@
 }
 /* Keep the travel picker visible without scrolling on phone landscape. */
 #exteriorChartCanvas{width:min(86vw,calc(100dvh - 180px),780px)}
-.extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{width:min(86vw,calc(100dvh - 216px),780px)}
+.extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{width:min(86vw,calc(100dvh - 254px),780px)}
+/* Four walking shortcuts must stay reachable even in a short window.
+   Use whole rows; auto-fit can leave a single destination below the fold. */
+@media(min-width:650px) and (min-height:740px){
+  .extChartWalk{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-height:739px){
+  .extChartWalk button{font-size:13px;line-height:1.2;padding:4px}
+  .extChart section:has(.extChartWalk) :is(.extChartHeader,label){font-size:14px}
+}
+@media(orientation:portrait) and (max-height:600px) {
+  .extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{width:min(86vw,calc(100dvh - 294px))}
+}
 @media(orientation:landscape) and (max-height:480px){
   .extChart section{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,210px);align-items:start}
-  #exteriorChartCanvas,.extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{grid-column:1;grid-row:1 / span 2;width:min(56vw,calc(100dvh - 48px),560px)}
+  #exteriorChartCanvas{grid-column:1;grid-row:1 / span 2;width:min(56vw,calc(100dvh - 48px),560px)}
+  .extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{width:min(56vw,calc(100dvh - 62px),560px)}
   .extChartHeader{grid-column:2;grid-row:1}
   .extChartTravel{grid-column:2;grid-row:2}
-  .extChartWalk{grid-template-columns:1fr}
   .extChart label{display:grid}
   .extChart select{max-width:100%;min-width:0}
 }

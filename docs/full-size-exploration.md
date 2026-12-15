@@ -26,7 +26,10 @@ Open M (or touch Map) and choose **Visit the Bootcamp main hall** to start at
 the entrance on foot. **Walk the Pai Nan riverbank** starts on the west bank
 of [the river village](exterior-pai-nan.md). **Walk the Quarry** starts at
 the dry rim of [the two quarry pits](exterior-quarry.md). Regular landmark
-picks still arrive in the air. Buildings in both districts are original, reference-based
-geometry. Other landmark interiors are not implemented. This mode is still
+picks still arrive in the air. **Walk Paradise Resort** lands outside
+the [resort compound](exterior-paradise-resort.md), at the foot of the
+north steps. Follow the courtyard and stairs onto its covered gallery.
+See the [landmark queue](exterior-landmark-queue.md) for remaining sites.
+Buildings are original, reference-based geometry. Other landmark interiors are not implemented. This mode is still
 separate from regular battle royale;
 do not use an isolated local survey to estimate regular match performance.

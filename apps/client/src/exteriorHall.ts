@@ -110,10 +110,11 @@ const unite=(sites:readonly Slot[]):Slot=>{
 
 /** Build one local geometry batch and atlas without sharing paint choices,
  * reference levels or clearance rectangles between distant districts. */
-export function surveySite(parts:readonly Section[],paved:readonly Slot[],cleared:readonly Slot[],river=false){
+export function surveySite(parts:readonly Section[],paved:readonly Slot[],cleared:readonly Slot[],river=false,
+  shade:readonly Box[]=[]){
   const sections=parts.map(s=>({...s,bounds:hallBounds(s.model),steps:s.model.stairs.flatMap(hallTreads)}))
   const bounds=river?unite(sections.map(s=>s.bounds)):sections[0].bounds
-  const sun=hallSun(sections.flatMap(({model,steps})=>[...model.walls,...model.floors,...steps]),paved)
+  const sun=hallSun([...sections.flatMap(({model,steps})=>[...model.walls,...model.floors,...steps]),...shade],paved)
   const {x,z,w,d}=bounds
   const uniforms={sunHeight:{value:sun.tex},sunOrigin:{value:sun.origin},sunSize:{value:sun.size},
     sunSpan:{value:sun.span},sunStep:{value:sun.step},courtyard:{value:new T.Vector4(x,z,w/2,d/2)}}
@@ -288,13 +289,14 @@ export class FieldHall{
   private view?:ReturnType<typeof hallGeometry>
   private texture?:T.Texture
   private wood?:T.Texture
-  constructor(readonly site:HallSite,private light:Light){}
+  constructor(readonly site:HallSite,private light:Light,private build=hallGeometry,
+    private local=site.river){}
   update(scene:T.Scene,eye:T.Vector3){
     const {x,z}=this.site.bounds
     const distance2=(eye.x-x)**2+(eye.z-z)**2+(eye.y-this.site.grade)**2
     // A release band avoids uploading the district again while hovering
     // at the streaming boundary. The terrain shadow atlas is independent.
-    const reach=this.site.river?(this.view?650:610):(this.view?2050:1900)
+    const reach=this.local?(this.view?650:610):(this.view?2050:1900)
     if(distance2>reach**2){
       this.unload()
       return
@@ -308,8 +310,8 @@ export class FieldHall{
         return texture
       }
       this.texture=load('rough_plaster_broken_diff_1k')
-      if(this.site.river)this.wood=load('old_wooden_floor_01_diff_1k')
-      this.view=hallGeometry(this.site,this.light,this.texture,this.wood)
+      if(this.local)this.wood=load('old_wooden_floor_01_diff_1k')
+      this.view=this.build(this.site,this.light,this.texture,this.wood)
       scene.add(this.view.mesh)
     }
     const {mesh,shell}=this.view

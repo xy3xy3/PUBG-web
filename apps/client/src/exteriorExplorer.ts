@@ -140,6 +140,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
   }
   function travel(x:number,z:number){
     placeExplorer(state,x,z,80)
+    state.pitch=-.95
     mapOpen(false)
   }
   el('exteriorExit').addEventListener('click',exit,{signal})
@@ -163,6 +164,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
     select.value=''
   },{signal})
   const key=(e:KeyboardEvent,down:boolean)=>{
+    if(!down)input.delete(e.code)
     if((e.ctrlKey&&!keys.has(e.code))||e.metaKey||e.altKey)return
     if(down&&e.code==='Escape'){
       e.preventDefault()

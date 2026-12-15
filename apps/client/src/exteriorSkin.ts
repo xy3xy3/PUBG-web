@@ -181,7 +181,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   `
   const quarry=map==='sanhok'?quarrySurface():undefined
   if(quarry)assets.add(quarry.mask)
-  const stoneCut=quarry?{quarryMask:{value:quarry.mask},quarryRect:{value:quarry.rect}}:{}
+  const stoneCut:Record<string,T.IUniform>=quarry?{quarryMask:{value:quarry.mask},quarryRect:{value:quarry.rect}}:{}
   const riverUniforms=town?Object.fromEntries(Object.entries(town.uniforms).map(([key,value])=>[riverShader(key),value])):{}
   const land=new T.ShaderMaterial({
     uniforms:{...common,...site?.uniforms,...riverUniforms,...stoneCut,mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),

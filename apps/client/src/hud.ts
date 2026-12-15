@@ -150,7 +150,7 @@ export function mapDraw(canvas:HTMLCanvasElement,s:State,p:Player,full:boolean,s
     ctx.lineJoin='round'
     const extent=half/zoom
     if(m==='training')drawTraining(ctx,center,extent,px,p)
-    else if(m==='sanhok'){
+    else if(isBrMap(m)){
       const map=world(m)
       for(const {x,z,name} of landmarkLabels([...map.places,...(map.landmarks??[])],center,extent,font,n=>ctx.measureText(t(n)).width)){
         ctx.strokeText(t(name),x,z)

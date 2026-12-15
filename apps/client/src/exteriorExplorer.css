@@ -52,18 +52,20 @@
 }
 /* Keep the travel picker visible without scrolling on phone landscape. */
 #exteriorChartCanvas{width:min(86vw,calc(100dvh - 180px),780px)}
-.extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{width:min(86vw,calc(100dvh - 254px),780px)}
+.extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{width:min(86vw,calc(100dvh - 370px),780px)}
 /* Four walking shortcuts must stay reachable even in a short window.
    Use whole rows; auto-fit can leave a single destination below the fold. */
 @media(min-width:650px) and (min-height:740px){
+  .extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{width:min(86vw,calc(100dvh - 330px),780px)}
   .extChartWalk{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media(max-height:739px){
+  .extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{width:min(86vw,calc(100dvh - 343px),780px)}
   .extChartWalk button{font-size:13px;line-height:1.2;padding:4px}
   .extChart section:has(.extChartWalk) :is(.extChartHeader,label){font-size:14px}
 }
-@media(orientation:portrait) and (max-height:600px) {
-  .extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{width:min(86vw,calc(100dvh - 294px))}
+@media(max-width:420px) and (max-height:695px) {
+  .extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{width:min(86vw,calc(100dvh - 370px))}
 }
 @media(orientation:landscape) and (max-height:480px){
   .extChart section{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,210px);align-items:start}
@@ -73,4 +75,13 @@
   .extChartTravel{grid-column:2;grid-row:2}
   .extChart label{display:grid}
   .extChart select{max-width:100%;min-width:0}
+  .extChart section:has(.extChartWalk) label{display:flex;gap:4px;font-size:13px}
+  .extChart section:has(.extChartWalk) select{padding-inline:3px;flex:1}
+}
+@media(orientation:landscape) and (max-height:400px){
+  .extChart section:has(.extChartWalk) .extChartHeader p{display:none}
+  .extChart section:has(.extChartWalk) :is(button,select){min-height:34px;padding-block:2px}
+  .extChart section:has(.extChartWalk) .extChartTravel{gap:4px}
+  .extChart section:has(.extChartWalk) .extChartHeader{align-items:center}
+  .extChart section:has(.extChartWalk) .extChartWalk button{font-size:12px;padding:3px}
 }

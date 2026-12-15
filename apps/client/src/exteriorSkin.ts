@@ -19,7 +19,7 @@ export function stemTouchesDeck(b:ExteriorBridge,x:number,z:number,radius:number
 
 // R: signed verge distance; G: crown contact and directional shade. The
 // atlas has a fixed texel size (~4 m) and no per-frame writes or readbacks.
-export function landCover(map:Island,site?:HallSite,town?:HallSite,resort?:HallSite){
+export function landCover(map:Island,...sites:(HallSite|undefined)[]){
   const extent=exteriorBlueprint[map].extent,n=extent===8000?2048:1024,scale=n/extent
   const data=new Uint8Array(n*n*2)
   const col=(w:number)=>Math.floor(w*scale+n/2)
@@ -47,7 +47,7 @@ export function landCover(map:Island,site?:HallSite,town?:HallSite,resort?:HallS
     }
   }
   const count=extent/side,tropic=map==='sanhok',decks=exteriorBridges(map)
-  const forest:Copse[]=[],cleared=[...site?.cleared??[],...town?.cleared??[],...resort?.cleared??[]]
+  const forest:Copse[]=[],cleared=sites.flatMap(site=>site?.cleared??[])
   for(let i=0;i<count*count;i++){
     const trees:Copse=[],rng=random(0x56738+i*137)
     const x0=(i%count-count/2)*side,z0=(Math.floor(i/count)-count/2)*side

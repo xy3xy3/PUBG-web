@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorQuarryWater,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorQuarryWater,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -133,6 +133,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
         <div class="extChartTravel">
         <label>${t('Landmark')} <select id="exteriorLandmarks"><option value="">${t('Choose a landmark')}</option>${landmarks.map((p,i)=>`<option value="${i}">${esc(landmarkLabel(map,p.name))}</option>`).join('')}</select></label>
           ${map==='sanhok'?`<div class="extChartWalk"><button type="button" id="exteriorCampDoor">${t('Visit the Bootcamp main hall')}</button><button type="button" id="exteriorPaiNanDoor">${t('Walk the Pai Nan riverbank')}</button><button type="button" id="exteriorQuarryDoor">${t('Walk the Quarry')}</button><button type="button" id="exteriorParadiseDoor">${t('Walk Paradise Resort')}</button></div>`:''}
+          ${map==='sanhok'?`<label>${t('More on foot')} <select id="exteriorWalkLandmarks"><option value="">${t('Choose a landmark')}</option><option value="ruins">${t('Walk the Ruins')}</option></select></label>`:''}
         </div>
       </section>
     </div>
@@ -211,6 +212,16 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
     placeExplorer(state,x,z,0)
     state.yaw=yaw
     state.pitch=-.04
+    mapOpen(false)
+  },{signal})
+  if(map==='sanhok')el<HTMLSelectElement>('exteriorWalkLandmarks').addEventListener('change',e=>{
+    const menu=e.currentTarget as HTMLSelectElement
+    if(menu.value!=='ruins')return
+    const {x,z,yaw}=exteriorRuinsArrival()
+    placeExplorer(state,x,z,0)
+    state.yaw=yaw
+    state.pitch=0
+    menu.value=''
     mapOpen(false)
   },{signal})
   chartCanvas.addEventListener('click',e=>{

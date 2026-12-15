@@ -290,7 +290,7 @@ export class FieldHall{
   private texture?:T.Texture
   private wood?:T.Texture
   constructor(readonly site:HallSite,private light:Light,private build=hallGeometry,
-    private local=site.river){}
+    private local=site.river,private borrowed?:{base:T.Texture,detail:T.Texture}){}
   update(scene:T.Scene,eye:T.Vector3){
     const {x,z}=this.site.bounds
     const distance2=(eye.x-x)**2+(eye.z-z)**2+(eye.y-this.site.grade)**2
@@ -309,9 +309,11 @@ export class FieldHall{
         texture.anisotropy=4
         return texture
       }
-      this.texture=load('rough_plaster_broken_diff_1k')
-      if(this.local)this.wood=load('old_wooden_floor_01_diff_1k')
-      this.view=this.build(this.site,this.light,this.texture,this.wood)
+      // If a district can use the existing island maps, the terrain owns
+      // both textures across all unloads; only free our own loaders below.
+      const base=this.borrowed?.base??(this.texture=load('rough_plaster_broken_diff_1k'))
+      if(this.local&&!this.borrowed)this.wood=load('old_wooden_floor_01_diff_1k')
+      this.view=this.build(this.site,this.light,base,this.borrowed?.detail??this.wood)
       scene.add(this.view.mesh)
     }
     const {mesh,shell}=this.view

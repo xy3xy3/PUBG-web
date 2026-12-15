@@ -2,6 +2,7 @@ import {exteriorCampHall} from './exteriorCampHall.js'
 import {exteriorCampOutworks} from './exteriorCampOutworks.js'
 import {exteriorPaiNan,exteriorPaiNanArea} from './exteriorPaiNan.js'
 import {exteriorParadise,exteriorParadiseArea,exteriorParadiseRoofHeight} from './exteriorParadise.js'
+import {exteriorRuins,exteriorRuinsArea} from './exteriorRuins.js'
 import type {ExplorerState} from './explorer.js'
 
 type Hall=ReturnType<typeof exteriorCampHall>
@@ -37,6 +38,10 @@ function nearby(map:ExplorerState['map'],x:number,z:number){
   if(inside(exteriorParadiseArea,x,z,.55)){
     resort??=exteriorParadise()
     return inside(resort.bounds,x,z,.55)?resort:undefined
+  }
+  if(inside(exteriorRuinsArea,x,z,.55)){
+    const ruins=exteriorRuins()
+    return inside(ruins.bounds,x,z,.55)?ruins:undefined
   }
   const sites=inside(exteriorPaiNanArea,x,z)?(paiSites??=exteriorPaiNan().map(hall=>({hall,bounds:hall.bounds}))):camp(x,z)
   if(!sites)return

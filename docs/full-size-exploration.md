@@ -35,6 +35,7 @@ Choose **Walk the Cave** for the [covered walk and local pool](exterior-cave.md)
 On Erangel, choose **Walk the School** for the [two-level campus and gym](exterior-school.md).
 Choose **Walk Georgopol Freight Yard** for the [south-bank warehouse, loading steps and cargo lanes](exterior-georgopol.md).
 Choose **Walk Georgopol North Bank** for the [four enterable homes and apartment balcony across the river](exterior-georgopol-north.md).
+Choose **Walk Pochinki** for the [sloped street, yards and enterable homes](exterior-pochinki.md).
 Choose **Walk the Sosnovka Airfield** for the [south-island apron, high bay and service roof stair](exterior-airfield.md).
 See the [landmark queue](exterior-landmark-queue.md) for remaining sites.
 Buildings are original, reference-based geometry. Other landmark interiors are not implemented. This mode is still

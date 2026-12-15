@@ -24,6 +24,8 @@ site. They describe this project's walks, not routes in the reference videos.
 - [x] Sanhok / Cave — [rock roof, sunken passage and inland pool](exterior-cave.md)
 - [x] Erangel / School — [teaching block, light well and gym](exterior-school.md)
 
+- [x] Erangel / Pochinki — [sloped street, courtyards and four homes](exterior-pochinki.md)
+
 ## Next, in order
 
 | Site | What still needs checking | First route to exercise |
@@ -58,12 +60,12 @@ and buildings are separate from that ground.
 These are names in the project, **not** completed surveys. Choose an original
 route at each site after checking its surroundings. Smaller settlements follow
 the larger districts. Once both sides of Georgopol are verified, continue
-with Pochinki, then Camp Alpha and Rozhok. These are priorities, not claims
+with Camp Alpha, then Rozhok. These are priorities, not claims
 of completed reference surveys.
 
 | Sanhok | Erangel |
 | --- | --- |
-| [ ] Camp Alpha | [ ] Pochinki |
+| [ ] Camp Alpha | |
 | [ ] Camp Bravo | [ ] Stalber |
 | [ ] Camp Charlie | [ ] Rozhok |
 | [ ] Ha Tinh | [ ] Yasnaya Polyana |

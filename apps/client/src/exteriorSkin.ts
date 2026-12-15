@@ -160,7 +160,7 @@ const localSun=(site:HallSite|undefined,id:string)=>site?
 
 type StreetSite=HallSite&{street:{x:number,z:number,w:number,d:number}}
 export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,
-  docks?:HallSite,cave?:HallSite,north?:StreetSite){
+  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -189,15 +189,19 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   const street=north?.street
   const lane:Record<string,T.IUniform>=street?
     {northLane:{value:new T.Vector4(street.x,street.z,street.w*.5,street.d*.5)}}:{}
+  const little=pochinki?.street
+  const littleLane:Record<string,T.IUniform>=little?
+    {pochinkiLane:{value:new T.Vector4(little.x,little.z,little.w*.5,little.d*.5)}}:{}
   const land=new T.ShaderMaterial({
     uniforms:{...common,...site?.uniforms,...localSun(town,'River'),...localSun(resort,'Garden'),
-      ...localSun(cave,'Cave'),...localSun(north,'North'),...lane,...stoneCut,
+      ...localSun(cave,'Cave'),...localSun(north,'North'),...lane,...localSun(pochinki,'Pochinki'),...littleLane,...stoneCut,
       mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
       grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')},
     vertexShader,
     fragmentShader:haze+(site?hallShadow:'')+(town?district(hallShadow,'River'):'')+
       (resort?district(hallShadow,'Garden'):'')+(cave?district(hallShadow,'Cave'):'')+
-      (north?district(hallShadow,'North')+'uniform vec4 northLane;':'')+`
+      (north?district(hallShadow,'North')+'uniform vec4 northLane;':'')+
+      (pochinki?district(hallShadow,'Pochinki')+'uniform vec4 pochinkiLane;':'')+`
       uniform sampler2D mask,turf,grit,stone;
       ${quarry?'uniform sampler2D quarryMask; uniform vec4 quarryRect;':''}
       void main(){
@@ -306,6 +310,22 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             lit=mix(lit,gritLane,paving);
             float reach=1.-smoothstep(510.,600.,length(cameraPosition-vec3(courtyardNorth.x,11.,courtyardNorth.y)));
             lit*=1.-.56*reach*inShadeNorth(world,n);
+          }`:''}
+        ${pochinki?`
+          vec2 townUV=(xz-sunOriginPochinki.xz)/sunSizePochinki;
+          if(all(greaterThan(townUV,vec2(0.)))&&all(lessThan(townUV,vec2(1.)))){
+            float oldRoad=1.-smoothstep(.30,.47,road);
+            float dust=smoothstep(.15,.94,texture2D(sunHeightPochinki,townUV).g+.27*change);
+            vec2 offset=abs(xz-pochinkiLane.xy);
+            vec2 edge=offset-pochinkiLane.zw;
+            float lane=1.-smoothstep(-.32,.33,edge.y+.41*change);
+            lane*=1.-smoothstep(-4.2,.12,edge.x+change*2.);
+            float shade=1.-smoothstep(510.,600.,length(cameraPosition-vec3(courtyardPochinki.x,45.,courtyardPochinki.y)));
+            vec3 porch=grain*vec3(1.08,.98,.83)*(.62+.42*growth);
+            vec3 gravel=mix(vec3(.111,.101,.091),vec3(.142,.124,.098),smoothstep(-.4,.20,edge.y))*(.57+2.15*grain.r);
+            lit=mix(lit,porch,dust*oldRoad);
+            lit=mix(lit,gravel,lane*oldRoad);
+            if(shade>0.)lit*=1.-.55*shade*inShadePochinki(world,n);
           }`:''}
         gl_FragColor=vec4(air(lit),1.);
         `+finish+`

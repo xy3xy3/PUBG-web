@@ -8,6 +8,7 @@ import {exteriorGeorgopol,exteriorGeorgopolArea} from './exteriorGeorgopol.js'
 import {exteriorGeorgopolNorth,exteriorGeorgopolNorthArea,exteriorGeorgopolNorthRoofHeight} from './exteriorGeorgopolNorth.js'
 import {exteriorPaiNan,exteriorPaiNanArea} from './exteriorPaiNan.js'
 import {exteriorParadise,exteriorParadiseArea,exteriorParadiseRoofHeight} from './exteriorParadise.js'
+import {exteriorPochinki,exteriorPochinkiArea,exteriorPochinkiRoofHeight} from './exteriorPochinki.js'
 import {exteriorRuins,exteriorRuinsArea} from './exteriorRuins.js'
 import {exteriorSchool,exteriorSchoolArea} from './exteriorSchool.js'
 import type {ExplorerState} from './explorer.js'
@@ -29,6 +30,7 @@ let school:ReturnType<typeof exteriorSchool>|undefined
 let harbor:ReturnType<typeof exteriorGeorgopol>|undefined
 let northbank:ReturnType<typeof exteriorGeorgopolNorth>|undefined
 let airfield:ReturnType<typeof exteriorAirfield>|undefined
+let pochinki:ReturnType<typeof exteriorPochinki>|undefined
 function camp(x:number,z:number){
   const hall=exteriorCampHall()
   if(Math.abs(x-hall.entry.x)>78||Math.abs(z-hall.entry.z)>130)return
@@ -45,6 +47,10 @@ function camp(x:number,z:number){
 }
 function nearby(map:ExplorerState['map'],x:number,z:number){
   if(map==='br'){
+    if(inside(exteriorPochinkiArea,x,z,.55)){
+      pochinki??=exteriorPochinki()
+      return inside(pochinki.bounds,x,z,.55)?pochinki:undefined
+    }
     if(inside(exteriorGeorgopolNorthArea,x,z,.55)){
       northbank??=exteriorGeorgopolNorth()
       return inside(northbank.bounds,x,z,.55)?northbank:undefined
@@ -108,6 +114,7 @@ function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number){
   if(b.kind!=='roof')return flat
   if(hall===resort)return exteriorParadiseRoofHeight(b,x,z)
   if(hall===northbank)return exteriorGeorgopolNorthRoofHeight(b,x,z)??flat
+  if(hall===pochinki)return exteriorPochinkiRoofHeight(b,x,z)??flat
   return flat
 }
 
@@ -139,7 +146,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // Read the destination's grade, on the right island, before a step
   // wedges the walker overhead.
   if(ceiling<Infinity){
-    const map=hall===school||hall===harbor||hall===airfield||hall===northbank?'br':
+    const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki?'br':
       hall===cave||hall===docks||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
     if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
   }

@@ -33,12 +33,13 @@ function ramp(b:Stair,x:number,z:number){
 }
 
 function room(hall:Hall,x:number,z:number,feet:number,step:number){
-  let top=-Infinity,ceiling=Infinity
+  let top=-Infinity,rim=-Infinity,ceiling=Infinity
   for(const boxes of [hall.floors,hall.walls])for(const b of boxes){
     if(!inside(b,x,z,radius))continue
     const hi=b.y+b.h*.5,lo=b.y-b.h*.5
     if(hi<=feet+step+epsilon){
       if(boxes===hall.walls||inside(b,x,z))top=Math.max(top,hi)
+      else rim=Math.max(rim,hi)
     }else ceiling=Math.min(ceiling,lo)
   }
   for(const b of hall.stairs){
@@ -46,8 +47,12 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
     const hi=ramp(b,x,z)
     if(hi<=feet+step+epsilon){
       if(inside(b,x,z))top=Math.max(top,hi)
+      else rim=Math.max(rim,hi)
     }else ceiling=Math.min(ceiling,b.low)
   }
+  // Keep a toe on a ledge until the footprint clears it. At stair joints
+  // follow the central ramp instead of the lip of the adjacent landing.
+  if(rim>top+step)top=rim
   // Standing on a raised floor must leave headroom too, not just enough
   // space for the eye at the previous elevation.
   if(ceiling<Math.max(feet,top)+body-epsilon)return
@@ -78,8 +83,7 @@ export function settleBuilding(s:ExplorerState,eye:number,step:number){
   }
 }
 
-// Use radius for side contact, centre for floor and stair support. Retest axes separately
-// so a diagonal input slides along the wall rather than freezing the walk.
+// Retest axes separately so a diagonal input slides along the wall.
 export function walkBuilding(s:ExplorerState,x:number,z:number,eye:number,step:number){
   const hall=nearby(s.map,x,z)
   if(!hall)return

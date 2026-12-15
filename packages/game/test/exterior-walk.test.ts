@@ -86,3 +86,17 @@ test('reach the roof by the central switchback and return by the west wing witho
     near(s.y,start)
   }
 })
+
+test('a landing with one foot on the outer tread or porch stays mobile',()=>{
+  for(const [x,z,yaw] of [[2.3,9.5,Math.PI/2],[-21,10.85,0]]){
+    const s=createExplorer('sanhok')
+    placeExplorer(s,x0+x,z0+z,30)
+    s.yaw=yaw
+    stepExplorer(s,{toggleFlight:true},1/30)
+    for(let i=0;i<100;i++)stepExplorer(s,{},1/30)
+    assert.ok(s.grounded)
+    const {x:a,z:b}=s
+    for(let i=0;i<15;i++)stepExplorer(s,{forward:1},1/30)
+    assert.ok(Math.hypot(s.x-a,s.z-b)>2,'stuck at '+[x,z])
+  }
+})

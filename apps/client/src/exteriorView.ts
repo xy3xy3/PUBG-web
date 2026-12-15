@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {exteriorTile} from '@rift/game'
-import {DistantIsland,farLod,makeTerrainPage,planTiles,stitchPage,type Detail,type Island,type TilePlan} from './exteriorGrid.js'
+import {exteriorTile,exteriorTileSize} from '@rift/game'
+import {DistantIsland,farLod,makeTerrainPage,pageHeight,planTiles,stitchPage,type Detail,type Island,type TilePlan} from './exteriorGrid.js'
 import {bridges,islandSkin,landCover} from './exteriorSkin.js'
 import {IslandTrees} from './exteriorTrees.js'
 
@@ -28,18 +28,25 @@ export class ExteriorView{
 
   constructor(private readonly canvas:HTMLCanvasElement,private readonly map:Island){
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
-    this.overview=new DistantIsland(map)
-    this.cover=landCover(map)
-    this.skin=islandSkin(map,this.cover.mask,this.overview.depth)
-    const {dome,sea,land,common}=this.skin
-    this.trees=new IslandTrees(map,common.density,common.fogTint)
-    this.crossings=bridges(map)
-    this.scene.background=common.fogTint.value
-    this.scene.fog=this.fog
-    const sun=new T.DirectionalLight(0xfff4dc,2.05)
-    sun.position.set(-.74,1,-.47)
-    this.scene.add(new T.Mesh(this.overview.geometry,land),dome,sea,this.crossings,this.trees.mesh,
-      new T.HemisphereLight(0xe9f5ff,0x888570,1.63),sun)
+    try{
+      this.overview=new DistantIsland(map)
+      this.cover=landCover(map)
+      this.skin=islandSkin(map,this.cover.mask,this.overview.depth)
+      const {dome,sea,land,common}=this.skin
+      this.trees=new IslandTrees(map,common.density,common.fogTint)
+      this.crossings=bridges(map)
+      this.scene.background=common.fogTint.value
+      this.scene.fog=this.fog
+      const sun=new T.DirectionalLight(0xfff4dc,2.05)
+      sun.position.set(-.74,1,-.47)
+      this.scene.add(new T.Mesh(this.overview.geometry,land),dome,sea,this.crossings,this.trees.mesh,
+        new T.HemisphereLight(0xe9f5ff,0x888570,1.63),sun)
+    }catch(error){
+      // Even failures before the first RAF must not retain a GL context.
+      this.renderer.dispose()
+      this.renderer.forceContextLoss()
+      throw error
+    }
   }
 
   private stream(x:number,z:number){
@@ -91,12 +98,16 @@ export class ExteriorView{
     const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale))
     if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false)
     if(camera.aspect!==w/h){camera.aspect=w/h;camera.updateProjectionMatrix()}
-    camera.position.set(state.x,state.y,state.z)
+    this.stream(state.x,state.z)
+    const n=this.overview.count
+    const cell=(p:number)=>Math.max(0,Math.min(n-1,Math.floor(n/2+p/exteriorTileSize)))
+    const local=this.pages.get(cell(state.z)*n+cell(state.x))
+    const eye=local?Math.max(state.y,pageHeight(local.tile,local.mesh.geometry,state.x,state.z)+.32):state.y
+    camera.position.set(state.x,eye,state.z)
     camera.rotation.set(state.pitch,-state.yaw,0,'YXZ')
     skin.dome.position.copy(camera.position)
     skin.common.clock.value+=Math.min(.1,dt)
     this.fog.density=skin.common.density.value=1/(1710+Math.max(0,state.y)*2.42)
-    this.stream(state.x,state.z)
     renderer.render(this.scene,camera)
     const stats=this.stats
     stats.tiles=this.pages.size

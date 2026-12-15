@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {exteriorBlueprint,exteriorTile,exteriorTileSize} from '@rift/game'
-import {DistantIsland,makeTerrainPage,planTiles,stitchPage,type Detail} from '../src/exteriorGrid.js'
+import {DistantIsland,makeTerrainPage,pageHeight,planTiles,stitchPage,type Detail} from '../src/exteriorGrid.js'
 import {bridges,landCover} from '../src/exteriorSkin.js'
 
 test('the refinement budget is local and independent of all-island area',()=>{
@@ -76,4 +76,14 @@ test('metric bridge decks and daylight islands build without a WebGL context',()
     assert.ok(mask.image.width<=2048&&mask.image.width===mask.image.height)
     mask.dispose()
   }
+})
+
+test('camera clearance samples the same NE–SW triangles as the mesh, including the last edge',()=>{
+  const tile={origin:{x:0,z:0},stride:2,delta:1,heights:new Float32Array([1,3,5,12])}
+  const g=makeTerrainPage(tile)
+  assert.equal(pageHeight(tile,g,.25,.25),2.5)
+  assert.equal(pageHeight(tile,g,.5,.5),4)
+  assert.equal(pageHeight(tile,g,.75,.75),8)
+  assert.equal(pageHeight(tile,g,1,1),12)
+  g.dispose()
 })

@@ -135,3 +135,17 @@ export function stitchPage(geometry:T.BufferGeometry,tile:Samples,lod:Detail,nei
   geometry.computeVertexNormals()
   geometry.boundingSphere=null
 }
+
+// Return the actual rendered triangle, not a bilinear approximation or a
+// bridge deck. This only guards the visual near plane on sharp cut banks.
+export function pageHeight(tile:Samples,geometry:T.BufferGeometry,x:number,z:number){
+  const {stride,origin,delta}=tile
+  const u=Math.max(0,Math.min(stride-1,(x-origin.x)/delta))
+  const v=Math.max(0,Math.min(stride-1,(z-origin.z)/delta))
+  const i=Math.min(stride-2,Math.floor(u)),j=Math.min(stride-2,Math.floor(v))
+  const pos=geometry.getAttribute('position'),p=j*stride+i
+  const a=u-i,b=v-j
+  const east=pos.getY(p+1),south=pos.getY(p+stride)
+  return a+b<=1?pos.getY(p)*(1-a-b)+east*a+south*b
+    :pos.getY(p+stride+1)*(a+b-1)+east*(1-b)+south*(1-a)
+}

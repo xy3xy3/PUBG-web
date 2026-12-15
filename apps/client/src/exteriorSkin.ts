@@ -40,10 +40,10 @@ export function landCover(map:Island){
     const trees:Copse=[],rng=random(0x56738+i*137)
     const x0=(i%count-count/2)*side,z0=(Math.floor(i/count)-count/2)*side
     forest.push(trees)
-    for(let k=0;k<(tropic?145:82);k++){
+    for(let k=0;k<(tropic?145:102);k++){
       const x=x0+side*rng(),z=z0+side*rng()
       const density=.45*Math.sin(.024*x+.013*z)+.31*Math.sin(.06*z-.037*x)+.24*Math.cos(.011*x-.026*z)
-      if(rng()>(tropic?.65:.38)+density*.84)continue
+      if(rng()>(tropic?.65:.46)+density*.84)continue
       const u=col(x),v=col(z)
       if(data[2*(v*n+u)]>48)continue
       const y=exteriorHeight(map,x,z)
@@ -142,7 +142,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture){
         vec3 grain=texture2D(grit,xz/8.).rgb;
         vec3 rock=texture2D(stone,xz/16.+world.y*.033).rgb;
         vec3 grass=texture2D(turf,mat2(.8,.6,-.6,.8)*xz/22.).rgb;
-        float growth=smoothstep(.016,.26,cover.g);
+        float growth=smoothstep(.024,.189,cover.g);
         vec3 dry=mix(vec3(.16,.105,.045),vec3(.064,.127,.037),tropic);
         vec3 green=mix(vec3(.072,.102,.036),vec3(.027,.081,.026),tropic);
         vec3 base=mix(dry,green,growth)*(.48+3.2*grass.g)*(.76+1.6*cover.g);
@@ -171,15 +171,18 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture){
         vec2 xz=world.xz;
         float metres=(texture2D(depth,xz/span*((samples-1.)/samples)+.5).r-.502)*42.;
         vec3 view=normalize(cameraPosition-world);
-        float ripples=sin(.53*xz.x+.77*xz.y+clock)*sin(.94*xz.y-.4*clock);
-        float broad=sin(.105*xz.x+.023*xz.y+.47*clock)*cos(.19*xz.y);
-        vec3 n=normalize(vec3(.034*ripples,1.,.033*broad));
+        // Remove waves smaller than the pixel footprint. Sampling the
+        // reflection with unstable high frequencies produces moire in flight.
+        float footprint=length(fwidth(xz));
+        float ripple=(1.-smoothstep(.35,1.65,footprint))*sin(.53*xz.x+.77*xz.y+clock)*sin(.94*xz.y-.4*clock);
+        float broad=(1.-smoothstep(1.5,7.,footprint))*sin(.105*xz.x+.023*xz.y+.47*clock)*cos(.19*xz.y+.076*xz.x);
+        vec3 n=normalize(vec3(.018*ripple+.004*broad,1.,.009*broad-.005*ripple));
         vec3 ray=reflect(-view,n);
         vec3 clouds=texture2D(sky,vec2(atan(ray.z,ray.x)/6.283+.5,asin(clamp(ray.y,-1.,1.))/3.1416+.5)).rgb;
         vec3 nearWater=mix(vec3(.052,.17,.17),vec3(.032,.213,.198),tropic);
         vec3 farWater=mix(vec3(.012,.058,.094),vec3(.011,.091,.123),tropic);
         vec3 water=mix(nearWater,farWater,smoothstep(-1.,14.,metres+.42*broad));
-        float fresnel=.12+.7*pow(1.-max(0.,dot(view,n)),4.);
+        float fresnel=.09+.65*pow(1.-max(0.,dot(view,n)),4.);
         float glint=pow(max(0.,dot(ray,normalize(vec3(-.74,1.,-.47)))),126.);
         gl_FragColor=vec4(air(mix(water,clouds,fresnel)+glint*vec3(.83,.74,.59)),1.);
         `+finish+`

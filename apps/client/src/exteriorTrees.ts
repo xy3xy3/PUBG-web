@@ -31,11 +31,11 @@ function jungle(){
         }
       }else{
         for(let b=0;b<22;b++){
-          const angle=b*2.4,r=Math.sqrt(rng())*112
+          const angle=b*2.4,r=Math.sqrt(rng())*(79+38*rng())
           const x=Math.sin(angle)*r,y=Math.cos(angle)*r*(row===2?1:.81)
           for(let l=0;l<165;l++){
             const u=2*Math.PI*rng(),radius=56*Math.sqrt(rng())
-            const lum=14+12*rng()+10*b/22-9*Math.cos(u)*radius/56
+            const lum=12+13*rng()+10*b/22-8*Math.cos(u)*radius/56
             ctx.fillStyle='hsl('+(79+33*rng())+',33%,'+lum+'%)'
             ctx.beginPath()
             ctx.ellipse(x+Math.sin(u)*radius,y+Math.cos(u)*radius,3+8*rng(),3+5*rng(),u,0,6.284)
@@ -101,7 +101,11 @@ export class IslandTrees{
           vec4 leaf=texture2D(atlas,st);
           bool trunk=card.z<1.5&&abs(card.x-.5)<(.019-.015*card.y)&&card.y<.77;
           if(!trunk&&(v<0.||leaf.a*lum<.135))discard;
-          vec3 color=trunk&&leaf.a<.3||v<0.?vec3(.084,.06,.038):leaf.rgb*vec3(.89,1.,.87)*(1.35+.34*card.y);
+          // Mip edges blend with transparent black; keep them in the shade
+          // colour range rather than giving every crown a black outline.
+          vec3 rim=mix(vec3(.043,.066,.036),vec3(.032,.082,.038),tropic);
+          vec3 canopy=mix(rim,leaf.rgb,smoothstep(.13,.65,leaf.a))*vec3(.88,1.,.89);
+          vec3 color=(trunk&&leaf.a<.3)||v<0.?vec3(.084,.06,.038):canopy*(1.13+.43*card.y);
           gl_FragColor=vec4(mix(fogTint,color,fade),1.);
           #include <colorspace_fragment>
         }`

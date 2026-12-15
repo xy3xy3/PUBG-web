@@ -506,7 +506,11 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     if(parish&&primorsk&&touches(primorsk))return parish
     return land
   }
-  const sea=new T.Mesh(new T.PlaneGeometry(48000,48000).rotateX(-Math.PI/2),new T.ShaderMaterial({
+  // The original two giant Sanhok triangles can spuriously win depth
+  // over a nearer dry bank at small framebuffers. Keep the same sea plane,
+  // shader and one draw, with four planar cells instead of one.
+  const seaSegments=map==='sanhok'?2:1
+  const sea=new T.Mesh(new T.PlaneGeometry(48000,48000,seaSegments,seaSegments).rotateX(-Math.PI/2),new T.ShaderMaterial({
     uniforms:{...common,...docks?.uniforms,depth:{value:depth},samples:{value:depth.image.width}},
     vertexShader,
     fragmentShader:haze+(docks?hallShadow:'')+`

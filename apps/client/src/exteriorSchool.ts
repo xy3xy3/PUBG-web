@@ -1,127 +1,271 @@
 import * as T from 'three'
-import {exteriorSchool,type CampHallBox} from '@rift/game'
+import {exteriorHeight,exteriorSchoolLayout,exteriorSchoolParts,type CampHallBox,type SchoolPart} from '@rift/game'
 import {hallShadow,surveySite,type HallSite} from './exteriorHall.js'
 import {Batch,cube} from './scene/geometry.js'
 
+type Point=Readonly<{x:number;z:number}>
 type Box=Omit<CampHallBox,'kind'>
 type Sun={density:T.IUniform<number>,fogTint:T.IUniform<T.Color>}
+type Ink=ReturnType<typeof exteriorSchoolLayout>['pavingPolygons'][number]
+type SchoolBatch=HallSite&{schoolSurface:true,schoolParts:readonly SchoolPart[]}
 
-// The guards have a solid collision envelope, but light from the open
-// court can pass between their uprights. Never cap the two stair wells.
-function guard(b:CampHallBox):CampHallBox[]{
-  if(b.kind!=='rail')return [b]
-  const along=b.w>b.d,span=Math.max(b.w,b.d),n=Math.ceil(span/1.17)
-  const out=[{...b,y:b.y+b.h/2-.052,h:.104},{...b,y:b.y-.01,h:.041}]
-  for(let i=0;i<=n;i++){
-    const t=(i/n-.5)*(span-.092)
-    out.push({...b,x:b.x+(along?t:0),z:b.z+(along?0:t),w:.092,d:.092})
+const extent=(points:readonly Point[])=>{
+  const l=Math.min(...points.map(p=>p.x)),r=Math.max(...points.map(p=>p.x))
+  const n=Math.min(...points.map(p=>p.z)),s=Math.max(...points.map(p=>p.z))
+  return {x:(l+r)*.5,z:(n+s)*.5,w:r-l,d:s-n}
+}
+function distance(points:readonly Point[],x:number,z:number){
+  let nearest=Infinity,inside=false
+  for(let i=0,j=points.length-1;i<points.length;j=i++){
+    const a=points[j],b=points[i],u=b.x-a.x,v=b.z-a.z,s=u*u+v*v
+    if(!s)continue
+    const t=Math.max(0,Math.min(1,((x-a.x)*u+(z-a.z)*v)/s))
+    nearest=Math.min(nearest,(x-a.x-u*t)**2+(z-a.z-v*t)**2)
+    if((a.z>z)!==(b.z>z)&&x<a.x+u*(z-a.z)/v)inside=!inside
   }
-  return out
+  return (inside?-1:1)*Math.sqrt(nearest)
+}
+const smooth=(t:number)=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
+
+// R is the original local height shadow. G remains a single byte of
+// color/coverage. Stamps drape on the real slope, not on an added slab.
+function paint(site:HallSite,marks:readonly Ink[]){
+  const {sunHeight,sunOrigin,sunStep}=site.uniforms
+  const {data,width:n}=sunHeight.value.image,{x:ox,z:oz}=sunOrigin.value,s=sunStep.value
+  for(let k=1;k<data.length;k+=2)data[k]=0
+  for(const q of marks){
+    const b=extent(q.outline),edge=q.tone==='earth'?2.13:1.12,margin=edge+1
+    const l=Math.max(0,Math.floor((b.x-b.w*.5-margin-ox)/s)),r=Math.min(n-1,Math.ceil((b.x+b.w*.5+margin-ox)/s))
+    const a=Math.max(0,Math.floor((b.z-b.d*.5-margin-oz)/s)),d=Math.min(n-1,Math.ceil((b.z+b.d*.5+margin-oz)/s))
+    const ink=q.tone==='asphalt'?182:q.tone==='concrete'?242:88
+    for(let j=a;j<=d;j++)for(let i=l;i<=r;i++){
+      const x=ox+(i+.5)*s,z=oz+(j+.5)*s
+      const u=x+.31*Math.sin(x*.51+z*.36)+.095*Math.sin(z*1.76-x*.22)
+      const v=z+.27*Math.sin(z*.44-x*.67)+.13*Math.sin(x*1.24+z*.21)
+      const f=smooth(.56-distance(q.outline,u,v)/edge),k=2*(j*n+i)+1
+      data[k]=Math.round(data[k]+(ink-data[k])*f)
+    }
+  }
 }
 
-export function schoolSite(school=exteriorSchool()){
-  const model={...school,walls:school.walls.flatMap(guard)}
-  return surveySite([{model,finish:'plaster'}],school.paving,school.clearings)
+function localSchool(east:boolean):SchoolBatch{
+  const layout=exteriorSchoolLayout(),parts=exteriorSchoolParts().filter(p=>(p.group==='apartments')===east)
+  const marks=layout.pavingPolygons.filter(p=>(p.group==='apartments')===east)
+  const padded=marks.map(q=>extent(q.outline)),low:number[]=[]
+  // Match local ground receivers; the global sea/fog/height map is unchanged.
+  for(const b of [...parts.map(p=>p.bounds),...padded]){
+    for(const dx of [-.5,0,.5])for(const dz of [-.5,0,.5])
+      low.push(exteriorHeight('br',b.x+dx*(b.w+8),b.z+dz*(b.d+8)))
+  }
+  const inside=marks.flatMap(q=>{
+    // Keep planted margins and gaps. Only confidently interior strips
+    // participate in tree suppression, not the site's outer rectangle.
+    const b=extent(q.outline),out:ReturnType<typeof extent>[]=[]
+    for(let z=b.z-b.d*.5+3;z<b.z+b.d*.5;z+=6){
+      let lo=Infinity,hi=-Infinity
+      const flush=()=>{
+        if(hi>=lo)out.push({x:(lo+hi)*.5,z,w:hi-lo+6,d:6})
+        lo=Infinity;hi=-Infinity
+      }
+      for(let x=b.x-b.w*.5+3;x<b.x+b.w*.5;x+=6){
+        if(distance(q.outline,x,z)<-2.95){lo=Math.min(lo,x);hi=x}else flush()
+      }
+      flush()
+    }
+    return out
+  })
+  const sections=parts.map(model=>({model,finish:'plaster' as const}))
+  const base=surveySite(sections,padded,[...parts.map(p=>p.bounds),...inside],
+    false,[],Math.min(...low)-.3,undefined,east?512:640)
+  const west=layout.districts.campus,annex=layout.districts.annex
+  const bounds=east?layout.districts.apartments:extent([west,annex].flatMap(b=>[
+    {x:b.x-b.w*.5,z:b.z-b.d*.5},{x:b.x+b.w*.5,z:b.z+b.d*.5},
+  ]))
+  base.uniforms.courtyard.value.set(bounds.x,bounds.z,bounds.w*.5,bounds.d*.5)
+  paint(base,marks)
+  return {...base,bounds,schoolSurface:true,schoolParts:parts}
+}
+export function schoolSite(){return localSchool(false)}
+export function schoolEastSite(){return localSchool(true)}
+
+export const schoolGroundTint=`
+  if(pad>.005){
+    float schoolRoad=1.-smoothstep(.13,.405,road);
+    float wornArea=smoothstep(.031,.340,pad);
+    float paving=smoothstep(.37,.653,pad);
+    float stoneApron=smoothstep(.727,.918,pad);
+    float scuff=texture2D(grit,xz*.044+vec2(.37,.19)).g;
+    float grainFilm=smoothstep(.072,.256,.56*grain.r+.32*scuff+.56*rock.r);
+    vec3 soil=mix(vec3(.139,.100,.066),vec3(.222,.161,.105),grainFilm);
+    vec3 tar=mix(vec3(.068,.072,.066),vec3(.149,.139,.119),grainFilm);
+    vec3 cement=mix(vec3(.142,.149,.138),vec3(.240,.218,.180),grainFilm);
+    float weed=smoothstep(.137,.29,.68*grass.g+.47*scuff+.26*cover.g);
+    vec2 course=xz*vec2(.113,.138);
+    vec2 shortEdge=abs(fract(course+.5)-.5);
+    float joint=(1.-smoothstep(.003,.019,min(shortEdge.x,shortEdge.y)))
+                *(1.-smoothstep(.03,.20,length(fwidth(course))));
+    float frayed=smoothstep(.127,.237,.80*scuff+.43*rock.g+.54*cover.g);
+    float patchwork=smoothstep(.141,.247,scuff*.86+cover.r*.56+rock.r*.31);
+    float chips=smoothstep(.188,.311,.54*grass.g+.72*scuff+.55*grain.g);
+    cement=mix(cement,cement*vec3(.61,.74,.61),.32*frayed)*(1.-.15*joint);
+    tar=mix(tar,tar*vec3(.49,.56,.53),.47*patchwork);
+    vec3 yardTone=mix(soil,mix(tar,cement,stoneApron),paving);
+    float edgeFlutter=.97-.26*chips-.15*weed;
+    lit=mix(lit,yardTone,schoolRoad*wornArea*edgeFlutter);
+  }
+`
+
+const paints={
+  'pale-stone':[0xa9a595,0x949487,0x8b8c7d,0x777973],
+  'warm-brick':[0xa7846b,0x88786b,0x92715f,0x827d72],
+  'weathered-gray':[0x9c9c8d,0x828983,0x7c8982,0x77837e],
+  'soft-stucco':[0xb0a793,0x8e8b7d,0x9d9582,0x8d867a],
+  'dark-brick':[0x81796a,0x6e7777,0x807762,0x716d63],
+} satisfies Record<SchoolPart['finish'],readonly number[]>
+const BasinFloor=5,BasinWall=6,Deck=7,BasinTread=8
+function paletteMode(p:SchoolPart){
+  const tone=p.basin?5:Object.keys(paints).indexOf(p.finish)
+  // Use the same per-vertex byte for finish and a 5 cm quantization of
+  // the actual gallery offset. Their wall breaks are material only.
+  const band=p.gallery?Math.max(1,Math.min(31,Math.round((p.gallery.y-p.base-2.1)/.05)+1)):0
+  return tone+8*band
 }
 
-function schoolMaterial(site:HallSite,light:Sun,stone:T.Texture,grit:T.Texture){
-  const {gym,centre}=exteriorSchool()
+function material(site:SchoolBatch,light:Sun,stone:T.Texture,grit:T.Texture){
+  const b=site.schoolParts.find(p=>p.basin)?.basin
+  const pool=b?extent(b.interior):{x:0,z:0,w:0,d:0}
   return new T.ShaderMaterial({
     vertexColors:true,
-    uniforms:{...site.uniforms,stone:{value:stone},grit:{value:grit},
-      origin:{value:new T.Vector3(centre.x,site.grade,centre.z)},rise:{value:site.rise},
-      hall:{value:new T.Vector3(gym.x,gym.level,gym.z)},
-      density:light.density,fogTint:light.fogTint},
+    uniforms:{...site.uniforms,...light,stone:{value:stone},grit:{value:grit},
+      basinRect:{value:new T.Vector4(pool.x,pool.z,pool.w*.5,pool.d*.5)},
+      basinHeights:{value:new T.Vector2(b?.bed??0,b?.deck??0)}},
     vertexShader:`
-      attribute float surface;
-      varying float finish;
+      attribute float surface,datum,style;
+      varying float finish,level,castStyle;
       varying vec3 world,face,tint;
       void main(){
-        world=position;face=normal;tint=color;finish=surface;
-        gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+        world=position;face=normal;tint=color;finish=surface;level=datum;castStyle=style;
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
     fragmentShader:hallShadow+`
-      varying float finish;
-      varying vec3 world,face,tint;
       uniform sampler2D stone,grit;
-      uniform float density,rise;
-      uniform vec3 fogTint,origin,hall;
-      float seam(vec2 p){
-        vec2 d=abs(fract(.5+p)-.5);
-        return (1.-smoothstep(.007,.036,min(d.x,d.y)))*(1.-smoothstep(.066,.53,length(fwidth(p))));
-      }
-      float line(float d,float aa){
-        return (1.-smoothstep(.036-aa,.036+aa,abs(d)))*min(1.,.064/aa);
-      }
-      vec3 court(vec2 at){
-        vec2 planks=at*vec2(.42,6.2);
-        planks.x+=.33*floor(planks.y);
-        float seed=fract(sin(dot(floor(planks),vec2(28.1,39.5)))*45.91);
-        float grain=texture2D(grit,at*vec2(.1,1.22)).g;
-        vec3 wood=vec3(.49,.259,.111)*(.61+grain*1.02+.18*seed-.23*seam(planks));
-        vec2 p=abs(at);
-        float aa=clamp(length(fwidth(at))*.52,.004,.25);
-        float side=max(p.x-9.6,p.y-6.25),key=max(5.92-p.x,p.y-1.86);
-        float lines=max(line(side,aa),line(p.x,aa));
-        lines=max(lines,line(length(p)-1.65,aa));
-        lines=max(lines,line(key,aa));
-        lines=max(lines,line(length(vec2(5.92-p.x,p.y))-1.52,aa));
-        vec3 paint=side<.0?(key<.0?wood*vec3(.54,.77,.77):wood):vec3(.06,.185,.14);
-        return mix(paint,vec3(.9,.84,.67),side<aa+.04?lines:0.);
+      uniform float density;
+      uniform vec3 fogTint;
+      uniform vec4 basinRect;
+      uniform vec2 basinHeights;
+      varying float finish,level,castStyle;
+      varying vec3 world,face,tint;
+      float seam(vec2 p,float w){
+        vec2 d=abs(fract(p+.5)-.5);
+        float px=length(fwidth(p));
+        return (1.-smoothstep(w*.48,w+.22*min(.14,px),min(d.x,d.y)))*(1.-smoothstep(.085,.48,px));
       }
       void main(){
-        vec3 n=normalize(face),delta=cameraPosition-world,local=world-origin;
-        vec2 uv=abs(n.y)>.5?local.xz:vec2(local.x+local.z,local.y);
-        float gritValue=texture2D(grit,uv*.49).g;
-        float rock=texture2D(stone,uv*.173).g;
-        float wear=clamp(.55+gritValue*.89+rock*2.87,.58,1.28);
-        vec3 paint=tint;
+        vec3 n=normalize(face),delta=cameraPosition-world;
+        vec2 groundUV=world.xz-courtyard.xy;
+        float height=world.y-level;
+        vec2 sideUV=vec2(abs(n.x)>.55?groundUV.y:groundUV.x,height);
+        vec2 uv=abs(n.y)>.52?groundUV:sideUV;
+        float facadeTone=mod(castStyle,8.);
+        float galleryCode=floor(castStyle*.125);
+        float coarseGrain=texture2D(grit,uv*vec2(.075,.091)+vec2(facadeTone*.27,.35)).g;
+        vec3 granule=texture2D(stone,uv*.352).rgb;
+        float noiseValue=smoothstep(.042,.218,granule.g*.78+coarseGrain*.63);
+        float pitted=smoothstep(.105,.266,granule.r*.81+coarseGrain*.72);
+        vec3 pigment=tint;
+        bool annex=facadeTone>4.5;
+        vec2 basinRelative=world.xz-basinRect.xy;
         if(finish<.5){
-          bool gym=world.x>hall.x-12.52;
-          float h=gym?world.y-hall.y:(local.y>=rise-.06?local.y-rise:local.y);
-          bool outside=gym?max(abs(world.x-hall.x)-11.87,abs(world.z-hall.z)-9.87)>.0:
-            max(abs(local.x+15.)-23.87,abs(local.z-.5)-13.37)>.0;
-          if(outside){
-            // Buff-rendered piers, inset brick spandrels and a stone base.
-            if(h<(gym?2.87:.94)){
-              vec2 brick=uv*vec2(2.56,6.4);
-              brick.x+=mod(floor(brick.y),2.)*.5;
-              paint=mix(vec3(.347,.144,.087),vec3(.58,.48,.35),.61*seam(brick));
-            }
-            if(h<.17)paint=vec3(.147,.142,.128);
-          }else{
-            float band=(gym?1.90:1.12)-h;
-            if(band>0.)paint=vec3(.058,.211,.185);
-            if(abs(band)<.044||h<.123)paint=vec3(.028,.072,.062);
-            paint*=.7+.3*smoothstep(.0,.58,h);
+          vec2 brick=sideUV*vec2(2.60,5.64);
+          brick.x+=.5*mod(floor(brick.y),2.);
+          float fired=facadeTone>.48&&facadeTone<1.5?1.:facadeTone>3.5?.95:0.;
+          float bandY=2.1+(galleryCode-1.)*.05;
+          float relief=galleryCode>.5?mod(height+.06,bandY):height+.06;
+          float spandrel=1.-smoothstep(.79,1.12,relief);
+          float pierBrick=max(.89*fired,.83*spandrel)*(1.-abs(n.y));
+          pigment=mix(pigment,tint*vec3(.62,.55,.47),pierBrick*.62);
+          pigment=mix(pigment,vec3(.256,.228,.178),pierBrick*.36*seam(brick,.035));
+          float damp=(1.-smoothstep(.07,.52,height))*(.54+.46*coarseGrain);
+          pigment=mix(pigment,pigment*vec3(.56,.65,.56),.64*damp);
+          float streak=texture2D(grit,sideUV*vec2(.522,.062)+vec2(.17,facadeTone*.37)).g;
+          if(galleryCode>.5&&abs(n.y)<.5){
+            // True split-level houses show a real spandrel/riser course
+            // without adding storeys or painting a fake opening.
+            float split=1.-smoothstep(.044,.099,abs(height-bandY));
+            float strips=abs(fract(sideUV.x*.307+.5)-.5);
+            float pilaster=1.-smoothstep(.025,.063,strips);
+            float rise=smoothstep(bandY+.18,bandY+.71,height);
+            pigment=mix(pigment,pigment*vec3(.64,.69,.65),.79*split);
+            pigment*=1.+rise*(.19-.26*pilaster);
+          }
+          pigment*=.96-.24*smoothstep(.196,.32,streak)*smoothstep(.14,.80,height);
+          if(annex&&dot(n.xz,basinRelative)<-.12){
+            // Stained masonry below the old paint line and a dark
+            // teal-gray color wash only on inward-facing surfaces.
+            float upperPaint=smoothstep(1.05,1.68,height+coarseGrain*.38);
+            vec3 plaster=mix(vec3(.304,.286,.244),vec3(.414,.401,.341),noiseValue);
+            vec3 oldPaint=mix(vec3(.074,.173,.158),vec3(.144,.259,.219),noiseValue);
+            float flake=smoothstep(.197,.306,granule.r*.48+.66*coarseGrain);
+            pigment=mix(plaster,oldPaint,upperPaint*(.91-.37*flake));
+            pigment*=1.-.34*smoothstep(.165,.306,streak);
           }
         }else if(finish<1.5){
-          if(n.y>.5){
-            if(world.x>hall.x-12.1)paint=court(world.xz-hall.xz);
-            else{
-              vec2 tile=local.xz/.67;
-              float checker=mod(floor(tile.x)+floor(tile.y),2.);
-              paint=mix(vec3(.64,.546,.428),vec3(.296,.224,.173),checker*.65);
-              paint*=1.-.31*seam(tile);
-            }
-          }else paint=n.y<-.5?vec3(.675,.64,.526):vec3(.24,.229,.205);
+          if(n.y>.5)pigment*=.91-.25*seam(groundUV*vec2(1.33,1.33),.027);
+          else if(n.y<-.5)pigment*=1.16;
         }else if(finish<2.5){
-          if(n.y>.5)paint*=.94-.27*seam(local.xz*vec2(.36,1.37));
-          else if(n.y<-.5)paint=vec3(.663,.65,.60);
-        }else if(finish<3.5){
-          vec2 v=world.xy-vec2(origin.x-17.44,origin.y+5.65);
-          float r=length(v);
-          if(r>.826)discard;
-          paint=vec3(.89,.83,.687);
-          if(r>.72||(r>.592&&cos(atan(v.y,v.x)*12.)>.88)||
-             (v.y<.024&&v.y>-.52&&abs(v.x-.33*v.y)<.035)||
-             (v.x<.024&&v.x>-.42&&abs(v.y+.55*v.x)<.043)||r<.07)paint=vec3(.021,.072,.064);
+          if(n.y>.47){
+            vec2 membrane=groundUV*vec2(.24,.48);
+            membrane.x+=.5*mod(floor(membrane.y),2.);
+            float worn=smoothstep(.119,.269,.68*coarseGrain+.49*granule.g);
+            float wetBlack=smoothstep(.203,.295,coarseGrain+.32*granule.r);
+            pigment=mix(pigment,pigment*vec3(.78,.87,.77),.68*worn);
+            pigment*=1.-.30*seam(membrane,.023)-.26*wetBlack;
+          }else if(n.y<-.47){
+            pigment=vec3(.365,.381,.340);
+            if(annex){
+              // Draw the recess rhythm in the same ceiling surface;
+              // no extra overhead occluder or additional draw.
+              vec2 ribUV=basinRelative*vec2(.373,.54);
+              float beams=1.-smoothstep(.024,.052,abs(fract(ribUV.x+.5)-.5));
+              float slats=1.-smoothstep(.006,.019,abs(fract(ribUV.y)-.5));
+              float textureReach=1.-smoothstep(.075,.42,length(fwidth(ribUV)));
+              pigment=mix(vec3(.195,.219,.215),vec3(.089,.108,.106),textureReach*max(beams,.57*slats));
+            }
+          }
+        }else if(finish>4.5){
+          bool floorTile=finish<5.5,innerRim=finish<6.5;
+          vec2 bedUV=world.xz-basinRect.xy;
+          float inner=max(abs(bedUV.x)-basinRect.z,abs(bedUV.y)-basinRect.w);
+          vec2 ceramic=(abs(n.y)>.5?bedUV:sideUV)*vec2(1.96,1.96);
+          float grout=seam(ceramic,.038);
+          vec3 ivory=mix(vec3(.474,.505,.459),vec3(.654,.641,.562),noiseValue);
+          vec3 dullTeal=mix(vec3(.163,.282,.273),vec3(.268,.410,.382),noiseValue);
+          vec3 border=mix(vec3(.286,.263,.215),vec3(.441,.397,.317),noiseValue);
+          if(floorTile){
+            if(n.y>.5&&inner<.018){
+              float thinRim=smoothstep(-.81,-.66,inner)*(1.-smoothstep(-.51,-.37,inner));
+              float faded=mix(1.,.46,smoothstep(.143,.291,coarseGrain+granule.r*.52));
+              float wearDepression=smoothstep(.19,.31,.91*coarseGrain+.22*granule.g);
+              pigment=mix(ivory*.71,dullTeal,thinRim*faded)*(.79+.21*wearDepression);
+            }else pigment=tint*.81;
+          }else if(innerRim){
+            if(abs(n.y)<.5&&abs(inner)<.049&&world.y>basinHeights.x-.017&&world.y<basinHeights.y+.015){
+              float h=world.y-basinHeights.x;
+              float band=smoothstep(.81,.87,h)*(1.-smoothstep(1.10,1.15,h));
+              pigment=mix(ivory*.81,dullTeal,.86*band);
+            }else if(n.y>.5)pigment=border;
+          }else if(finish<7.5){
+            pigment=mix(border,ivory*.78,.37);
+          }else{
+            pigment=mix(ivory*.66,border,.22);
+            if(n.y<.5)pigment*=.79;
+          }
+          pigment=mix(pigment,pigment*vec3(.66,.69,.65),.51*grout);
         }
-        float shade=inShade(world,n);
-        vec3 ambient=mix(vec3(.156,.175,.198),vec3(.525,.585,.641),.5+.5*n.y);
-        float sun=max(0.,dot(n,normalize(vec3(-.74,1.,-.47))));
-        vec3 light=ambient*(1.-.53*shade)+sun*vec3(1.24,1.097,.906)*(1.-shade);
-        vec3 lit=paint*light*wear;
+        float shadow=inShade(world,n),sun=max(0.,dot(n,normalize(vec3(-.74,1.,-.47))));
+        vec3 ambient=mix(vec3(.150,.171,.192),vec3(.532,.578,.613),.5+.5*n.y);
+        vec3 direct=vec3(1.13,1.031,.88)*sun*(1.-shadow);
+        vec3 lit=pigment*(ambient*(1.-.41*shadow)+direct)*(.72+.43*pitted);
         gl_FragColor=vec4(mix(fogTint,lit,exp(-dot(delta,delta)*density*density)),1.);
         #include <colorspace_fragment>
       }`
@@ -129,66 +273,62 @@ function schoolMaterial(site:HallSite,light:Sun,stone:T.Texture,grit:T.Texture){
 }
 
 export function schoolGeometry(site:HallSite,light:Sun,stone:T.Texture,grit=stone){
-  const batch=new Batch(),surface:number[]=[]
-  const {centre:{x,z},base,upper,gym}=exteriorSchool()
+  const school=site as SchoolBatch,batch=new Batch(),surface:number[]=[],datum:number[]=[],style:number[]=[]
   let count=0
-  function box(b:Box,tint:number,finish=4){
+  function box(b:Box,tint:number,kind:number,base:number,variant:number){
     batch.part(cube,tint,b.x,b.y,b.z,b.w,b.h,b.d)
     count+=cube.index!.count
-    while(surface.length<batch.vertexCount)surface.push(finish)
+    while(surface.length<batch.vertexCount){surface.push(kind);datum.push(base);style.push(variant)}
   }
-  const {walls,floors}=site.hall
-  for(const b of floors)box(b,b.kind==='roof'?0x737b78:0x998b7e,b.kind==='roof'?2:1)
-  for(const b of walls){
-    if(b.kind==='rail')box(b,0x2c4844)
-    else if(b.kind==='sill'&&Math.min(b.w,b.d)>.5)box(b,0x896341)
-    else box(b,b.kind==='column'?0xbdb5a5:0xe0d4b9,0)
+  // Shape and contact are exclusively from the shared model, never from
+  // texture coordinates or from the public map approximation.
+  for(const [index,p] of school.schoolParts.entries()){
+    const [wall,roof,trim,floor]=paints[p.finish],mode=paletteMode(p),basin=p.basin
+    const add=(b:Box,t:number,k=3)=>box(b,t,k,p.base,mode)
+    for(const b of p.floors){
+      const kind=b.kind==='roof'?2:basin?.edge.includes(b)?BasinWall:
+        basin&&b.kind==='foundation'&&Math.abs(b.y+b.h*.5-basin.bed)<.001?BasinFloor:basin&&b.kind==='floor'?Deck:1
+      add(b,b.kind==='roof'?roof:floor,kind)
+    }
+    for(const b of p.walls){
+      if(b.kind!=='rail'){
+        add(b,b.kind==='column'?trim:wall,0)
+        continue
+      }
+      // Matte rail open between uprights visually, aligned to the same
+      // existing guard bounds. Neither stair entrance is crossed.
+      const along=b.w>b.d,len=Math.max(b.w,b.d),n=Math.max(1,Math.ceil(len/1.32))
+      add({...b,y:b.y+b.h*.5-.053,h:.106},0x596763)
+      add({...b,y:b.y-b.h*.5+.185,h:.045},0x64716a)
+      for(let k=0;k<=n;k++){
+        const t=(k/n-.5)*(len-.10)
+        add({...b,x:b.x+(along?t:0),z:b.z+(along?0:t),w:.085,d:.085},0x4b5d58)
+      }
+    }
+    for(const b of site.sections[index].steps){
+      const inBasin=basin&&b.y+b.h*.5<=basin.deck+.001&&b.y-b.h*.5>=basin.bed-.001&&
+        basin.steps.some(s=>Math.abs(b.x-s.x)<=s.w*.5+.001&&Math.abs(b.z-s.z)<=s.d*.5+.001)
+      add(b,inBasin?0x95866f:floor,inBasin?BasinTread:3)
+    }
   }
-  for(const step of site.sections[0].steps)box(step,0xb0a08b)
   const shell=count
-
-  // Casings sit on the existing returns. Do not insert glass, vertical
-  // bars across openings, or a second flat facade behind the windows.
-  for(const b of walls){
-    if(b.kind==='sill'&&Math.min(b.w,b.d)>.5){
-      box({...b,y:b.y+b.h/2-.04,w:b.w+.075,d:b.d+.075,h:.08},0xbc9769)
-      continue
-    }
-    if(b.kind!=='lintel'&&b.kind!=='sill')continue
-    const along=b.w>b.d,span=Math.max(b.w,b.d),thick=Math.min(b.w,b.d)+.098
-    const lintel=b.kind==='lintel',y=b.y+(lintel?-1:1)*(b.h/2-.047)
-    box({...b,w:along?span+.174:thick,d:along?thick:span+.174,h:.094,y},0x48554f)
-    if(!lintel)continue
-    const floor=b.x>gym.x-gym.w/2-.3?gym.level:b.y>upper?upper:base
-    const sill=walls.find(q=>q.kind==='sill'&&q.x===b.x&&q.z===b.z&&Math.abs(q.y-q.h/2-floor)<.01)
-    const lo=floor+(sill?.h??0),hi=b.y-b.h/2
-    for(const s of [-1,1]){
-      const a=(span/2+.044)*s
-      box({x:b.x+(along?a:0),y:(hi+lo)/2,z:b.z+(along?0:a),
-        w:along?.088:thick,h:hi-lo,d:along?thick:.088},0x3b504a)
+  for(const p of school.schoolParts){
+    const [wall,,trim]=paints[p.finish],mode=paletteMode(p)
+    for(const b of p.walls){
+      if(b.kind!=='lintel'&&b.kind!=='sill')continue
+      const along=b.w>b.d,span=Math.max(b.w,b.d),thick=Math.min(b.w,b.d)
+      if(thick>.45||span>6.0||span<.85)continue
+      // A narrow, proud casing on the solid edge only, clear of true
+      // doors/windows. No fill pane or invented upper walkable floor.
+      const lintel=b.kind==='lintel',h=Math.min(lintel?.071:.061,b.h*.70)
+      const y=b.y+(lintel?-1:1)*(b.h*.5-h*.57)
+      box({...b,y,h,w:along?span:thick+.059,d:along?thick+.059:span},lintel?trim:wall,3,p.base,mode)
     }
   }
-  for(const step of site.sections[0].steps){
-    box({...step,y:step.y+step.h/2-.028,h:.044,w:step.w+.013,d:step.d+.013},0x655547)
-  }
-  // Narrow chalkboards against solid classroom partitions; flush boards
-  // preserve the full width of both access stairs and each through door.
-  for(const level of [base,upper])for(const wall of [-28.95,-18.47,-7.35,1.96])for(const row of [-9.54,10.22]){
-    const board={x:x+wall-.142,y:level+1.64,z:z+row,w:.078,h:1.51,d:3.64}
-    box(board,0xa67d4b)
-    box({...board,x:board.x-.044,w:.022,h:1.356,d:3.48},0x203931)
-  }
-  // The recessed face is cut into the front pier, clear of the high
-  // windows. Metal trusses stay well above the gym's walking surface.
-  box({x:x-17.44,y:base+5.65,z:z-13.041,w:1.69,h:1.69,d:.084},0xffffff,3)
-  for(const dx of [-8.5,-4.75,0,4.6,8.6]){
-    for(const h of [.12,.55])box({x:gym.x+dx,y:gym.level+gym.head-.26-h,z:gym.z,
-      w:.112,h:.093,d:gym.d-.54},0x3b4747)
-    for(let i=-4;i<=4;i++)box({x:gym.x+dx,y:gym.level+gym.head-.59,z:gym.z+i*2,
-      w:.072,h:.45,d:.072},0x505850)
-  }
-  const mesh=batch.mesh(schoolMaterial(site,light,stone,grit))
+  const mesh=batch.mesh(material(school,light,stone,grit))
   mesh.geometry.setAttribute('surface',new T.Uint8BufferAttribute(surface,1))
+  mesh.geometry.setAttribute('datum',new T.Float32BufferAttribute(datum,1))
+  mesh.geometry.setAttribute('style',new T.Uint8BufferAttribute(style,1))
   mesh.geometry.computeBoundingSphere()
   return {mesh,shell}
 }

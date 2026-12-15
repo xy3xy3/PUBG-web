@@ -1,60 +1,71 @@
-# School: from the light well to the high windows
+# School: the west campus and the east apartments
 
-In [local exploration](full-size-exploration.md), open the Erangel map and select
-**More on foot → Walk the School**. The walking entrance is in the north yard. The aerial
-marker stays where it was; the new campus sits on two existing terraces.
+In [full-size local exploration](full-size-exploration.md), open the Erangel
+map with **M** (or touch **Map**) and choose **More on foot**. **Walk the
+School** starts in the north forecourt. **Walk the School apartments** starts
+among the separate buildings east of the campus. The main School marker
+stays where it was; selecting it still starts in the air and now faces the
+west campus.
 
-## A walk through the school
+## What you can explore
 
-1. Walk south under the entrance canopy. Inside, turn west and climb the
-   stairs. The classrooms open onto a gallery around the light well.
-2. Walk round the rail to the east stair. Descend towards the south side
-   of the building. The covered walkway to the east rises to a separate gym.
-3. Leave the gym by its south doors. Cross the yard westwards and turn north
-   to return through the teaching block. The gym also has a north entrance,
-   and the teaching block has a west door.
+- **West campus.** Three adjoining masonry volumes break up the
+  roofline around a set-back main block. The north court leads into the main
+  teaching building and its upper gallery. The two lower side wings sit on
+  their own foundation levels.
+- **Southwest annex.** The low, separate building is across the open yard,
+  not attached by the previous east-side ramp. Inside, high windows light
+  the tiled rim of a drained basin. The deck and basin are solid walking
+  surfaces, joined by two short sets of steps. The basin is recessed about
+  1.49 m below the deck without excavating the terrain, and has no water
+  or swimming behavior.
+- **East apartments.** Six different building volumes form a separate
+  group. Walk the lanes between them from the east arrival or approach
+  from the existing road. The roofs vary in height, size and spacing;
+  the ground between them follows the same slope as before.
 
-You can walk the entire loop in either direction without jumping. The two
-stairs link the teaching floors, **not** the roof. In flight, you can land
-on either roof or descend through the open light well to the ground floor.
+## How it fits the map
 
-## How it fits the ground
+The [authored geometry](../packages/game/src/exteriorSchool.ts) brings the
+combined campus roofline to roughly 79 × 44 m in the project; the southwest
+annex is about 23 × 31 m. The two groups, north forecourt, roof setbacks and
+annex are placed by comparing the north-up outline and the views below, not
+by copying building plans or assets.
 
-The [campus geometry](../packages/game/src/exteriorSchool.ts) places a
-48 × 27 m teaching block at 11.36 m above sea level. The second floor is
-at 15.12 m, with an 8 × 8 m opening through both the floor and the roof.
-The 24 × 20 m gym stands on its own higher base at 12.16 m. The covered
-walkway rises 0.80 m over 8 m, so the two entrances meet without changing
-the hillside. Neither building requires a road cut.
-
-The [walking tests](../packages/game/test/exterior-school-walk.test.ts)
-cover the full loop at five update rates, the side entrances, both roofs
-and the opening. They also check that crossing the same coordinates on
-the other island does not collide with this campus.
+In the map comparison, one of the northern apartment roof marks overlapped
+the project's existing road. We shifted that building about 27 m relative
+to our approximate image projection instead of rebuilding the road. The
+active roads, underlying terrain, the rest of the full-size map and the
+normal battle royale layout are unchanged. Walk-in connections use the
+existing grade. The [walking tests](../packages/game/test/exterior-school-walk.test.ts)
+check the two walking arrivals, the campus and apartment approaches, the
+annex deck and basin, and separation from the same coordinates on Sanhok.
 
 ## Visual references
 
-The [28.2 notes](https://pubg.com/en/news/7083) name the district. The
-anniversary decorations in that update were temporary. These PC video
-references are sampled timeline previews, not continuous route recordings:
+- The [official 31.2 north-up map asset (October 2024)](https://github.com/pubg/api-assets/blob/32b13b51128b8d8909ae5e77f3b833e01230b24d/Assets/Maps/Erangel_Main_No_Text_High_Res.png)
+  provides the reference outlines. The [official 26.1 overview (October 2023)](https://wstatic-prod-boc.krafton.com/common/news/20231004/r8SqIlOd.jpg)
+  verifies the label and the separation between the western campus and eastern
+  roofs. We scaled the 8,192 px raster to the project's nominal 8 km map to
+  compare approximate placement, not to measure PUBG floor plans. The public
+  [PUBG.PLUS viewer](https://pubg.plus/en/map) corroborates the broad shapes
+  after registration, but its School crop was offset about 17 px east and
+  13 px south relative to the official raster at the nominal same scale.
+  We did not derive dimensions from that viewer.
+- The [2017 Inven PC photographs](https://www.inven.co.kr/webzine/news/?news=188474&site=battlegrounds)
+  show the [detached annex off the paved yard](https://static.inven.co.kr/column/2017/11/02/news/i15125695855.jpg)
+  and [a pale-tiled empty basin with high light](https://static.inven.co.kr/column/2017/11/02/news/i15163377076.jpg).
+  That is historical material, not a claim about the current whole interior.
+- [VASEN, April 2025, 00:40](https://youtu.be/hp5alHmR2_0?t=40)
+  shows the east apartments separately; [01:10](https://youtu.be/hp5alHmR2_0?t=70)
+  shows the broad teaching roof and low detached annex; [02:10](https://youtu.be/hp5alHmR2_0?t=130)
+  shows a dry tiled basin. [Ghost Visitant, August 2026, 01:30](https://youtu.be/2PKLRPW5CQo?t=90)
+  and [02:00](https://youtu.be/2PKLRPW5CQo?t=120) independently show the dry
+  basin and high window light. [EpicGameQuest, September 2026, 00:20–00:35](https://youtu.be/4-_YytiETBc?t=20)
+  shows the two district groups and stepped main roof from above. These dated
+  PC samples guide the silhouette and materials; they do not establish an exact
+  current floor plan or a complete route.
 
-- [VASEN, 01:12–01:26](https://www.youtube.com/watch?v=hp5alHmR2_0&t=72s)
-  (2025, two-second samples): flat roof surfaces, a dim passage and strong
-  stripes of daylight from high windows in a sports hall.
-- [GameBones, 03:20–03:40](https://www.youtube.com/watch?v=xTa78aigjpQ&t=200s)
-  (2025, ten-second samples): the light changes sharply at a doorway. A
-  figure later stands on the flat roof. This doesn't show the full ascent.
-- [Ghost Visitant, 01:30–02:10](https://www.youtube.com/watch?v=2PKLRPW5CQo&t=90s)
-  (2026, ten-second samples): pale tile, green walls and window shadows
-  in an empty pool hall. Our separate hall is a gym, not a swimming pool.
-- [EpicGameQuest, 00:20–01:10](https://www.youtube.com/watch?v=4-_YytiETBc&t=20s)
-  (2026, five- to ten-second samples): the minimap identifies School
-  during a descent to a broad gray roof with a low parapet and ventilators.
-  [04:30–04:35](https://www.youtube.com/watch?v=4-_YytiETBc&t=270s)
-  shows short steps between roof levels, not a full interior-to-roof route.
-
-[Kume's Green Field School photographs](https://www.kda.vn/en/project/doan-thi-diem-green-field-school)
-show the long shadow of a covered path outside and blue-green skirting
-beside warm checkered tiles inside. They are a material study, not the
-source of a floor plan. All footprints, openings, dimensions and walking
-routes here are original to this project. No source images are included.
+The landscape changes are limited to original scenic structures and local
+surface finishes. No reference images, map tiles or extracted meshes are
+included.

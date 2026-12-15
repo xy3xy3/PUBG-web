@@ -27,7 +27,7 @@ import {exteriorRozhok,exteriorRozhokArea,exteriorRozhokRoofHeight} from './exte
 import {exteriorRuins,exteriorRuinsArea} from './exteriorRuins.js'
 import {exteriorSahmee,exteriorSahmeeArea,exteriorSahmeeRoofHeight} from './exteriorSahmee.js'
 import {exteriorShelter,exteriorShelterArea,exteriorShelterRoofHeight} from './exteriorShelter.js'
-import {exteriorSchool,exteriorSchoolArea} from './exteriorSchool.js'
+import {exteriorSchoolParts,exteriorSchoolArea} from './exteriorSchool.js'
 import {exteriorTambang,exteriorTambangArea,exteriorTambangRoofHeight} from './exteriorTambang.js'
 import {exteriorTatMok,exteriorTatMokArea,exteriorTatMokRoofHeight} from './exteriorTatMok.js'
 import {exteriorYasnaya,exteriorYasnayaArea,exteriorYasnayaRoofHeight} from './exteriorYasnaya.js'
@@ -67,7 +67,8 @@ let cave:ReturnType<typeof exteriorCave>|undefined
 let alpha:ReturnType<typeof exteriorCampAlpha>|undefined
 let bravo:ReturnType<typeof exteriorCampBravo>|undefined
 let charlie:ReturnType<typeof exteriorCampCharlie>|undefined
-let school:ReturnType<typeof exteriorSchool>|undefined
+let schoolSites:readonly Site[]|undefined
+const schoolHalls=new WeakSet<Hall>()
 let harbor:ReturnType<typeof exteriorGeorgopol>|undefined
 let northbank:ReturnType<typeof exteriorGeorgopolNorth>|undefined
 let airfield:ReturnType<typeof exteriorAirfield>|undefined
@@ -157,8 +158,8 @@ function nearby(map:ExplorerState['map'],x:number,z:number){
       return inside(harbor.bounds,x,z,.55)?harbor:undefined
     }
     if(!inside(exteriorSchoolArea,x,z,.55))return
-    school??=exteriorSchool()
-    return inside(school.bounds,x,z,.55)?school:undefined
+    schoolSites??=exteriorSchoolParts().map(h=>boundedSite(h,schoolHalls))
+    return hallAt(schoolSites,x,z,schoolHalls)
   }
   if(map!=='sanhok')return
   if(inside(exteriorTambangArea,x,z,.55)){
@@ -311,7 +312,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number,pai=false){
       const p=paiNanToWorld(x,z)
       if(ceiling<exteriorHeight('sanhok',p.x,p.z)+body-epsilon)return
     }else{
-      const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta||hall===myltaTown||hall===novo||hall===primorsk||hall===hospital||hall===shelter?'br':
+      const map=schoolHalls.has(hall)||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta||hall===myltaTown||hall===novo||hall===primorsk||hall===hospital||hall===shelter?'br':
         hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||hall===khao||hall===mongnai||hall===kampong||hall===sahmee||hall===tatMok||hall===lakawi||hall===tambang||campHalls.has(hall)||paradiseHalls.has(hall)?'sanhok':undefined
       if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
     }

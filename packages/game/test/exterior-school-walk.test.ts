@@ -1,83 +1,159 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createExplorer,placeExplorer,stepExplorer} from '../src/explorer.js'
+import {createExplorer,placeExplorer,stepExplorer,type ExplorerState} from '../src/explorer.js'
 import {exteriorHeight} from '../src/exteriorElevation.js'
-import {exteriorSchool,exteriorSchoolArrival} from '../src/exteriorSchool.js'
+import {exteriorAnchors} from '../src/exteriorAnchors.js'
+import {exteriorSchool,exteriorSchoolArrival,exteriorSchoolEastArrival,exteriorSchoolLayout,
+  exteriorSchoolParts} from '../src/exteriorSchool.js'
 import {walkBuilding} from '../src/exteriorWalk.js'
 
-const {centre,base,upper,gym,floors,waypoints}=exteriorSchool(),eye=1.65
-const ground=(x:number,z:number)=>exteriorHeight('br',centre.x+x,centre.z+z)
-const near=(a:number,b:number,why:string)=>assert.ok(Math.abs(a-b)<.002,why+': '+a+' vs '+b)
-
-function walk(x:number,z:number,fps:number,fast:boolean){
-  const s=createExplorer('br'),speed=fast?7.5:4.5
-  placeExplorer(s,centre.x+x,centre.z+z,0)
+type Point=Readonly<{x:number;z:number}>
+const eye=1.65,layout=exteriorSchoolLayout(),parts=exteriorSchoolParts(),main=parts[0]
+const annex=exteriorSchool().annex,basin=annex.basin!
+const at=(x:number,z:number)=>({x:layout.centre.x+x,z:layout.centre.z+z})
+const ground=(p:Point)=>exteriorHeight('br',p.x,p.z)
+const near=(a:number,b:number,tol=.002)=>assert.ok(Math.abs(a-b)<tol,a+' expected '+b)
+const locate=(p:Point)=>[p.x-layout.centre.x,p.z-layout.centre.z].map(n=>n.toFixed(3)).join(',')
+const rates=[15,30,60,90,120]
+function onGround({x,z}:Point){
+  const s=createExplorer('br')
+  placeExplorer(s,x,z,0)
   assert.ok(s.grounded&&!s.flying)
-  const to=(x:number,z:number,feet:number,straight=false)=>{
-    const dx=centre.x+x-s.x,dz=centre.z+z-s.z
-    if(!straight)s.yaw=Math.atan2(dx,-dz)
-    const time=Math.hypot(dx,dz)/speed
-    for(let i=0;i<time*fps-1e-8;i++){
-      const prev=s.y
-      stepExplorer(s,{forward:1,fast},Math.min(1/fps,time-i/fps))
-      assert.ok(s.grounded&&!s.flying&&Math.abs(s.y-prev)<.45,
-        'lost school footing at '+[s.x-centre.x,s.z-centre.z,s.y-eye])
-    }
-    near(s.x-centre.x,x,'reached x');near(s.z-centre.z,z,'reached z');near(s.y-eye,feet,'feet at '+[x,z])
+  return s
+}
+function go(s:ExplorerState,target:Point,hz:number,fast:boolean){
+  const speed=fast?7.5:4.5
+  let n=Math.ceil((Math.hypot(s.x-target.x,s.z-target.z)+8)*hz/speed)
+  for(;n>0;n--){
+    const dx=target.x-s.x,dz=target.z-s.z,d=Math.hypot(dx,dz)
+    if(d<.065)return true
+    s.yaw=Math.atan2(dx,-dz)
+    stepExplorer(s,{forward:Math.min(1,d*hz/speed),fast},1/hz)
   }
-  return {s,to}
+  return false
+}
+function follow(s:ExplorerState,target:Point,hz:number,fast:boolean,level?:number){
+  assert.ok(go(s,target,hz,fast),'blocked at '+locate(s)+' toward '+locate(target))
+  assert.ok(s.grounded&&!s.flying)
+  if(level!==undefined)near(s.y-eye,level)
+}
+function drop(s:ExplorerState,hz:number){
+  stepExplorer(s,{toggleFlight:true},1/hz)
+  for(let i=0;i<hz*7&&!s.grounded;i++)stepExplorer(s,{},1/hz)
+  assert.ok(s.grounded&&!s.flying)
 }
 
-test('School: enter the teaching block, cross both stairwells and the gym link, then return through the south doors',()=>{
-  const points=waypoints.map(p=>[p.x-centre.x,p.z-centre.z] as const)
-  const arrival=exteriorSchoolArrival()
-  const expected=[undefined,base,base,upper,upper,upper,upper,base,base,base,gym.level,undefined,undefined,base]
-  assert.equal(points.length,expected.length)
-  for(const fps of [15,30,60,90,120])for(const fast of [false,true]){
-    const {s,to}=walk(...points[0],fps,fast);s.yaw=arrival.yaw
-    points.slice(1).forEach(([x,z],i)=>to(x,z,expected[i+1]??ground(x,z),i===0))
-    to(...points[0],ground(...points[0]))
-    const [lastX,lastZ]=points.at(-1)!
-    to(lastX,lastZ,base)
-    for(let i=points.length-2;i>=0;i--){
-      const [x,z]=points[i]
-      to(x,z,expected[i]??ground(x,z))
+test('School: keep the original Erangel pin and admit the north walk through the actual door',()=>{
+  const pin=exteriorAnchors('br').find(a=>a.name==='School')!
+  assert.deepEqual(layout.centre,{x:pin.east,z:pin.south})
+  for(const hz of rates)for(const fast of [false,true]){
+    const arrival=exteriorSchoolArrival(),s=onGround(arrival),speed=fast?7.5:4.5
+    s.yaw=arrival.yaw
+    for(let i=0;i<Math.ceil(28.8*hz/speed);i++)stepExplorer(s,{forward:1,fast},1/hz)
+    assert.ok(s.z>main.doors[0].inside.z+.8,'straight walk missed the campus gate')
+    near(s.y-eye,main.base)
+    const [north,south]=main.doors
+    follow(s,south.inside,hz,fast,main.base)
+    follow(s,south.entry,hz,fast)
+    follow(s,south.inside,hz,fast,main.base)
+    follow(s,north.inside,hz,fast,main.base)
+    follow(s,north.entry,hz,fast)
+    follow(s,arrival,hz,fast)
+    near(s.y-eye,ground(s))
+  }
+  const p=main.doors[0].inside
+  const other=createExplorer('sanhok')
+  placeExplorer(other,p.x,p.z,0)
+  assert.equal(walkBuilding(other,p.x,p.z,eye,.45),undefined)
+  near(walkBuilding(onGround(p),p.x,p.z,eye,.45)!.floor,main.base+eye)
+})
+
+test('School: all actual teaching, empty annex, and apartment doors admit offset return walks',()=>{
+  assert.equal(parts.filter(p=>p.group==='apartments').length,6)
+  for(const part of parts)for(const door of part.doors){
+    const dx=door.inside.x-door.entry.x,dz=door.inside.z-door.entry.z,L=Math.hypot(dx,dz)
+    for(const offset of [0,-.42,.42])for(const hz of [15,60,120])for(const fast of [false,true]){
+      const p={x:door.entry.x+offset*dz/L,z:door.entry.z-offset*dx/L}
+      const q={x:door.inside.x+offset*dz/L,z:door.inside.z-offset*dx/L}
+      const s=onGround(p)
+      assert.ok(go(s,q,hz,fast),part.id+' '+door.side+' entry at '+locate(s))
+      assert.ok(s.grounded);near(s.y-eye,part.base)
+      assert.ok(go(s,p,hz,fast),part.id+' '+door.side+' exit at '+locate(s))
     }
   }
 })
 
-test('School: the same survey coordinates on Sanhok never see the Erangel building shell',()=>{
-  const p={x:centre.x-28,z:centre.z-9}
-  for(const map of ['br','sanhok'] as const){
-    const s=createExplorer(map)
-    placeExplorer(s,p.x,p.z,0)
-    const space=walkBuilding(s,p.x,p.z,eye,.45)
-    if(map==='br'){
-      assert.ok(space)
-      near(space.floor,base+eye,'classroom floor support')
-    }else assert.equal(space,undefined)
+test('School: opposite stair flights join a real upper gallery without cutting across its wells',()=>{
+  const [north,south]=main.doors,g=main.gallery!,upper=g.y,[a,b]=g.stairs
+  assert.equal(a.up,'z');assert.equal(b.up,'-z')
+  const first=g.landings[0],second=g.landings[1],walkwayX=(first.x+second.x)*.5,walkwayZ=second.z-1.55
+  const chain:[Point,number?][]=[[north.entry],[north.inside,main.base],
+    [{x:a.x,z:a.z-a.d*.5-1.19},main.base],[first,upper],
+    [{x:walkwayX,z:first.z},upper],[{x:walkwayX,z:walkwayZ},upper],[{x:second.x,z:walkwayZ},upper],
+    [second,upper],[{x:b.x,z:b.z+b.d*.5+1.17},main.base],[south.inside,main.base],[south.entry]]
+  for(const hz of rates)for(const fast of [false,true])for(const reverse of [false,true]){
+    const p=reverse?[...chain].reverse():chain,s=onGround(p[0][0])
+    for(const [target,floor] of p)follow(s,target,hz,fast,floor)
   }
+  const s=onGround(north.entry)
+  for(const [p,y] of chain.slice(0,4))follow(s,p,60,false,y)
+  const fence={x:a.x-a.w*.5-1.33,z:a.z+.43}
+  follow(s,{x:fence.x,z:first.z},60,false,upper)
+  follow(s,fence,60,false,upper)
+  assert.ok(!go(s,{x:a.x,z:fence.z},60,true),'walked through a real stair rail')
+  near(s.y-eye,upper)
+  follow(s,fence,60,false,upper)
 })
 
-test('School: the separate west school and north/south gym entrances both open at ground level',()=>{
-  for(const fps of [15,30,60,90])for(const fast of [false,true]){
-    const west=walk(-46,3,fps,fast)
-    west.to(-34,3,base);west.to(-46,3,ground(-46,3))
-    const hall=walk(31.6,-13,fps,fast)
-    hall.to(31.6,-5,gym.level);hall.to(29,-5,gym.level);hall.to(29,19.4,ground(29,19.4))
-    hall.to(29,-5,gym.level);hall.to(31.6,-5,gym.level);hall.to(31.6,-13,ground(31.6,-13))
+test('School: the separate annex has a genuinely drained lower floor and two real deck flights',()=>{
+  const [north,south]=annex.doors
+  assert.ok(basin.deck-basin.bed>1.3)
+  assert.equal(basin.steps.length,2)
+  assert.ok(!('water' in basin))
+  const chain:[Point,number?][]=[[north.entry],[north.inside,basin.deck],[basin.entries[0],basin.deck],
+    [basin.landings[0],basin.bed],[basin.landings[1],basin.bed],[basin.entries[1],basin.deck],
+    [south.inside,basin.deck],[south.entry]]
+  for(const hz of rates)for(const fast of [false,true])for(const reverse of [false,true]){
+    const q=reverse?[...chain].reverse():chain,p=onGround(q[0][0])
+    for(const [target,y] of q)follow(p,target,hz,fast,y)
   }
+  const [a,b,c]=basin.interior,out={x:b.x+1.24,z:(b.z+c.z)*.5},inner={x:b.x-1.45,z:out.z}
+  const s=onGround(north.entry)
+  follow(s,north.inside,60,false,basin.deck)
+  follow(s,{x:out.x,z:north.inside.z},60,false,basin.deck)
+  follow(s,out,60,false,basin.deck)
+  assert.ok(!go(s,inner,60,true))
+  near(s.y-eye,basin.deck)
+  follow(s,out,60,false,basin.deck)
+  assert.ok(a.x<b.x)
 })
 
-test('School: fly down to the classroom roof and gym roof, but through the opening to the lower corridor',()=>{
+test('School: both outer areas connect on native terrain and preserve their dry loops',()=>{
+  const east=exteriorSchoolEastArrival()
+  near(east.x,layout.paths.eastNorth.at(-1)!.x)
+  near(east.z,layout.paths.eastNorth.at(-1)!.z)
+  for(const p of Object.values(layout.paths))
+    for(const hz of [15,60,120])for(const fast of [false,true])for(const reverse of [false,true]){
+      const q=reverse?[...p].reverse():p,s=onGround(q[0])
+      for(const target of q)follow(s,target,hz,fast)
+      near(s.y-eye,ground(s))
+    }
+})
+
+test('School: all roof slabs including the lower setback support flight landing; the yards remain native',()=>{
   const s=createExplorer('br')
-  for(const [x,z,opening] of [[-22,-7,false],[28,4,false],[-9,0,true]] as const){
-    placeExplorer(s,centre.x+x,centre.z+z,50)
-    stepExplorer(s,{toggleFlight:true},1/30)
-    for(let i=0;i<90;i++)stepExplorer(s,{},1/20)
-    const caps=floors.filter(b=>b.kind==='roof'&&Math.abs(b.x-s.x)<b.w*.5&&Math.abs(b.z-s.z)<b.d*.5)
-    assert.ok(s.grounded&&!s.flying)
-    assert.equal(caps.length===0,opening)
-    near(s.y-eye,opening?base:Math.max(...caps.map(b=>b.y+b.h/2)),'flight landing at '+[x,z])
+  assert.equal(main.roofPieces.length,4)
+  assert.ok(new Set(main.roofPieces.map(p=>p.y+p.h*.5)).size>1)
+  for(const {roofPieces} of parts)for(const b of roofPieces)
+    for(const [u,v] of [[0,0],[.25,0],[-.25,0],[0,.25],[0,-.25]]){
+      placeExplorer(s,b.x+b.w*u,b.z+b.d*v,38);drop(s,30)
+      near(s.y-eye,b.y+b.h*.5)
+    }
+  const slab=main.roofPieces.at(-1)!,top=slab.y+slab.h*.5
+  placeExplorer(s,slab.x,slab.z,top+eye-slab.h*.5-ground(slab))
+  stepExplorer(s,{toggleFlight:true},1/60)
+  near(s.y-eye,top)
+  for(const p of [layout.arrival,layout.eastArrival]){
+    placeExplorer(s,p.x,p.z,38);drop(s,60);near(s.y-eye,ground(p))
   }
 })

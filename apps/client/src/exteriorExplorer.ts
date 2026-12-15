@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorBootcampArrival,exteriorBootcampLayout,exteriorPaiNanArrival,exteriorPaiNan,paiNanProfileBounds,paiNanToWorld,exteriorQuarryArrival,exteriorParadiseLayout,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaFocus,exteriorCampAlphaArrival,exteriorCampBravoFocus,exteriorCampBravoArrival,exteriorCampCharlieFocus,exteriorCampCharlieArrival,exteriorKhaoFocus,exteriorKhaoArrival,exteriorMongnaiFocus,exteriorMongnaiArrival,exteriorKampongFocus,exteriorKampongArrival,exteriorSahmeeFocus,exteriorSahmeeArrival,exteriorTatMokFocus,exteriorTatMokArrival,exteriorLakawiFocus,exteriorLakawiArrival,exteriorTambangFocus,exteriorTambangArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinki,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorYasnayaFocus,exteriorYasnayaArrival,exteriorMyltaPowerFocus,exteriorMyltaPowerArrival,exteriorMyltaFocus,exteriorMyltaArrival,exteriorNovorepnoyeFocus,exteriorNovorepnoyeArrival,exteriorPrimorskFocus,exteriorPrimorskArrival,exteriorHospitalFocus,exteriorHospitalArrival,exteriorPrisonFocus,exteriorPrisonArrival,exteriorShelterFocus,exteriorShelterArrival,exteriorQuarryWater,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorBootcampArrival,exteriorBootcampLayout,exteriorPaiNanArrival,exteriorPaiNan,paiNanProfileBounds,paiNanToWorld,exteriorQuarryArrival,exteriorParadiseLayout,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaFocus,exteriorCampAlphaArrival,exteriorCampBravoFocus,exteriorCampBravoArrival,exteriorCampCharlieFocus,exteriorCampCharlieArrival,exteriorKhaoFocus,exteriorKhaoArrival,exteriorMongnaiFocus,exteriorMongnaiArrival,exteriorKampongFocus,exteriorKampongArrival,exteriorSahmeeFocus,exteriorSahmeeArrival,exteriorTatMokFocus,exteriorTatMokArrival,exteriorLakawiFocus,exteriorLakawiArrival,exteriorTambangFocus,exteriorTambangArrival,exteriorSchoolArrival,exteriorSchoolEastArrival,exteriorSchoolFocus,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinki,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorYasnayaFocus,exteriorYasnayaArrival,exteriorMyltaPowerFocus,exteriorMyltaPowerArrival,exteriorMyltaFocus,exteriorMyltaArrival,exteriorNovorepnoyeFocus,exteriorNovorepnoyeArrival,exteriorPrimorskFocus,exteriorPrimorskArrival,exteriorHospitalFocus,exteriorHospitalArrival,exteriorPrisonFocus,exteriorPrisonArrival,exteriorShelterFocus,exteriorShelterArrival,exteriorQuarryWater,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -33,6 +33,7 @@ const walkDestinations={
   ],
   br:[
     {id:'school',title:'Walk the School',arrival:exteriorSchoolArrival},
+    {id:'school-apartments',title:'Walk the School apartments',arrival:exteriorSchoolEastArrival},
     {id:'georgopol',title:'Walk Georgopol Freight Yard',arrival:exteriorGeorgopolArrival},
     {id:'georgopol-north',title:'Walk Georgopol North Bank',arrival:exteriorGeorgopolNorthArrival},
     {id:'airfield',title:'Walk the Sosnovka Airfield',arrival:exteriorAirfieldArrival},
@@ -312,7 +313,8 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
       travel(dry?.east??mark.east,dry?.south??mark.south)
       // Several walks lie off their dry markers. Aim at the buildings without moving the flight.
       const focus=map==='br'
-        ?mark.name==='Sosnovka Military Base'?exteriorAirfield().bounds
+        ?mark.name==='School'?exteriorSchoolFocus()
+          :mark.name==='Sosnovka Military Base'?exteriorAirfield().bounds
           :mark.name==='Pochinki'?exteriorPochinki().bounds
           :mark.name==='Yasnaya Polyana'?exteriorYasnayaFocus
           :mark.name==='Mylta Power'?exteriorMyltaPowerFocus

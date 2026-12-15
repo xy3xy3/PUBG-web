@@ -1,149 +1,257 @@
 import {exteriorAnchors} from './exteriorAnchors.js'
-import {exteriorHeight} from './exteriorElevation.js'
+import {campBuilder,type Bounds,type Door,type Opening,type Point} from './exteriorCampBuilder.js'
 import type {CampHall,CampHallBox,CampHallStair} from './exteriorCampHall.js'
 
-type Point=Readonly<{x:number;z:number}>
-type Bounds=Point&Readonly<{w:number;d:number}>
-type Kind=CampHallBox['kind']
-type Opening=readonly [centre:number,width:number,sill?:number,head?:number]
+type District='campus'|'annex'|'apartments'
+type Tone='asphalt'|'concrete'|'earth'
+type Finish='pale-stone'|'dark-brick'|'warm-brick'|'weathered-gray'|'soft-stucco'
+type Side=Door['side']
+type DoorPlan=readonly [side:Side,mid:number,w:number]
+type Extent=readonly [number,number,number,number]
+type Flight=Readonly<{l:number;r:number;n:number;s:number;up:'z'|'-z'}>
+type Plan=Readonly<{
+  id:string;group:District;extent:Extent;finish:Finish;wall:number
+  doors:readonly DoorPlan[];upper?:number;steps?:readonly Flight[];recess?:boolean
+}>
+export type SchoolBasin=Readonly<{
+  outline:readonly Point[];interior:readonly Point[]
+  bed:number;deck:number;edge:readonly CampHallBox[];rails:readonly CampHallBox[]
+  steps:readonly CampHallStair[];landings:readonly Point[];entries:readonly Point[]
+}>
+export type SchoolPart=CampHall&Readonly<{
+  id:string;group:District;bounds:Bounds;base:number;roof:CampHallBox;roofPieces:readonly CampHallBox[]
+  finish:Finish;doors:readonly Door[]
+  gallery?:Readonly<{y:number;stairs:readonly CampHallStair[];landings:readonly Point[]}>
+  basin?:SchoolBasin
+}>
 export type SchoolCampus=CampHall&Readonly<{
-  centre:Point;bounds:Bounds;base:number;upper:number;
-  gym:Bounds&Readonly<{level:number;head:number}>;
-  skylight:Bounds;paving:readonly Bounds[];clearings:readonly Bounds[];waypoints:readonly Point[]
+  centre:Point;bounds:Bounds;base:number;upper:number;parts:readonly SchoolPart[]
+  annex:SchoolPart;paving:readonly Bounds[];clearings:readonly Bounds[];waypoints:readonly Point[]
+  /** Compatibility for the old client during the independently migrated renderer. */
+  gym:Bounds&Readonly<{level:number;head:number}>;skylight:Bounds
 }>
 
-// An independent teaching campus on the low saddle below the west ridge.
-// Use two discrete plinths on the existing grade. No terrain or normal
-// match footprints move, and the room plan is original to this campus.
 const marker=exteriorAnchors('br').find(a=>a.name==='School')!
-const centre={x:marker.east+31,z:marker.south-20}
-const at=(x:number,z:number):Point=>({x:x+centre.x,z:z+centre.z})
-export const exteriorSchoolArea:Bounds={...at(0,-3),w:111,d:79}
+const centre={x:marker.east,z:marker.south} as const
+const {at,rect,ground,builder}=campBuilder(centre,'br')
+export const exteriorSchoolArea=rect(-141,186,-111,94)
+const districts={
+  campus:rect(-132,-19,-109,9),annex:rect(-137,-92,-46,11),apartments:rect(46,181,-1,91),
+}
+const north=at(-57.8,-100.05),east=at(140.9,23.9)
+const front=at(-58.65,-73.8),view=at(-61.2,-47.35),eastView=at(124.2,45.5)
+const points=(p:readonly (readonly [number,number])[])=>p.map(([x,z])=>at(x,z))
+const drape=(group:District,tone:Tone,p:readonly (readonly [number,number])[])=>({group,tone,outline:points(p)})
+const pavingPolygons=[
+  drape('campus','asphalt',[[-122,-108],[-22,-107],[-22,-77],[-35,-77],[-35,-72],[-103,-72],[-103,-77],[-123,-77]]),
+  drape('campus','concrete',[[-79.2,-105],[-39.4,-105],[-40.4,-82.2],[-36.7,-76],[-75.7,-76],[-76.7,-85.1]]),
+  drape('campus','asphalt',[[-122.5,-65.8],[-110,-79],[-104,-78],[-103,-54],[-108,-35.1],[-107,-3],[-128,-3],[-128,-42]]),
+  drape('campus','concrete',[[-95,-35.8],[-33.8,-32.7],[-23,-26.3],[-23,-8.7],[-43.6,-7.1],[-46.2,-12.5],[-95,-12.5]]),
+  drape('annex','asphalt',[[-127.9,-39.2],[-94.6,-39.2],[-94.6,4.6],[-99.2,8],[-129.3,8],[-130,-16.9]]),
+  drape('apartments','earth',[[134.2,13],[143,11.8],[143,37.7],[151,43.8],[147,53],[129.4,43.7],[122.2,43.8],[122,39],[135.6,35.7]]),
+  drape('apartments','earth',[[64.9,35],[90.4,35],[100,42.7],[116.8,42],[118,47.1],[101.6,51.7],[84.6,46.1],[81,58.3],[70.9,58.3],[72,49.4],[66,45.8]]),
+  drape('apartments','concrete',[[140.5,53.5],[164,54.7],[165,60.8],[147.4,62],[139.7,59.6]]),
+]
+const paths={
+  north:points([[-10.547,-151],[-35,-138],[-50,-125],[-58,-112],[-57.8,-100.05]]),
+  west:points([[-43.417,-178],[-64,-155],[-79,-135],[-80,-118],[-73,-109],[-65.2,-100.6],[-57.8,-100.05]]),
+  eastNorth:points([[137.065,-31.5],[141,-23],[140,-6],[140,10],[140.9,23.9]]),
+  eastSouth:points([[187.69,9],[169,15],[166.8,28],[146,28],[145.3,39.4],[142,54],[139.7,44.8],[140.9,23.9]]),
+  campusLoop:points([[-57.8,-100.05],[-89.1,-95.6],[-111.2,-79.7],[-111.2,-52.6],[-114,-44],[-130,-44],[-133,5.5],[-124,9.5],[-105,9.5],[-97.8,4],[-80.1,-16.5],[-54.1,-17.2],[-21.7,-23],
+    [-19.7,-68.3],[-34,-88.3],[-57.8,-100.05]]),
+}
+const layout={centre,bounds:exteriorSchoolArea,districts,pavingPolygons,paths,arrival:north,eastArrival:east,focus:view,eastFocus:eastView}
+export function exteriorSchoolLayout(){return layout}
+export function exteriorSchoolFocus(){return view}
+export function exteriorSchoolArrival(){return {...north,yaw:Math.atan2(front.x-north.x,north.z-front.z)}}
+export function exteriorSchoolEastArrival(){return {...east,yaw:Math.atan2(eastView.x-east.x,east.z-eastView.z)}}
 
-function buildCampus():SchoolCampus{
-  const walls:CampHallBox[]=[],floors:CampHallBox[]=[],stairs:CampHallStair[]=[]
-  const base=11.36,upper=15.12,cap=18.96,slab=.26,gymBase=12.16,gymCap=18.31
-  const box=(l:number,r:number,n:number,s:number):Bounds=>({...at((l+r)/2,(n+s)/2),w:r-l,d:s-n})
-  const grade=(x:number,z:number)=>{const p=at(x,z);return exteriorHeight('br',p.x,p.z)}
-  function solid(kind:Kind,l:number,r:number,n:number,s:number,lo:number,hi:number){
-    if(r<=l||s<=n||hi<=lo)return
-    const group=kind==='foundation'||kind==='floor'||kind==='roof'?floors:walls
-    group.push({kind,...box(l,r,n,s),y:(lo+hi)/2,h:hi-lo})
-  }
-  function flight(l:number,r:number,n:number,s:number,lo:number,hi:number,up:CampHallStair['up']){
-    stairs.push({...box(l,r,n,s),low:lo,high:hi,up})
-  }
-  function face(axis:'x'|'z',at:number,lo:number,hi:number,base:number,top:number,
-    openings:readonly Opening[]=[],kind:Kind='wall',width=.26){
-    const emit=(a:number,b:number,y:number,z:number,k:Kind)=>{
-      if(axis==='x')solid(k,a,b,at-width/2,at+width/2,y,z)
-      else solid(k,at-width/2,at+width/2,a,b,y,z)
-    }
-    let last=lo
-    for(const [pos,span,sill=0,head=sill?2.43:2.59] of openings){
-      const l=pos-span/2,r=pos+span/2
-      emit(last,l,base,top,kind);emit(l,r,base,base+sill,'sill');emit(l,r,base+head,top,'lintel')
-      last=r
-    }
-    emit(last,hi,base,top,kind)
-  }
-  function pier(x:number,z:number,y:number,top:number,size=.42){
-    const h=size/2
-    solid('column',x-h,x+h,z-h,z+h,y,top)
-  }
+const plans:readonly Plan[]=[
+  {id:'teaching-block',group:'campus',extent:[-93.2,-37.7,-73.8,-37.5],finish:'pale-stone',wall:3.52,upper:3.44,recess:true,
+    doors:[['north',-58.65,5.42],['south',-59.1,4.72]],
+    steps:[{l:-85.2,r:-82.18,n:-64.6,s:-54.1,up:'z'},{l:-48.3,r:-45.33,n:-55.7,s:-45.1,up:'-z'}]},
+  {id:'west-teaching-wing',group:'campus',extent:[-105.2,-93.2,-66.8,-38.1],finish:'warm-brick',wall:4.92,
+    doors:[['north',-99.1,3.36],['west',-48.4,3.14],['south',-98.5,3.22]]},
+  {id:'east-teaching-return',group:'campus',extent:[-37.7,-26.25,-61.3,-29.85],finish:'weathered-gray',wall:5.07,
+    doors:[['east',-46.9,3.38],['south',-31.75,3.04]]},
 
-  solid('foundation',-39,9,-13,14,9.99,base)
-  solid('foundation',17,41,-7,13,10.77,gymBase)
-  flight(-16.25,-9.75,-19.6,-13,grade(-13,-19.6)+.02,base,'z')
-  flight(-15.55,-10.45,14,19,grade(-13,19)+.024,base,'-z')
-  flight(-43.5,-39,1.25,4.75,grade(-43.5,3)+.024,base,'x')
-  flight(9,17,-2,2,base,gymBase,'x')
-  flight(26.5,31.5,13,18,grade(29,18)+.024,gymBase,'-z')
-  flight(29.55,33.65,-11.65,-7,grade(31.6,-11.65)+.024,gymBase,'z')
-  // Entry canopy and link use civil-scale supports. Leave the south end
-  // of the gym independently accessible from the outdoor gravel space.
-  solid('roof',-18.25,-7.75,-16.45,-13,base+2.83,base+3.09)
-  for(const i of [-17.68,-8.32])pier(i,-15.91,grade(i,-15.91)-.10,base+2.83,.49)
-  solid('roof',9,17,-2.67,2.67,gymBase+2.77,gymBase+3.03)
-  for(const i of [9.65,16.26])for(const j of [-2.38,2.38])
-    pier(i,j,grade(i,j)-.12,gymBase+2.77,.46)
-
-  // The sites read as different structures: a two-storey teaching block
-  // and a lower, deeper single-volume hall with high horizontal windows.
-  const wells=[[-28.55,-25.45,-4,5],[-14,-6,-3.5,4.5],[1.45,4.55,-4,5]] as const
-  function plate(k:'roof'|'floor',l:number,r:number,n:number,s:number,top:number){
-    solid(k,l,r,n,s,top-slab,top)
+  {id:'apartment-courtyard-west',group:'apartments',extent:[68.5,87.7,4.1,35.3],finish:'warm-brick',wall:3.12,upper:3.05,
+    doors:[['east',18.2,2.75],['south',78.7,2.7]],
+    steps:[{l:71.7,r:74.20,n:13.1,s:21.82,up:'z'}]},
+  {id:'apartment-central',group:'apartments',extent:[112.1,130.3,7.8,31],finish:'soft-stucco',wall:5.42,
+    doors:[['west',17.4,2.47],['south',120.63,2.85]]},
+  {id:'apartment-roadside',group:'apartments',extent:[145,163,4,24],finish:'weathered-gray',wall:3.28,upper:2.9,
+    doors:[['west',13.66,2.63],['south',154.2,2.78]],
+    steps:[{l:156.9,r:159.24,n:8.4,s:16.9,up:'-z'}]},
+  {id:'apartment-eastern-court',group:'apartments',extent:[152.2,169.8,31.4,52.5],finish:'dark-brick',wall:5.23,
+    doors:[['west',40.6,2.88],['south',159.7,2.71]]},
+  {id:'apartment-southwest-row',group:'apartments',extent:[56.5,88.3,60.3,80],finish:'soft-stucco',wall:4.48,
+    doors:[['north',68.21,2.59],['east',70.77,2.73]]},
+  {id:'apartment-southeast-row',group:'apartments',extent:[114.6,145.2,59.3,81.6],finish:'warm-brick',wall:4.67,
+    doors:[['north',128.65,2.92],['west',70.1,2.69],['south',132.1,2.43]]},
+]
+const sides=['north','south','west','east'] as const
+const dir:Record<Side,number>={north:-1,south:1,west:-1,east:1}
+const up:Record<Side,CampHallStair['up']>={north:'z',south:'-z',west:'x',east:'-x'}
+const xAxis=(q:Side)=>q==='east'||q==='west'
+type Builder=ReturnType<typeof builder>
+const outline=(l:number,r:number,n:number,s:number)=>points([[l,n],[r,n],[r,s],[l,s]])
+function scan(l:number,r:number,n:number,s:number){
+  let low=Infinity,high=-Infinity
+  const nx=Math.max(2,Math.ceil((r-l)/.77)),nz=Math.max(2,Math.ceil((s-n)/.77))
+  for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
+    const y=ground(l+(r-l)*i/nx,n+(s-n)*j/nz)
+    low=Math.min(low,y);high=Math.max(high,y)
   }
-  let left=-39
-  for(const [l,r,n,s] of wells){
-    plate('floor',left,l,-13,14,upper)
-    plate('floor',l,r,-13,n,upper);plate('floor',l,r,s,14,upper)
-    left=r
+  return {low,high}
+}
+function foundation(g:Builder,l:number,r:number,n:number,s:number,top:number,low:number){
+  if(top-low<2.14){g.solid('foundation',l,r,n,s,low-.23,top);return}
+  const bottom=top-.41,inset=.56
+  g.solid('foundation',l,r,n,s,bottom,top)
+  function course(a:number,b:number,c:number,d:number){
+    g.solid('foundation',a,b,c,d,Math.min(bottom-.03,scan(a,b,c,d).low-.23),bottom)
   }
-  plate('floor',left,9,-13,14,upper)
-  plate('roof',-39.3,-14,-13.35,14.35,cap);plate('roof',-6,9.3,-13.35,14.35,cap)
-  plate('roof',-14,-6,-13.35,-3.5,cap);plate('roof',-14,-6,4.5,14.35,cap)
-  for(const i of [-14.11,-5.89])face('z',i,-3.5,4.5,upper,upper+1.06,[],'rail',.17)
-  for(const j of [-3.62,4.62])face('x',j,-14,-6,upper,upper+1.06,[],'rail',.17)
-  for(const [i,up] of [[-27,'z'],[3,'-z']] as const){
-    flight(i-1.55,i+1.55,-4,5,base,upper,up)
-    for(const j of [i-1.64,i+1.64])face('z',j,-4,5,upper,upper+.94,[],'rail',.16)
-    face('x',up==='z'?-4.09:5.09,i-1.64,i+1.64,upper,upper+.94,[],'rail',.16)
+  // Solid to native ground, with short exposed plinth courses sitting on
+  // the slope rather than drawing one high wall or a trap under a slab.
+  course(l+inset,r-inset,n+inset,s-inset)
+  const rows=Math.ceil((s-n)/4.15),cols=Math.ceil((r-l-2*inset)/4.15)
+  for(let j=0;j<rows;j++){
+    const u=n+(s-n)*j/rows,v=n+(s-n)*(j+1)/rows
+    course(l,l+inset,u,v);course(r-inset,r,u,v)
   }
-
-  // Real slits through the exterior shell and real doors in the corridor
-  // partitions. Neither glazing texture nor the camera supplies clearance.
-  for(const floor of [base,upper]){
-    const top=(floor===base?upper:cap)-slab
-    face('x',-12.86,-39,9,floor,top,[
-      [-34.1,3.45,.97],[-27.1,3.3,.97],[-21.4,2.8,.97],[-13,4.72,floor===base?0:.95],
-      [-4.9,3.85,.97],[4.08,3.35,.97],
-    ])
-    face('x',13.86,-39,9,floor,top,[
-      [-34.1,3.6,.98],[-27.25,3.4,.98],[-20.6,2.65,.98],[-13,4.5,floor===base?0:.98],
-      [-4.88,3.75,.98],[4.08,3.4,.98],
-    ])
-    face('z',-38.86,-12.73,13.73,floor,top,[
-      [-9.1,2.6,.96],[-3.2,2.55,.96],[3,3.43,floor===base?0:1.04],[9.95,2.75,.96],
-    ])
-    face('z',8.86,-12.73,13.73,floor,top,[
-      [-9.6,2.85,.96],[-4.8,2.1,.96],[0,3.98,floor===base?0:.96],[8.38,3.0,1.02],
-    ])
-    for(const j of [-6.32,6.68])face('x',j,-38.73,8.73,floor,top,
-      [[-32.8,2.61],[-22.8,2.41],[-13,4.26],[-2.7,2.48],[5.55,2.03]],'partition',.19)
-    for(const i of [-28.95,-18.47,-7.35,1.96]){
-      face('z',i,-12.73,-6.43,floor,top,[],'partition',.21)
-      face('z',i,6.79,13.73,floor,top,[],'partition',.21)
-    }
-    for(const [l,r,n,s] of [[-37.8,-35.4,-11.9,-10.9],[-25.5,-23.25,11.75,12.82],
-      [-5.25,-3.15,-11.8,-10.75],[4.5,7.18,11.83,12.91]]){
-      solid('sill',l,r,n,s,floor,floor+.79)
-    }
+  for(let i=0;i<cols;i++){
+    const u=l+inset+(r-l-2*inset)*i/cols,v=l+inset+(r-l-2*inset)*(i+1)/cols
+    course(u,v,n,n+inset);course(u,v,s-inset,s)
   }
-  plate('roof',16.65,41.35,-7.35,13.35,gymCap)
-  plate('roof',17.55,40.45,-4.88,10.88,gymCap+.26)
-  face('z',17.13,-6.74,12.74,gymBase,gymCap-slab,[[-4.7,2.8,2.93,4.95],[0,4.03,0,3.15],[8.4,5.43,2.8,4.95]])
-  face('z',40.87,-6.74,12.74,gymBase,gymCap-slab,[[-3.4,3.7,2.9,4.98],[3.7,4.9,2.9,4.98],[9.35,3.3,2.9,4.98]])
-  face('x',-6.87,17,41,gymBase,gymCap-slab,[[21.8,4.6,2.93,4.98],[31.6,3.59,0,2.94],[37.7,3.78,2.93,4.98]])
-  face('x',12.87,17,41,gymBase,gymCap-slab,[[21.6,4.58,2.93,4.98],[29,4.2,0,3.15],[37.53,4.85,2.93,4.98]])
-  face('z',35.78,-6.74,-2.72,gymBase,gymBase+3.31,[],'partition',.21)
-  face('x',-2.82,35.89,40.74,gymBase,gymBase+3.31,[[37.85,1.75]],'partition',.21)
-  for(const i of [24.25,33.6])for(const j of [-6.22,12.22])pier(i,j,gymBase,gymCap-slab,.31)
-  solid('sill',17.8,20.27,9.98,12.25,gymBase,gymBase+.81)
-
-  const paving=[
-    box(-31,22,-26,-13),box(-17,-9,-25,-13),box(17,41,13,23),
-    box(-15.55,30.5,15,22.75),box(24.8,42,-15,-7),
-  ]
-  const clearings=[box(-43.5,9.3,-19.6,19),box(8.7,17.29,-2.67,2.67),box(16.65,41.35,-11.65,18),...paving]
-  const waypoints=[
-    [-13,-23],[-13,-4.92],[-27,-4.92],[-27,5.86],[-18.8,5.86],[-18.8,-5.1],
-    [3,-5.1],[3,5.93],[6.8,5.93],[6.8,0],[28.8,0],[29,19.4],[-13,19.4],[-13,5],
-  ].map(([x,z])=>at(x,z))
-  return {centre,bounds:box(-44,42,-20,19),base,upper,gym:{...box(17,41,-7,13),level:gymBase,head:gymCap-gymBase},
-    skylight:box(-14,-6,-3.5,4.5),paving,clearings,waypoints,walls,floors,stairs,entry:at(-13,-23)}
+}
+function approach(g:Builder,side:Side,edge:number,mid:number,width:number,top:number){
+  const x=xAxis(side),sign=dir[side],a=mid-width*.5-.24,b=mid+width*.5+.24,lip=edge+sign*.66
+  const y=(t:number,v:number)=>x?ground(t,v):ground(v,t)
+  const take=(u:number)=>Math.min(y(u,a),y(u,mid),y(u,b))
+  const area=(fa:number,fb:number)=>x?[Math.min(fa,fb),Math.max(fa,fb),a,b] as const:[a,b,Math.min(fa,fb),Math.max(fa,fb)] as const
+  const pos=(u:number)=>x?at(u,mid):at(mid,u)
+  g.solid('foundation',...area(edge,lip),Math.min(top-.16,take(lip)-.15),top)
+  let run=1.6
+  for(;run<11.35&&top-take(lip+sign*run)>.36*run;run+=.24){}
+  const end=lip+sign*run
+  g.run(...area(lip,end),Math.min(top-.04,take(end)+.024),top,up[side])
+  g.doors.push({side,width,entry:pos(end+sign*.85),inside:pos(edge-sign*1.12)})
+}
+function bounds(g:Builder){
+  const a=[...g.walls,...g.floors,...g.stairs]
+  return {x:(Math.min(...a.map(b=>b.x-b.w/2))+Math.max(...a.map(b=>b.x+b.w/2)))/2,
+    z:(Math.min(...a.map(b=>b.z-b.d/2))+Math.max(...a.map(b=>b.z+b.d/2)))/2,
+    w:Math.max(...a.map(b=>b.x+b.w/2))-Math.min(...a.map(b=>b.x-b.w/2)),
+    d:Math.max(...a.map(b=>b.z+b.d/2))-Math.min(...a.map(b=>b.z-b.d/2))}
+}
+const rectEdges=([l,r,n,s]:Extent):Record<Side,number>=>({west:l,east:r,north:n,south:s})
+function face(g:Builder,ext:Extent,side:Side,y:number,top:number,ports:readonly DoorPlan[],highWindows=false,windowStart=.94){
+  const [l,r,n,s]=ext,x=xAxis(side),th=.27,edge=rectEdges(ext)[side]-dir[side]*th*.5
+  const from=x?n+th:l,to=x?s-th:r,len=to-from
+  const doors=ports.filter(([q])=>q===side).map(([,c,w])=>[c,w,0,highWindows?2.9:2.71] as const)
+  const count=Math.max(2,Math.floor(len/(highWindows?6.3:6.55)))
+  const windows:Opening[]=Array.from({length:count},(_,i)=>[from+len*(i+.68)/(count+.41),
+    Math.min(highWindows?4.34:2.68,len/(1.31*count)),highWindows?2.58:windowStart,highWindows?5.24:2.57])
+  const holes=[...doors,...windows.filter(([o,w])=>doors.every(([c,span])=>Math.abs(o-c)>(w+span)*.5+.42))]
+    .sort((a,b)=>a[0]-b[0])
+  g.face(x?'z':'x',edge,from,to,y,top,holes,'wall',th)
 }
 
+function shell(p:Plan):SchoolPart{
+  const ext=p.extent,[l,r,n,s]=ext,g=builder(),{low,high}=scan(...ext)
+  const base=high+.135,upper=p.upper?base+p.wall:undefined
+  const top=(upper??base)+(p.upper??p.wall),slab=.245
+  foundation(g,l,r,n,s,base,low)
+  for(const [side,mid,width] of p.doors)approach(g,side,rectEdges(ext)[side],mid,width,base)
+  for(const side of sides)face(g,ext,side,base,(upper??top)-slab,p.doors)
+  const roofPieces:CampHallBox[]=[]
+  const roof=(l:number,r:number,n:number,s:number,cap=top)=>{
+    const b=g.solid('roof',l,r,n,s,cap-slab,cap)
+    if(b)roofPieces.push(b)
+  }
+  let gallery:SchoolPart['gallery']
+  if(upper){
+    const steps=p.steps??[],z=[l,...steps.flatMap(q=>[q.l,q.r]),r]
+    for(let i=1;i<z.length;i++){
+      const a=z[i-1],b=z[i],stair=steps.find(p=>p.l===a&&p.r===b)
+      if(stair){g.solid('floor',a,b,n,stair.n,upper-slab,upper);g.solid('floor',a,b,stair.s,s,upper-slab,upper)}
+      else g.solid('floor',a,b,n,s,upper-slab,upper)
+    }
+    const stairs:CampHallStair[]=[],landings:Point[]=[]
+    for(const q of steps){
+      g.run(q.l,q.r,q.n,q.s,base,upper,q.up)
+      stairs.push(g.stairs.at(-1)!)
+      for(const x of [q.l-.081,q.r+.081])
+        g.solid('rail',x-.074,x+.074,q.n,q.s,upper,upper+.93)
+      const z=q.up==='z'?q.n-.073:q.s+.073
+      g.solid('rail',q.l,q.r,z-.071,z+.071,upper,upper+.93)
+      landings.push(at((q.l+q.r)*.5,q.up==='z'?q.s+1.27:q.n-1.27))
+    }
+    gallery={y:upper,stairs,landings}
+    for(const side of sides)if(!p.recess||side!=='south')face(g,ext,side,upper,top-slab,[])
+  }
+  if(p.recess&&upper){
+    // Recessed lower roof bay across the southern center. The visible
+    // setback is a real clean cap, not a false opening through the shell.
+    const a=-71.3,b=-55.4,c=-49.6,drop=top-.86
+    roof(l,a,n,s);roof(b,r,n,s);roof(a,b,n,c);roof(a,b,c,s,drop)
+    const atS=s-.135,th=.27
+    g.face('x',atS,l,a,upper,top-slab,[[-85.2,2.7,.94,2.56],[-77.4,2.4,.94,2.56]],'wall',th)
+    g.face('x',atS,a,b,upper,drop-slab,[[-66.2,2.62,.92,2.21],[-59.0,2.4,.92,2.21]],'wall',th)
+    g.face('x',atS,b,r,upper,top-slab,[[-50.45,2.62,.94,2.56],[-42.3,2.44,.94,2.56]],'wall',th)
+    g.solid('wall',a,a+.19,c,s,drop,top-slab)
+    g.solid('wall',b-.19,b,c,s,drop,top-slab)
+    g.solid('wall',a+.19,b-.19,c,c+.19,drop,top-slab)
+  }else roof(l,r,n,s)
+  return {id:p.id,group:p.group,finish:p.finish,base,roof:roofPieces[0],roofPieces,bounds:bounds(g),walls:g.walls,
+    floors:g.floors,stairs:g.stairs,doors:g.doors,entry:g.doors[0].entry,gallery}
+}
+
+function poolAnnex():SchoolPart{
+  const extent=[-122.3,-99.6,-30.5,.17] as const,[l,r,n,s]=extent,g=builder(),{low,high}=scan(...extent)
+  // The drained basin lies below the surrounding deck but always above
+  // the existing landscape. There is no terrain excavation or water logic.
+  const bed=high+.115,deck=bed+1.49,cap=deck+6.02,slab=.28
+  const a=l+4.02,b=r-4.24,c=n+5.21,d=s-4.84
+  foundation(g,l,r,n,s,bed,low)
+  const edges:CampHallBox[]=[]
+  for(const [i,j,k,m] of [[l,a,n,s],[b,r,n,s],[a,b,n,c],[a,b,d,s]])
+    edges.push(g.solid('floor',i,j,k,m,bed,deck)!)
+  const doorPlans:readonly DoorPlan[]=[['north',-112.15,4.38],['south',-109.15,4.13],['west',-11.38,3.07]]
+  for(const [side,mid,width] of doorPlans)approach(g,side,rectEdges(extent)[side],mid,width,deck)
+  for(const side of sides)face(g,extent,side,deck,cap-slab,doorPlans,true)
+  const steps:CampHallStair[]=[],rails:CampHallBox[]=[],landings:Point[]=[],entries:Point[]=[]
+  const [ax,bx]=[-114.13,-108.15],nW=2.72,sW=2.58,len=4.60
+  g.run(ax-nW*.5,ax+nW*.5,c,c+len,bed,deck,'-z')
+  steps.push(g.stairs.at(-1)!);entries.push(at(ax,c-1.12));landings.push(at(ax,c+len+1.24))
+  g.run(bx-sW*.5,bx+sW*.5,d-len,d,bed,deck,'z')
+  steps.push(g.stairs.at(-1)!);entries.push(at(bx,d+1.12));landings.push(at(bx,d-len-1.26))
+  const rail=(l:number,r:number,n:number,s:number)=>{
+    const p=g.solid('rail',l,r,n,s,deck,deck+.79)
+    if(p)rails.push(p)
+  }
+  rail(a-.14,a,c,d);rail(b,b+.14,c,d)
+  rail(a,ax-nW*.5,c-.14,c);rail(ax+nW*.5,b,c-.14,c)
+  rail(a,bx-sW*.5,d,d+.14);rail(bx+sW*.5,b,d,d+.14)
+  const roof=g.solid('roof',l,r,n,s,cap-slab,cap)!
+  return {id:'dry-basin-annex',group:'annex',base:deck,roof,roofPieces:[roof],bounds:bounds(g),finish:'dark-brick',
+    walls:g.walls,floors:g.floors,stairs:g.stairs,doors:g.doors,entry:g.doors[0].entry,
+    basin:{outline:outline(l,r,n,s),interior:outline(a,b,c,d),bed,deck,edge:edges,rails,steps,landings,entries}}
+}
+let schoolParts:readonly SchoolPart[]|undefined
+export function exteriorSchoolParts(){return schoolParts??=[...plans.map(shell),poolAnnex()]}
 let school:SchoolCampus|undefined
-export function exteriorSchool():SchoolCampus{return school??=buildCampus()}
-export function exteriorSchoolArrival(){return {...exteriorSchool().entry,yaw:Math.PI}}
+export function exteriorSchool():SchoolCampus{
+  if(!school){
+    const parts=exteriorSchoolParts(),main=parts[0],annex=parts.at(-1)!
+    const b=annex.basin!,r=annex.roof
+    const paving=[rect(-123,-22,-108,-76),rect(-123,-24,-36,8),rect(55,170,35,62)]
+    school={centre,bounds:exteriorSchoolArea,parts,annex,base:main.base,upper:main.gallery!.y,entry:north,
+      walls:parts.flatMap(p=>p.walls),floors:parts.flatMap(p=>p.floors),stairs:parts.flatMap(p=>p.stairs),
+      paving,clearings:[...parts.map(p=>p.bounds),...paving],waypoints:paths.campusLoop,
+      gym:{...rect(-122.3,-99.6,-30.5,.17),level:b.deck,head:r.y+r.h*.5-b.deck},
+      skylight:rect(-71.3,-55.4,-49.6,-37.5)}
+  }
+  return school
+}

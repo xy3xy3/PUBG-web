@@ -1,73 +1,129 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {exteriorSchool} from '@rift/game'
-import {schoolGeometry,schoolSite} from '../src/exteriorSchool.js'
+import {exteriorHeight,exteriorSchoolLayout,exteriorSchoolParts,exteriorTileSize} from '@rift/game'
+import {schoolEastSite,schoolGeometry,schoolSite} from '../src/exteriorSchool.js'
 import {FieldHall,hallTreeOverlap} from '../src/exteriorHall.js'
-import {islandSkin} from '../src/exteriorSkin.js'
+import {islandSkin,landCover} from '../src/exteriorSkin.js'
 
 const light={density:{value:.001},fogTint:{value:new T.Color()}}
+const eye=1.55
+const release=(s:ReturnType<typeof schoolSite>,v:ReturnType<typeof schoolGeometry>)=>{
+  v.mesh.geometry.dispose();v.mesh.material.dispose();s.uniforms.sunHeight.value.dispose()
+}
+const at=(q:T.Mesh,x:number,y:number,z:number,dx:number,dy:number,dz:number,far:number)=>
+  new T.Raycaster(new T.Vector3(x,y,z),new T.Vector3(dx,dy,dz).normalize(),0,far).intersectObject(q)
 
-test('school keeps the two storeys, open light well, classroom doors and gym apertures in both LODs',()=>{
-  const site=schoolSite(),stone=new T.Texture(),grit=new T.Texture()
-  const {mesh,shell}=schoolGeometry(site,light,stone,grit)
-  const {centre:{x,z},gym,base,upper}=exteriorSchool(),g=mesh.geometry
-  assert.ok(g.attributes.position.array.every(Number.isFinite))
-  assert.equal(g.attributes.position.count,g.attributes.surface.count)
-  assert.equal(g.groups.length,0)
-  assert.ok(g.index!.count>shell&&g.index!.count/3<12000&&shell/3<6000)
-  const cast=(u:number,y:number,v:number,dx:number,dy:number,dz:number,far:number)=>{
-    const ray=new T.Raycaster(new T.Vector3(x+u,y,z+v),new T.Vector3(dx,dy,dz),0,far)
-    return ray.intersectObject(mesh)
+test('two batched School districts use every exact roof tier and real, open doors in both LODs',()=>{
+  const west=schoolSite(),east=schoolEastSite(),stone=new T.Texture()
+  assert.equal(west.schoolParts.length,4);assert.equal(east.schoolParts.length,6)
+  assert.equal(west.schoolParts.length+east.schoolParts.length,exteriorSchoolParts().length)
+  for(const s of [west,east]){
+    const view=schoolGeometry(s,light,stone),g=view.mesh.geometry
+    assert.equal(g.groups.length,0)
+    for(const a of ['surface','datum','style'])assert.equal(g.attributes[a].count,g.attributes.position.count)
+    assert.ok(g.attributes.position.array.every(Number.isFinite))
+    for(const limit of [Infinity,view.shell]){
+      g.setDrawRange(0,limit)
+      for(const p of s.schoolParts){
+        for(const b of p.roofPieces){
+          const top=b.y+b.h*.5
+          const hit=at(view.mesh,b.x,top+.42,b.z,0,-1,0,.54)[0]
+          assert.ok(hit&&Math.abs(hit.point.y-top)<1e-4,p.id+' '+JSON.stringify({b,hit:hit?.point.y}))
+        }
+        for(const d of p.doors){
+          const dx=d.inside.x-d.entry.x,dz=d.inside.z-d.entry.z,l=Math.hypot(dx,dz)
+          const hit=at(view.mesh,d.inside.x-dx/l*2.56,p.base+eye,d.inside.z-dz/l*2.56,dx,0,dz,2.56)[0]
+          assert.equal(hit,undefined,p.id+' '+d.side+' is visually capped at a shared door')
+        }
+      }
+    }
+    const max=s===west?15000:10000
+    assert.ok(g.index!.count>view.shell&&g.index!.count/3<max,JSON.stringify({near:g.index!.count/3,far:view.shell/3}))
+    release(s,view)
   }
-  for(const range of [Infinity,shell]){
-    g.setDrawRange(0,range)
-    for(const [u,v,y] of [[-9,0,base],[-18,2,18.96],[29,3,18.57],[29,12,18.31]]){
-      const hit=cast(u,24,v,0,-1,0,15)[0]
-      assert.ok(hit&&Math.abs(hit.point.y-y)<.001,JSON.stringify({u,v,y,hit:hit?.point.y}))
-    }
-    assert.equal(cast(-13,base+1.58,-18,0,0,1,35).length,0)
-    for(const y of [base,upper]){
-      assert.equal(cast(-32.8,y+1.62,-5,0,0,-1,4).length,0)
-      assert.equal(cast(-34.1,y+1.52,-15,0,0,1,4).length,0)
-      assert.ok(cast(-34.1,y+.78,-15,0,0,1,4).length>0)
-    }
-    assert.equal(cast(6,base+1.6,0,1,0,0,22).length,0)
-    assert.equal(cast(37.7,gym.level+3.48,-9,0,0,1,4).length,0)
-    assert.ok(cast(37.7,gym.level+1.55,-9,0,0,1,4).length>0)
-    for(const b of site.sections[0].steps){
-      const y=b.y+b.h/2
-      const hit=cast(b.x-x,y+.17,b.z-z,0,-1,0,.26)[0]
-      assert.ok(hit&&Math.abs(hit.point.y-y)<.001,JSON.stringify({b,hit:hit?.point.y}))
-    }
-  }
-  g.dispose();mesh.material.dispose();stone.dispose();grit.dispose();site.uniforms.sunHeight.value.dispose()
+  stone.dispose()
 })
 
-test('school uses one local schoolyard chart, unloads its batch and leaves terrain textures with the island',t=>{
+test('the separately roofed annex has a genuinely dry, lower basin, visible return flights and an uninterrupted deck',()=>{
+  const s=schoolSite(),stone=new T.Texture(),v=schoolGeometry(s,light,stone)
+  const p=s.schoolParts.find(p=>p.basin)!,b=p.basin!
+  const x=(b.interior[0].x+b.interior[2].x)/2,z=(b.interior[0].z+b.interior[2].z)/2
+  assert.ok(b.bed>b.interior.reduce((h,q)=>Math.max(h,exteriorHeight('br',q.x,q.z)),0))
+  assert.ok(b.deck-b.bed>1.44)
+  for(const limit of [Infinity,v.shell]){
+    v.mesh.geometry.setDrawRange(0,limit)
+    const bed=at(v.mesh,x,b.deck+.1,z,0,-1,0,b.deck-b.bed+.2)[0]
+    assert.ok(bed&&Math.abs(bed.point.y-b.bed)<1e-4,'no paint plane or false water above bed')
+    for(const q of b.edge){
+      const hit=at(v.mesh,q.x,b.deck+.27,q.z,0,-1,0,.32)[0]
+      assert.ok(hit&&Math.abs(hit.point.y-b.deck)<1e-4)
+    }
+    for(const stair of b.steps){
+      const section=s.sections.find(s=>s.model===p)!
+      const runs=section.steps.filter(q=>Math.abs(q.x-stair.x)<stair.w*.5&&Math.abs(q.z-stair.z)<stair.d*.5)
+      assert.equal(runs.length,Math.ceil((stair.high-stair.low)/.18))
+      for(const q of runs){
+        const y=q.y+q.h*.5,hit=at(v.mesh,q.x,y+.16,q.z,0,-1,0,.21)[0]
+        assert.ok(hit&&Math.abs(hit.point.y-y)<1e-4)
+      }
+    }
+  }
+  assert.ok(!v.mesh.material.transparent)
+  assert.doesNotMatch(v.mesh.material.fragmentShader,/water|reflection/i)
+  release(s,v);stone.dispose()
+})
+
+test('School materials reuse the existing local atlas and preserve the active road channel',t=>{
   let loaded=0,freed=0
   t.mock.method(T.TextureLoader.prototype,'load',()=>{
-    const tex=new T.Texture()
-    loaded++;tex.addEventListener('dispose',()=>freed++)
-    return tex
+    const tex=new T.Texture();loaded++;tex.addEventListener('dispose',()=>freed++);return tex
   })
-  const site=schoolSite(),mask=new T.DataTexture(),depth=new T.DataTexture()
-  const skin=islandSkin('br',mask,depth,site)
-  assert.equal(skin.land.uniforms.sunHeight.value,site.uniforms.sunHeight.value)
+  const west=schoolSite(),east=schoolEastSite(),mask=new T.DataTexture(),depth=new T.DataTexture()
+  // Other existing territory calls need no new argument or sampler.
+  const args:Parameters<typeof islandSkin>=['br',mask,depth,west]
+  args[27]=east
+  const skin=islandSkin(...args)
+  const usual=islandSkin('br',mask,depth,west)
+  const cell=(q:{x:number;z:number})=>({x:Math.floor(q.x/exteriorTileSize)*exteriorTileSize,z:Math.floor(q.z/exteriorTileSize)*exteriorTileSize})
+  assert.notEqual(skin.landAt(cell(west.bounds)),skin.land)
+  assert.equal(skin.landAt(cell(west.bounds)).uniforms.sunHeight.value,west.uniforms.sunHeight.value)
+  assert.equal(skin.land.fragmentShader,usual.land.fragmentShader)
+  assert.doesNotMatch(skin.land.fragmentShader,/schoolRoad/)
+  assert.match(skin.landAt(cell(west.bounds)).fragmentShader,/schoolRoad/)
+  assert.equal(usual.landAt(cell(west.bounds)),usual.land)
+  assert.notEqual(skin.landAt(cell(east.bounds)),skin.land)
+  assert.equal(skin.landAt(cell(east.bounds)).uniforms.sunHeight.value,east.uniforms.sunHeight.value)
+  assert.equal(skin.landAt({x:-2000,z:-2000}),skin.land)
+  assert.equal(skin.sea.material.fragmentShader,usual.sea.material.fragmentShader)
   assert.equal(skin.sea.material.uniforms.sunHeight,undefined)
-  assert.ok(site.uniforms.sunHeight.value.image.width<=512)
-  for(const p of exteriorSchool().waypoints)assert.ok(hallTreeOverlap(site.cleared,p.x,p.z,.01))
-  const count=loaded,scene=new T.Scene()
-  const school=new FieldHall(site,light,schoolGeometry,true,
-    {base:skin.land.uniforms.stone.value,detail:skin.land.uniforms.grit.value})
-  const eye=new T.Vector3(site.bounds.x,site.grade,site.bounds.z)
-  school.update(scene,eye)
+  assert.equal(skin.land.uniforms.sunHeight.value,west.uniforms.sunHeight.value)
+  assert.equal(Object.keys(skin.landAt(cell(east.bounds)).uniforms).length,Object.keys(skin.land.uniforms).length)
+  const e=east.uniforms.sunHeight.value.image,w=west.uniforms.sunHeight.value.image
+  assert.ok(e.width<=512&&w.width<=640)
+  assert.ok(e.data.byteLength+w.data.byteLength<=2*(512**2+640**2))
+  const plain=landCover('br'),withSchool=landCover('br',west,east)
+  const a=plain.mask.image.data,c=withSchool.mask.image.data
+  let differences=0
+  for(let k=0;k<a.length;k+=2){assert.equal(a[k],c[k]);if(a[k+1]!==c[k+1])differences++}
+  assert.ok(differences>0&&differences<5500,differences.toString())
+  for(const p of [...west.schoolParts,...east.schoolParts])assert.ok(hallTreeOverlap([...west.cleared,...east.cleared],p.bounds.x,p.bounds.z,0))
+  const {centre}=exteriorSchoolLayout()
+  assert.ok(!hallTreeOverlap([...west.cleared,...east.cleared],centre.x+7,centre.z,0))
+  const n=loaded,scene=new T.Scene(),forests=[west,east].map(site=>new FieldHall(site,light,schoolGeometry,true,
+    {base:skin.land.uniforms.stone.value,detail:skin.land.uniforms.grit.value}))
+  // Point well west of the centre: the east batch is absent even though
+  // the western batch is live. Both later coexist with independent bounds.
+  const camera=new T.Vector3(west.bounds.x-455,west.grade,west.bounds.z)
+  for(const f of forests)f.update(scene,camera)
   assert.equal(scene.children.length,1)
-  school.update(scene,eye.setY(700))
+  for(const f of forests)f.update(scene,camera.set(west.bounds.x,west.grade,west.bounds.z))
+  assert.equal(scene.children.length,2)
+  for(const f of forests)f.update(scene,camera.setY(800))
   assert.equal(scene.children.length,0)
-  assert.equal(loaded,count)
-  school.dispose()
+  assert.equal(loaded,n)
+  for(const f of forests)f.dispose()
   assert.equal(freed,0)
-  skin.dispose();mask.dispose();depth.dispose()
-  assert.equal(freed,count)
+  plain.mask.dispose();withSchool.mask.dispose();skin.dispose();usual.dispose();mask.dispose();depth.dispose()
+  assert.equal(freed,n)
 })

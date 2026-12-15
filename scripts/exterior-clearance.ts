@@ -12,7 +12,7 @@ import {exteriorParadiseParts,exteriorParadiseCourt} from '../packages/game/src/
 import {exteriorRuins} from '../packages/game/src/exteriorRuins.js'
 import {exteriorDocks} from '../packages/game/src/exteriorDocks.js'
 import {exteriorCave} from '../packages/game/src/exteriorCave.js'
-import {exteriorSchool} from '../packages/game/src/exteriorSchool.js'
+import {exteriorSchoolParts} from '../packages/game/src/exteriorSchool.js'
 import {exteriorGeorgopol} from '../packages/game/src/exteriorGeorgopol.js'
 import {exteriorAirfield} from '../packages/game/src/exteriorAirfield.js'
 import {exteriorGeorgopolNorth} from '../packages/game/src/exteriorGeorgopolNorth.js'
@@ -41,7 +41,7 @@ const districts:Record<string,District>={
   Ruins:{map:'sanhok',shells:()=>[exteriorRuins()]},
   Docks:{map:'sanhok',shells:()=>[exteriorDocks()]},
   Cave:{map:'sanhok',shells:()=>[exteriorCave()]},
-  School:{map:'br',shells:()=>[exteriorSchool()]},
+  School:{map:'br',shells:exteriorSchoolParts},
   Georgopol:{map:'br',shells:()=>[exteriorGeorgopol()]},
   Airfield:{map:'br',shells:()=>[exteriorAirfield()]},
   GeorgopolNorth:{map:'br',shells:()=>exteriorGeorgopolNorth().houses},

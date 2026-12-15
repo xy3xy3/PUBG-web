@@ -42,7 +42,7 @@ Choose **Walk Sahmee** for the [timber veranda, plaster cottage and red yard](ex
 Choose **Walk Tat Mok** for the [timber barn, crosswise work shed and yard](exterior-tat-mok.md).
 Choose **Walk Lakawi** for the [coastal timber walkway and dry mineral beds](exterior-lakawi.md).
 Choose **Walk Tambang** for the [dry hillside houses and lookout](exterior-tambang.md).
-On Erangel, choose **Walk the School** for the [two-level campus and gym](exterior-school.md).
+On Erangel, choose **Walk the School** for the [two-level campus and separate drained pool](exterior-school.md).
 Choose **Walk Georgopol Freight Yard** for the [south-bank warehouse, loading steps and cargo lanes](exterior-georgopol.md).
 Choose **Walk Georgopol North Bank** for the [four enterable homes and apartment balcony across the river](exterior-georgopol-north.md).
 Choose **Walk Pochinki** for the [sloped street, yards and enterable homes](exterior-pochinki.md).

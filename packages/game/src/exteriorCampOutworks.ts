@@ -37,7 +37,7 @@ const plans:readonly OutworkPlan[]=[
     {face:'east',offset:0,width:2.6},{face:'south',offset:-3.5,width:2.2}]},
   {id:'south-mess',x:-18,z:32,w:15,d:7.8,head:3.25,finish:'plaster',kind:'mess',doors:[
     {face:'east',offset:0,width:2.35},{face:'west',offset:0,width:2.35}]},
-  {id:'court-office',x:13.5,z:23,w:6.5,d:6,head:2.9,finish:'plaster',kind:'office',doors:[
+  {id:'court-office',x:22.5,z:28,w:6.5,d:6,head:2.9,finish:'plaster',kind:'office',doors:[
     {face:'west',offset:.15,width:1.65}]},
 ]
 const axis:Record<Face,readonly [number,number]>={north:[0,-1],south:[0,1],east:[1,0],west:[-1,0]}

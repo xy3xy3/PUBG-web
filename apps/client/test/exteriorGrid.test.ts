@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {exteriorBlueprint,exteriorTile,exteriorTileSize} from '@rift/game'
+import {exteriorBlueprint,exteriorBridges,exteriorTile,exteriorTileSize} from '@rift/game'
 import {DistantIsland,makeTerrainPage,pageHeight,planTiles,stitchPage,type Detail} from '../src/exteriorGrid.js'
-import {bridges,landCover} from '../src/exteriorSkin.js'
+import {bridges,landCover,stemRatio,stemTouchesDeck,treeWidth} from '../src/exteriorSkin.js'
 
 test('the refinement budget is local and independent of all-island area',()=>{
   for(const name of ['br','sanhok'] as const){
@@ -73,6 +73,8 @@ test('metric bridge decks and daylight islands build without a WebGL context',()
     const all=forest.flat()
     assert.ok(all.length>2000)
     assert.ok(all.every(t=>t.y>=2.4&&Number.isFinite(t.y)))
+    const decks=exteriorBridges(map)
+    assert.ok(all.every(t=>!decks.some(b=>stemTouchesDeck(b,t.x,t.z,treeWidth(map,t.h)*stemRatio))))
     assert.ok(mask.image.width<=2048&&mask.image.width===mask.image.height)
     mask.dispose()
   }
@@ -86,4 +88,14 @@ test('camera clearance samples the same NE–SW triangles as the mesh, including
   assert.equal(pageHeight(tile,g,.75,.75),8)
   assert.equal(pageHeight(tile,g,1,1),12)
   g.dispose()
+})
+
+test('diagonal deck clearance uses the trunk radius even at corners',()=>{
+  const deck={id:'diagonal',x:100,z:100,y:5,dx:.6,dz:.8,axis:'z' as const,length:40,width:8}
+  const hits=(along:number,across:number,r=.25)=>
+    stemTouchesDeck(deck,100+along*.6+across*.8,100+along*.8-across*.6,r)
+  assert.ok(hits(18,4.2))
+  assert.ok(hits(-20.2,-3))
+  assert.ok(!hits(20.2,4.2))
+  assert.ok(hits(20.2,4.2,.3))
 })

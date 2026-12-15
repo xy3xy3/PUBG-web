@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {painted,random} from './scene/geometry.js'
 import type {Island} from './exteriorGrid.js'
-import type {Copse} from './exteriorSkin.js'
+import {stemRatio,treeWidth,type Copse} from './exteriorSkin.js'
 
 // Match the existing three-column CC0 canopy atlas layout. Tropical cards
 // are drawn locally once, including a top view for the aerial camera.
@@ -99,7 +99,7 @@ export class IslandTrees{
           float v=card.z>1.5?card.y:(card.y-base)/(1.-base);
           vec2 st=vec2((variant+.01+.98*card.x)/3.,card.z>1.5?.002+.196*v:.606-card.z*.4+.388*v);
           vec4 leaf=texture2D(atlas,st);
-          bool trunk=card.z<1.5&&abs(card.x-.5)<(.019-.015*card.y)&&card.y<.77;
+          bool trunk=card.z<1.5&&abs(card.x-.5)<(${stemRatio}-.015*card.y)&&card.y<.77;
           if(!trunk&&(v<0.||leaf.a*lum<.135))discard;
           // Mip edges blend with transparent black; keep them in the shade
           // colour range rather than giving every crown a black outline.
@@ -120,7 +120,7 @@ export class IslandTrees{
     mesh.count=0
     for(const k of keys)for(const t of forest[k]){
       if(mesh.count===mesh.instanceMatrix.count)break
-      const w=t.h*(this.map==='sanhok'?.87:.54)
+      const w=treeWidth(this.map,t.h)
       this.matrix.makeRotationY(t.angle)
       this.matrix.scale(scale.set(w,t.h,w))
       this.matrix.setPosition(t.x,t.y-.36,t.z)

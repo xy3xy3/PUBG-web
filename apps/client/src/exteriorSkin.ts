@@ -1,9 +1,19 @@
 import * as T from 'three'
-import {exteriorBlueprint,exteriorBridges,exteriorRoads,exteriorHeight,exteriorTileSize as side} from '@rift/game'
+import {exteriorBlueprint,exteriorBridges,exteriorRoads,exteriorHeight,exteriorTileSize as side,type ExteriorBridge} from '@rift/game'
 import {Batch,random} from './scene/geometry.js'
 import type {Island} from './exteriorGrid.js'
 
 export type Copse=Array<{x:number,y:number,z:number,h:number,angle:number}>
+
+// Keep the footprint coupled to the base of the tapered stem in exteriorTrees.
+export const stemRatio=.019
+export const treeWidth=(map:Island,h:number)=>h*(map==='sanhok'?.87:.54)
+export function stemTouchesDeck(b:ExteriorBridge,x:number,z:number,radius:number){
+  const u=x-b.x,v=z-b.z
+  const across=Math.max(0,Math.abs(u*b.dz-v*b.dx)-b.width*.5)
+  const beyond=Math.max(0,Math.abs(u*b.dx+v*b.dz)-b.length*.5)
+  return across*across+beyond*beyond<=radius*radius
+}
 
 // R: signed verge distance; G: crown contact and directional shade. The
 // atlas has a fixed texel size (~4 m) and no per-frame writes or readbacks.
@@ -34,7 +44,7 @@ export function landCover(map:Island){
       }
     }
   }
-  const count=extent/side,tropic=map==='sanhok'
+  const count=extent/side,tropic=map==='sanhok',decks=exteriorBridges(map)
   const forest:Copse[]=[]
   for(let i=0;i<count*count;i++){
     const trees:Copse=[],rng=random(0x56738+i*137)
@@ -48,8 +58,11 @@ export function landCover(map:Island){
       if(data[2*(v*n+u)]>48)continue
       const y=exteriorHeight(map,x,z)
       if(y<2.4||y>133)continue
-      const h=(tropic?7:8)+rng()*10
-      trees.push({x,y,z,h,angle:rng()*Math.PI})
+      // Consume the angle before rejecting a tree: don't relocate its neighbours.
+      const h=(tropic?7:8)+rng()*10,angle=rng()*Math.PI
+      const radius=treeWidth(map,h)*stemRatio
+      if(decks.some(b=>stemTouchesDeck(b,x,z,radius)))continue
+      trees.push({x,y,z,h,angle})
       // Soft oblique shade extends away from the high north-west sun.
       const ox=x*scale+n/2-.5+h*scale*.4,oz=z*scale+n/2-.5+h*scale*.22
       const w=h*scale*.32+.5

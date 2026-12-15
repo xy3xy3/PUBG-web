@@ -262,7 +262,11 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
       stepExplorer(state,motion,dt)
     }
     jump=toggle=false
-    try{renderer.render(state,dt)}catch(error){console.error(error);exit();return}
+    // A full chart covers the scene. Let initial chunk loading drain first,
+    // then avoid issuing new draws until the 3D view is visible again.
+    if(!document.hidden&&(chart.hidden||!renderer.stats.ready||renderer.stats.pending>0)){
+      try{renderer.render(state,dt)}catch(error){console.error(error);exit();return}
+    }
     if(!chart.hidden&&ms-chartRefresh>130){drawChart();chartRefresh=ms}
     if(ms-info>180){
       const {tiles,triangles,pending,ready}=renderer.stats

@@ -134,7 +134,11 @@ test('surface rescue takes precedence, but a landing press cannot trigger it',()
 })
 
 test('fast swim uses replicated sprint, with the same stroke and air on preview and replay',()=>{
-  const {s,p,tick}=pool(),copy=structuredClone(p)
+  const {s,p,tick}=pool()
+  // The enlarged southern island has a shelf at the former fixture. Use
+  // open water here so the entire dive has depth to drain breath.
+  p.z=425
+  const copy=structuredClone(p)
   const speed=()=>Math.hypot(p.vx,p.vz)
   for(const [frame,options] of [
     [30,{moveZ:1}],[30,{moveZ:1,sprint:true}],[30,{moveZ:1,sprint:true,dive:true}],

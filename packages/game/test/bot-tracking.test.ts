@@ -12,7 +12,7 @@ function duel(difficulty:Config['difficulty']='normal'){
   s.loot=[]
   // Both points are on the actual island terrain with an unobstructed view.
   s.players.forEach((p,index)=>{
-    const x=77,z=index?72:102
+    const x=241,z=index?-60:-3
     Object.assign(p,{x,y:ground('br',x,z),z,motion:'ground',bot:true,yaw:index?Math.PI:0,slot:1,bag:{cell:90}})
     p.slots[1]=weapon('pulse')
   })

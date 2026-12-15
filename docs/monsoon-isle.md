@@ -1,4 +1,4 @@
-# Monsoon Isle / 潮雨岛
+# Sanhok / 萨诺
 
 The parachute mode keeps the first island as an option and adds a compact tropical island
 inspired by the Steam PC version of PUBG's Sanhok. Select either map and Solo, Duo or
@@ -18,7 +18,7 @@ total number of players. A room fixes the island and team size before launch.
   came from older PC client builds; a repository download or viewer does not
   establish redistribution rights for the original terrain.
 
-Monsoon Isle uses original procedural terrain and original settlement graphics,
+Sanhok uses original procedural terrain and original settlement graphics,
 not PUBG textures, geometry, extracted heightfields or map tiles. The island
 fits Riftfall's compact five-minute rules inside a 900 × 900 metre play boundary,
 including surrounding water. Bootcamp and Paradise Resort occupy the earlier central and northeast district

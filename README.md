@@ -28,7 +28,7 @@ The production URL defaults to http://localhost:3000. See [deployment and room m
 
 ### Offline matches
 
-Visit the production build once on localhost or HTTPS in a service-worker-capable browser. Wait for **Offline ready** in the lobby footer. The same URL can now reopen without a connection. Choose Local match for Skeld Island, Breakwater, Switchyard or Foundry. Matchmaking and rooms require the server. Online navigation checks the server for the latest game, with a fallback to a complete offline release. Updates do not reload ongoing matches. If an older installation keeps showing a stale lobby, visit `/index` once while connected to bypass the old cached homepage. No settings reset is needed. Only host the app at the root of its origin.
+Visit the production build once on localhost or HTTPS in a service-worker-capable browser. Wait for **Offline ready** in the lobby footer. The same URL can now reopen without a connection. Choose Local match for Erangel, Sanhok, Breakwater, Switchyard or Foundry. Matchmaking and rooms require the server. Online navigation checks the server for the latest game, with a fallback to a complete offline release. Updates do not reload ongoing matches. If an older installation keeps showing a stale lobby, visit `/index` once while connected to bypass the old cached homepage. No settings reset is needed. Only host the app at the root of its origin.
 
 ## Play
 
@@ -125,7 +125,7 @@ X stows the current item. Press X again to draw that same item, even if the stow
 
 The pan in slot 4 hangs on your belt when stowed. Its curved bowl can stop an incoming round in the hand or on the belt. A metallic ring marks contact. Only the bowl counts, not the handle, other tools or your whole back. Dropping or releasing it removes the cover.
 
-Try all four vehicles on the west side of the training range. From the road outwards, the orange Jeep (吉普) seats four, the red sports coupe (双人跑车) two, the blue sedan (轿车) four, and the yellow buggy (蹦蹦) two. Their [boosted road speeds](docs/vehicle-response.md) in Riftfall are 107, 150, 130 and 110 km/h respectively. The coupe and sedan lose acceleration off the road; the Jeep and buggy keep their traction. On Skeld Island the same four classes are distributed across the nine settlements.
+Try all four vehicles on the west side of the training range. From the road outwards, the orange Jeep (吉普) seats four, the red sports coupe (双人跑车) two, the blue sedan (轿车) four, and the yellow buggy (蹦蹦) two. Their [boosted road speeds](docs/vehicle-response.md) in Riftfall are 107, 150, 130 and 110 km/h respectively. The coupe and sedan lose acceleration off the road; the Jeep and buggy keep their traction. On Erangel the same four classes are distributed across the nine primary settlements.
 
 In a vehicle, WASD controls acceleration, reversing and steering. Shift with W boosts acceleration. Hold Space to brake and release it to resume throttle with W. On road motor vehicles, Z cuts the engine without stopping the wheels. Tap Z again or hold forward to restart; when the same key selects the driver seat, a short tap only switches seats. J toggles the handbrake, which stays engaged after leaving. A moving car coasts without the handbrake after the driver leaves. F exits a supported car at up to an indicated 60 km/h. At higher exits within that range the player takes fall damage but is not forced into a roll; it is not a safe dismount. Other vehicle classes keep their existing restrictions. V switches between the cabin and chase view, and Alt allows free look. Use Y to cycle through unoccupied seats or Ctrl with 1 through 4 to choose an available seat; only seats 1–2 are usable in the coupe and buggy. A seat you just left has a one-second personal return delay. Both the entry prompt and the driving HUD show occupied seats / capacity. The buggy has tandem seats: the driver faces forward and the raised rear passenger faces backward. Both can look around. In the other vehicles passengers sit on the window sill in shoulder view or ADS and can turn toward either side. Only the driver controls the vehicle.
 
@@ -163,7 +163,7 @@ For browser checks, leave `pnpm dev` running in one terminal and run `pnpm playt
 
 After building, run `pnpm test:offline` to install the production release in a fresh browser profile. The test closes its temporary server, disables network access and checks loading art and deployment on all four maps from fresh tabs.
 
-`pnpm playtest rooms` checks live filters, invitations, host controls, readiness and lobby reconnects with two browsers and fills a 100-seat Duo lobby with 98 additional WebSocket clients. Use `node scripts/capture-maps.mjs` to regenerate the four map previews or append one or more IDs (`br`, `tdm`, `foundry`, `training`) to render a subset.
+`pnpm playtest rooms` checks live filters, invitations, host controls, readiness and lobby reconnects with two browsers and fills a 100-seat Duo lobby with 98 additional WebSocket clients. Use `node scripts/capture-maps.mjs` to regenerate the five map previews or append one or more IDs (`br`, `sanhok`, `tdm`, `foundry`, `training`) to render a subset.
 
 `pnpm playtest tactical` exercises desktop and mobile map views, pin placement, anchored zoom, panning and marker removal. The live socket tests cover squad-only marker distribution and reconnects.
 

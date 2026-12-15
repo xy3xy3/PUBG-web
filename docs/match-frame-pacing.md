@@ -1,7 +1,7 @@
 # Match frame pacing
 
 Team play and free-for-all both run on Switchyard or Foundry. The
-parachute mode runs on Skeld Island. The renderer still aims, draws
+parachute mode runs on the first island (now Erangel). The renderer still aims, draws
 the crosshair and updates the camera each rendered frame.
 
 On foot, grass and rock detail follow the observed player's position

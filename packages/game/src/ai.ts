@@ -6,7 +6,7 @@ import { isArena, mapId, neutral, type Input, type Player, type Point, type Stat
 import { clamp, distance, point } from './events.js'
 import { guns, items, magSize, type Family } from './items.js'
 import { canSee, eye, height, reachable, solids, trace } from './collision.js'
-import { architecture, ground, inletBridge, sanhokBridges, roadHeight, world, type Building } from './world.js'
+import { architecture, ground, inletBridge, erangelBridges, sanhokBridges, roadHeight, world, type Building } from './world.js'
 
 const horizontal = (a: Point, b: Point) => Math.hypot(a.x-b.x, a.z-b.z)
 const direction = (a: Point, b: Point) => Math.atan2(b.x-a.x, a.z-b.z)
@@ -153,7 +153,7 @@ function route(s:State,p:Player,goal:Goal): Waypoint[] {
 
 // The inlet is longer than the local pathfinder's horizon. Route via its
 // banks, but leave lane choice and obstacles to the normal occupancy grid.
-function bridgeWaypoint(p: Player,goal: Goal,b:Vec & {length:number;width:number}): Goal {
+function bridgeWaypoint(p: Pick<Player,'x'|'z'|'y'|'motion'>,goal: Goal,b:Vec & {length:number;width:number}): Goal {
   const dx=p.x-b.x, dz=Math.abs(p.z-b.z)
   const half=b.length/2, clearance=b.width/2-1
   const onDeck=Math.abs(dx)<=half && dz<b.width/2 && p.y>=b.y-.4
@@ -177,7 +177,22 @@ function bridgeWaypoint(p: Player,goal: Goal,b:Vec & {length:number;width:number
 
 function move(s: State, p: Player, m: Memory, goal: Goal, i: Input, dt: number, watch=false) {
   const layout=mapId(s.config)
-  if(layout==='br') goal=bridgeWaypoint(p,goal,inletBridge)
+  if(layout==='br'){
+    // North-south decks use the same local bank planner with axes swapped.
+    // Test them before the inlet so an agent already on a deck stays on it.
+    let redirected=false
+    for(const b of erangelBridges){
+      if(Math.abs(p.x-b.x)>80 || Math.abs(p.z-b.z)>100)continue
+      const target={x:goal.z,z:goal.x,y:goal.y}
+      const crossing=bridgeWaypoint({x:p.z,z:p.x,y:p.y,motion:p.motion},target,{...b,x:b.z,z:b.x})
+      if(crossing!==target){
+        goal={x:crossing.z,z:crossing.x,y:crossing.y}
+        redirected=true
+        break
+      }
+    }
+    if(!redirected)goal=bridgeWaypoint(p,goal,inletBridge)
+  }
   else if(layout==='sanhok'){
     for(const span of sanhokBridges){
       const crossing=bridgeWaypoint(p,goal,span)

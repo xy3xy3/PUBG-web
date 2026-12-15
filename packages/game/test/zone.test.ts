@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {createGame,step,zonePlan} from '../src/simulation.js'
 import {BLUE_ZONE_CLOSE_TIME,BLUE_ZONE_PHASES,BLUE_ZONE_REVEAL_TIME,zoneDamage,zoneMultiplier} from '../src/zone.js'
-import {ground,world} from '../src/world.js'
+import {ground,roadHeight,world} from '../src/world.js'
 import {clear} from '../src/collision.js'
 import {makeDelta,applyDelta} from '../src/protocol.js'
 import {damage} from '../src/combat.js'
@@ -137,8 +137,8 @@ test('seeded circles reach all districts and inland roads, with dry walkable fin
         const {x,z,radius}=c
         assert.ok(Math.hypot(x-last.x,z-last.z)+radius<=last.radius+1e-8)
         last=c
-        const y=ground('br',x,z)
-        assert.ok(y>=1,'circle center should not cross the fjord')
+        const y=roadHeight('br',x,z)
+        assert.ok(y>=1,'circle center should be on land or a drivable deck')
         if(radius>57)continue
         assert.ok(clear(s,x,y,z,1.82,.75),'late center obstructed for seed '+seed)
         for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){

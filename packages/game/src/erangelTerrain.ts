@@ -1,0 +1,113 @@
+// Original compact coastal relief. Coordinates use the same 900 m square as
+// the host, chart and saved 'br' games; +z points south. The road network is
+// authored independently of the procedural height field, not a bitmap mask.
+const {abs,min,max,floor,sin,cos,sqrt}=Math
+const fade=(t:number)=>t<=0?0:t>=1?1:t*t*(3-2*t)
+
+// The north river has three crossings. Only the two southern crossings
+// lead onto the island. Each is a real deck with open water underneath.
+export const erangelBridges=[
+  {x:-286,z:-102,y:12,length:56,width:10},
+  {x:-190,z:-110,y:16,length:54,width:10},
+  {x:0,z:-111,y:15,length:54,width:10},
+  {x:0,z:206,y:7,length:56,width:10},
+  {x:212,z:240,y:8,length:56,width:10}
+] as const
+
+// Authored junctions [east, south, road grade]. Straight segments through
+// the settlements leave both sides of each lane accessible on foot.
+type Knot=readonly [number,number,number]
+const arteries:Knot[][]=[
+  [[-324,-169,12],[-286,-169,12],[-286,-59,12]],
+  [[-190,-188,16],[-190,-142,16],[-190,-80,16],[-190,-50,11],[-190,-42,11],[-209,-21,10],[-209,0,9]],
+  [[-190,-164,16],[-115,-164,17],[-57,-164,17],[0,-182,17]],
+  [[-190,-50,11],[-100,-50,12],[-71,-50,12],[-57,-71,13],[0,-71,14]],
+  [[0,-226,18],[83,-226,16],[83,-191,16],[115,-161,18],[123,-116,16],[158,-116,14],[158,-84,12],[158,-42,12],[180,-21,10],[180,0,6]],
+  [[0,-61,14],[85,-61,11],[119,-61,11],[128,-84,12],[158,-84,12],[197,-84,12],[218,-119,13],[287,-119,12]],
+  [[-223,0,8],[-223,98,9],[-223,129,9],[-209,144,10],[-209,177,10]],
+  [[-223,98,9],[-193,98,9],[-156,88,10],[-120,88,10],[-84,88,10],[-48,104,11],[0,104,11]],
+  [[212,0,6],[212,65,13],[212,168,8],[212,268,8],[212,301,8]],
+  [[-128,292,7],[-94,292,7],[-58,292,7],[-42,276,7],[0,276,7],[43,276,7],[52,301,7],[212,301,8]],
+  [[83,301,7],[83,331,7],[0,331,7]]
+]
+type Segment={x:number;z:number;y:number;dx:number;dz:number;dy:number;inv:number}
+const network=new Map<number,Segment[]>()
+const key=(x:number,z:number)=>floor(x/32)+64*floor(z/32)
+const shoulder=18
+for(const path of arteries)for(let n=1;n<path.length;n++){
+  const [x,z,y]=path[n-1],[a,b,c]=path[n],dx=a-x,dz=b-z
+  const segment={x,z,y,dx,dz,dy:c-y,inv:1/(dx*dx+dz*dz)}
+  for(let i=floor((min(x,a)-shoulder)/32);i<=floor((max(x,a)+shoulder)/32);i++){
+    for(let j=floor((min(z,b)-shoulder)/32);j<=floor((max(z,b)+shoulder)/32);j++){
+      const id=i+j*64
+      let cell=network.get(id)
+      if(!cell)network.set(id,cell=[])
+      cell.push(segment)
+    }
+  }
+}
+// No allocations in the height sampler. When height is omitted we want
+// the nearest road instead (chart, tree clearance and surface texture).
+export function districtRoad(x:number,z:number,height?:number){
+  const segments=network.get(key(x,z))
+  if(!segments)return height??Infinity
+  let closest=Infinity,weight=0,levels=0
+  for(const line of segments){
+    const mx=x-line.x,mz=z-line.z
+    const t=min(1,max(0,(mx*line.dx+mz*line.dz)*line.inv))
+    const d2=(mx-line.dx*t)**2+(mz-line.dz*t)**2
+    closest=min(closest,d2)
+    if(height!==undefined&&d2<shoulder**2){
+      // Fade between gradients near junctions. Picking just one segment
+      // would introduce a vertical lip along its nearest-point boundary.
+      const w=(1-d2/shoulder**2)**2/(1+d2)
+      levels+=w*(line.y+t*line.dy)
+      weight+=w
+    }
+  }
+  const distance=sqrt(closest)
+  if(height===undefined)return distance
+  return weight?height+(levels/weight-height)*fade((shoulder-distance)/13):height
+}
+
+export function coastRelief(x:number,z:number,y:number,noise:number){
+  if(z>156){
+    const east=fade(x/200)
+    const shore=max(197,193+31*east+35*fade((-x-74)/102)+6*sin(x*.048)+3*sin(x*.13))
+    const mainland=shore-z
+    // A divided southern shore: low airfield in the west, rocky headland
+    // above the wharf and a small bay below the south barracks.
+    const north=225+27*east+23*fade((-x-63)/91)+4*sin(.069*x)-14*fade((x-211)/25)
+    const coast=368-24*fade((x-92)/130)-37*fade((-x-30)/110)+7*cos(x*.064)
+    const ends=192-abs(x-51)+25*cos((z-287)*.028)+5*sin(z*.13)
+    const island=min(z-north,coast-z,ends)
+    const shoreDistance=max(mainland,island)+noise*1.4
+    if(island>mainland){
+      // Keep the exposed headland modest beside the quayside cutting.
+      y=max(y,7+noise*1.2)
+      y+=(min(y,36+.75*noise)-y)*fade((x-179)/48)
+    }
+    y+=(-6-y)*fade((15-shoreDistance)/26)
+  }
+  if(x<128&&z< -62&&z> -159){
+    const river=-109+7*sin(x*.044)+5*sin(x*.019)
+    const edge=abs(z-river)-11-8*fade((-x-276)/96)
+    const delta=max(x-43,0),lake=sqrt((x-58)**2*.38+(z+119)**2)-19
+    const bank=min(edge+delta,lake)+noise*1.45
+    y+=(-5-y)*fade((18-bank)/17)
+  }
+  return y
+}
+
+export function gradeBanks(x:number,z:number,y:number){
+  for(const b of erangelBridges){
+    const dx=abs(x-b.x),inland=abs(z-b.z)-b.length/2
+    if(dx>=18||inland>=18)continue
+    // Continue the bank under the last 2 m of deck; otherwise a coarse
+    // terrain LOD can expose a gap at the drivable end of the span.
+    const bed=b.y-(b.y+5)*fade((-inland-2)/13)
+    y+=(bed-y)*fade((18-dx)/11)*fade((18-inland)/13)
+  }
+  return y
+}
+

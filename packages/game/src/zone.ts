@@ -20,7 +20,7 @@ export const BLUE_ZONE_CLOSE_TIME=ends.at(-1)!
 const INITIAL_RADIUS=450, FINAL_DPS=24
 // These stretches of the graded north/south and east/west roads complement
 // the open crossroads on every town pad. No terrain/solid scans in the HUD.
-const lanes=[{x:-150,z:0},{x:150,z:0},{x:0,z:-150},{x:0,z:150}]
+const lanes=[{x:-150,z:0},{x:150,z:0},{x:0,z:-184},{x:0,z:150}]
 const STREET_RADIUS=57
 function zoneRoute(seed:number,map:BrMap){
   const towns=world(map).places
@@ -42,13 +42,14 @@ function zoneRoute(seed:number,map:BrMap){
     // Even intermediate circles thus stay nested.
     if(radius>STREET_RADIUS){
       const t=(INITIAL_RADIUS-radius)/(INITIAL_RADIUS-STREET_RADIUS)
-      // Drift lies across the fjord. Take the east bank rather than
-      // sending the shrinking center (and bots following it) into water.
-      // Its two legs total 380 m, shorter than the 393 m shrink budget.
-      if(town?.name==='Drift'){
-        const travel=t*(x+z)
-        return {x:Math.min(x,travel),z:Math.max(0,travel-x),radius}
+      // Stay on the east bank or turn north via a bridge. The longest
+      // two-leg route is 380 m, inside the 393 m shrink budget.
+      if(town?.name==='Drift'||town?.name==='Haven'||town?.name==='North Array'){
+        const span=Math.abs(x),travel=t*(span+Math.abs(z))
+        return {x:Math.sign(x)*Math.min(span,travel),z:Math.sign(z)*Math.max(0,travel-span),radius}
       }
+      // Follow the spine bridges rather than drifting off their shoulders.
+      if(!monsoon&&x===0)return {x:0,z:z*t,radius}
       const bend=t*(1-t)
       return {x:x*t+bendX*bend,z:z*t+bendZ*bend,radius}
     }

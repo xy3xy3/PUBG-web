@@ -14,8 +14,10 @@ import {buildPaiNan,insidePaiNan} from './monsoonPaiNan.js'
 import {buildQuarry,inQuarry,quarryLabel,quarryTrackDistance} from './monsoonQuarry.js'
 import {docksPad,sanhokSites,sanhokBridges,sanhokGround,sanhokRoadDistance} from './sanhok.js'
 export {sanhokRoads,sanhokBridges,sanhokBoatSpawns,sanhokGliderSpawn,sanhokBikeSpawns} from './sanhok.js'
+import {coastRelief,districtRoad,erangelBridges,gradeBanks} from './erangelTerrain.js'
+export {erangelBridges} from './erangelTerrain.js'
+import {additionalSites,buildNewDistricts} from './erangelPlaces.js'
 import {indoorRange} from './indoorRange.js'
-import {buildNewDistricts} from './erangelPlaces.js'
 import {buildDuelHall} from './duelHall.js'
 import type {MapId, World, Point, Box} from './types.js'
 
@@ -33,6 +35,7 @@ const sites:Site[] = [
   {name:'Drift',x:212,z:168,elevation:8,radius:45}
 ]
 
+const pads=[...sites,...additionalSites]
 const {abs, sin,cos,sqrt,min,max}=Math
 // Keep the solid deck separate from the seabed: swimming, shadows, sight
 // lines and the terrain mesh still need the valley below the road.
@@ -56,7 +59,29 @@ function belt(t:number,column:0|1) {
   const a=beltProfile[i%sectors][column]
   return a+(beltProfile[(i+1)%sectors][column]-a)*fade(t-i)
 }
-export const beltRadius=(angle:number)=>belt(sector(angle),0)
+// The mainland loop bends inland at the strait. Ease into the coast road
+// before the next district; straighten the western bend on the river deck.
+export function beltRadius(angle:number){
+  const r=belt(sector(angle),0),sn=sin(angle),cs=cos(angle)
+  if(sn>0){
+    // Intersect the direction with the south-shore straight or one of
+    // its two round corners. The straight crosses the yards on their axes.
+    const west=cs<0,c=abs(cs),a=west?243:253,b=west?124:90,k=west?53:78
+    if(sn*a>=c*(b+k))return (168+9*fade(-cs*1.7))/sn
+    if(sn*(a+k)<=c*b){
+      const end=west?292:342
+      return (end+(a+k-end)*fade(sn*(a+k)/(c*b)))/c
+    }
+    const projection=a*c+b*sn
+    return projection+sqrt(projection**2-a*a-b*b+k*k)
+  }
+  if(cs<-.73&&sn<0){
+    const across=-286/cs
+    const lock=fade(-sn/.19)*fade((.68+sn)/.24)
+    return r+(across-r)*lock
+  }
+  return r
+}
 // z, start x, end x and road elevation. Each lane ends at the bypass.
 export const localRoads=[
   [-188,-252,-190,16],[-199,179,251,24],[177,-260,-209,10],[inletBridge.z,0,270,8]
@@ -67,6 +92,8 @@ export function roadHeight(mode:MapId,x:number,z:number) {
       if(abs(x-span.x)<=span.length/2&&abs(z-span.z)<=span.width/2)return span.y
     return sanhokGround(x,z)
   }
+  if(mode==='br')for(const span of erangelBridges)
+    if(abs(x-span.x)<=span.width/2&&abs(z-span.z)<=span.length/2)return span.y
   const b=inletBridge
   return mode==='br' && abs(x-b.x)<=b.length/2 && abs(z-b.z)<=b.width/2 ? b.y : ground(mode,x,z)
 }
@@ -109,7 +136,7 @@ export function roadDistance(mode:MapId,x:number,z:number) {
   const bypass=abs(r-beltRadius(Math.atan2(z,x)))
   let d=min(bypass,max(0,r-345)+min(abs(x),abs(z)))
   for(const [lane,l,r] of localRoads)d=min(d,abs(z-lane)+max(0,l-x,x-r))
-  return d
+  return min(d,districtRoad(x,z))
 }
 
 export function ground(mode:MapId,x:number,z:number) {
@@ -138,7 +165,7 @@ export function ground(mode:MapId,x:number,z:number) {
     const t=(sqrt(r2)-53)/23
     return 3.5-fade(t)*8 + fade(t*2)*.55*cos(x*.31)*sin(z*.54)
   }
-  for (const s of sites) {
+  for (const s of pads) {
     if (abs(x-s.x)<s.radius && abs(z-s.z)<s.radius && (x-s.x)**2+(z-s.z)**2<s.radius*s.radius) return s.elevation
   }
   const coast=sqrt(r2)+13*sin(x*.039)+18*cos(z*.034)+5*sin(z*.131)
@@ -154,12 +181,17 @@ export function ground(mode:MapId,x:number,z:number) {
   }
   y+=(-9-y)*fade((coast-346)/98)
   const r=sqrt(r2)
-  if(r>254 && r<352) {
-    const t=sector(Math.atan2(z,x))
-    const verge=abs(r-belt(t,0))
+  // The south island and the western freight quay extend beyond the old
+  // round shoreline. Grade approaches before cutting the waterways.
+  y=districtRoad(x,z,y)
+  if(r>131 && r<366) {
+    const angle=Math.atan2(z,x),t=sector(angle)
+    const verge=abs(r-beltRadius(angle))
     // Hold the north-east turnout level until clear of the Array junction.
-    const height=belt(t>14&&t<15?14+max(0,(t-14.4)/.6):t,1)
-    y+=(height-y)*fade((34-verge)/29)*fade((352-r)/5)
+    let height=belt(t>14&&t<15?14+max(0,(t-14.4)/.6):t,1)
+    height+=(8+2*fade(-x/146)-height)*fade((z-87)/50)
+    if(t>8&&t<9.7)height+=(8+4*fade((-z-40)/30)-height)*fade((9.7-t)/.37)
+    y+=(height-y)*fade((34-verge)/29)*fade((366-r)/12)
   }
   if(min(abs(x),abs(z))<16 && r<352) {
     const eastWest=abs(x)>abs(z)
@@ -171,10 +203,21 @@ export function ground(mode:MapId,x:number,z:number) {
     if(abs(z-lane)>=16||x<left-12||x>right+12)continue
     y+=(level-y)*fade((16-abs(z-lane))/11)*fade((12-max(0,left-x,x-right))/12)
   }
-  for (const s of sites) {
-    const dx=x-s.x, dz=z-s.z, reach=s.radius+24
-    if (abs(dx)<reach && abs(dz)<reach) y+=(s.elevation-y)*fade((reach-sqrt(dx*dx+dz*dz))/24)
+  y=coastRelief(x,z,y,noise)
+  // Overlapping approaches must converge to the exact level of the nearer
+  // pad. Sequential lerps can otherwise make a step at the early-out edge.
+  let weight=0,levels=0,blend=0
+  for(const s of pads){
+    const dx=x-s.x,dz=z-s.z,margin=s.z>250?18:24,reach=s.radius+margin
+    if(abs(dx)>=reach||abs(dz)>=reach)continue
+    const t=fade((reach-sqrt(dx*dx+dz*dz))/margin)
+    if(!t)continue
+    const w=t/(1.000001-t)
+    weight+=w
+    levels+=w*s.elevation
+    blend=max(blend,t)
   }
+  if(weight)y+=(levels/weight-y)*blend
   const b=inletBridge
   const verge=abs(z-b.z)
   if(verge<21 && x>-16 && x<driftJunction) {
@@ -185,13 +228,13 @@ export function ground(mode:MapId,x:number,z:number) {
     const bed=b.y-(b.y+4)*fade((-inland-2)/13)
     y+=(bed-y)*grading
   }
-  return y
+  return gradeBanks(x,z,y)
 }
 
 // Only elevated, ungraded BR terrain is editable. The whole footprint
 // must be clear of town pads, the shoreline and the road carriageway.
 export function mountainSite(x:number,z:number,radius:number,mode:MapId='br'){
-  const towns=mode==='sanhok'?sanhokSites:sites
+  const towns=mode==='sanhok'?sanhokSites:pads
   return x*x+z*z<(345-radius)**2 && ground(mode,x,z)>=20 &&
     roadDistance(mode,x,z)>radius*1.5+7 &&
     !towns.some(s=>(x-s.x)**2+(z-s.z)**2<(s.radius+radius+3)**2)
@@ -354,6 +397,14 @@ export function world(mode:MapId):World {
         spawns.push({x:x+dx*10,z})
       }
       vehicles.push({x:x-5,z:z+9})
+    }
+    // Keep the existing settlement door IDs stable.
+    for(const {x,z,y,width,length} of erangelBridges){
+      support('bridge',x,y-.8,z,width,.8,length)
+      for(const side of [-1,1]){
+        support('parapet',x+side*(width/2-.16),y,z,.32,1.1,length)
+        support('pier',x,-8,z+side*length*.28,width-1,y+8-.8,1.5)
+      }
     }
     map.landmarks=additionalSites.map(({x,z,name})=>({x,z,name}))
     buildNewDistricts({box,building,loot:(x,z)=>{loot.push({x,z})}})

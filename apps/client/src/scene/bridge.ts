@@ -79,6 +79,30 @@ class Structure {
   beacons=new Batch()
   plates=new Batch()
 
+  // A low, precast span for the secondary roads. Unlike the cable bridge
+  // these run north/south. Batch all crossings into the existing materials.
+  viaduct(b:Box){
+    const {x,y,z,w,h,d}=b
+    if(b.kind==='bridge'){
+      const road=y+h
+      this.masonry.box(stone,x,y+.36,z,w,h-.14,d)
+      this.frame.box(0x4c5257,x,road-.05,z,w-.12,.1,d)
+      for(const side of sides){
+        this.frame.box(ink,x+side*3.12,y+.1,z,.28,.20,d)
+        this.frame.box(cream,x+side*3.68,road+.012,z,.12,.024,d)
+      }
+      for(let i=-d/2+1;i<d/2-3;i+=6)
+        this.frame.box(warning,x,road+.012,z+i+1.5,.14,.024,3)
+    }else if(b.kind==='parapet'){
+      this.masonry.box(stone,x,y+h*.5,z,w,h,d)
+      this.frame.box(rail,x,y+h-.035,z,w+.03,.075,d)
+      for(let i=-d/2+1;i<d/2;i+=6)
+        this.frame.box(warning,x,y+h-.15,z+i,w+.05,.12,.36)
+    }else{
+      this.masonry.box(stone,x,y+h*.5,z,w,h,d)
+      this.masonry.box(stone,x,y+h-.31,z,w+.38,.62,d+.64)
+    }
+  }
   deck(b:Box){
     const {x,y,z,w,h,d}=b,side=this.frame
     this.masonry.box(stone,x,y+h/2+.126,z,w,h-.252,d-.18)
@@ -227,6 +251,10 @@ export class InletBridge {
   constructor(scene:T.Scene,boxes:Box[],concrete:T.Material,paint:T.Material) {
     const model=new Structure()
     for(const b of boxes) {
+      if(((b.kind==='bridge'||b.kind==='parapet')&&b.d>b.w)||(b.kind==='pier'&&b.w>b.d)){
+        model.viaduct(b)
+        continue
+      }
       if(b.kind==='bridge')model.deck(b)
       if(b.kind==='pier')model.pier(b)
       if(b.kind==='pylon')model.pylon(b)

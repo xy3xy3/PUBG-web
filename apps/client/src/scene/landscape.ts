@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
-import {isBrMap,ground,roadDistance,beltProfile,localRoads,inletBridge,world,monsoonWildSurface,type MapId,type State} from '@rift/game'
+import {isBrMap,ground,roadDistance,world,monsoonWildSurface,type MapId,type State} from '@rift/game'
 import {texture} from './geometry.js'
 import {bootcampYard} from './monsoon.js'
 import {Foliage} from './foliage.js'
@@ -36,7 +36,7 @@ function surfaceMap(mode:MapId,weather:Weather) {
     channels[4*i]=T.MathUtils.clamp(128+y*20,0,255)
     // Keep the winding gravel lanes continuous on coarse LODs. Distance
     // shares the unused blue channel so this needs no extra texture fetch.
-    if(mode==='sanhok')channels[4*i+2]=Math.min(255,roadDistance(mode,x,z)*25.5)
+    if(isBrMap(mode))channels[4*i+2]=Math.min(255,roadDistance(mode,x,z)*25.5)
     channels[4*i+3]=mode==='sanhok'?y>1?Math.round(255*monsoonWildSurface(x,z)):0:255
   }
   for(const t of boxes){
@@ -135,21 +135,8 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
       '#include <begin_vertex>','#include <begin_vertex>\n vFields=vec4(fields,normal.y); vCut=excavation;')
     // Evaluate from the shared profile per fragment. Interpolating an
     // unsigned distance across a coarse triangle erases narrow stretches.
-    const roads=mode==='br'?`
-      const float radii[${beltProfile.length}]=float[](${beltProfile.map(p=>p[0].toFixed(1))});
-      float sector=mod(atan(worldXZ.y,worldXZ.x)*${beltProfile.length}.0/6.283185307,${beltProfile.length}.0);
-      int i=int(sector)%${beltProfile.length};
-      float belt=mix(radii[i],radii[(i+1)%${beltProfile.length}],smoothstep(0.,1.,fract(sector)));
-      float dist=min(abs(r-belt),max(0.,r-345.)+min(xz.x,xz.y));
-      ${localRoads.map(([lane,l,r])=>`
-        dist=min(dist,abs(worldXZ.y-(${lane}.0))+max(0.,max(${l}.0-worldXZ.x,worldXZ.x-(${r}.0))));`).join('')}
-      float flare=1.-smoothstep(${inletBridge.length/2}.0,${inletBridge.length/2+15}.0,abs(worldXZ.x-${inletBridge.x}.0));
-      if(abs(worldXZ.y-${inletBridge.z}.0)<7.){
-        dist*=1.-.34*flare;
-        if(abs(worldXZ.x-${inletBridge.x}.0)<${inletBridge.length/2}.0)dist=10.;
-      }
-    `:mode==='sanhok'?'float dist=surfaceData.b*10.;':'float dist=vFields.x;'
-    shader.fragmentShader=`${detail.header}${mode==='foundry'?'#define FOUNDRY':mode==='sanhok'?'#define MONSOON':''}
+    const roads=isBrMap(mode)?'float dist=surfaceData.b*10.;':'float dist=vFields.x;'
+    shader.fragmentShader=`${detail.header}${mode==='foundry'?'#define FOUNDRY':mode==='sanhok'?'#define MONSOON':mode==='br'?'#define COASTLAND':''}
       uniform sampler2D pebble,forest,surface,road,turfMap,aerial;
       uniform float radius,rain,windTime,fallingRain;
       varying vec4 vFields; varying float vCut;\n`+shader.fragmentShader.replace(
@@ -172,6 +159,17 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
       turf=mix(turf,litter,smoothstep(.09,.6,canopy+.68*rock.g));
       turf*=mix(vec3(.74,.9,.86),vec3(1.21,1.16,1.01),vFields.z);
       turf=mix(turf,field*vec3(.85,1.07,.99),smoothstep(21.,145.,length(vViewPosition))*.76);
+      #ifdef COASTLAND
+        // Different rotations on either side of the valley break up the
+        // tiling without new textures. Keep hedges, steeper ridges and sand.
+        vec2 farm=mat2(.96,-.28,.28,.96)*worldXZ;
+        vec2 plots=fract(farm/vec2(54.,36.));
+        vec2 rims=min(plots,1.-plots);
+        float tilled=smoothstep(.014,.071,min(rims.x,rims.y)+.06*(gravel.g-.18));
+        tilled*=smoothstep(.95,.998,vFields.w)*(1.-smoothstep(12.,24.,vFields.y))*(1.-canopy);
+        tilled*=smoothstep(.04,.18,field.r);
+        turf=mix(turf,turf*vec3(1.82,1.21,.68),tilled*.8);
+      #endif
       turf=mix(turf,rock*vec3(1.03,1.,.98),slope);
       turf*=(.68+1.23*field.g)*(1.-.55*canopy);
       vec3 dirt=gravel*mix(vec3(1.25,1.22,1.12),vec3(.57,.6,.63),smoothstep(1.,3.,vFields.y));

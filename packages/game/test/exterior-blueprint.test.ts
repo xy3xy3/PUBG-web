@@ -34,3 +34,17 @@ test('exterior working maps preserve PC metre extents, with separately authored 
     }
   }
 })
+
+test('full-scale height prototype has dry bridge approaches and actual submerged channels',async()=>{
+  const {exteriorHeight}=await import('../src/exteriorElevation.js')
+  for(const map of ['br','sanhok'] as const){
+    const sample=(p:OverviewPoint)=>{const {x,z}=exteriorMetres(map,p);return exteriorHeight(map,x,z)}
+    assert.ok(sample([0,0])<-10)
+    for(const [a,b] of exteriorBlueprint[map].crossings){
+      assert.ok(sample(a)>0&&sample(b)>0)
+      const h=Array.from({length:21},(_,i)=>sample([a[0]+(b[0]-a[0])*i/20,a[1]+(b[1]-a[1])*i/20]))
+      assert.ok(h.some(y=>y<-2),map+' must retain depth beneath each span')
+      assert.ok(h.every(Number.isFinite))
+    }
+  }
+})

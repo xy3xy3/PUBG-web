@@ -1,0 +1,100 @@
+import {exteriorBlueprint,type OverviewPoint} from './exteriorBlueprint.js'
+
+type Island=keyof typeof exteriorBlueprint
+const cellMetres=8
+const cache=new Map<Island,ReturnType<typeof bake>>()
+const sat=(v:number)=>Math.max(0,Math.min(1,v))
+const smooth=(v:number)=>{const t=sat(v);return t*t*(3-2*t)}
+
+// A 2D map tells us planimetry, not elevation. Use independent relief envelopes
+// at observed uplands for a metric-scale prototype; never describe these
+// elevation values, the seabed, or cliff profiles as measured PUBG data.
+type Hill=readonly [east:number,south:number,w:number,d:number,height:number]
+const relief:Record<Island,readonly Hill[]>={
+  br:[
+    [535,112,82,86,206],[208,292,61,82,119],[152,476,59,53,64],
+    [361,193,37,66,47],[612,351,53,78,64],[453,560,109,44,58],
+    [475,646,96,36,32],[340,370,70,56,26],
+  ],
+  sanhok:[
+    [211,335,64,89,124],[529,124,72,56,102],[517,315,63,78,70],
+    [399,418,37,52,39],[329,624,93,73,78],[567,523,64,86,59],
+    [591,205,72,70,30],[237,549,49,66,46],
+  ],
+}
+function scanline(poly:readonly OverviewPoint[],v:number){
+  const cuts:number[]=[]
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const [x,z]=poly[i],[a,b]=poly[j]
+    if((z>v)!==(b>v))cuts.push(x+(a-x)*(v-z)/(b-z))
+  }
+  return cuts.sort((a,b)=>a-b)
+}
+function segmentDistance(x:number,z:number,a:OverviewPoint,b:OverviewPoint){
+  const u=x-a[0],v=z-a[1],dx=b[0]-a[0],dz=b[1]-a[1]
+  const t=sat((u*dx+v*dz)/(dx*dx+dz*dz))
+  return Math.hypot(u-dx*t,v-dz*t)
+}
+function bake(map:Island){
+  const model=exteriorBlueprint[map],size=model.extent/cellMetres+1
+  const wet=new Uint8Array(size*size).fill(1),dist=new Float32Array(wet.length).fill(Infinity)
+  const step=768/(size-1)
+  for(let z=0;z<size;z++){
+    for(const poly of model.land){
+      const cuts=scanline(poly,z*step)
+      for(let k=0;k+1<cuts.length;k+=2){
+        const l=Math.ceil(cuts[k]/step),r=Math.min(size-1,Math.floor(cuts[k+1]/step))
+        wet.fill(0,z*size+l,z*size+r+1)
+      }
+    }
+  }
+  // Only the known inland river track needs cutting through land. The
+  // tropical channels have already been cut by the three separate shores.
+  if(map==='br')for(const path of model.channels)for(let k=1;k<path.length;k++){
+    const a=path[k-1],b=path[k],width=2.8+(1-k/path.length)*4.2
+    const l=Math.floor((Math.min(a[0],b[0])-width)/step),r=Math.ceil((Math.max(a[0],b[0])+width)/step)
+    const n=Math.floor((Math.min(a[1],b[1])-width)/step),s=Math.ceil((Math.max(a[1],b[1])+width)/step)
+    for(let z=n;z<=s;z++)for(let x=l;x<=r;x++)
+      if(segmentDistance(x*step,z*step,a,b)<width)wet[z*size+x]=1
+  }
+  // Approximate Euclidean distance to the next shore. Two finite 8-neighbor
+  // passes avoid searching every polygon edge for each gameplay query.
+  for(let z=1;z<size-1;z++)for(let x=1;x<size-1;x++){
+    const i=z*size+x,w=wet[i]
+    if(wet[i-1]!==w||wet[i+1]!==w||wet[i-size]!==w||wet[i+size]!==w)dist[i]=.5
+  }
+  const d=Math.SQRT2
+  for(let z=1;z<size-1;z++)for(let x=1;x<size-1;x++){
+    const i=z*size+x
+    dist[i]=Math.min(dist[i],1+dist[i-1],1+dist[i-size],d+dist[i-size-1],d+dist[i-size+1])
+  }
+  for(let z=size-2;z>0;z--)for(let x=size-2;x>0;x--){
+    const i=z*size+x
+    dist[i]=Math.min(dist[i],1+dist[i+1],1+dist[i+size],d+dist[i+size-1],d+dist[i+size+1])
+  }
+  for(let z=0;z<size;z++)for(let x=0;x<size;x++){
+    const i=z*size+x,metres=dist[i]*cellMetres
+    if(wet[i]){dist[i]=-Math.min(42,metres*.32);continue}
+    const east=x*step,south=z*step
+    const hills=relief[map].reduce((sum,[a,b,w,d,h])=>{
+      const shape=1-((east-a)/w)**2-((south-b)/d)**2
+      return sum+h*smooth(shape)
+    },0)
+    const ripple=Math.sin(east*.085+south*.027)*Math.cos(east*.031-south*.046)*7+
+      Math.sin(east*.26-south*.18)*2
+    dist[i]=.17*Math.min(37,metres)+smooth((metres-11)/87)*Math.max(0,5+hills+ripple)
+  }
+  return {size,height:dist,extent:model.extent}
+}
+
+/** Draft exterior only. Runtime rounds the same four samples on client/server once integrated. */
+export function exteriorHeight(map:Island,x:number,z:number){
+  let b=cache.get(map)
+  if(!b){b=bake(map);cache.set(map,b)}
+  const {extent,height,size}=b
+  if(Math.abs(x)>extent/2||Math.abs(z)>extent/2)return -42
+  const u=(x+extent/2)/cellMetres,v=(z+extent/2)/cellMetres
+  const i=Math.min(Math.floor(u),size-2),j=Math.min(Math.floor(v),size-2),k=j*size+i
+  const tx=u-i,tz=v-j
+  return (1-tz)*(height[k]*(1-tx)+height[k+1]*tx)+tz*(height[k+size]*(1-tx)+height[k+size+1]*tx)
+}

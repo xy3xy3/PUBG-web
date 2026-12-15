@@ -21,3 +21,14 @@ textures, meshes, buildings, or video frames.
 
 Riftfall uses compact browser-scale geography rather than recreating the
 official 8 × 8 km and 4 × 4 km distances. Scale and exact POI footprints differ.
+
+### Reading the map
+
+- **Northwest freight port → inland city → academy:** separate landing options
+  with different building silhouettes and room layouts, rather than one
+  repeating house footprint.
+- **Southern airfield and barracks:** two road crossings from the mainland,
+  with water under the decks. The airfield includes hangars and a control
+  tower; the wharf gives the eastern crossing a visible destination.
+- **Outskirts:** quiet orchard plots, small towns, industrial works, and a
+  stonecut yard fill the space between the major districts.

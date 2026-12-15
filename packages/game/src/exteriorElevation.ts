@@ -1,6 +1,9 @@
 import {buildExteriorNetwork} from './exteriorInfrastructure.js'
 import {exteriorBlueprint,type OverviewPoint} from './exteriorBlueprint.js'
 
+import {exteriorQuarryPondLevel,exteriorQuarryProfile,inExteriorQuarry} from './exteriorQuarryProfile.js'
+export {exteriorQuarryAccess,exteriorQuarryBounds,exteriorQuarryPonds,exteriorQuarryRockMask} from './exteriorQuarryProfile.js'
+
 type Island=keyof typeof exteriorBlueprint
 const cellMetres=8
 const cache=new Map<Island,ReturnType<typeof bake>>()
@@ -135,13 +138,23 @@ export function exteriorNetwork(map:Island){
 
 /** Continuous ground and riverbed, including road cuts but never a raised deck. */
 export function exteriorHeight(map:Island,x:number,z:number){
-  return exteriorNetwork(map).height(x,z)
+  const network=exteriorNetwork(map),ground=network.height(x,z)
+  return map==='sanhok'&&inExteriorQuarry(x,z)
+    ?exteriorQuarryProfile(x,z,ground,network.roadDistance(x,z)) : ground
+}
+
+/** Inland water uses its own level and never changes the sea height or
+ * the other islands. The same authored ponds bound the mesh. */
+export function exteriorQuarryWater(map:Island,x:number,z:number){
+  if(map!=='sanhok')return
+  const surface=exteriorQuarryPondLevel(x,z)
+  if(surface!==undefined&&exteriorHeight(map,x,z)<surface)return surface
 }
 
 /** Top surface for walkers; boats and the terrain mesh use exteriorHeight. */
 export function exteriorSurface(map:Island,x:number,z:number){
   const layout=exteriorNetwork(map)
-  return layout.deck(x,z)??layout.height(x,z)
+  return layout.deck(x,z)??exteriorHeight(map,x,z)
 }
 
 export const exteriorTileSize=200

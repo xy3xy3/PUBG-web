@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorQuarryWater,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -32,13 +32,15 @@ function paintChart(canvas:HTMLCanvasElement,map:BrMap){
   for(let j=0;j<samples;j++){
     let left=0
     for(let i=0;i<samples;i++){
-      const y=exteriorHeight(map,(i+.5)*delta-extent/2,(j+.5)*delta-extent/2)
+      const x=(i+.5)*delta-extent/2,z=(j+.5)*delta-extent/2
+      const y=exteriorHeight(map,x,z)
+      const flooded=y<0||exteriorQuarryWater(map,x,z)!==undefined
       const ridge=clamp((j?y-above[i]:0)+(i?y-left:0),-13,13)*.82
       above[i]=left=y
       const k=(j*samples+i)*4,alt=clamp(y/128,0,1),shore=clamp((y+6)/6,0,1)
-      pix.data[k]=y<0?17+12*shore:(map==='br'?64:46)+60*alt+ridge
-      pix.data[k+1]=y<0?45+19*shore:(map==='br'?81:87)+52*alt+ridge
-      pix.data[k+2]=y<0?58+20*shore:54+32*alt+ridge
+      pix.data[k]=flooded?17+12*shore:(map==='br'?64:46)+60*alt+ridge
+      pix.data[k+1]=flooded?45+19*shore:(map==='br'?81:87)+52*alt+ridge
+      pix.data[k+2]=flooded?58+20*shore:54+32*alt+ridge
       pix.data[k+3]=255
     }
   }
@@ -130,7 +132,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
         <canvas id="exteriorChartCanvas" aria-label="${t('Map')}"></canvas>
         <div class="extChartTravel">
         <label>${t('Landmark')} <select id="exteriorLandmarks"><option value="">${t('Choose a landmark')}</option>${landmarks.map((p,i)=>`<option value="${i}">${esc(landmarkLabel(map,p.name))}</option>`).join('')}</select></label>
-          ${map==='sanhok'?`<div class="extChartWalk"><button type="button" id="exteriorCampDoor">${t('Visit the Bootcamp main hall')}</button><button type="button" id="exteriorPaiNanDoor">${t('Walk the Pai Nan riverbank')}</button></div>`:''}
+          ${map==='sanhok'?`<div class="extChartWalk"><button type="button" id="exteriorCampDoor">${t('Visit the Bootcamp main hall')}</button><button type="button" id="exteriorPaiNanDoor">${t('Walk the Pai Nan riverbank')}</button><button type="button" id="exteriorQuarryDoor">${t('Walk the Quarry')}</button></div>`:''}
         </div>
       </section>
     </div>
@@ -197,6 +199,13 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
     state.pitch=0
     mapOpen(false)
   },{signal})
+  if(map==='sanhok')el('exteriorQuarryDoor').addEventListener('click',()=>{
+    const {x,z,yaw}=exteriorQuarryArrival()
+    placeExplorer(state,x,z,0)
+    state.yaw=yaw
+    state.pitch=-.08
+    mapOpen(false)
+  },{signal})
   chartCanvas.addEventListener('click',e=>{
     const r=chartCanvas.getBoundingClientRect()
     if(!r.width||!r.height)return
@@ -258,7 +267,11 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
     }
     if(document.pointerLockElement!==canvas){
       drag={id:e.pointerId,x:e.clientX,y:e.clientY}
-      canvas.setPointerCapture(e.pointerId)
+      // Chromium can retire the pointer during the lock transition. Keep
+      // in-canvas drag fallback even if capture is no longer available.
+      try{canvas.setPointerCapture(e.pointerId)}catch(error){
+        if(!(error instanceof DOMException&&['InvalidStateError','NotFoundError'].includes(error.name)))throw error
+      }
     }
   },{signal})
   canvas.addEventListener('pointermove',e=>{
@@ -267,6 +280,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
       drag={id:e.pointerId,x:e.clientX,y:e.clientY}
     }
   },{signal})
+  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas)drag=undefined},{signal})
   const release=(e:PointerEvent)=>{if(drag?.id===e.pointerId)drag=undefined;touchKeys.delete(e.pointerId)}
   for(const type of ['pointerup','pointercancel','lostpointercapture'] as const)scene.addEventListener(type,release,{signal})
   for(const button of scene.querySelectorAll<HTMLElement>('[data-ext-key]'))button.addEventListener('pointerdown',e=>{

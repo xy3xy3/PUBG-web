@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {exteriorBlueprint,exteriorBridgeHeight,exteriorBridges,exteriorRoads,exteriorHeight,exteriorTileSize as side,type ExteriorBridge} from '@rift/game'
+import {exteriorBlueprint,exteriorBridgeHeight,exteriorBridges,exteriorRoads,exteriorHeight,exteriorQuarryRockMask,exteriorTileSize as side,type ExteriorBridge} from '@rift/game'
+import {quarrySurface} from './exteriorQuarry.js'
 import {Batch,random} from './scene/geometry.js'
 import {hallShadow,hallTreeOverlap,type HallSite} from './exteriorHall.js'
 import type {Island} from './exteriorGrid.js'
@@ -64,6 +65,7 @@ export function landCover(map:Island,site?:HallSite,town?:HallSite){
       const radius=treeWidth(map,h)*stemRatio
       if(decks.some(b=>stemTouchesDeck(b,x,z,radius)))continue
       if(hallTreeOverlap(cleared,x,z,treeWidth(map,h)*.5+1))continue
+      if(tropic&&exteriorQuarryRockMask(x,z)>.53)continue
       trees.push({x,y,z,h,angle})
       // Soft oblique shade extends away from the high north-west sun.
       const ox=x*scale+n/2-.5+h*scale*.4,oz=z*scale+n/2-.5+h*scale*.22
@@ -177,13 +179,17 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
       return mix(fogTint,color,exp(-dot(d,d)*density*density));
     }
   `
+  const quarry=map==='sanhok'?quarrySurface():undefined
+  if(quarry)assets.add(quarry.mask)
+  const stoneCut=quarry?{quarryMask:{value:quarry.mask},quarryRect:{value:quarry.rect}}:{}
   const riverUniforms=town?Object.fromEntries(Object.entries(town.uniforms).map(([key,value])=>[riverShader(key),value])):{}
   const land=new T.ShaderMaterial({
-    uniforms:{...common,...site?.uniforms,...riverUniforms,mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
+    uniforms:{...common,...site?.uniforms,...riverUniforms,...stoneCut,mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
       grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')},
     vertexShader,
     fragmentShader:haze+(site?hallShadow:'')+(town?riverShader(hallShadow):'')+`
       uniform sampler2D mask,turf,grit,stone;
+      ${quarry?'uniform sampler2D quarryMask; uniform vec4 quarryRect;':''}
       void main(){
         vec2 xz=world.xz;
         vec2 atlas=texture2D(mask,xz/span+.5).rg;
@@ -202,6 +208,29 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
         base=mix(base,rock*vec3(.82,.82,.78),cliff);
         float beach=1.-smoothstep(.35,3.3,world.y+.92*change+6.*slope);
         base=mix(base,grain*vec3(1.2,1.07,.88)*(.5+.5*smoothstep(.1,.83,world.y)),beach);
+        ${quarry?`
+          vec2 q=(xz-quarryRect.xy)/quarryRect.zw;
+          if(all(greaterThan(q,vec2(0.)))&&all(lessThan(q,vec2(1.)))){
+            float cut=texture2D(quarryMask,q).r;
+            if(cut>.008){
+              // Real mesa and cut walls, using the terrain mesh normal.
+              // Expose ochre strata on faces and yellow silt on the floor.
+              vec2 face=vec2((xz.x+xz.y*.73)/10.,world.y/7.);
+              vec3 strata=texture2D(stone,face).rgb;
+              vec3 pointNormal=normalize(cross(dFdx(world),dFdy(world)));
+              float incline=max(slope*.84,1.-abs(pointNormal.y));
+              // Strata breathe in and out with the stone texture. They are
+              // not concentric stripes around a generated pillar.
+              float grains=smoothstep(.03,.20,strata.r+grain.r*.17);
+              float vein=world.y*.35+strata.g*1.6+xz.y*.006-xz.x*.011;
+              float band=1.-.19*smoothstep(.38,.68,fract(vein))*(1.-smoothstep(.12,.46,fwidth(vein)));
+              vec3 sand=grain*vec3(1.24,1.08,.77)*(.89+.28*growth);
+              vec3 cutRock=(vec3(.115,.047,.031)+strata*vec3(.82,.43,.31))*band*(.74+.37*grains);
+              float wall=smoothstep(.024,.225,incline+change*.046);
+              vec3 pit=mix(sand,cutRock,wall);
+              base=mix(base,pit,cut);
+            }
+          }`:''}
         float road=atlas.r+change*.042;
         vec3 lane=mix(vec3(.075,.071,.062),vec3(.205,.115,.062),tropic)*(.6+2.1*grain.r);
         base=mix(base,grain*.66,smoothstep(.30,.53,road)*.78);

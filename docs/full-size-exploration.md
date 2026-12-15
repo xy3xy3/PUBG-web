@@ -24,8 +24,9 @@ connections, not on whether a published screenshot has identical colours.
 Sanhok includes a [walkable Bootcamp hall and adjoining buildings](exterior-camp-hall.md).
 Open M (or touch Map) and choose **Visit the Bootcamp main hall** to start at
 the entrance on foot. **Walk the Pai Nan riverbank** starts on the west bank
-of [the river village](exterior-pai-nan.md). Regular landmark picks still
-arrive in the air. Buildings in both districts are original, reference-based
+of [the river village](exterior-pai-nan.md). **Walk the Quarry** starts at
+the dry rim of [the two quarry pits](exterior-quarry.md). Regular landmark
+picks still arrive in the air. Buildings in both districts are original, reference-based
 geometry. Other landmark interiors are not implemented. This mode is still
 separate from regular battle royale;
 do not use an isolated local survey to estimate regular match performance.

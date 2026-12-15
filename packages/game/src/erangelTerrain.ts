@@ -1,3 +1,5 @@
+import {southShore} from './islandRelief.js'
+
 // Original compact coastal relief. Coordinates use the same 900 m square as
 // the host, chart and saved 'br' games; +z points south. The road network is
 // authored independently of the procedural height field, not a bitmap mask.
@@ -78,21 +80,29 @@ export function coastRelief(x:number,z:number,y:number,noise:number){
     // A divided southern shore: low airfield in the west, rocky headland
     // above the wharf and a small bay below the south barracks.
     const north=225+27*east+23*fade((-x-63)/91)+4*sin(.069*x)-14*fade((x-211)/25)
-    const coast=368-24*fade((x-92)/130)-37*fade((-x-30)/110)+7*cos(x*.064)
+    const coast=southShore(x)
     const ends=192-abs(x-51)+25*cos((z-287)*.028)+5*sin(z*.13)
     const island=min(z-north,coast-z,ends)
     const shoreDistance=max(mainland,island)+noise*1.4
     if(island>mainland){
       // Keep the exposed headland modest beside the quayside cutting.
-      y=max(y,7+noise*1.2)
+      y+=max(0,7+noise*1.2-y)*fade((shoreDistance+35)/18)
       y+=(min(y,36+.75*noise)-y)*fade((x-179)/48)
     }
     // A shallow approach on the western alluvial bank meets the launch
     // beaches. Fall away gently at first; stay deep between the islands.
     const west=fade((-x-122)/48)*(4.25+1.75*fade((-x-177)/80))
-    const surf=-6+13*fade((shoreDistance+11+west)/26)
+    const surf=-9+3*fade((shoreDistance+29)/12)+13*fade((shoreDistance+11+west)/26)
     const inner=fade((shoreDistance+4)/25)
     y=min(y,surf+(y-7)*inner)
+  }
+  // The two approach fills used to form submerged sills on each side
+  // of the deck. Reconnect the turning basin to the open strait after
+  // grading the road, keeping both banks and the centre piers fixed.
+  if(z>116&&z<215&&x>80&&x<169){
+    const thalweg=129-14*fade((150-z)/34)+9*fade((z-177)/34)
+    const cut=fade((30-abs(x-thalweg))/17)*fade((z-116)/22)*fade((215-z)/19)
+    y+=min(0,-4-y)*cut
   }
   if(x<144&&z< -54&&z> -174){
     const river=-109+7*sin(x*.044)+5*sin(x*.019)

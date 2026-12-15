@@ -84,19 +84,63 @@ function landscape(tropical:boolean){
 export const highlandRelief=landscape(false)
 export const tropicalRelief=landscape(true)
 
-// The outer surfline was also used to place boat moorings and slipways.
-// Honour its shallows, but bench the inland rock smoothly into a broad
-// shelf instead of letting the old repeated peaks reach the water.
-export function tidalShelf(x:number,z:number,y:number,noise:number,coast:number){
-  if(coast<=320)return y
-  const {sin,cos}=Math
-  const swell=10+3*sin(x*.026)+3*cos(z*.024)+2*noise+(sin(x*.019)*sin(z*.018))**2*(38+8*noise)
-  const edge=swell+(-9-swell)*ease((coast-346)/98)
-  const shoulder=max(0,edge-1)
-  const bank=edge-shoulder+shoulder/(1+.125*shoulder)
-  // The high western headland falls seawards across the prevailing grain.
-  // Measure its foreshore perpendicular to the ridge, not the beach ripples.
-  const head=ease((-x-203)/46)*ease((-z-176)/52)*ease((coast-320)/24)*ease((432-coast)/30)
-  const ramp=ease((coast-320)/54)
-  return y+(bank-y)*(ramp+(ease((abs(x)*.93+abs(z)*.18-288)/50)-ramp)*head)
+// Original shore cross-sections in metres. Bake the long profiles once;
+// there is no angle wrap, per-pixel segment search or traced atlas. The
+// short interpolation interval preserves beaches wide enough to launch on.
+type Knot=readonly [station:number,reach:number]
+function profile(knots:Knot[]){
+  const curve=new Float32Array(901)
+  let k=0
+  for(let i=0;i<=900;i++){
+    const s=i-450
+    while(k+2<knots.length&&knots[k+1][0]<s)k++
+    const [a,h]=knots[k],[b,j]=knots[k+1]
+    const [l,u]=knots[max(0,k-1)],[r,v]=knots[min(knots.length-1,k+2)]
+    const t=(s-a)/(b-a),slope=(j-h)/(b-a)
+    const m0=slope*(h-u)>0?(j-u)/(b-l):0,m1=slope*(v-j)>0?(v-h)/(r-a):0
+    curve[i]=h+(j-h)*ease(t)+(b-a)*t*(1-t)*((1-t)*m0-t*m1)
+  }
+  return (s:number)=>{
+    const t=min(900,max(0,450+s)),i=min(899,floor(t))
+    return curve[i]+(curve[i+1]-curve[i])*(t-i)
+  }
+}
+// The high headland, harbour coves, a windward spit and two deep approaches
+// keep the mainland shore distinct from the small island's tidal flats.
+const north=profile([
+  [-450,171],[-374,202],[-344,218],[-313,248],[-295,278],[-271,299],
+  [-247,307],[-221,340],[-200,349.4],[-174,361],[-152,391],[-116,409],
+  [-91,400],[-60,367],[-41,358],[-17,379],[0,383],[31,391],[56,375],
+  [94,385],[122,369],[139,338],[161,344],[186,323.6],[204,311],
+  [246,298],[273,261],[302,233],[326,213],[365,150],[450,125]
+])
+const west=profile([
+  [-450,81],[-348,225],[-312,239],[-275,291],[-260,306],[-245,306.4],[-227,334],
+  [-191,370],[-160,374],[-132,355],[-100,331],[-75,363],[-44,398],
+  [-26,404],[5,373],[47,386],[84,358],[106,389],[135,375],[158,339],
+  [192,328],[212,316],[241,318],[258,280],[450,263]
+])
+const east=profile([
+  [-450,42],[-347,186],[-310,227],[-246,285],[-222,311],[-188,326.4],[-162,349],
+  [-139,350],[-119,393],[-92,404],[-67,383],[-39,355],[-24,362],
+  [-10,371.6],[9,366.6],[23,354],[43,373],[61,398],[90,383],[114,350],
+  [136,340],[160,346],[178,337],[189,327.2],[204,321],[238,279],
+  [268,288],[305,277],[358,261],[450,250]
+])
+export const southShore=profile([
+  [-450,268],[-210,277],[-161,302],[-144,320],[-114,330],[-94,351.65],
+  [-75,363],[-48,393],[-27,381],[0,370],[26,381],[58,399],[84,413],
+  [105,410],[122,387],[146,381],[160,364],[178,354],[194,362],
+  [221,341],[233,319],[252,326],[289,284],[450,262]
+])
+
+// A rounded intersection avoids the sharp corner where two shores meet.
+const apron=(a:number,b:number)=>min(a,b)-max(0,14-abs(a-b))**2/56
+export function tidalShelf(x:number,z:number,y:number,noise:number){
+  if(abs(x)<200&&abs(z)<210)return y
+  const face=apron(north(x)+z,x<0?west(z)+x:east(z)-x)
+  if(face>56)return y
+  const edge=face+.72*noise
+  const shelf=-9+15*ease((edge+20)/35)+2*ease((edge-9)/8)
+  return shelf+(y-8)*ease((edge-3)/52)
 }

@@ -29,3 +29,25 @@ test('monsoon pad edges have no steps into adjacent cuttings, farms or docks',()
     assert.ok(Math.abs(at(p.radius-.01)-at(p.radius+.01))<.05,p.name+' at '+n)
   }
 })
+
+test('the harbour mouth stays deep beyond both sides of the deck',()=>{
+  // Cover more than the hull centreline: the old verge crossed the valley
+  // twice and left a narrow triangular bank just outside the bridge.
+  for(let z=132;z<=198;z+=2)for(let x=120;x<=138;x+=2){
+    assert.ok(ground('br',x,z)<-1.5,`shoal at ${x}, ${z}`)
+  }
+})
+
+test('contrasting headlands and inlets meet a continuous outer shelf',()=>{
+  // These transects distinguish the promontories from a uniform circular
+  // coastline. Keep both sides of the airfield island's south bay.
+  for(const [x,z] of [[-100,-386],[391,-95],[-352,-36],[-31,378],[82,396]]){
+    assert.ok(ground('br',x,z)>1,`headland at ${x}, ${z}`)
+  }
+  for(const [x,z] of [[-46,-370],[372,-38],[-345,-108],[0,375],[80,424]]){
+    assert.ok(ground('br',x,z)<-1.5,`inlet at ${x}, ${z}`)
+  }
+  for(let along=-442;along<=442;along+=2)for(const end of [-442,442]){
+    assert.ok(ground('br',along,end)<=-8.8&&ground('br',end,along)<=-8.8)
+  }
+})

@@ -172,8 +172,7 @@ export function ground(mode:MapId,x:number,z:number) {
   for (const s of pads) {
     if (abs(x-s.x)<s.radius && abs(z-s.z)<s.radius && (x-s.x)**2+(z-s.z)**2<s.radius*s.radius) return s.elevation
   }
-  const coast=sqrt(r2)+13*sin(x*.039)+18*cos(z*.034)+5*sin(z*.131)
-  if (coast>444) return -9
+  if (abs(x)>442||abs(z)>442)return -9
   const noise=sin(x*.08-z*.065)*cos(z*.077)+.26*cos(x*.2+z*.13)+.12*sin(z*.43-x*.31)
   let y=highlandRelief(x,z)
   // A fjord winds from the south shore to the inland basin.
@@ -182,7 +181,7 @@ export function ground(mode:MapId,x:number,z:number) {
     const depth=fade((z-10)/58)*fade((61-shore)/49)
     y+=( -4-y)*depth
   }
-  y=tidalShelf(x,z,y,noise,coast)
+  y=tidalShelf(x,z,y,noise)
   const r=sqrt(r2)
   // The south island and the western freight quay extend beyond the old
   // round shoreline. Grade approaches before cutting the waterways.
@@ -606,6 +605,8 @@ export function world(mode:MapId):World {
   for(let i=0;i<attempts;i++) {
     const x=(rng()*2-1)*extent,z=(rng()*2-1)*extent
     if (ground(mode,x,z)<.7 || roadDistance(mode,x,z)<6) continue
+    // Keep the harbour slipway clear beyond the last section of pavement.
+    if(mode==='br'&&x>345&&abs(z)<6)continue
     if (island) {
       const towns=mode==='sanhok'?sanhokSites:pads
       if(mode==='sanhok'&&(insideMonsoonWild(x,z)||insideMonsoonMinor(x,z)||insidePaiNan(x,z)||inQuarry(x,z)||insideCave(x,z)||insideSouth(x,z)||Math.hypot(x-docksPad.x,z-docksPad.z)<docksPad.radius+2))continue

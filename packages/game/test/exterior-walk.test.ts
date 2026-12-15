@@ -63,7 +63,7 @@ test('a full wall stops forward motion but preserves tangential sliding; lintels
 
 test('leaving flight lands on solid roof, stair opening or lower gallery, not the terrain underneath',()=>{
   const s=createExplorer('sanhok')
-  for(const [x,z,level] of [[0,-10,roof.high],[4.5,-3.5,(roof.low+roof.high)/2],[13.5,12,main.high]]){
+  for(const [x,z,level] of [[0,-10,roof.high],[4.5,-3.5,(roof.low+roof.high)/2],[13.5,8,main.high],[13.5,-18.7,main.high]]){
     placeExplorer(s,x0+x,z0+z,80)
     stepExplorer(s,{toggleFlight:true},1/30)
     for(let i=0;i<100;i++)stepExplorer(s,{},1/15)
@@ -99,4 +99,30 @@ test('a landing with one foot on the outer tread or porch stays mobile',()=>{
     for(let i=0;i<15;i++)stepExplorer(s,{forward:1},1/30)
     assert.ok(Math.hypot(s.x-a,s.z-b)>2,'stuck at '+[x,z])
   }
+})
+
+test('north spine and side room join the hall on both levels, while the south yard stays open',()=>{
+  const ground=walker(0,14,30)
+  ground.to(0,1.6,front.high);ground.to(14.5,1.6,front.high)
+  ground.to(14.5,-10,front.high);ground.to(0,-10,front.high)
+  ground.to(0,-18.7,front.high);ground.to(13.5,-18.7,front.high)
+  ground.to(13.5,-10,front.high);ground.to(14.5,-10,front.high)
+  ground.to(14.5,1.6,front.high);ground.to(0,1.6,front.high)
+  ground.to(0,14)
+
+  const upper=walker(0,14,60,true)
+  upper.to(0,-10,main.high);upper.to(0,-18.7,main.high)
+  upper.to(13.5,-18.7,main.high);upper.to(13.5,-10,main.high)
+  upper.to(0,-10,main.high);upper.to(0,14)
+
+  const yard=walker(15,22,30)
+  yard.to(15,12)
+  assert.ok(yard.s.y-eye<front.high)
+})
+
+test('the long west leg tapers around a connected end room',()=>{
+  const {to}=walker(-26,13,60)
+  to(-14.5,13,front.high);to(-14.5,23.5,front.high);to(-14.5,13,front.high)
+  to(-26,13)
+  assert.ok(hall.floors.some(b=>b.kind==='roof'&&Math.abs(b.x-x0+14.5)<b.w/2&&Math.abs(b.z-z0-23.5)<b.d/2&&b.y+b.h/2===roof.high))
 })

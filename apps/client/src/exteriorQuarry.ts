@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {exteriorHeight,exteriorQuarryBounds,exteriorQuarryPonds,exteriorQuarryRockMask,exteriorQuarryWater} from '@rift/game'
+import {exteriorNetwork,exteriorHeight,exteriorQuarryBounds,exteriorQuarryPonds,exteriorQuarryRockMask,exteriorQuarryWater} from '@rift/game'
 import type {Island} from './exteriorGrid.js'
 
 type Disk=(typeof exteriorQuarryPonds)[number]
@@ -120,10 +120,11 @@ export class QuarryPools{
  * footprint used to suppress canopy roots on the excavated stone. */
 export function quarrySurface(){
   const size=256,bounds=exteriorQuarryBounds,data=new Uint8Array(size*size)
+  const network=exteriorNetwork('sanhok')
   for(let j=0;j<size;j++)for(let i=0;i<size;i++){
     const x=bounds.minX+(i+.5)/size*(bounds.maxX-bounds.minX)
     const z=bounds.minZ+(j+.5)/size*(bounds.maxZ-bounds.minZ)
-    data[j*size+i]=Math.round(255*exteriorQuarryRockMask(x,z))
+    data[j*size+i]=Math.round(255*exteriorQuarryRockMask(x,z,network.roadDistance(x,z)))
   }
   const mask=new T.DataTexture(data,size,size,T.RedFormat)
   mask.magFilter=mask.minFilter=T.LinearFilter

@@ -308,9 +308,16 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
               float grains=smoothstep(.03,.20,strata.r+grain.r*.17);
               float vein=world.y*.35+strata.g*1.6+xz.y*.006-xz.x*.011;
               float band=1.-.19*smoothstep(.38,.68,fract(vein))*(1.-smoothstep(.12,.46,fwidth(vein)));
-              vec3 sand=grain*vec3(1.24,1.08,.77)*(.89+.28*growth);
-              vec3 cutRock=(vec3(.115,.047,.031)+strata*vec3(.82,.43,.31))*band*(.74+.37*grains);
-              float wall=smoothstep(.024,.225,incline+change*.046);
+              // Pale chalk/gravel toes break the orange walls into discontinuous
+              // benches. The scalar pit mask remains the only spatial envelope.
+              float debris=smoothstep(.29,.72,grains*.67+clamp(grain.r*1.7,0.,1.)*.33);
+              float lowBench=1.-smoothstep(5.4,8.6,world.y+(strata.r-.11)*3.1);
+              float chipped=smoothstep(.34,.78,grains*.42+abs(dot(n.xz,vec2(.78,-.62)))*.58);
+              vec3 sand=mix(vec3(.168,.145,.105),vec3(.215,.202,.164),debris)*(.78+grain.r*1.4);
+              vec3 warm=(vec3(.108,.044,.033)+strata*vec3(.79,.48,.35))*band*(.77+.35*grains);
+              vec3 pale=(vec3(.151,.146,.125)+strata*vec3(.70,.68,.61))*(.85+.30*debris);
+              vec3 cutRock=mix(warm,pale,clamp(lowBench*(.44+.28*debris)+chipped*.29,0.,.85));
+              float wall=smoothstep(.033,.245,incline+change*.051);
               vec3 pit=mix(sand,cutRock,wall);
               base=mix(base,pit,cut);
             }

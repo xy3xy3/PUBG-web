@@ -48,9 +48,28 @@ function roadWeight(distance:number){
   // Grade and shoulders are still owned by the original road network.
   return ease(13.5,27,distance)
 }
-export function exteriorQuarryRockMask(x:number,z:number){
+// These broad contours describe the dry outer material only. Keep using
+// the original rough ellipses for the excavation, tracks and water.
+export function exteriorQuarryRockMask(x:number,z:number,roadDistance=0){
   if(!inExteriorQuarry(x,z))return 0
-  return Math.max(...cuts.map(c=>1-ease(.80,1.10,radial(c,x,z,true))))
+  const b=exteriorQuarryBounds
+  const border=ease(0,6,Math.min(x-b.minX,b.maxX-x,z-b.minZ,b.maxZ-z))
+  const offRoad=roadWeight(roadDistance)
+  return Math.max(...cuts.map((cut,i)=>{
+    const r=radial(cut,x,z,true),old=1-ease(.80,1.10,r)
+    if(!offRoad||!border||r<=.78||r>=1.20)return old
+    const c=Math.cos(cut.angle),s=Math.sin(cut.angle),dx=x-cut.x,dz=z-cut.z
+    const u=(dx*c+dz*s)/cut.rx,v=(dz*c-dx*s)/cut.rz
+    // A blunt, broad wedge in the north; two off-register curved lobes
+    // meet at the southern waist. No measured left/right width claim.
+    const shape=i===0
+      ? Math.max(.91*Math.abs(v),.86*Math.abs(u)+.48*Math.abs(v))
+      : Math.hypot((u-.075*v)/(1-.25*(1-ease(.04,.62,Math.abs(v)))),v)
+    const edge=ease(.78,.96,r)*(1-ease(1.10,1.20,r))
+    const awayFromWater=ease(1.03,1.16,radial(cut.pond,x,z))
+    const awayFromTrack=ease(10,14,metresToAccess(exteriorQuarryAccess[i],x,z))
+    return old+((1-ease(.80,1.10,shape))-old)*edge*offRoad*border*awayFromWater*awayFromTrack
+  }))
 }
 export function exteriorQuarryPondLevel(x:number,z:number){
   if(!inExteriorQuarry(x,z))return

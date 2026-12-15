@@ -18,8 +18,9 @@ export function bootcampSites(){
       b.district==='inner'?'service':b.finish==='timber'?'village-timber':'village',
   })
   const parts:BootcampArtPart[]=[
-    ...principal.map(model=>({model,key:model.id,roof:model.roof,kind:'main' as const,
-      roofForm:model.roofForm})),
+    ...principal.map(model=>({model,key:model.id,roof:model.roof,
+      kind:model.role==='low-annex'?'main-annex' as const:'main' as const,roofForm:model.roofForm,
+      opening:model.role==='low-annex'?model.roofForm.openings[0]?.area:undefined})),
     ...coreOut.map(side),
   ]
   const grass=layout.clearings.filter(b=>!layout.paving.includes(b))

@@ -26,20 +26,23 @@ The table uses coordinates relative to the unchanged Bootcamp pin, with east and
 The two eastern centres are within about 2.5 m of their image guides, down from about 90 m and 129 m. The two near northern roofs are intentionally 13–15 m farther north to clear the retained road; the rear roof remains offset. The staged design has seven low inner buildings and ten detached peripheral forms, of which six have enterable rooms and four are closed silhouettes. Those are authored counts, not counts of buildings in PUBG. The main hall's stair, supported landings and interior openings are original rather than surveyed.
 
 
-### Main hall roof and side volumes
+### Central red hall and west annex
 
-The roof and side-volume pass uses opposing low aerial views plus current PC
-gameplay: [Liu Bandeng, landing at 00:22](https://www.bilibili.com/video/BV1broJBLE6W/?t=22),
-[XDD's channel, opening aerial and 01:12](https://www.bilibili.com/video/BV1L3WZzeE1Q/?t=72),
-and [the stepped grey walls at 01:10](https://www.bilibili.com/video/BV1nPf2BVEbc/?t=70).
-These clips support the unequal roof masses, grey side volumes and patchy
-red walls. The clips do not establish exact heights or whether detached grey
-steps belong to the main hall. The project's higher west roof now has setbacks,
-a genuinely open stairwell, closed shallow insets and visibly unequal guard
-heights. The two adjoining wings have separate lower terraces rather than
-matching strips. No new roof breach is inferred from the reference footage.
-The surrounding access roads, aerial approach and west stair do not move.
+The central red hall opens to the east. Its two arms and west spine share
+one third-storey roof level. Only one lower rectangular annex extends west
+from the outside of the spine, with an irregular opening in the lower roof.
+The surrounding grey buildings are separate masses, not steps in the red hall.
+The roof levels, the detached grey block and the opening are visible in
+[the official 17.1 after view](https://wstatic-prod-boc.krafton.com/pubg-legacy/2022/04/4.Sanhok-BootCamp-1024x576.jpg),
+[Liu Bandeng's overhead](https://www.bilibili.com/video/BV1broJBLE6W/?t=10)
+and [the opposite XDD views at 00:00 and 01:57](https://www.bilibili.com/video/BV1L3WZzeE1Q/?t=117).
+These views and the 31.2 north-up chart establish which roofs touch, not
+surveyed interiors or precise parapet and opening dimensions.
 
+The redesign replaces the previous stepped high cap. The official aerial
+marker, wider approaches and detached warehouses do not move. The red hall's
+stairs and inside passages are authored in the new footprint, not copied from
+the reference or kept at the old coordinates.
 
 ### Roads and terrain
 

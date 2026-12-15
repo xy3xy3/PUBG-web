@@ -16,7 +16,7 @@ export const exteriorBootcampArea=bootcampRect(-158,163,-166,277)
 const mainPad=outline([[-91,-23],[100,-23],[102,115],[42,117],[41.5,158],[-88.4,159],[-91,138]])
 const northPad=outline([[-54,-98],[65.9,-98],[66.3,-153],[15,-156],[-10.4,-147.4],[-55.9,-122.3]])
 const greenNotch=outline([[43,119],[104,116],[111,146],[89,164],[43,166]])
-const courtyard=outline([[-12.4,47.4],[28.2,47.4],[28.4,63.4],[-12.4,64.6]])
+const courtyard=outline([[4.4,45.48],[31.2,45.48],[30.9,63.92],[4.4,63.92]])
 const paving=[
   bootcampRect(-90,101,-22,114),bootcampRect(-89,40.7,113.9,158),
   bootcampRect(-52.7,64.8,-127,-99.1),bootcampRect(15,65.2,-153,-125.5),

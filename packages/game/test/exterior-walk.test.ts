@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createExplorer,placeExplorer,stepExplorer} from '../src/explorer.js'
-import {bootcampAt as at,exteriorBootcampArea,exteriorBootcampArrival,exteriorBootcampCoreParts,exteriorBootcampLayout} from '../src/exteriorCampHall.js'
+import {bootcampAt as at,exteriorBootcampArea,exteriorBootcampArrival,exteriorBootcampCoreParts,exteriorBootcampLayout,exteriorBootcampVisitorRoute} from '../src/exteriorCampHall.js'
 import {exteriorHeight} from '../src/exteriorElevation.js'
 import {walkBuilding} from '../src/exteriorWalk.js'
 
@@ -34,36 +34,41 @@ function walking(start:Point,hz:number,fast:boolean){
   return {s,go,portal}
 }
 
-const parts=exteriorBootcampCoreParts(),main=parts.find(p=>p.id==='west-spine')!,west=main.doors.find(d=>d.side==='west')!
+const parts=exteriorBootcampCoreParts(),main=parts.find(p=>p.role==='low-annex')!,west=main.doors.find(d=>d.side==='west')!
 
 test('Bootcamp: the asymmetric hall and each of its declared doors remain physically walkable',()=>{
-  assert.ok(parts.some(p=>p.id.startsWith('north-arm'))&&parts.some(p=>p.id.startsWith('south-arm')))
-  assert.ok(parts.some(p=>p.id==='low-west-return'))
+  assert.deepEqual(parts.filter(p=>p.role==='red-core').map(p=>p.id),['west-spine','north-arm','south-arm'])
+  assert.equal(parts.filter(p=>p.role==='low-annex').length,1)
+  assert.equal(parts.flatMap(p=>p.doors).length,10)
   for(const b of parts){
     for(const f of [...b.walls,...b.floors,...b.stairs]){
       const a=exteriorBootcampArea
       assert.ok(Math.abs(f.x-a.x)+f.w*.5<=a.w*.5&&Math.abs(f.z-a.z)+f.d*.5<=a.d*.5)
     }
-    for(const d of b.doors)for(const hz of rates)for(const fast of [false,true])
-      walking(d.entry,hz,fast).portal(d,b.id+' '+d.side,b.base)
+    for(const d of b.doors)for(const hz of rates)for(const fast of [false,true])for(const offset of [-.47,0,.47]){
+      const shift=({x,z}:Point)=>d.side==='east'||d.side==='west'?{x,z:z+offset}:{x:x+offset,z}
+      const q={entry:shift(d.entry),inside:shift(d.inside)}
+      walking(q.entry,hz,fast).portal(q,b.id+' '+d.side,b.base)
+    }
   }
 })
 
 test('Bootcamp: starting at the walking gate, the two restored flights reach the upper floor and guarded roof',()=>{
-  const entry=exteriorBootcampArrival(),u=main.upper!,r=main.roofAccess!
+  const entry=exteriorBootcampArrival(),body=parts.find(p=>p.id==='west-spine')!
   near(entry.x,west.entry.x,'west arrival x');near(entry.z,west.entry.z,'west arrival z')
   near(entry.yaw,Math.atan2(west.inside.x-entry.x,entry.z-west.inside.z),'faces true west opening')
-  const route=[west.inside,at(-34.75,57.55),at(-34.75,42.25),at(-30.84,42.25),u.landing,at(-23.47,55.32),r.landing]
+  near(entry.x,at(-41.87,57.55).x,'retained west spawn x');near(entry.z,at(-41.87,57.55).z,'retained west spawn z')
+  near(body.upper!.y,18.2747613,'retained raised floor');near(body.roofAccess!.y,21.2547613,'retained reachable high roof')
+  const [start,...path]=exteriorBootcampVisitorRoute()
   for(const hz of rates)for(const fast of [false,true]){
-    const {go}=walking(entry,hz,fast)
-    const level=(p:Point)=>p===r.landing?r.y:p===u.landing||p===route[5]?u.y:main.base
-    for(const q of [...route,...route.slice(0,-1).reverse()])go(q,'west stair loop',level(q))
+    const {go}=walking(start,hz,fast)
+    for(const q of [...path,...path.slice(0,-1).reverse()])go(q,'west annex to high roof and back',q.floor)
     go(entry,'west escape to ground',ground(entry))
   }
 })
 
 test('Bootcamp: the west wall remains solid, supports tangential movement, and its entry lintel stops jumping',()=>{
-  const x=main.bounds.x-main.bounds.w*.5
+  const x=west.inside.x-1.10
   const wall=main.walls.filter(b=>b.kind==='wall'&&Math.abs(b.x-x)<.24&&b.y<main.base+2&&b.d>2)
     .sort((a,b)=>Math.abs(a.z-west.inside.z)-Math.abs(b.z-west.inside.z))[0]
   assert.ok(wall)

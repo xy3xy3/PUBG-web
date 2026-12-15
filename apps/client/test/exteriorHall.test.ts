@@ -55,69 +55,77 @@ test('Bootcamp core and outskirts are independent single draws with the physical
   plaster.dispose()
 })
 
-test('the raised south wing leaves the old east-side window clear off centre in both detail ranges',()=>{
-  const {core,perimeter}=bootcampSites(),stone=new T.Texture()
+test('shared exterior openings retain their true widths in both detail ranges',()=>{
+  const {core,perimeter}=bootcampSites(),stone=new T.Texture(),ray=new T.Raycaster()
   const {mesh,shell}=bootcampArtGeometry(core,light,stone),g=mesh.geometry
-  const spine=exteriorBootcampCoreParts().find(p=>p.id==='west-spine')!
-  const w=spine.walls.find(b=>b.kind==='lintel'&&Math.abs(b.x-exteriorBootcampCentre.x+12.525)<.02&&
-    Math.abs(b.z-exteriorBootcampCentre.z-71.734)<.02)!
-  assert.ok(w,'the original side window itself is not replaced')
-  const lintel=w.y-w.h/2,sill=spine.walls.find(b=>b.kind==='sill'&&b.x===w.x&&b.z===w.z)!
-  assert.ok(sill)
-  const bottom=sill.y+sill.h/2,ray=new T.Raycaster()
+  const parts=exteriorBootcampCoreParts()
   for(const count of [shell,g.index!.count]){
     g.setDrawRange(0,count)
-    for(const u of [-.25,0,.25])for(const t of [.33,.67]){
-      ray.set(new T.Vector3(w.x-.42,bottom+(lintel-bottom)*t,w.z+w.d*u),new T.Vector3(1,0,0))
-      ray.far=.84
-      assert.equal(ray.intersectObject(mesh).length,0,'the new upper wall must not block the existing window')
+    for(const part of parts)for(const {entry,inside,via,width} of part.doors){
+      const from=via?.at(-1)??entry
+      const direction=new T.Vector3(inside.x-from.x,0,inside.z-from.z),length=direction.length()
+      direction.normalize()
+      const transverse=new T.Vector3(-direction.z,0,direction.x)
+      for(const offset of [0,width/2-.15,-width/2+.15]){
+        const start=new T.Vector3(from.x,part.base+1.55,from.z).addScaledVector(transverse,offset)
+        ray.set(start,direction);ray.far=length
+        assert.equal(ray.intersectObject(mesh).length,0,part.id+' real ground opening '+offset)
+      }
     }
   }
   g.dispose();mesh.material.dispose();stone.dispose()
   core.uniforms.sunHeight.value.dispose();perimeter.uniforms.sunHeight.value.dispose()
 })
 
-test('setbacks, parapets and closed roof recesses use the shared collision faces in both visual LODs',()=>{
+test('one continuous red U cap, one low roof, and no invisible floor across its true opening',()=>{
   const {core,perimeter}=bootcampSites(),stone=new T.Texture(),ray=new T.Raycaster()
   const {mesh,shell}=bootcampArtGeometry(core,light,stone),g=mesh.geometry,klass=g.getAttribute('faceClass')
-  const parts=exteriorBootcampCoreParts(),spine=parts.find(p=>p.id==='west-spine')!
-  assert.ok(spine.roofForm&&spine.roofAccess)
-  let capCount=0,parapetCount=0,recessCount=0
-  const probe=(b:{x:number;y:number;z:number;h:number},finish:number)=>{
-    const y=b.y+b.h*.5
-    ray.set(new T.Vector3(b.x,y+.045,b.z),new T.Vector3(0,-1,0));ray.far=.08
-    assert.ok(ray.intersectObject(mesh).some(m=>Math.abs(m.point.y-y)<.004&&m.face&&klass.getX(m.face.a)===finish),
-      'no matching solid roof or curb finish '+JSON.stringify(b)+' class '+finish)
+  const parts=exteriorBootcampCoreParts(),red=parts.filter(p=>p.role==='red-core')
+  const low=parts.filter(p=>p.role==='low-annex')
+  assert.equal(red.length,3)
+  assert.equal(low.length,1)
+  const annex=low[0],redY=red[0].roof.y+red[0].roof.h/2,lowY=annex.roof.y+annex.roof.h/2
+  assert.ok(redY-lowY>2.4)
+  const hole=annex.roofForm.openings[0]
+  assert.equal(annex.roofForm.openings.length,1)
+  assert.equal(hole.kind,'opening')
+  assert.equal(hole.cuts.length,5)
+  assert.ok(red.every(p=>p.roofForm.openings.length===0&&p.roofForm.pieces.every(b=>Math.abs(b.y+b.h/2-redY)<.0001)))
+  assert.equal(g.groups.length,0)
+  const join=red.find(p=>p.id==='west-spine')!.roof
+  assert.ok(Math.abs(annex.roof.x+annex.roof.w*.5-(join.x-join.w*.5))<.001,'only the low annex meets the outer west edge')
+  const down=(x:number,y:number,z:number,far:number)=>{
+    ray.set(new T.Vector3(x,y,z),new T.Vector3(0,-1,0));ray.far=far
+    return ray.intersectObject(mesh)
   }
   for(const far of [false,true]){
     g.setDrawRange(0,far?shell:g.index!.count)
     for(const part of parts){
-      const shape=part.roofForm
-      if(!shape)continue
-      for(const b of shape.pieces){
-        assert.ok(part.floors.includes(b),'a roof insert is shared with the walker')
-        probe(b,shape.recessPanels.includes(b)?9:6)
-        capCount++
+      for(const b of part.roofForm.pieces){
+        assert.ok(part.floors.includes(b),'roof skin follows real shared pieces')
+        const finish=part.role==='low-annex'?10:6,y=b.y+b.h*.5
+        assert.ok(down(b.x,y+.045,b.z,.08).some(m=>Math.abs(m.point.y-y)<.004&&m.face&&klass.getX(m.face.a)===finish))
       }
-      for(const b of shape.parapets){
-        assert.ok(part.walls.includes(b),'a curb is physical, not a duplicate overlay')
-        probe(b,8);parapetCount++
-      }
-    }
-    for(const opening of spine.roofForm.openings){
-      const {x,z}=opening.area,y=spine.roofAccess.y
-      ray.set(new T.Vector3(x,y+.04,z),new T.Vector3(0,-1,0))
-      ray.far=.10
-      assert.equal(ray.intersectObject(mesh).length,0,'roof display bridges a recessed or open surface')
-      if(opening.kind==='recess'){
-        ray.far=opening.depth+.09
-        assert.ok(ray.intersectObject(mesh).some(m=>Math.abs(m.point.y-(y-opening.depth))<.004),
-          'cosmetic inset is a closed, physical deck not a cut-out texture')
-        recessCount++
+      for(const b of part.roofForm.parapets){
+        assert.ok(part.walls.includes(b))
+        const y=b.y+b.h*.5
+        assert.ok(down(b.x,y+.043,b.z,.08).some(m=>Math.abs(m.point.y-y)<.004&&m.face&&klass.getX(m.face.a)===8))
       }
     }
+    for(const {x,z,w,d} of hole.cuts)for(const u of [-.27,0,.27])for(const v of [-.25,.26]){
+      const hit=down(x+u*w,lowY+.06,z+v*d,hole.depth+.16)
+      assert.ok(hit.length>0&&Math.abs(hit[0].point.y-annex.base)<.004,
+        'visible silhouettes leave a real hole all the way to the same shared lower support')
+    }
+    for(const wing of red.filter(p=>p.id!=='west-spine')){
+      const seam=join.x+join.w*.5
+      for(const dx of [-.081,.081]){
+        const hit=down(seam+dx,redY+.055,wing.roof.z,.09)
+        assert.ok(hit.length>0&&Math.abs(hit[0].point.y-redY)<.004,'red arm touches the same-height roof')
+      }
+    }
+    assert.equal(down(exteriorBootcampCentre.x+17,redY+.06,exteriorBootcampCentre.z+55,1.35).length,0,'the east-facing courtyard stays visually open')
   }
-  assert.ok(capCount>=22&&parapetCount>=12&&recessCount===4)
   g.dispose();mesh.material.dispose();stone.dispose()
   core.uniforms.sunHeight.value.dispose();perimeter.uniforms.sunHeight.value.dispose()
 })

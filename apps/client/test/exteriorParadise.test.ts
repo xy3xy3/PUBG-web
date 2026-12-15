@@ -84,6 +84,44 @@ test('the layered tile finish stays on the three actual eastern caps at both dra
   g.dispose();mesh.material.dispose();tex.dispose();site.uniforms.sunHeight.value.dispose()
 })
 
+test('the five exposed eastern gables turn up without adding a horizontal landing surface',()=>{
+  const site=paradiseSite(),tex=new T.Texture(),{mesh,shell}=paradiseGeometry(site,light,tex)
+  const g=mesh.geometry,{position,surface,uv,datum}=g.attributes
+  const east=exteriorParadise().parts.filter(p=>p.id.startsWith('east-'))
+  const ends=new Map<string,{low:number;tip:number}>()
+  let triangles=0
+  for(let i=0;i<g.index!.count;i+=3){
+    const ids=[0,1,2].map(k=>g.index!.getX(i+k))
+    if(!ids.some(k=>surface.getX(k)===11))continue
+    assert.ok(i<shell&&ids.every(k=>surface.getX(k)===11))
+    const [a,b,c]=ids.map(k=>new T.Vector3().fromBufferAttribute(position,k))
+    assert.ok(Math.abs((b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z))<1e-6)
+    triangles++
+  }
+  assert.ok(triangles>0&&triangles<=240)
+  for(let k=0;k<position.count;k++){
+    if(surface.getX(k)!==11)continue
+    const part=east.find(({roof:r})=>Math.abs(datum.getX(k)-r.y-r.h/2)<.001)
+    assert.ok(part)
+    const r=part.roof,x=position.getX(k),z=position.getZ(k),t=uv.getX(k)
+    const [u,v]=r.w>r.d?[(x-r.x)/r.w,(z-r.z)/r.d]:[(z-r.z)/r.d,(x-r.x)/r.w]
+    assert.ok(Math.abs(Math.abs(u)-(.47+.03*t))<.0001&&Math.abs(Math.abs(v)-.5*t)<.0001)
+    if(part.id==='east-court-return')assert.ok(u<0,'no scroll at the party wall')
+    const y=position.getY(k),lift=y-exteriorParadiseRoofHeight(r,x,z)
+    if(uv.getY(k)===0){assert.ok(Math.abs(lift)<.001);continue}
+    assert.ok(lift>0&&lift<1.4)
+    if(t===0)continue
+    const key=[part.id,Math.sign(u),Math.sign(v)].join(':')
+    const curve=ends.get(key)??{low:Infinity,tip:-Infinity}
+    curve.low=Math.min(curve.low,y)
+    if(t===1)curve.tip=y
+    ends.set(key,curve)
+  }
+  assert.equal(ends.size,10)
+  for(const {low,tip} of ends.values())assert.ok(tip>low+.15)
+  g.dispose();mesh.material.dispose();tex.dispose();site.uniforms.sunHeight.value.dispose()
+})
+
 test('the optical inner basin is bounded to its exact model, with native ground below and a dry stone rim',()=>{
   const site=paradiseSite(),tex=new T.Texture(),{mesh,shell}=paradiseGeometry(site,light,tex)
   const g=mesh.geometry,c=exteriorParadiseCourt().basin,ray=new T.Raycaster()

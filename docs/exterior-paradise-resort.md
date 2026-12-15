@@ -26,14 +26,22 @@ dry movement, not the map's swimming or water-depth mechanics.
 
 From the west side of the courtyard, look east across the stone figure.
 The tall pavilion and its two shorter wings have two bands of red tile
-with a dark timber edge. Compare them with the simpler roof above the
-north entrance.
+with a dark timber edge. To see the upturned green trim, switch to flight
+above the courtyard and look down toward the east. Compare the ends of
+these roofs with the simpler roof above the north entrance.
 
 The [2018 pavilion view](https://static.inven.co.kr/column/2018/10/26/news/i15468278613.jpg)
 shows overlapping red eaves with dark undersides. Here the bands and
 shadow sit on the existing roof faces. Their spacing is original, not a
-measurement of the roof profile. The finish adds no overhang, and
-the roof still supports the same landings.
+measurement of the roof profile.
+
+The [official Sanhok flyover at 00:05](https://wstatic-prod.pubg.com/web/live/main_8054603/videos/video-spot1.494a7ca.mp4#t=5)
+shows dark green edging that curves up at the ends. The film does not
+identify the recording build or establish dimensions. Here, a pair of
+narrow green strips follows each of five exposed gable ends. The courtyard
+wing omits the pair where it meets the taller pavilion. The strips are upright
+decoration, not new ledges: they change the silhouette at both viewing
+distances without changing the roof slopes or where a walker can land.
 
 ## Why the layout changed
 
@@ -109,5 +117,6 @@ the walk on desktop and narrow touch layouts using the normal controls.
 The entire district is still one distance-culled indexed draw batch. Worn
 stone and turf breaks share the existing garden material and a site-local
 640 × 640 two-channel atlas (800 KiB); there is no added global pass or
-reflection simulation. The rendered model uses 18,482 near and 14,486 far
-triangles. These are measured draw/asset properties, not a mobile FPS claim.
+reflection simulation. The ten two-sided strips add 200 triangles at
+each distance, bringing the totals to 18,682 near and 14,686 far.
+These are model counts, not a measurement of the frame rate on a phone.

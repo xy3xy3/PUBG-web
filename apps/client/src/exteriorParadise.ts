@@ -85,6 +85,36 @@ function frond(segments:number){
   return g
 }
 
+// Follow the real hip lines from the two ridge tips to the eave corners.
+// Each scroll is an upright ribbon, never a horizontal shelf above the
+// walker's roof. Give it two faces without making the entire site two-sided.
+function gableTrim(b:Box,{h,a,c}:ReturnType<typeof exteriorParadiseRoofShape>,courtWing:boolean){
+  const points:number[]=[],uv:number[]=[],index:number[]=[]
+  const run=(a>0?b.d:b.w)/2
+  for(const end of [-1,1]){
+    if(courtWing&&end>0)continue // The east edge abuts the taller pavilion.
+    for(const side of [-1,1]){
+      const start=points.length/3
+      for(const t of [0,.16,.63,.84,.94,1]){
+        const x=a>0?end*(a+t*(b.w/2-a)):side*run*t
+        const z=a>0?side*run*t:end*(c+t*(b.d/2-c))
+        const y=h*(1-t),lift=run*(.037+.046*(1-t)**12+.104*t**14)
+        const i=points.length/3
+        points.push(x,y,z,x,y+lift,z)
+        uv.push(t,0,t,1)
+        if(i!==start)index.push(i-2,i,i-1,i-1,i,i+1)
+      }
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  g.setIndex(index.concat(index.slice().reverse()))
+  return g
+}
+
 function resortMaterial(site:HallSite,light:Sun,plaster:T.Texture,wood:T.Texture){
   return new T.ShaderMaterial({
     vertexColors:true,
@@ -145,6 +175,12 @@ function resortMaterial(site:HallSite,light:Sun,plaster:T.Texture,wood:T.Texture
             paint*=mix(vec3(1.),border,scale*rim);
             paint*=1.-.34*seams(tile);
           }
+        }else if(finish>10.5){
+          if(dot(n,delta)<0.)n=-n;
+          float px=fwidth(blade.y);
+          float bead=1.-smoothstep(.047,.087+px,abs(blade.y-.77));
+          paint*=.42+.58*smoothstep(.10,.45,blade.y);
+          paint=mix(paint,vec3(.24,.36,.22),bead*(1.-smoothstep(.10,.65,px)));
         }else if(finish<3.5||finish>8.5){
           // Longitudinal half rounds and short, overlapping rows follow
           // the orientation of the actual tilted roof planes.
@@ -177,8 +213,13 @@ function resortMaterial(site:HallSite,light:Sun,plaster:T.Texture,wood:T.Texture
             float span=abs(blade.x),pixel=fwidth(span);
             float edge=smoothstep(.935-pixel,.975+pixel,span);
             float lining=(1.-smoothstep(.010,.021+pixel,abs(span-.931)))*(1.-smoothstep(.027,.084,pixel));
-            paint=mix(paint,vec3(.158,.122,.087),.46*edge);
-            paint=mix(paint,vec3(.296,.230,.163),.68*lining);
+            if(finish>9.5){
+              paint=mix(paint,vec3(.015,.059,.037),.85*edge);
+              paint=mix(paint,vec3(.086,.157,.093),.82*lining);
+            }else{
+              paint=mix(paint,vec3(.158,.122,.087),.46*edge);
+              paint=mix(paint,vec3(.296,.230,.163),.68*lining);
+            }
           }
         }else if(finish<4.5){
           float level=mod(wallP.y+.004,rise);
@@ -290,6 +331,11 @@ export function paradiseGeometry(site:HallSite,light:Sun,plaster:T.Texture,wood=
           const eave=b.y+b.h*.5
           mesh(g,shade[2],b.x,eave,b.z,1,1,1,east?10:p.cap==='gable'?9:3,east?eave:base)
           g.dispose()
+          if(east){
+            const trim=gableTrim(b,crown,p.id==='east-court-return')
+            mesh(trim,0x285744,b.x,eave,b.z,1,1,1,11,eave)
+            trim.dispose()
+          }
         }
       }
     }

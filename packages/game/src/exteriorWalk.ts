@@ -1,4 +1,5 @@
 import {exteriorAirfield,exteriorAirfieldArea} from './exteriorAirfield.js'
+import {exteriorCampAlpha,exteriorCampAlphaArea} from './exteriorCampAlpha.js'
 import {exteriorCampHall} from './exteriorCampHall.js'
 import {exteriorCampOutworks} from './exteriorCampOutworks.js'
 import {exteriorCave,exteriorCaveArea} from './exteriorCave.js'
@@ -26,6 +27,7 @@ type Site={hall:Hall;bounds:Footprint}
 let campSites:readonly Site[]|undefined,paiSites:readonly Site[]|undefined
 let resort:ReturnType<typeof exteriorParadise>|undefined,docks:ReturnType<typeof exteriorDocks>|undefined
 let cave:ReturnType<typeof exteriorCave>|undefined
+let alpha:ReturnType<typeof exteriorCampAlpha>|undefined
 let school:ReturnType<typeof exteriorSchool>|undefined
 let harbor:ReturnType<typeof exteriorGeorgopol>|undefined
 let northbank:ReturnType<typeof exteriorGeorgopolNorth>|undefined
@@ -68,6 +70,10 @@ function nearby(map:ExplorerState['map'],x:number,z:number){
     return inside(school.bounds,x,z,.55)?school:undefined
   }
   if(map!=='sanhok')return
+  if(inside(exteriorCampAlphaArea,x,z,.55)){
+    alpha??=exteriorCampAlpha()
+    return inside(alpha.bounds,x,z,.55)?alpha:undefined
+  }
   // One connected courtyard: both storeys and the stairs share a shell.
   // Keep the detailed plan lazy for walkers elsewhere on the island.
   if(inside(exteriorParadiseArea,x,z,.55)){
@@ -147,7 +153,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // wedges the walker overhead.
   if(ceiling<Infinity){
     const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki?'br':
-      hall===cave||hall===docks||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
+      hall===alpha||hall===cave||hall===docks||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
     if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
   }
   return {top,ceiling}

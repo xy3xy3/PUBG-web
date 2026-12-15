@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinkiArrival,exteriorQuarryWater,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinkiArrival,exteriorQuarryWater,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -20,6 +20,7 @@ const walkDestinations={
     {id:'ruins',title:'Walk the Ruins',arrival:exteriorRuinsArrival},
     {id:'docks',title:'Walk the Docks',arrival:exteriorDocksArrival},
     {id:'cave',title:'Walk the Cave',arrival:exteriorCaveArrival},
+    {id:'camp-alpha',title:'Walk Camp Alpha',arrival:exteriorCampAlphaArrival},
   ],
   br:[
     {id:'school',title:'Walk the School',arrival:exteriorSchoolArrival},

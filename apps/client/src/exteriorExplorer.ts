@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorSchoolArrival,exteriorQuarryWater,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorQuarryWater,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -21,7 +21,10 @@ const walkDestinations={
     {id:'docks',title:'Walk the Docks',arrival:exteriorDocksArrival},
     {id:'cave',title:'Walk the Cave',arrival:exteriorCaveArrival},
   ],
-  br:[{id:'school',title:'Walk the School',arrival:exteriorSchoolArrival}],
+  br:[
+    {id:'school',title:'Walk the School',arrival:exteriorSchoolArrival},
+    {id:'georgopol',title:'Walk Georgopol Freight Yard',arrival:exteriorGeorgopolArrival},
+  ],
 } as const
 const keys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','ControlLeft','ControlRight'])
 const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n))

@@ -3,6 +3,7 @@ import {exteriorCampOutworks} from './exteriorCampOutworks.js'
 import {exteriorCave,exteriorCaveArea} from './exteriorCave.js'
 import {exteriorDocks,exteriorDocksArea} from './exteriorDocks.js'
 import {exteriorHeight} from './exteriorElevation.js'
+import {exteriorGeorgopol,exteriorGeorgopolArea} from './exteriorGeorgopol.js'
 import {exteriorPaiNan,exteriorPaiNanArea} from './exteriorPaiNan.js'
 import {exteriorParadise,exteriorParadiseArea,exteriorParadiseRoofHeight} from './exteriorParadise.js'
 import {exteriorRuins,exteriorRuinsArea} from './exteriorRuins.js'
@@ -23,6 +24,7 @@ let campSites:readonly Site[]|undefined,paiSites:readonly Site[]|undefined
 let resort:ReturnType<typeof exteriorParadise>|undefined,docks:ReturnType<typeof exteriorDocks>|undefined
 let cave:ReturnType<typeof exteriorCave>|undefined
 let school:ReturnType<typeof exteriorSchool>|undefined
+let harbor:ReturnType<typeof exteriorGeorgopol>|undefined
 function camp(x:number,z:number){
   const hall=exteriorCampHall()
   if(Math.abs(x-hall.entry.x)>78||Math.abs(z-hall.entry.z)>130)return
@@ -39,6 +41,10 @@ function camp(x:number,z:number){
 }
 function nearby(map:ExplorerState['map'],x:number,z:number){
   if(map==='br'){
+    if(inside(exteriorGeorgopolArea,x,z,.55)){
+      harbor??=exteriorGeorgopol()
+      return inside(harbor.bounds,x,z,.55)?harbor:undefined
+    }
     if(!inside(exteriorSchoolArea,x,z,.55))return
     school??=exteriorSchool()
     return inside(school.bounds,x,z,.55)?school:undefined
@@ -117,7 +123,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // Read the destination's grade, on the right island, before a step
   // wedges the walker overhead.
   if(ceiling<Infinity){
-    const map=hall===school?'br':
+    const map=hall===school||hall===harbor?'br':
       hall===cave||hall===docks||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
     if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
   }

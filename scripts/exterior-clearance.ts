@@ -12,6 +12,7 @@ import {exteriorRuins} from '../packages/game/src/exteriorRuins.js'
 import {exteriorDocks} from '../packages/game/src/exteriorDocks.js'
 import {exteriorCave} from '../packages/game/src/exteriorCave.js'
 import {exteriorSchool} from '../packages/game/src/exteriorSchool.js'
+import {exteriorGeorgopol} from '../packages/game/src/exteriorGeorgopol.js'
 
 type District={map:ExplorerState['map'];shells:()=>readonly CampHall[]}
 const districts:Record<string,District>={
@@ -22,6 +23,7 @@ const districts:Record<string,District>={
   Docks:{map:'sanhok',shells:()=>[exteriorDocks()]},
   Cave:{map:'sanhok',shells:()=>[exteriorCave()]},
   School:{map:'br',shells:()=>[exteriorSchool()]},
+  Georgopol:{map:'br',shells:()=>[exteriorGeorgopol()]},
 }
 const dt=1/15
 function canLeave(s:ExplorerState,yaw:number){

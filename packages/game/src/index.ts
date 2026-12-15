@@ -65,3 +65,4 @@ export * from './exteriorCave.js'
 export * from './explorer.js'
 
 export * from './exteriorSchool.js'
+export * from './exteriorGeorgopol.js'

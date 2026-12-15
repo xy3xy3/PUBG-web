@@ -9,6 +9,7 @@ import {ruinsGeometry,ruinsSite} from './exteriorRuins.js'
 import {docksGeometry,docksSite} from './exteriorDocks.js'
 import {caveGeometry,caveSite} from './exteriorCave.js'
 import {schoolGeometry,schoolSite} from './exteriorSchool.js'
+import {georgopolGeometry,georgopolSite} from './exteriorGeorgopol.js'
 import {QuarryPools} from './exteriorQuarry.js'
 import {IslandTrees} from './exteriorTrees.js'
 
@@ -27,7 +28,7 @@ export class ExteriorView{
   private readonly crossings:ReturnType<typeof bridges>
   private readonly trees:IslandTrees
   private readonly hall?:FieldHall
-  private readonly pai?:FieldHall
+  private readonly riverfront?:FieldHall
   private readonly resort?:FieldHall
   private readonly ruins?:FieldHall
   private readonly docks?:FieldHall
@@ -46,7 +47,7 @@ export class ExteriorView{
     try{
       this.overview=new DistantIsland(map)
       const site=map==='sanhok'?hallSite():schoolSite()
-      const town=map==='sanhok'?riverTownSite():undefined
+      const town=map==='sanhok'?riverTownSite():georgopolSite()
       const resort=map==='sanhok'?paradiseSite():undefined
       const ruins=map==='sanhok'?ruinsSite():undefined
       const docks=map==='sanhok'?docksSite():undefined
@@ -56,7 +57,8 @@ export class ExteriorView{
       const {dome,sea,land,common}=this.skin
       this.hall=map==='sanhok'?new FieldHall(site,common):new FieldHall(site,common,schoolGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
-      if(town)this.pai=new FieldHall(town,common)
+      if(town)this.riverfront=map==='sanhok'?new FieldHall(town,common):new FieldHall(town,common,georgopolGeometry,true,
+        {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       if(resort)this.resort=new FieldHall(resort,common,paradiseGeometry,true)
       if(ruins)this.ruins=new FieldHall(ruins,common,ruinsGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.turf.value})
@@ -141,7 +143,7 @@ export class ExteriorView{
     skin.common.clock.value+=Math.min(.1,dt)
     this.fog.density=skin.common.density.value=1/(1710+Math.max(0,state.y)*2.42)
     this.hall?.update(this.scene,camera.position)
-    this.pai?.update(this.scene,camera.position)
+    this.riverfront?.update(this.scene,camera.position)
     this.resort?.update(this.scene,camera.position)
     this.ruins?.update(this.scene,camera.position)
     this.docks?.update(this.scene,camera.position)
@@ -164,7 +166,7 @@ export class ExteriorView{
     for(const p of this.pages.values())p.mesh.geometry.dispose()
     this.pages.clear()
     this.hall?.dispose()
-    this.pai?.dispose()
+    this.riverfront?.dispose()
     this.resort?.dispose()
     this.ruins?.dispose()
     this.docks?.dispose()

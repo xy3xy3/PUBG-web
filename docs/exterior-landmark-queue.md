@@ -10,26 +10,27 @@ The list covers the [20 tropical markers](../packages/game/src/monsoonReference.
 and [26 mainland markers](../packages/game/src/exteriorAnchors.ts). It is not
 a claim that the source maps have no other settlements.
 
-## First sites
+## Open on foot
+
+The linked notes give the routes, material references and limits for each
+site. They describe this project's walks, not routes in the reference videos.
 
 - [x] Sanhok / Bootcamp — [training hall and outbuildings](exterior-camp-hall.md)
 - [x] Sanhok / Pai Nan — [river village](exterior-pai-nan.md)
 - [x] Sanhok / Quarry — [two pits and the road between them](exterior-quarry.md)
 - [x] Sanhok / Paradise Resort — [courtyard and gallery](exterior-paradise-resort.md)
+- [x] Sanhok / Ruins — [two levels and a broken arcade](exterior-ruins.md)
+- [x] Sanhok / Docks — [road, working pier and swim lane](exterior-docks.md)
+- [x] Sanhok / Cave — [rock roof, sunken passage and inland pool](exterior-cave.md)
+- [x] Erangel / School — [teaching block, light well and gym](exterior-school.md)
 
 ## Next, in order
 
-The route checks are proposals for **our** designs. They are not observations
-about the source buildings.
-
-| Site | What is known; what still needs checking | First route to exercise |
+| Site | What still needs checking | First route to exercise |
 | --- | --- | --- |
-| [x] Sanhok / Ruins | [17.1](https://pubg.com/en-asia/news/1350) distinguishes a restored stone complex from the earlier redesign. Check ground-level material and scale separately. | Outside → open landing → sheltered chamber → daylight. Test headroom and elevated floors. |
-| [x] Sanhok / Docks | The [same notes](https://pubg.com/en-asia/news/1350) distinguish the cargo port from Getaway. Verify the local shoreline and waterline before placing platforms. | Road → shed → quay → back to dry ground. Check swimming alongside the quay. |
-| [x] Sanhok / Cave | The [island overview](https://www.pubg.com/en/game-info/maps/sanhok) lists the cave; it doesn't establish hidden passages or ceiling heights. | Rim → lower path → lit exit. Verify roof and floor can share an X/Z position without a fall-through. |
-| [x] Erangel / School | An existing area label is not proof of an accessible interior. Check the local slope and approach first. | Yard → main entrance → upper landing → second exit. |
-| [ ] Erangel / Georgopol | The [mainland overview](https://www.pubg.com/en/game-info/maps/erangel) identifies the district. Check both the river and existing roads; don't reuse the tropical port unchanged. | Street → covered bay → river edge → return. Keep crossings open. |
+| [x] Erangel / Georgopol south | The [freight-yard references](exterior-georgopol.md) show one broad warehouse, a loading platform and mixed open/closed containers; use the existing bridge. | Dry landing → warehouse → cargo aisles and open box → yard. |
 | [ ] Erangel / Sosnovka Military Base | The same overview identifies a base, not the dimensions of any building. Verify the island surface and approach. | Apron → hangar → detached service building. Keep a continuous strip of open ground. |
+| [ ] Erangel / Georgopol north | The [official Erangel overview](https://www.pubg.com/en/game-info/maps/erangel) shows dense street blocks across the river. Check street and building footage before modeling. | Bridge approach → residential street → walkable building, then back to the river. |
 
 ## Ground checks before placing entrances
 
@@ -48,9 +49,9 @@ and buildings are separate from that ground.
   Keep the carriageway clear of foundations.
 - **Docks and Cave need different treatment.** At Docks, sampling every
   0.25 m from the marker reaches water after 17.5 m east or 25.5 m south.
-  At Cave, none of the four cardinal probes finds water within 250 m. This
-  does not rule out water on a diagonal. A sheltered lower route needs
-  explicit overhead geometry; a height map alone has one surface per X/Z.
+  The original Cave survey found no water within 250 m along the four
+  cardinal probes. The later [local basin](exterior-cave.md) adds its own
+  water plane and solid roof. It does not connect to the sea.
 
 ## Remaining districts
 
@@ -93,7 +94,11 @@ the larger districts.
    poor approach.
 3. Connect the walker to the same solids and openings used for rendering.
    Verify an uninterrupted round trip with the ordinary movement controls,
-   not just screenshots or teleports.
+   not just screenshots or teleports. For buildings, add the shell to
+   [the clearance sweep](../scripts/exterior-clearance.ts) and run
+   `node --import tsx scripts/exterior-clearance.ts`. A wall should stop a
+   walker, but the walker must still be able to move away. This check does
+   not replace the stairs, water, roof or route tests.
 4. Try the chart on desktop and touch. Inspect the approach and far view,
    verify distant work is bounded, and revisit older sites. Run the affected
    tests, the project test suite and the production build.

@@ -8,7 +8,7 @@ type Sun={density:T.IUniform<number>,fogTint:T.IUniform<T.Color>}
 
 // Within the walker's continuous safety barrier use real spaced uprights
 // and tubes. The pier and the sea then see the same slatted shadow.
-function handrail(b:CampHallBox):CampHallBox[]{
+export function dockRail(b:CampHallBox):CampHallBox[]{
   if(b.kind!=='rail')return [b]
   const alongX=b.w>b.d,length=Math.max(b.w,b.d),low=b.y-b.h/2
   const bars:CampHallBox[]=[]
@@ -23,11 +23,11 @@ function handrail(b:CampHallBox):CampHallBox[]{
 }
 
 export function docksSite(model=exteriorDocks()){
-  const harbor={...model,walls:model.walls.flatMap(handrail)}
+  const harbor={...model,walls:model.walls.flatMap(dockRail)}
   return surveySite([{model:harbor,finish:'rust'}],model.paving,model.clearings)
 }
 
-function dockMaterial(site:HallSite,light:Sun,stone:T.Texture,grit:T.Texture){
+export function dockMaterial(site:HallSite,light:Sun,stone:T.Texture,grit:T.Texture,masonry=false){
   return new T.ShaderMaterial({
     vertexColors:true,
     uniforms:{...site.uniforms,stone:{value:stone},grit:{value:grit},density:light.density,
@@ -86,6 +86,16 @@ function dockMaterial(site:HallSite,light:Sun,stone:T.Texture,grit:T.Texture){
           float dark=smoothstep(-.06,.06,sin(band*6.283));
           paint*=mix(.56,.079+.921*dark,1.-smoothstep(.08,.57,fwidth(band)));
         }
+        ${masonry?`
+          if(finish>5.5){
+            vec2 brick=uv*vec2(2.7,5.84);
+            brick.x+=.5*mod(floor(brick.y),2.);
+            float mortar=max(seam(brick.x,.066),seam(brick.y,.093));
+            float variation=.94+.14*fract(sin(dot(floor(brick),vec2(31.1,37.13)))*93.18);
+            paint=mix(paint*variation,vec3(.39,.31,.24),mortar*.64);
+            paint*=.63+.37*smoothstep(1.85,2.68,level+fleck*3.);
+          }
+        `:''}
         float shade=inShade(world,n);
         float sun=max(0.,dot(n,normalize(vec3(-.74,1.,-.47))));
         vec3 ambient=mix(vec3(.34,.357,.34),vec3(.56,.63,.69),.5+.5*n.y);

@@ -33,6 +33,7 @@ Under **More on foot**, choose **Walk the Ruins** for the [two-level stone court
 Choose **Walk the Docks** for the [harbour sheds, pier and swim exit](exterior-docks.md).
 Choose **Walk the Cave** for the [covered walk and local pool](exterior-cave.md).
 On Erangel, choose **Walk the School** for the [two-level campus and gym](exterior-school.md).
+Choose **Walk Georgopol Freight Yard** for the [south-bank warehouse, loading steps and cargo lanes](exterior-georgopol.md).
 See the [landmark queue](exterior-landmark-queue.md) for remaining sites.
 Buildings are original, reference-based geometry. Other landmark interiors are not implemented. This mode is still
 separate from regular battle royale;

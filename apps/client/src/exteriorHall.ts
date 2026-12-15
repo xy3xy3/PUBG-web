@@ -37,15 +37,16 @@ export function hallTreads(s:Flight):Box[]{
 // Orthographic depth from the same fixed NW sun as the island. Rasterize
 // axis-aligned solids only once. A local 8-bit texture avoids a shadow pass
 // over every page of the island and works through the actual window holes.
-export function hallSun(boxes:Box[]){
+export function hallSun(boxes:Box[],paving:readonly Slot[]=[]){
   const bottom=Math.min(...boxes.map(b=>b.y-b.h/2))-1
   const span=Math.max(...boxes.map(b=>b.y+b.h/2))-bottom+1
-  const u=Math.min(...boxes.map(b=>b.x-b.w/2))-1,v=Math.min(...boxes.map(b=>b.z-b.d/2))-1
-  const size=Math.max(...boxes.map(b=>Math.max(b.x+b.w/2-u,b.z+b.d/2-v)))+span+1
+  const region=[...boxes,...paving]
+  const u=Math.min(...region.map(b=>b.x-b.w/2))-4,v=Math.min(...region.map(b=>b.z-b.d/2))-4
+  const size=Math.max(...region.map(b=>Math.max(b.x+b.w/2-u,b.z+b.d/2-v)))+span+4
 // Match the old ~20cm penumbra when the outbuildings extend the chart.
   // Bound the texture on low-memory mobile browsers.
   const n=Math.min(768,Math.max(384,Math.ceil(size/.23)))
-  const step=size/n,depth=new Uint8Array(n*n)
+  const step=size/n,depth=new Uint8Array(n*n*2)
   for(const {x,y,z,w,h,d} of boxes){
     const lo=y-bottom-h/2,hi=lo+h
     const x0=x-u-w/2,x1=x0+w,z0=z-v-d/2,z1=z0+d
@@ -58,12 +59,23 @@ export function hallSun(boxes:Box[]){
         const a=(i+.5)*step
         const upper=Math.min(top,(a-x0)/.74)
         if(upper<Math.max(base,(a-x1)/.74))continue
-        const k=j*n+i
+        const k=2*(j*n+i)
         depth[k]=Math.max(depth[k],Math.round(255*upper/span))
       }
     }
   }
-  const tex=new T.DataTexture(depth,n,n,T.RedFormat)
+  // G is world-space apron coverage; R still uses the slanted sun axes.
+  for(const p of paving){
+    const cx=p.x-u,cz=p.z-v,hw=p.w/2,hd=p.d/2,verge=3
+    for(let j=Math.floor((cz-hd-verge)/step);j<=Math.ceil((cz+hd+verge)/step);j++){
+      for(let i=Math.floor((cx-hw-verge)/step);i<=Math.ceil((cx+hw+verge)/step);i++){
+        const rim=Math.max(Math.abs((i+.5)*step-cx)-hw,Math.abs((j+.5)*step-cz)-hd,0)
+        const k=2*(j*n+i)+1
+        depth[k]=Math.max(depth[k],Math.round(255*Math.max(0,1-rim/verge)))
+      }
+    }
+  }
+  const tex=new T.DataTexture(depth,n,n,T.RGFormat)
   tex.needsUpdate=true
   return {tex,origin:new T.Vector3(u,bottom,v),size,span,step}
 }
@@ -94,8 +106,21 @@ export function hallSite(outworks=exteriorCampOutworks()){
     model,bounds:hallBounds(model),steps:model.stairs.flatMap(hallTreads),finish,
   })
   const sections=[section(hall,'red'),...outworks.map(b=>section(b,b.finish??'plaster'))]
-  const bounds=sections[0].bounds,cleared=sections.map(s=>s.bounds)
-  const sun=hallSun(sections.flatMap(({model,steps})=>[...model.walls,...model.floors,...steps]))
+  const bounds=sections[0].bounds
+  const unite=(sites:readonly Slot[]):Slot=>{
+    const a=Math.min(...sites.map(b=>b.x-b.w/2)),b=Math.max(...sites.map(b=>b.x+b.w/2))
+    const c=Math.min(...sites.map(b=>b.z-b.d/2)),d=Math.max(...sites.map(b=>b.z+b.d/2))
+    return {x:(a+b)/2,z:(c+d)/2,w:b-a,d:d-c}
+  }
+  const pad=(b:Slot,margin:number)=>({...b,w:b.w+2*margin,d:b.d+2*margin})
+  const paved=sections.map(s=>pad(s.bounds,s===sections[0]?4:1.35))
+  // Keep the north freight apron and the strip between the two eastern
+  // sheds connected. Do not pave across the training site's ring road.
+  const north=outworks.filter(b=>b.id.startsWith('north-')&&b.id!=='north-control')
+  const east=outworks.filter(b=>b.id.startsWith('east-'))
+  for(const yard of [north,east])if(yard.length>1)paved.push(pad(unite(yard.map(hallBounds)),1.65))
+  const cleared=sections.map(s=>s.bounds).concat(paved.slice(sections.length))
+  const sun=hallSun(sections.flatMap(({model,steps})=>[...model.walls,...model.floors,...steps]),paved)
   const {x,z,w,d}=bounds
   const uniforms={sunHeight:{value:sun.tex},sunOrigin:{value:sun.origin},sunSize:{value:sun.size},
     sunSpan:{value:sun.span},sunStep:{value:sun.step},courtyard:{value:new T.Vector4(x,z,w/2,d/2)}}

@@ -175,17 +175,18 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
         // Fine road dust, canopy occlusion and sun share the existing draw.
         vec3 lit=base*(1.-atlas.g*.55)*(.44+.99*max(dot(n,normalize(vec3(-.74,1.,-.47))),0.));
         ${site?`
-          // Weathered aggregate in the training court, receiving the same
-          // baked sunlight as the building. No overlay mesh or z-fighting.
-          vec2 edge=abs(xz-courtyard.xy)-courtyard.zw;
-          float border=max(edge.x,edge.y);
-          if(border<16.){
-            float amount=1.-smoothstep(1.,11.,border+change*6.+(cover.g-.1)*7.);
-            vec3 apron=grain*vec3(1.32,1.02,.71)*(.61+.52*growth);
-            lit=mix(lit,apron,amount*(1.-.42*road));
-          }
-          vec2 shadow=abs(xz-(sunOrigin.xz+sunSize*.5));
-          if(max(shadow.x,shadow.y)<sunSize*.5)lit*=1.-.62*inShade(world,n);`:''}
+          vec2 patchUV=(xz-sunOrigin.xz)/sunSize;
+          if(all(greaterThan(patchUV,vec2(0.)))&&all(lessThan(patchUV,vec2(1.)))){
+            // Blend fine concrete grit, ochre fill, and the ungraded verges.
+            // The companion shadow channel lights the ground and buildings
+            // consistently without a second mesh or a shadow render pass.
+            float pad=texture2D(sunHeight,patchUV).g;
+            float amount=smoothstep(.17,.84,pad+change*.36);
+            float weather=smoothstep(.05,.25,cover.r);
+            vec3 apron=grain*mix(vec3(1.36,1.07,.78),vec3(1.07,.97,.84),weather)*(.68+.43*growth);
+            lit=mix(lit,apron,amount*(1.-.48*road));
+            lit*=1.-.62*inShade(world,n);
+          }`:''}
         gl_FragColor=vec4(air(lit),1.);
         `+finish+`
       }`

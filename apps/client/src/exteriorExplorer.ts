@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -130,7 +130,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
         <canvas id="exteriorChartCanvas" aria-label="${t('Map')}"></canvas>
         <div class="extChartTravel">
         <label>${t('Landmark')} <select id="exteriorLandmarks"><option value="">${t('Choose a landmark')}</option>${landmarks.map((p,i)=>`<option value="${i}">${esc(landmarkLabel(map,p.name))}</option>`).join('')}</select></label>
-          ${map==='sanhok'?`<button type="button" id="exteriorCampDoor">${t('Visit the Bootcamp main hall')}</button>`:''}
+          ${map==='sanhok'?`<div class="extChartWalk"><button type="button" id="exteriorCampDoor">${t('Visit the Bootcamp main hall')}</button><button type="button" id="exteriorPaiNanDoor">${t('Walk the Pai Nan riverbank')}</button></div>`:''}
         </div>
       </section>
     </div>
@@ -187,6 +187,13 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
     const {entry}=exteriorCampHall()
     placeExplorer(state,entry.x,entry.z,0)
     state.yaw=0
+    state.pitch=0
+    mapOpen(false)
+  },{signal})
+  if(map==='sanhok')el('exteriorPaiNanDoor').addEventListener('click',()=>{
+    const {x,z,yaw}=exteriorPaiNanArrival()
+    placeExplorer(state,x,z,0)
+    state.yaw=yaw
     state.pitch=0
     mapOpen(false)
   },{signal})

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {exteriorHeight,exteriorSurface} from '../src/exteriorElevation.js'
-import {exteriorBridges,exteriorDeckHeight,exteriorRoadDistance,exteriorRoads} from '../src/exteriorRoads.js'
+import {exteriorBridgeHeight,exteriorBridges,exteriorDeckHeight,exteriorRoadDistance,exteriorRoads} from '../src/exteriorRoads.js'
 
 for(const [map,count] of [['br',6],['sanhok',6]] as const){
   test(map+': the entire metric road network is dry and graded at one-metre intervals',()=>{
@@ -32,7 +32,8 @@ for(const [map,count] of [['br',6],['sanhok',6]] as const){
 
   test(map+': slanted spans have flush approaches, exact deck edges and a separate bed',()=>{
     const bridges=exteriorBridges(map)
-    assert.equal(bridges.length,count)
+    assert.equal(bridges.filter(b=>!b.lift).length,count)
+    assert.equal(bridges.filter(b=>b.lift).length,map==='sanhok'?1:0)
     for(const b of bridges){
       assert.ok(Math.abs(Math.hypot(b.dx,b.dz)-1)<1e-8)
       const point=(s:number,t:number)=>[b.x+b.dx*s-b.dz*t,b.z+b.dz*s+b.dx*t] as const
@@ -51,7 +52,7 @@ for(const [map,count] of [['br',6],['sanhok',6]] as const){
       }
       for(let s=-b.length/2;s<b.length/2;s+=2){
         const [x,z]=point(s,0)
-        assert.equal(exteriorSurface(map,x,z),b.y)
+        assert.ok(Math.abs(exteriorSurface(map,x,z)-exteriorBridgeHeight(b,s))<1e-6)
         assert.ok(exteriorRoadDistance(map,x,z)<1e-6)
       }
       assert.ok(exteriorHeight(map,b.x,b.z)<-3,b.id+' water below')

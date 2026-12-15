@@ -1,6 +1,7 @@
 import {exteriorNetwork} from './exteriorElevation.js'
 import type {ExteriorMap} from './exteriorInfrastructure.js'
 
+export {exteriorBridgeHeight} from './exteriorInfrastructure.js'
 export type {ExteriorRoad,ExteriorBridge} from './exteriorInfrastructure.js'
 
 /** Dry carriageways and their approaches. Bridge decks are separate so

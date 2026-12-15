@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {exteriorBlueprint,exteriorBridges,exteriorRoads,exteriorHeight,exteriorTileSize as side,type ExteriorBridge} from '@rift/game'
+import {exteriorBlueprint,exteriorBridgeHeight,exteriorBridges,exteriorRoads,exteriorHeight,exteriorTileSize as side,type ExteriorBridge} from '@rift/game'
 import {Batch,random} from './scene/geometry.js'
 import {hallShadow,hallTreeOverlap,type HallSite} from './exteriorHall.js'
 import type {Island} from './exteriorGrid.js'
@@ -18,7 +18,7 @@ export function stemTouchesDeck(b:ExteriorBridge,x:number,z:number,radius:number
 
 // R: signed verge distance; G: crown contact and directional shade. The
 // atlas has a fixed texel size (~4 m) and no per-frame writes or readbacks.
-export function landCover(map:Island,site?:HallSite){
+export function landCover(map:Island,site?:HallSite,town?:HallSite){
   const extent=exteriorBlueprint[map].extent,n=extent===8000?2048:1024,scale=n/extent
   const data=new Uint8Array(n*n*2)
   const col=(w:number)=>Math.floor(w*scale+n/2)
@@ -46,7 +46,7 @@ export function landCover(map:Island,site?:HallSite){
     }
   }
   const count=extent/side,tropic=map==='sanhok',decks=exteriorBridges(map)
-  const forest:Copse[]=[]
+  const forest:Copse[]=[],cleared=[...site?.cleared??[],...town?.cleared??[]]
   for(let i=0;i<count*count;i++){
     const trees:Copse=[],rng=random(0x56738+i*137)
     const x0=(i%count-count/2)*side,z0=(Math.floor(i/count)-count/2)*side
@@ -63,9 +63,7 @@ export function landCover(map:Island,site?:HallSite){
       const h=(tropic?7:8)+rng()*10,angle=rng()*Math.PI
       const radius=treeWidth(map,h)*stemRatio
       if(decks.some(b=>stemTouchesDeck(b,x,z,radius)))continue
-      if(site){
-        if(hallTreeOverlap(site.cleared,x,z,treeWidth(map,h)*.5+1))continue
-      }
+      if(hallTreeOverlap(cleared,x,z,treeWidth(map,h)*.5+1))continue
       trees.push({x,y,z,h,angle})
       // Soft oblique shade extends away from the high north-west sun.
       const ox=x*scale+n/2-.5+h*scale*.4,oz=z*scale+n/2-.5+h*scale*.22
@@ -91,6 +89,37 @@ export function bridges(map:Island){
     const angle=Math.atan2(b.dx,b.dz)
     const box=(color:number,u:number,h:number,v:number,w:number,d:number,l:number)=>
       batch.box(color,b.x+u*b.dz+v*b.dx,b.y+h,b.z-u*b.dx+v*b.dz,w,d,l,0,angle)
+    if(b.lift){
+// Timber boards follow the same arched support as the walker.
+      // Short, sloped slabs keep a continuous deck; narrow dark seams and
+      // varied stains convey planking without dozens of extra materials.
+      const count=Math.ceil(b.length/2.18),segment=b.length/count
+      for(let i=0;i<count;i++){
+        const a=-b.length/2+i*segment,c=a+segment,mid=(a+c)*.5
+        const lo=exteriorBridgeHeight(b,a)-b.y,hi=exteriorBridgeHeight(b,c)-b.y
+        const h=(lo+hi)*.5,tilt=Math.atan2(lo-hi,segment),span=Math.hypot(segment,hi-lo)
+        const timber=[0x88755e,0x8d7b65,0x9b866b,0x796958,0xa18a6e][i*7%5]
+        batch.box(timber,b.x+mid*b.dx,b.y+h-.116,b.z+mid*b.dz,b.width,.23,span+.002,tilt,angle)
+        for(const side of [-1,1]){
+          const edge=side*(b.width*.5-.10),x=b.x+edge*b.dz+mid*b.dx,z=b.z-edge*b.dx+mid*b.dz
+          batch.box(0x635244,x,b.y+h+.86,z,.16,.13,span+.012,tilt,angle)
+        }
+      }
+      for(let s=-b.length/2+.12;s<=b.length/2;s+=2.85){
+        const y=exteriorBridgeHeight(b,s)-b.y
+        for(const side of [-1,1])box(0x716051,side*(b.width*.5-.10),y+.39,s,.14,.91,.16)
+      }
+      for(let s=-b.length*.43;s<b.length*.47;s+=10){
+        const deck=exteriorBridgeHeight(b,s)-b.y
+        box(0x534738,0,deck-.36,s,b.width,.31,.32)
+        for(const side of [-1,1]){
+          const q=side*b.width*.38
+          const bed=exteriorHeight(map,b.x+q*b.dz+s*b.dx,b.z-q*b.dx+s*b.dz)-b.y-.66
+          box(0x5f5144,q,(bed+deck-.31)/2,s,.31,Math.max(.4,deck-bed-.31),.33)
+        }
+      }
+      continue
+    }
     box(0x66645e,0,-.50,0,b.width,1,b.length)
     for(const sign of [-1,1]){
       const edge=sign*(b.width/2-.18)
@@ -121,7 +150,11 @@ const vertexShader=`
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
   }`
 
-export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite){
+// Samplers must be selected statically on WebGL. Rename the exact local
+// symbols for the second district without adding a pass or a terrain mesh.
+const riverShader=(s:string)=>s.replace(/\b(sunHeight|sunOrigin|sunSize|sunSpan|sunStep|courtyard|occluded|inShade)\b/g,'$1River')
+
+export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -144,11 +177,12 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
       return mix(fogTint,color,exp(-dot(d,d)*density*density));
     }
   `
+  const riverUniforms=town?Object.fromEntries(Object.entries(town.uniforms).map(([key,value])=>[riverShader(key),value])):{}
   const land=new T.ShaderMaterial({
-    uniforms:{...common,...site?.uniforms,mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
+    uniforms:{...common,...site?.uniforms,...riverUniforms,mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
       grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')},
     vertexShader,
-    fragmentShader:haze+(site?hallShadow:'')+`
+    fragmentShader:haze+(site?hallShadow:'')+(town?riverShader(hallShadow):'')+`
       uniform sampler2D mask,turf,grit,stone;
       void main(){
         vec2 xz=world.xz;
@@ -186,6 +220,15 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             vec3 apron=grain*mix(vec3(1.36,1.07,.78),vec3(1.07,.97,.84),weather)*(.68+.43*growth);
             lit=mix(lit,apron,amount*(1.-.48*road));
             lit*=1.-.62*inShade(world,n);
+          }`:''}
+        ${town?`
+          vec2 riverUV=(xz-sunOriginRiver.xz)/sunSizeRiver;
+          if(all(greaterThan(riverUV,vec2(0.)))&&all(lessThan(riverUV,vec2(1.)))){
+            float dryBank=smoothstep(.38,1.09,world.y);
+            float silt=smoothstep(.17,.84,texture2D(sunHeightRiver,riverUV).g+change*.33);
+            vec3 packed=grain*vec3(1.24,.99,.74)*(.71+.38*growth);
+            lit=mix(lit,packed,dryBank*silt*(1.-.48*road));
+            lit*=1.-.52*inShadeRiver(world,n);
           }`:''}
         gl_FragColor=vec4(air(lit),1.);
         `+finish+`

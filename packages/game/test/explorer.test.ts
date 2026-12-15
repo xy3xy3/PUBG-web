@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createExplorer,stepExplorer,placeExplorer,exteriorHeight,exteriorBridges,world,type ExplorerState,type ExplorerInput} from '../src/index.js'
+import {createExplorer,stepExplorer,placeExplorer,exteriorHeight,exteriorBridgeHeight,exteriorBridges,world,type ExplorerState,type ExplorerInput} from '../src/index.js'
 
 function advance(s:ExplorerState,input:ExplorerInput,seconds:number,hz=60){
   for(let i=0;i<seconds*hz;i++)stepExplorer(s,input,1/hz)
@@ -99,9 +99,10 @@ for(const [map,radius] of [['br',4000],['sanhok',2000]] as const){
           assert.ok(s.y<2,b.id+' swimmer moved onto the deck')
         }
         placeExplorer(s,x,z,0)
-        near(s.y,b.y+1.65)
+        const deck=exteriorBridgeHeight(b,d)
+        near(s.y,deck+1.65)
         advance(s,{forward:1},2)
-        assert.ok(s.y<b.y+1.65,b.id+' edge failed to release walker')
+        assert.ok(s.y<deck+1.65,b.id+' edge failed to release walker')
         crossed=true
         break
       }

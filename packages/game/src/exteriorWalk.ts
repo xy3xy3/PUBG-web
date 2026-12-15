@@ -1,5 +1,6 @@
 import {exteriorCampHall} from './exteriorCampHall.js'
 import {exteriorCampOutworks} from './exteriorCampOutworks.js'
+import {exteriorPaiNan,exteriorPaiNanArea} from './exteriorPaiNan.js'
 import type {ExplorerState} from './explorer.js'
 
 type Hall=ReturnType<typeof exteriorCampHall>
@@ -9,31 +10,36 @@ const radius=.30,body=1.82,epsilon=1e-6
 const inside=(p:Footprint,x:number,z:number,r=0)=>
   Math.abs(p.x-x)<=p.w*.5+r&&Math.abs(p.z-z)<=p.d*.5+r
 
-// Resolve local boxes only near an actual structure. Outside the district
+// Resolve local boxes only near an actual structure. Outside the districts
 // ordinary walking and flying do not allocate or examine any building data.
-let cached: readonly {hall:Hall;bounds:Footprint}[]|undefined
-function nearby(map:ExplorerState['map'],x:number,z:number){
-  if(map!=='sanhok')return
+type Site={hall:Hall;bounds:Footprint}
+let campSites:readonly Site[]|undefined,paiSites:readonly Site[]|undefined
+function camp(x:number,z:number){
   const hall=exteriorCampHall()
   if(Math.abs(x-hall.entry.x)>78||Math.abs(z-hall.entry.z)>130)return
-  if(!cached){
+  if(!campSites){
     let l=Infinity,r=-Infinity,n=Infinity,s=-Infinity
     for(const b of [...hall.floors,...hall.walls,...hall.stairs]){
       l=Math.min(l,b.x-b.w*.5);r=Math.max(r,b.x+b.w*.5)
       n=Math.min(n,b.z-b.d*.5);s=Math.max(s,b.z+b.d*.5)
     }
-    cached=[{hall,bounds:{x:(l+r)*.5,z:(n+s)*.5,w:r-l,d:s-n}},
+    campSites=[{hall,bounds:{x:(l+r)*.5,z:(n+s)*.5,w:r-l,d:s-n}},
       ...exteriorCampOutworks().map(hall=>({hall,bounds:hall.bounds}))]
   }
-  // A wide broad-phase margin needs to consider both shells at a tight
-  // alley; a missing floor from the second shell can clip a player.
+  return campSites
+}
+function nearby(map:ExplorerState['map'],x:number,z:number){
+  if(map!=='sanhok')return
+  const sites=inside(exteriorPaiNanArea,x,z)?(paiSites??=exteriorPaiNan().map(hall=>({hall,bounds:hall.bounds}))):camp(x,z)
+  if(!sites)return
+  // Both shells can matter at a tight alley or between adjacent porches.
   let first:Hall|undefined,multiple:Hall[]|undefined
-  for(const group of cached)if(inside(group.bounds,x,z,.55)){
+  for(const group of sites)if(inside(group.bounds,x,z,.55)){
     if(first)(multiple??=[first]).push(group.hall)
     else first=group.hall
   }
   if(!multiple)return first
-  return {entry:hall.entry,walls:multiple.flatMap(g=>g.walls),floors:multiple.flatMap(g=>g.floors),
+  return {entry:multiple[0].entry,walls:multiple.flatMap(g=>g.walls),floors:multiple.flatMap(g=>g.floors),
     stairs:multiple.flatMap(g=>g.stairs)}
 }
 

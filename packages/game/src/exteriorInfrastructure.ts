@@ -1,4 +1,4 @@
-import {exteriorBlueprint,exteriorHighways,exteriorMetres} from './exteriorBlueprint.js'
+import {exteriorBlueprint,exteriorHighways,exteriorMetres,type OverviewPoint} from './exteriorBlueprint.js'
 
 export type ExteriorMap=keyof typeof exteriorBlueprint
 type Point=Readonly<{x:number;z:number}>
@@ -7,11 +7,18 @@ export type ExteriorRoad=Readonly<{id:string;width:number;points:readonly Point[
 export type ExteriorBridge=Readonly<{
   id:string;x:number;z:number;y:number;width:number;length:number
   // Unit vector along the deck, from the first approach to the second.
-  dx:number;dz:number;axis:'x'|'z'
+  dx:number;dz:number;axis:'x'|'z';lift?:number
 }>
 
 const {abs,min,max,hypot,floor,ceil,sqrt}=Math
 const smooth=(t:number)=>t<=0?0:t>=1?1:t*t*(3-2*t)
+
+// Along is signed metres from the midpoint. Collision and the renderer
+// share the profile, with zero gradient where it meets the fixed abutment.
+export function exteriorBridgeHeight(bridge:ExteriorBridge,along:number){
+  if(!bridge.lift||abs(along)>=bridge.length/2)return bridge.y
+  return bridge.y+bridge.lift*Math.cos(along*Math.PI/bridge.length)**2
+}
 const block=64
 const key=(ix:number,iz:number)=>ix+iz*256
 const cell=(x:number,z:number)=>key(floor(x/block),floor(z/block))
@@ -25,7 +32,7 @@ function distance2(line:Line,x:number,z:number){
   return (u-line.dx*t)**2+(v-line.dz*t)**2
 }
 
-function span(map:ExteriorMap,index:number,a:Point,b:Point,width:number,bed:Height) {
+function span(map:ExteriorMap,index:number,a:Point,b:Point,width:number,bed:Height,lift?:number) {
   const length=hypot(b.x-a.x,b.z-a.z)
   const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
   const along=(s:number)=>({x:a.x+dx*s,z:a.z+dz*s})
@@ -47,7 +54,8 @@ function span(map:ExteriorMap,index:number,a:Point,b:Point,width:number,bed:Heig
   end=min(length,end+19)
   const y=map==='sanhok'?6:index<exteriorBlueprint[map].crossings.length?11:8
   const bridge:ExteriorBridge={
-    ...along((start+end)/2),id:map+'-span-'+index,y,width,length:end-start,
+    ...along((start+end)/2),id:map+(lift===undefined?'-span-':'-walk-')+index,y,width,length:end-start,
+    ...(lift===undefined?{}:{lift}),
     dx,dz,axis:abs(dx)>abs(dz)?'x':'z',
   }
   return {bridge,left:along(start),right:along(end)}
@@ -63,14 +71,18 @@ export function buildExteriorNetwork(map:ExteriorMap,bed:Height) {
     id:map+'-route-'+n,width,points:path.map(p=>exteriorMetres(map,p)),
   }))
   const anchors:{point:Point;y:number}[]=[]
-  for(const [index,[from,to]] of [...model.crossings,...(model.riverCrossings??[])].entries()){
+  const addSpan=(index:number,[from,to]:readonly [OverviewPoint,OverviewPoint],deckWidth:number,lift?:number)=>{
     const a=exteriorMetres(map,from),b=exteriorMetres(map,to)
-    const {bridge,left,right}=span(map,index,a,b,width,bed)
+    const {bridge,left,right}=span(map,index,a,b,deckWidth,bed,lift)
     bridges.push(bridge)
     anchors.push({point:left,y:bridge.y},{point:right,y:bridge.y})
     if(hypot(left.x-a.x,left.z-a.z)>.01)roads.push({id:bridge.id+'-in',width,points:[a,left]})
     if(hypot(right.x-b.x,right.z-b.z)>.01)roads.push({id:bridge.id+'-out',width,points:[right,b]})
   }
+  for(const [index,ends] of [...model.crossings,...(model.riverCrossings??[])].entries())
+    addSpan(index,ends,width)
+  for(const [index,{ends,width:deckWidth,lift}] of (model.footCrossings??[]).entries())
+    addSpan(index,ends,deckWidth,lift)
   // Include neighbouring branches in the same grade envelope. Simply
   // smoothing each road independently produces steps at forks and bends.
   const cells=new Map<number,Station[]>(),links:Link[]=[]
@@ -142,7 +154,8 @@ export function buildExteriorNetwork(map:ExteriorMap,bed:Height) {
   function deck(x:number,z:number){
     for(const b of bridges){
       const u=x-b.x,v=z-b.z
-      if(abs(u*b.dx+v*b.dz)<=b.length/2+1e-7&&abs(u*b.dz-v*b.dx)<=b.width/2+1e-7)return b.y
+      const along=u*b.dx+v*b.dz
+      if(abs(along)<=b.length/2+1e-7&&abs(u*b.dz-v*b.dx)<=b.width/2+1e-7)return exteriorBridgeHeight(b,along)
     }
     return undefined
   }

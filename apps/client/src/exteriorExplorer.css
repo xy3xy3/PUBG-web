@@ -29,6 +29,8 @@
 #exteriorChartCanvas{width:min(86vw,72vh,780px);height:auto;max-width:100%;aspect-ratio:1;cursor:crosshair;align-self:center}
 .extChartTravel{display:grid;gap:8px}
 .extChartTravel button{min-height:36px}
+.extChartWalk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.extChartWalk button{justify-content:center;text-align:center}
 .extChart label{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .extChart select{max-width:78%}
 .extPicker{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -56,6 +58,7 @@
   #exteriorChartCanvas,.extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{grid-column:1;grid-row:1 / span 2;width:min(56vw,calc(100dvh - 48px),560px)}
   .extChartHeader{grid-column:2;grid-row:1}
   .extChartTravel{grid-column:2;grid-row:2}
+  .extChartWalk{grid-template-columns:1fr}
   .extChart label{display:grid}
   .extChart select{max-width:100%;min-width:0}
 }

@@ -5,8 +5,9 @@
  * No downloaded map art or mesh is built into the game.
  */
 export type OverviewPoint=readonly [east:number,south:number]
+type FootCrossing=Readonly<{ends:readonly [OverviewPoint,OverviewPoint];width:number;lift:number}>
 type Exterior={extent:number;land:ReadonlyArray<ReadonlyArray<OverviewPoint>>;
-  channels:ReadonlyArray<ReadonlyArray<OverviewPoint>>;lakes?:ReadonlyArray<ReadonlyArray<OverviewPoint>>;riverCrossings?:ReadonlyArray<readonly [OverviewPoint,OverviewPoint]>;crossings:ReadonlyArray<readonly [OverviewPoint,OverviewPoint]>}
+  channels:ReadonlyArray<ReadonlyArray<OverviewPoint>>;lakes?:ReadonlyArray<ReadonlyArray<OverviewPoint>>;riverCrossings?:ReadonlyArray<readonly [OverviewPoint,OverviewPoint]>;crossings:ReadonlyArray<readonly [OverviewPoint,OverviewPoint]>;footCrossings?:readonly FootCrossing[]}
 
 const erangel:Exterior={
   extent:8000,
@@ -54,6 +55,9 @@ const sanhok:Exterior={
     [[281,351],[352,359]],
     [[361,567],[413,536]],
   ],
+  // An original walk from the west village to the east lane. It takes an
+  // oblique route across the unchanged bed, not a fill across the channel.
+  footCrossings:[{ends:[[349.2,518],[375,497]],width:4.2,lift:1.15}],
 }
 export const exteriorBlueprint={br:erangel,sanhok} as const
 export function exteriorMetres(map:keyof typeof exteriorBlueprint,[x,z]:OverviewPoint){
@@ -111,5 +115,8 @@ export const exteriorHighways:Record<keyof typeof exteriorBlueprint,readonly (re
     // The ends meet the existing bridge approach and the north-south road.
     [[352,359],[348.4,353.5],[348.4,346],[349.9,343],
      [351.9,340.5],[356,340.2],[362,340.25],[370.5,340.5]],
+    // Independent dry lanes to the timber footbridge on the two banks.
+    [[349,530],[346.5,524.25],[347.2,521.1],[349.2,518]],
+    [[384,499],[380.5,497.25],[375,497]],
   ],
 }

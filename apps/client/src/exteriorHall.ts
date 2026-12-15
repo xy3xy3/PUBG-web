@@ -6,7 +6,8 @@ type Hall=ReturnType<typeof exteriorCampHall>
 type Flight=Hall['stairs'][number]
 type Box=Pick<Hall['walls'][number],'x'|'y'|'z'|'w'|'h'|'d'>
 type Slot={x:number,z:number,w:number,d:number}
-type Finish='red'|'blue'|'rust'|'plaster'
+type Section=Readonly<{model:Hall,finish:Finish}>
+type Finish='red'|'blue'|'rust'|'plaster'|'timber'
 
 // Main courtyard welcomes the player but smaller buildings clear just
 // their physical footprint. Distant districts must not move this forest.
@@ -100,43 +101,48 @@ export const hallShadow=`
   }
 `
 
+const pad=(b:Slot,margin:number)=>({...b,w:b.w+2*margin,d:b.d+2*margin})
+const unite=(sites:readonly Slot[]):Slot=>{
+  const a=Math.min(...sites.map(b=>b.x-b.w/2)),b=Math.max(...sites.map(b=>b.x+b.w/2))
+  const c=Math.min(...sites.map(b=>b.z-b.d/2)),d=Math.max(...sites.map(b=>b.z+b.d/2))
+  return {x:(a+b)/2,z:(c+d)/2,w:b-a,d:d-c}
+}
+
+/** Build one local geometry batch and atlas without sharing paint choices,
+ * reference levels or clearance rectangles between distant districts. */
+export function surveySite(parts:readonly Section[],paved:readonly Slot[],cleared:readonly Slot[],river=false){
+  const sections=parts.map(s=>({...s,bounds:hallBounds(s.model),steps:s.model.stairs.flatMap(hallTreads)}))
+  const bounds=river?unite(sections.map(s=>s.bounds)):sections[0].bounds
+  const sun=hallSun(sections.flatMap(({model,steps})=>[...model.walls,...model.floors,...steps]),paved)
+  const {x,z,w,d}=bounds
+  const uniforms={sunHeight:{value:sun.tex},sunOrigin:{value:sun.origin},sunSize:{value:sun.size},
+    sunSpan:{value:sun.span},sunStep:{value:sun.step},courtyard:{value:new T.Vector4(x,z,w/2,d/2)}}
+  const hall=sections[0].model
+  const level=(kind:string)=>Math.min(...hall.floors.filter(b=>b.kind===kind).map(b=>b.y+.5*b.h))
+  const low=level('foundation'),high=level('floor')
+  const grade=Number.isFinite(low)?low:Math.min(...hall.floors.map(b=>b.y+b.h*.5))
+  return {hall,bounds,sections,cleared,uniforms,river,grade,rise:Number.isFinite(high-low)&&high>low?high-low:3.6}
+}
 export function hallSite(outworks=exteriorCampOutworks()){
-  const hall=exteriorCampHall()
-  const section=(model:Hall,finish:Finish)=>({
-    model,bounds:hallBounds(model),steps:model.stairs.flatMap(hallTreads),finish,
-  })
-  const sections=[section(hall,'red'),...outworks.map(b=>section(b,b.finish??'plaster'))]
-  const bounds=sections[0].bounds
-  const unite=(sites:readonly Slot[]):Slot=>{
-    const a=Math.min(...sites.map(b=>b.x-b.w/2)),b=Math.max(...sites.map(b=>b.x+b.w/2))
-    const c=Math.min(...sites.map(b=>b.z-b.d/2)),d=Math.max(...sites.map(b=>b.z+b.d/2))
-    return {x:(a+b)/2,z:(c+d)/2,w:b-a,d:d-c}
-  }
-  const pad=(b:Slot,margin:number)=>({...b,w:b.w+2*margin,d:b.d+2*margin})
-  const paved=sections.map(s=>pad(s.bounds,s===sections[0]?4:1.35))
+  const hall=exteriorCampHall(),models=[hall,...outworks]
+  const parts:Section[]=models.map((model,i)=>({model,finish:i===0?'red':outworks[i-1].finish}))
+  const cleared=models.map(hallBounds),paved=cleared.map((b,i)=>pad(b,i?1.35:4))
   // Keep the north freight apron and the strip between the two eastern
   // sheds connected. Do not pave across the training site's ring road.
   const north=outworks.filter(b=>b.id.startsWith('north-')&&b.id!=='north-control')
   const east=outworks.filter(b=>b.id.startsWith('east-'))
   for(const yard of [north,east])if(yard.length>1)paved.push(pad(unite(yard.map(hallBounds)),1.65))
-  const cleared=sections.map(s=>s.bounds).concat(paved.slice(sections.length))
-  const sun=hallSun(sections.flatMap(({model,steps})=>[...model.walls,...model.floors,...steps]),paved)
-  const {x,z,w,d}=bounds
-  const uniforms={sunHeight:{value:sun.tex},sunOrigin:{value:sun.origin},sunSize:{value:sun.size},
-    sunSpan:{value:sun.span},sunStep:{value:sun.step},courtyard:{value:new T.Vector4(x,z,w/2,d/2)}}
-  return {hall,bounds,sections,cleared,uniforms}
+  cleared.push(...paved.slice(models.length))
+  return surveySite(parts,paved,cleared)
 }
-export type HallSite=ReturnType<typeof hallSite>
+export type HallSite=ReturnType<typeof surveySite>
 type Light={density:T.IUniform<number>,fogTint:T.IUniform<T.Color>}
 
-function hallMaterial(site:HallSite,light:Light,plaster:T.Texture){
-  const {floors}=site.hall
-  const level=(kind:string)=>Math.min(...floors.filter(b=>b.kind===kind).map(b=>b.y+.5*b.h))
-  const base=level('foundation')
+function hallMaterial(site:HallSite,light:Light,plaster:T.Texture,wood?:T.Texture){
   return new T.ShaderMaterial({
     vertexColors:true,
     uniforms:{...site.uniforms,plaster:{value:plaster},density:light.density,fogTint:light.fogTint,
-      grade:{value:base},rise:{value:level('floor')-base}},
+      grade:{value:site.grade},rise:{value:site.rise},...wood&&{wood:{value:wood}}},
     vertexShader:`
       attribute float surface;
       varying vec3 world,face,tint;
@@ -150,6 +156,7 @@ function hallMaterial(site:HallSite,light:Light,plaster:T.Texture){
       varying vec3 world,face,tint;
       varying float finish;
       uniform sampler2D plaster;
+      ${wood?'uniform sampler2D wood;':''}
       uniform float density,grade,rise;
       uniform vec3 fogTint;
       void main(){
@@ -175,6 +182,22 @@ function hallMaterial(site:HallSite,light:Light,plaster:T.Texture){
           float line=1.-smoothstep(.002,.006,min(seam.x,seam.y));
           paint*=1.-.42*line*(1.-smoothstep(.003,.016,fwidth(q.x)+fwidth(q.y)));
         }
+        ${wood?`
+          if(finish>2.5&&finish<4.5){
+            vec2 board=abs(n.y)>.5?world.xz:vec2(world.x+world.z,world.y);
+            // CC0 floor grain and thin, derivative-filtered plank joints.
+            vec3 woodgrain=texture2D(wood,board*vec2(.43,.27)).rgb;
+            float t=(abs(n.y)>.5?world.z:board.y)*4.1;
+            float seam=(1.-smoothstep(.012,.053,abs(fract(t+.5)-.5)))*(1.-smoothstep(.06,.39,fwidth(t)));
+            paint*=clamp(.61+woodgrain.g*2.3,.57,1.36)*(1.-seam*.31);
+          }
+          if(finish>4.5&&abs(n.y)>.5){
+            // Painted corrugated metal, low contrast at roof scale.
+            float g=(abs(n.x)>.5?world.z:world.x)*3.8;
+            float sheet=.5+.5*cos(g*6.2831853);
+            paint*=1.-.17*sheet*(1.-smoothstep(.04,.58,fwidth(g)));
+          }
+        `:''}
         paint*=clamp(1.+grain*2.1+stain*1.28,.45,1.38);
         float shade=inShade(world,n);
         float sun=max(0.,dot(n,normalize(vec3(-.74,1.,-.47))));
@@ -189,7 +212,7 @@ function hallMaterial(site:HallSite,light:Light,plaster:T.Texture){
 
 // One indexed draw. The main structure remains legible from the air; omit
 // fine metalwork beyond the distance where it would flicker across pixels.
-export function hallGeometry(site:HallSite,light:Light,plaster:T.Texture){
+export function hallGeometry(site:HallSite,light:Light,plaster:T.Texture,wood?:T.Texture){
   const batch=new Batch(),surface:number[]=[]
   const add=(b:Box,tint:number,finish=0)=>{
     batch.box(tint,b.x,b.y,b.z,b.w,b.h,b.d)
@@ -200,15 +223,21 @@ export function hallGeometry(site:HallSite,light:Light,plaster:T.Texture){
     blue:{wall:0x969b96,roof:0x626d70},
     rust:{wall:0xa1a196,roof:0x805d4b},
     plaster:{wall:0xa6aea2,roof:0x72746c},
+    timber:{wall:0x8c7d69,roof:0x766c64},
   }
   for(const {model,steps,finish} of site.sections){
     const tone=exteriorFinish[finish]
-    for(const b of model.floors)add(b,b.kind==='roof'?tone.roof:0x99968b,2)
+    for(const b of model.floors){
+      if(site.river&&b.kind==='roof')add(b,tone.roof,5)
+      else if(site.river&&(b.kind==='floor'||finish==='timber'&&b.kind==='foundation'))add(b,0x8d7152,4)
+      else add(b,b.kind==='roof'?tone.roof:0x99968b,2)
+    }
     for(const b of model.walls){
       const stone=b.kind==='rail'||b.kind==='column'
-      add(b,stone?0x858579:tone.wall,!stone&&finish==='red'?1:0)
+      if(finish==='timber')add(b,stone?0x665748:tone.wall,3)
+      else add(b,stone?0x858579:site.river&&finish==='blue'?0x718983:tone.wall,!stone&&finish==='red'?1:0)
     }
-    for(const b of steps)add(b,0x9c9c91)
+    for(const b of steps)add(b,finish==='timber'?0x897359:0x9c9c91,finish==='timber'?3:0)
   }
   const shell=batch.vertexCount/cube.attributes.position.count*cube.index!.count
   for(const {model,steps,finish} of site.sections){
@@ -228,7 +257,7 @@ export function hallGeometry(site:HallSite,light:Light,plaster:T.Texture){
       if(sill&&finish!=='red')continue
       const floor=Math.max(...floors.map(f=>f.y+f.h/2).filter(y=>y<head&&y>=head-4))
       const height=head-(sill?sill.y+sill.h/2:Number.isFinite(floor)?floor:head-2.45)
-      const coat=sill?0x455253:0x34494c
+      const coat=site.river?0x50412f:sill?0x455253:0x34494c
       add({...b,y:head+.075,h:.15,w:b.w+(acrossX?.23:.10),d:b.d+(acrossX?.10:.23)},coat)
       for(const side of [-1,1]){
         const post={x:b.x+(acrossX?side*(b.w/2+.05):0),y:head-height/2,
@@ -244,12 +273,12 @@ export function hallGeometry(site:HallSite,light:Light,plaster:T.Texture){
       for(const b of steps.slice(i,i+count)){
         const nose=sign*((alongX?b.w:b.d)/2-.026)
         add({x:b.x-(alongX?nose:0),z:b.z-(alongX?0:nose),y:b.y+b.h/2-.01,
-          w:alongX?.052:b.w-.08,d:alongX?b.d-.08:.052,h:.036},0xc49e58)
+          w:alongX?.052:b.w-.08,d:alongX?b.d-.08:.052,h:.036},site.river?0x695a45:0xc49e58)
       }
       i+=count
     }
   }
-  const mesh=batch.mesh(hallMaterial(site,light,plaster))
+  const mesh=batch.mesh(hallMaterial(site,light,plaster,wood))
   mesh.geometry.setAttribute('surface',new T.Uint8BufferAttribute(surface,1))
   mesh.geometry.computeBoundingSphere()
   return {mesh,shell}
@@ -258,23 +287,29 @@ export function hallGeometry(site:HallSite,light:Light,plaster:T.Texture){
 export class FieldHall{
   private view?:ReturnType<typeof hallGeometry>
   private texture?:T.Texture
+  private wood?:T.Texture
   constructor(readonly site:HallSite,private light:Light){}
   update(scene:T.Scene,eye:T.Vector3){
     const {x,z}=this.site.bounds
-    const distance2=(eye.x-x)**2+(eye.z-z)**2+(eye.y-this.site.hall.stairs[0].high)**2
+    const distance2=(eye.x-x)**2+(eye.z-z)**2+(eye.y-this.site.grade)**2
     // A release band avoids uploading the district again while hovering
     // at the streaming boundary. The terrain shadow atlas is independent.
-    if(distance2>(this.view?2050:1900)**2){
+    const reach=this.site.river?(this.view?650:610):(this.view?2050:1900)
+    if(distance2>reach**2){
       this.unload()
       return
     }
     if(!this.view){
-      const plaster=new T.TextureLoader().load('/art/rough_plaster_broken_diff_1k.jpg')
-      plaster.colorSpace=T.SRGBColorSpace
-      plaster.wrapS=plaster.wrapT=T.RepeatWrapping
-      plaster.anisotropy=4
-      this.texture=plaster
-      this.view=hallGeometry(this.site,this.light,plaster)
+      const load=(file:string)=>{
+        const texture=new T.TextureLoader().load('/art/'+file+'.jpg')
+        texture.colorSpace=T.SRGBColorSpace
+        texture.wrapS=texture.wrapT=T.RepeatWrapping
+        texture.anisotropy=4
+        return texture
+      }
+      this.texture=load('rough_plaster_broken_diff_1k')
+      if(this.site.river)this.wood=load('old_wooden_floor_01_diff_1k')
+      this.view=hallGeometry(this.site,this.light,this.texture,this.wood)
       scene.add(this.view.mesh)
     }
     const {mesh,shell}=this.view
@@ -289,6 +324,8 @@ export class FieldHall{
     }
     this.texture?.dispose()
     this.texture=undefined
+    this.wood?.dispose()
+    this.wood=undefined
   }
   dispose(){
     this.unload()

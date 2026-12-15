@@ -44,7 +44,7 @@ function distance(p:Point,a:Point,b:Point){
 
 for(const map of ['br','sanhok'] as const){
   const model=exteriorBlueprint[map],roads=exteriorHighways[map]
-  const crossings=[...model.crossings,...(model.riverCrossings??[])]
+  const crossings=[...model.crossings,...(model.riverCrossings??[]),...(model.footCrossings??[]).map(b=>b.ends)]
   const point=(p:OverviewPoint)=>exteriorMetres(map,p)
   const height=(x:number,z:number)=>exteriorHeight(map,x,z)
 
@@ -87,7 +87,7 @@ for(const map of ['br','sanhok'] as const){
     assert.equal(islands.size,map==='br'?2:3)
     for(const [index,[a,b]] of crossings.entries()){
       const p=point(a),q=point(b)
-      const different=index<model.crossings.length
+      const different=index<model.crossings.length||index>=model.crossings.length+(model.riverCrossings?.length??0)
       assert.equal(at(p)!==at(q),different,'wrong banks: '+a+' to '+b)
       let open=false
       for(let i=1;i<100;i++){

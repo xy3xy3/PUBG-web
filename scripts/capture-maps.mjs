@@ -5,7 +5,7 @@ import {existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 
 const views={
-  br:{from:[322,156,121],to:[105,12,269],fov:50},
+  br:{from:[300,205,108],to:[106,10,235],fov:47},
   sanhok:{from:[-158,137,176],to:[-12,0,24],fov:46},
   tdm:{from:[-18,9,7],to:[-3,5.5,-14],fov:41},
   foundry:{from:[18,13.6,25],to:[0,15,-12],fov:48},

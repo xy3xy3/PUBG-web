@@ -25,3 +25,16 @@ test('new coast and cave landmarks are drawn at their in-world positions on the 
     assert.ok(Math.abs(label.x-point.x)<45 && Math.abs(label.z-point.z)<46,name)
   }
 })
+
+test('Erangel orientation labels survive the phone-width chart',()=>{
+  const map=world('br')
+  const all=[...map.places,...(map.landmarks??[])]
+  for(const width of [320,390,844,1440]){
+    const font=12*900/width
+    const labels=landmarkLabels(all,{x:0,z:0},450,font,name=>name.length*font*.56)
+    for(const name of ['Relay City','Academy','Dynamo Works','Airfield'])
+      assert.ok(labels.some(l=>l.name===name),width+'px: '+name)
+    for(const [i,a] of labels.entries())for(const b of labels.slice(i+1))
+      assert.ok(Math.abs(a.x-b.x)>=a.width+b.width||Math.abs(a.z-b.z)>=font*1.12,a.name+' / '+b.name)
+  }
+})

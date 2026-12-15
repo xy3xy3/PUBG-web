@@ -111,16 +111,15 @@ function paintChart(canvas:HTMLCanvasElement,map:BrMap){
     }
     local.putImageData(buf,0,0)
     c.drawImage(patch,(x+extent*.5)*scale,(z+extent*.5)*scale,w*scale,d*scale)
-    // Roof silhouettes are world-projected from live shared footprints,
-    // never pasted from the external reference or snapped to north.
-    for(const b of exteriorPaiNan()){
-      const {x,z,w,d}=b.footprint
+    // The local cover and roof silhouettes share the navigation
+    // geometry's frame, including the offset seam on the west group.
+    for(const b of exteriorPaiNan())for(const {box:{x,z,w,d},role} of b.roofPieces??[{box:b.footprint,role:'body'}]){
       const outline=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{
         const p=paiNanToWorld(x+u*w*.5,z+v*d*.5)
         return [(p.x+extent*.5)*scale,(p.z+extent*.5)*scale] as const
       })
       path(outline,true)
-      c.fillStyle=b.finish==='timber'?'#bbb095':b.finish==='rust'?'#be9b86':'#bac5b2'
+      c.fillStyle=role==='cover'?'#8eae9c':b.finish==='timber'?'#bbb095':b.finish==='rust'?'#be9b86':'#bac5b2'
       c.fill()
     }
   }

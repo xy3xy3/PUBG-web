@@ -51,6 +51,25 @@ than the northwest mouth. These are project measurements.
 The references inform spacing, silhouettes and materials. No source
 tiles, textures, video frames or geometry ship with the game.
 
+## Western roof group refinement
+
+The newer [VASEN approach at 00:25–00:30](https://www.bilibili.com/video/BV1ivRvYMEnw/?t=25)
+and the [2026 PC approach at 01:50](https://youtu.be/hLupZfhvp0k?t=110) separate the
+denser masses behind the riverfront from the narrower roofs at the bank.
+The two bridge centres register these views back to the official chart.
+Using bridge spacing as the local ruler gives a water-width ratio of roughly
+0.28–0.31 in sampled source cuts, compared with 0.29 in the project.
+The western rear roof group, not another river narrowing, is the focus.
+
+The aligned chart shows the western rear roof strip reads as a much more
+continuous group than the corresponding patch on the opposite bank.
+A new shared shallow cover relates two existing western volumes without
+creating a fake room below it. The route below remains dry and open on foot;
+the older open house retains both doors, and the adjacent existing model has
+not gained an unverified interior. The bridge decks, banks and road grades
+are unchanged. This is an exterior layout refinement, not a survey of the
+original village or its interior.
+
 ## Acceptance before calling the update complete
 
 - Capture the same north-up and downstream-oblique views at the

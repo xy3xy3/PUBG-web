@@ -9,6 +9,10 @@ type Box=Omit<CampHallBox,'kind'>
 type Light={density:T.IUniform<number>,fogTint:T.IUniform<T.Color>}
 type LocalBounds=Pick<Box,'x'|'z'|'w'|'d'>
 type House=ReturnType<typeof exteriorPaiNan>[number]
+type RoofPiece=NonNullable<House['roofPieces']>[number]
+export function riverTownRoofPieces(b:House):readonly RoofPiece[]{
+  return b.roofPieces??[{box:b.roof,pitch:b.pitch,role:'body'}]
+}
 
 const f=paiNanFrame
 const projection=[.74*f.ux+.47*f.uz,.74*f.vx+.47*f.vz] as const
@@ -20,12 +24,13 @@ function worldBounds(b:LocalBounds){
   return {...paiNanToWorld(b.x,b.z),w:Math.abs(f.ux)*b.w+Math.abs(f.vx)*b.d,d:Math.abs(f.uz)*b.w+Math.abs(f.vz)*b.d}
 }
 function roofShadow(b:House){
-  const {roof:r,pitch:p}=b
-  const n=8
-  if(!r||!p||p.h<=.001)return []
-  return Array.from({length:n},(_,i)=>{
-    const t=(i+.5)/n
-    return {x:r.x,z:r.z,y:r.y+r.h*.5+p.h*t,w:r.w*(1-t)+2*p.a*t,d:r.d*(1-t)+2*p.c*t,h:p.h/n}
+  return riverTownRoofPieces(b).flatMap(({box:r,pitch:p})=>{
+    const n=8
+    if(p.h<=.001)return []
+    return Array.from({length:n},(_,i)=>{
+      const t=(i+.5)/n
+      return {x:r.x,z:r.z,y:r.y+r.h*.5+p.h*t,w:r.w*(1-t)+2*p.a*t,d:r.d*(1-t)+2*p.c*t,h:p.h/n}
+    })
   })
 }
 
@@ -154,11 +159,15 @@ export function riverTownGeometry(site:HallSite,light:Light,wall:T.Texture,detai
   for(const [i,b] of buildings.entries()){
     const {model,steps}=site.sections[i],tone=palette[b.finish],wood=b.finish==='timber'
     level=b.base
+    const roofPieces=new Map(riverTownRoofPieces(b).map(piece=>[piece.box,piece]))
     for(const q of model.floors){
-      box(q,q.kind==='roof'?tone.roof:q.kind==='floor'?0x94836e:0xa09b8b,q.kind==='roof'?2:q.kind==='floor'?4:3)
-      if(q===b.roof&&b.pitch?.h){
-        const hip=hippedRoof(q,b.pitch,b.pitch.a>0)
-        batch.part(hip,tone.roof,q.x,q.y+q.h*.5,q.z)
+      const piece=roofPieces.get(q),roofCoat=piece?.role==='cover'?0x737d78:tone.roof
+      box(q,q.kind==='roof'?roofCoat:q.kind==='floor'?0x94836e:0xa09b8b,q.kind==='roof'?2:q.kind==='floor'?4:3)
+      if(piece&&piece.pitch.h>.001){
+        // Shared body and lower cover profiles are structural in both
+        // detail distances. One physical plate, one mesh, one caster.
+        const {pitch}=piece,hip=hippedRoof(q,pitch,pitch.a>0)
+        batch.part(hip,roofCoat,q.x,q.y+q.h*.5,q.z)
         mark(2,hip.attributes.position.count);hip.dispose()
       }
     }

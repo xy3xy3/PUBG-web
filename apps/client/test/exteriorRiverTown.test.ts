@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {exteriorBridgeHeight,exteriorActiveBridges,exteriorPaiNan,exteriorPaiNanRoofHeight,paiNanToWorld,paiNanProfileBounds} from '@rift/game'
+import {exteriorBridgeHeight,exteriorActiveBridges,exteriorHeight,exteriorPaiNan,exteriorPaiNanRoofHeight,paiNanToWorld,paiNanProfileBounds} from '@rift/game'
 import {hallSite,hallTreeOverlap} from '../src/exteriorHall.js'
-import {riverTownGeometry,riverTownSite} from '../src/exteriorRiverTown.js'
+import {riverTownGeometry,riverTownRoofPieces,riverTownSite} from '../src/exteriorRiverTown.js'
 import {bridges,islandSkin,landCover,treeWidth} from '../src/exteriorSkin.js'
 import {planTiles} from '../src/exteriorGrid.js'
 
@@ -24,15 +24,16 @@ test('Pai Nan packs both rows in one oriented batch, with exact roof and clear a
   for(const count of [Infinity,shell]){
     g.setDrawRange(0,count)
     for(const b of model){
-      const r=b.roof
-      for(const u of [-.45,-.18,0,.23,.46])for(const v of [-.43,0,.43]){
+      const pieces=riverTownRoofPieces(b)
+      assert.ok(pieces.every(({box})=>b.floors.includes(box)))
+      for(const {box:r,role} of pieces)for(const u of [-.45,-.18,0,.23,.46])for(const v of [-.43,0,.43]){
         const x=r.x+r.w*u,z=r.z+r.d*v,p=paiNanToWorld(x,z)
         const y=exteriorPaiNanRoofHeight(r,x,z)
         assert.notEqual(y,undefined,b.id)
         ray.set(new T.Vector3(p.x,y!+.3,p.z),new T.Vector3(0,-1,0))
         ray.far=.51
         const hit=ray.intersectObject(mesh)[0]
-        assert.ok(hit&&Math.abs(hit.point.y-y!)<.004,b.id+' roof')
+        assert.ok(hit&&Math.abs(hit.point.y-y!)<.004,b.id+' '+role+' roof')
       }
       if(b.closed)continue
       for(const door of b.doors){
@@ -43,6 +44,17 @@ test('Pai Nan packs both rows in one oriented batch, with exact roof and clear a
         assert.equal(ray.intersectObject(mesh).length,0,b.id+' doorway')
       }
     }
+    const cover=model.flatMap(riverTownRoofPieces).filter(p=>p.role==='cover')
+    assert.equal(cover.length,1)
+    const {box}=cover[0],a=paiNanToWorld(box.x,box.z-box.d*.36),z=paiNanToWorld(box.x,box.z+box.d*.34)
+    const floor=Math.max(...Array.from({length:13},(_,i)=>{
+      const t=i/12
+      return exteriorHeight('sanhok',a.x+(z.x-a.x)*t,a.z+(z.z-a.z)*t)
+    }))
+    const line=new T.Vector3(z.x-a.x,0,z.z-a.z)
+    assert.ok(box.y-box.h*.5-floor>2.65)
+    ray.set(new T.Vector3(a.x,floor+1.65,a.z),line.clone().normalize());ray.far=line.length()
+    assert.equal(ray.intersectObject(mesh).length,0,'the dry covered route is not a visually sealed room')
   }
   rock.dispose();wood.dispose();g.dispose();mesh.material.dispose()
   site.uniforms.sunHeight.value.dispose()

@@ -17,10 +17,11 @@ type Plan=Readonly<{
   id:string;bank:Bank;style:Flavor;finish:Finish;x:number;z:number;w:number;d:number
   closed?:boolean;two?:boolean;deck?:boolean;h?:number
 }>
+export type PaiNanRoofPiece=Readonly<{box:CampHallBox;pitch:Pitch;role:'body'|'cover'}>
 export type PaiNanDoor=CampOutworkDoor&Readonly<{side:Face;kind:'gallery'|'ground'}>
 export type PaiNanBuilding=CampHall&Readonly<{
   id:string;bank:Bank;style:Flavor;finish:Finish;bounds:Bounds;footprint:Bounds;closed:boolean
-  base:number;roof:CampHallBox;pitch:Pitch;doors:readonly PaiNanDoor[]
+  base:number;roof:CampHallBox;pitch:Pitch;roofPieces?:readonly PaiNanRoofPiece[];doors:readonly PaiNanDoor[]
   upper?:Readonly<{y:number;stair:CampHallStair;landing:Point}>
 }>
 
@@ -186,14 +187,37 @@ function building(p:Plan):PaiNanBuilding{
 
   const eave=style==='market'?.41:.39
   const roof=box(floors,'roof',x1-eave,x2+eave,z1-eave,z2+eave,cap-.19,cap)!
-  const pitch={h:style==='market'?.61:stilt?1.08:p.two?1.15:.92,
-    a:w>=d?w*.286:0,c:d>w?d*.292:0}
+  const linkedWest=p.id==='west-wide-court'||p.id==='west-south-court'
+  // The two retained shells read as one long stepped back-row group.
+  // Give them longer ridges along the local river axis, not
+  // the same short cross-ridge repeating on both sides of the village.
+  const pitch=linkedWest?{h:p.id==='west-wide-court'?.92:1.04,a:0,c:roof.d*.381}:
+    {h:style==='market'?.61:stilt?1.08:p.two?1.15:.92,
+      a:w>=d?w*.286:0,c:d>w?d*.292:0}
+  let roofPieces:readonly PaiNanRoofPiece[]|undefined
+  if(linkedWest){
+    const pieces:PaiNanRoofPiece[]=[{box:roof,pitch,role:'body'}]
+    if(p.id==='west-wide-court'){
+      // Shared dry, open-sided roof section across the old gap; the
+      // independent rooms, true portal ramps and native ground stay
+      // where they are. A recessed edge leaves the roof joints visible.
+      const l=-57.6,r=-44.38,n=-9.46,s=8.81
+      const level=cap-.18,soffit=level-.19
+      const cover=box(floors,'roof',l-x,r-x,n-z,s-z,soffit,level)!
+      pieces.push({box:cover,pitch:{h:.78,a:0,c:5.92},role:'cover'})
+      for(const u of [l+.23,r-.25])for(const v of [-6.7,8.64]){
+        const a=u-x,b=v-z
+        box(walls,'column',a-.125,a+.125,b-.125,b+.125,h(a,b)-.15,soffit)
+      }
+    }
+    roofPieces=pieces
+  }
   let l=Infinity,r=-Infinity,n=Infinity,s=-Infinity
   for(const b of [...walls,...floors,...stairs]){
     l=min(l,b.x-b.w*.5);r=max(r,b.x+b.w*.5);n=min(n,b.z-b.d*.5);s=max(s,b.z+b.d*.5)
   }
   return {id:p.id,bank:p.bank,style,finish:p.finish,closed,bounds:square(l,r,n,s),footprint:square(x+x1,x+x2,z+z1,z+z2),
-    entry:doors[0]?.entry??at(x,z),doors,walls,floors,stairs,base,roof,pitch,upper}
+    entry:doors[0]?.entry??at(x,z),doors,walls,floors,stairs,base,roof,pitch,...roofPieces&&{roofPieces},upper}
 }
 
 let village:readonly PaiNanBuilding[]|undefined
@@ -202,9 +226,14 @@ export function exteriorPaiNan():readonly PaiNanBuilding[]{
 }
 
 export function exteriorPaiNanRoofHeight(box:CampHallBox,x:number,z:number){
-  const p=exteriorPaiNan().find(b=>b.roof===box)
-  if(!p)return
-  const {h,a,c}=p.pitch,w=box.w*.5,d=box.d*.5
+  let pitch:Pitch|undefined
+  for(const b of exteriorPaiNan()){
+    if(b.roof===box){pitch=b.pitch;break}
+    const piece=b.roofPieces?.find(p=>p.box===box)
+    if(piece){pitch=piece.pitch;break}
+  }
+  if(!pitch)return
+  const {h,a,c}=pitch,w=box.w*.5,d=box.d*.5
   return box.y+box.h*.5+h*max(0,min(1,(w-Math.abs(box.x-x))/(w-a),(d-Math.abs(box.z-z))/(d-c)))
 }
 

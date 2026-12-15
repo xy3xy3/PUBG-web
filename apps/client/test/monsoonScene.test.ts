@@ -3,7 +3,7 @@ import test from 'node:test'
 import {MeshBasicMaterial} from 'three'
 import {world,ground,roadHeight} from '@rift/game'
 import {Batch} from '../src/scene/geometry.js'
-import {rainCrown,estuarySpan} from '../src/scene/monsoon.js'
+import {rainCrown,estuarySpan,estuaryApproachY} from '../src/scene/monsoon.js'
 
 test('the two tropical crowns use deterministic bounded geometry above the trunk base',()=>{
   for(const palm of [true,false]){
@@ -36,6 +36,13 @@ test('Monsoon decks, piers and rails match world collision bounds in all four ti
     if(b.kind==='bridge'){
       assert.ok(ground('sanhok',b.x,b.z)<0)
       assert.equal(roadHeight('sanhok',b.x,b.z),b.y+b.h)
+      for(const sign of [-1,1]){
+        const x=b.x+(b.w>b.d?sign*(b.w/2-1):0),z=b.z+(b.d>b.w?sign*(b.d/2-1):0)
+        const bank=ground('sanhok',x,z)
+        assert.equal(bank,b.y+b.h)
+        const recess=bank-estuaryApproachY(x,z,bank)
+        assert.ok(recess>.02&&recess<.08,'dry abutment must be just beneath the deck')
+      }
       assert.ok(patch.trim.vertexCount>0)
     }
     m.geometry.dispose();m.material.dispose()

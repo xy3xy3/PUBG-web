@@ -301,7 +301,7 @@ export class Foliage{
   constructor(scene:T.Scene,private mode:MapId){
     this.surface=terrainSampler(scene,mode)
     const boxes=world(mode).boxes
-    this.roofs=boxes.filter(b=>b.kind==='roof')
+    this.roofs=boxes.filter(b=>b.kind==='roof'||b.kind==='bridge')
     this.trees=boxes.filter(b=>b.kind==='pine')
     const n=this.trees.length
     const trunk=new T.CylinderGeometry(.07,.54,.98,8,1,true).translate(0,.49,0)
@@ -415,7 +415,9 @@ type Cover={
 // rooted. In BR, quality may drop pebbles, never the silhouettes of the grass.
 export function plantField(cover:Cover,cx:number,cz:number,high:boolean,cuts:ReturnType<typeof cutsNear>){
   const {mode,field,shrubs,scree,surface}=cover
-  const roofs=cover.roofs.filter(r=>Math.abs(r.x-cx)<50&&Math.abs(r.z-cz)<50)
+  // Large decks can overlap this 34 m patch while their centre is >50 m
+  // away. Cull by bounds, otherwise tuft placement pops at the abutment.
+  const roofs=cover.roofs.filter(r=>Math.abs(r.x-cx)<36+r.w/2&&Math.abs(r.z-cz)<36+r.d/2)
   const map=world(mode),meadow=isBrMap(mode)
   const mown=mode==='training'?mownPracticeAreas(cx,cz):null
   const extent=meadow||high?51:42

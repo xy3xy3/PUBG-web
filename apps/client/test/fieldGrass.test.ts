@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {InstancedMesh,MeshBasicMaterial,PlaneGeometry,Vector3} from 'three'
-import {inletBridge,roadDistance,type Box,type MapId} from '@rift/game'
+import {inletBridge,roadDistance,world,type Box,type MapId} from '@rift/game'
 import {Foliage,plantField} from '../src/scene/foliage.js'
 import {cutsNear} from '../src/scene/terrainCuts.js'
 
@@ -57,6 +57,20 @@ test('vegetation does not stand in water, across roads, indoors or on fresh exca
   const b=inletBridge,bank=grow(128,168)
   for(const {x,z} of stems(bank.field)){
     assert.ok(Math.abs(x-b.x)>b.length/2+11||Math.abs(z-b.z)>b.width/2+.6)
+  }
+})
+
+test('grass and scree stay off both ends of every bridge even near patch boundaries',()=>{
+  for(const mode of ['br','sanhok'] as const){
+    const decks=world(mode).boxes.filter(b=>b.kind==='bridge')
+    for(const b of decks)for(const sign of [-1,1]){
+      const x=b.x+(b.w>b.d?sign*(b.w/2+22):0)
+      const z=b.z+(b.d>b.w?sign*(b.d/2+22):0)
+      const field=grow(x,z,true,flat,decks,[],mode)
+      for(const m of [field.field,field.shrubs,field.scree])
+        for(const p of stems(m))
+          assert.ok(Math.abs(p.x-b.x)>b.w/2+.6||Math.abs(p.z-b.z)>b.d/2+.6)
+    }
   }
 })
 

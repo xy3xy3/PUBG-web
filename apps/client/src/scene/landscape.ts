@@ -2,7 +2,7 @@ import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 import {isBrMap,ground,roadDistance,world,monsoonWildSurface,type MapId,type State} from '@rift/game'
 import {texture} from './geometry.js'
-import {bootcampYard} from './monsoon.js'
+import {bootcampYard,estuaryApproachY} from './monsoon.js'
 import {Foliage} from './foliage.js'
 import {Weather} from './weather.js'
 import {bakeIslandShade,islandLight} from './islandShade.js'
@@ -71,7 +71,7 @@ function tile(mode:MapId, span:number, cx:number, cz:number, n:number) {
   const fields:number[]=[]
   for(let i=0;i<pos.count;i++) {
     const x=pos.getX(i),z=pos.getZ(i),y=ground(mode,x,z)
-    pos.setY(i,y)
+    pos.setY(i,mode==='sanhok'?estuaryApproachY(x,z,y):y)
     uv.setXY(i,x/10,z/10)
     fields.push(Math.min(roadDistance(mode,x,z),10),y,
       .5+.2*Math.sin(x*.45+z*.2)+.15*Math.cos(x*.12-z*.29)+.15*Math.sin(x*.08))

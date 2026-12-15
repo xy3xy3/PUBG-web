@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type {Box} from '@rift/game'
+import {sanhokBridges,type Box} from '@rift/game'
 import type {DistrictBatch} from './architecture.js'
 import {painted,random} from './geometry.js'
 
@@ -7,6 +7,19 @@ import {painted,random} from './geometry.js'
 export const bootcampYard={x:-22,z:0,halfWidth:25,halfLength:25,edge:4} as const
 export const inBootcampYard=(x:number,z:number)=>
   Math.abs(x-bootcampYard.x)<bootcampYard.halfWidth&&Math.abs(z-bootcampYard.z)<bootcampYard.halfLength
+
+// The physics surface must meet a deck exactly or wheels catch the edge.
+// Drop only the rendered earth by 4 cm over the dry overlap. Include one
+// extra grid cell to prevent z-fighting at the end of the deck.
+export function estuaryApproachY(x:number,z:number,y:number){
+  for(const b of sanhokBridges){
+    if(y<b.y-.04||y>b.y+.05)continue
+    const dx=Math.abs(x-b.x),dz=Math.abs(z-b.z)
+    if(Math.abs((b.axis==='x'?dx:dz)-b.length/2)<5.5&&(b.axis==='x'?dz:dx)<b.width/2+2)
+      return b.y-.04
+  }
+  return y
+}
 
 // A bridge is a set of shared colliders, not a hard-coded point on the map.
 // Paint in local deck coordinates so joints also cross the west coast road.

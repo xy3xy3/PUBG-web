@@ -9,9 +9,9 @@ type Light={density:T.IUniform<number>,fogTint:T.IUniform<T.Color>}
 
 export function campBravoSite(camp=exteriorCampBravo()){
   const parts=camp.buildings.map(b=>({model:{...b,walls:b.walls.flatMap(dockRail)},finish:'plaster' as const}))
-  // Elevations are local to this ridge. A short depth range lets the
-  // balcony and open stairwell cast detailed shadows on the lower gallery.
-  return surveySite(parts,camp.paving,camp.clearings,true)
+  // Include the downhill area under the chart: empty texels must stay
+  // below the terrain as well as the slab foundations.
+  return surveySite(parts,camp.paving,camp.clearings,true,[],0)
 }
 
 function concrete(site:HallSite,light:Light,stone:T.Texture,grit:T.Texture){

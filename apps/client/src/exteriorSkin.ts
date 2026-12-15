@@ -279,11 +279,14 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             ${clay?`
             // Local laterite: broken grass margins on the original slope,
             // with real openings in the gallery's projected shadow.
-            float wear=pad+.51*change+.46*(grass.g-.13);
-            float amount=smoothstep(.0,.20,pad)*smoothstep(.19,.86,wear)*(1.-smoothstep(.10,.40,road));
+            float stain=texture2D(turf,xz*.063).r;
+            float fringe=clamp(.71*change+1.7*(grass.g-.11)+1.31*(stain-.12),-.42,.38);
+            float wear=pad+fringe;
+            float amount=smoothstep(.0,.20,pad)*smoothstep(.26,.92,wear)*(1.-smoothstep(.10,.40,road));
             vec3 soil=mix(vec3(.235,.082,.034),vec3(.365,.162,.078),growth);
             soil*=clamp(.48+2.45*grain.r+.85*rock.r,.47,1.42);
-            lit=mix(lit,soil,amount*(.93-.26*smoothstep(.21,.34,grass.g)));
+            float weed=smoothstep(.17,.29,grass.g+.55*stain-.31*change);
+            lit=mix(lit,soil,amount*(.96-.49*weed));
             float reach=1.-smoothstep(510.,600.,length(cameraPosition-vec3(courtyard.x,16.,courtyard.y)));
             if(reach>0.)lit*=1.-.59*reach*inShade(world,n);
             `:`

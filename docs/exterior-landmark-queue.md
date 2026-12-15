@@ -57,7 +57,9 @@ and buildings are separate from that ground.
 
 These are names in the project, **not** completed surveys. Choose an original
 route at each site after checking its surroundings. Smaller settlements follow
-the larger districts.
+the larger districts. Once both sides of Georgopol are verified, continue
+with Pochinki, then Camp Alpha and Rozhok. These are priorities, not claims
+of completed reference surveys.
 
 | Sanhok | Erangel |
 | --- | --- |

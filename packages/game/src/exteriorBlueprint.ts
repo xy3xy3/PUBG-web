@@ -6,7 +6,7 @@
  */
 export type OverviewPoint=readonly [east:number,south:number]
 type Exterior={extent:number;land:ReadonlyArray<ReadonlyArray<OverviewPoint>>;
-  channels:ReadonlyArray<ReadonlyArray<OverviewPoint>>;crossings:ReadonlyArray<readonly [OverviewPoint,OverviewPoint]>}
+  channels:ReadonlyArray<ReadonlyArray<OverviewPoint>>;lakes?:ReadonlyArray<ReadonlyArray<OverviewPoint>>;riverCrossings?:ReadonlyArray<readonly [OverviewPoint,OverviewPoint]>;crossings:ReadonlyArray<readonly [OverviewPoint,OverviewPoint]>}
 
 const erangel:Exterior={
   extent:8000,
@@ -16,6 +16,13 @@ const erangel:Exterior={
   ],
   channels:[
     [[105,217],[154,238],[204,243],[252,257],[278,276],[307,292],[342,273],[376,252],[405,259],[431,240],[449,221],[468,209]],
+  ],
+  lakes:[[[426,219],[433,206],[447,198],[472,196],[484,200],[480,210],[469,220],[453,221],[442,217]]],
+  riverCrossings:[
+    [[160,216],[146,261]],
+    [[220,237],[218,264]],
+    [[273,260],[266,303]],
+    [[379,239],[379,278]],
   ],
   crossings:[
     [[292,489],[363,575]],

@@ -9,15 +9,17 @@ const smooth=(v:number)=>{const t=sat(v);return t*t*(3-2*t)}
 // A 2D map tells us planimetry, not elevation. Use independent relief envelopes
 // at observed uplands for a metric-scale prototype; never describe these
 // elevation values, the seabed, or cliff profiles as measured PUBG data.
-type Hill=readonly [east:number,south:number,w:number,d:number,height:number]
+type Hill=readonly [east:number,south:number,w:number,d:number,height:number,azimuth?:number]
 const relief:Record<Island,readonly Hill[]>={
   br:[
-    [535,112,82,86,206],[208,292,61,82,119],[152,476,59,53,64],
+    [535,112,55,81,150,.64],[582,80,48,44,61,-.4],[513,160,60,41,70,.42],
+    [208,292,73,39,119,-.78],[179,342,46,34,46,-.32],[152,476,59,53,64,-.46],
     [361,193,37,66,47],[612,351,53,78,64],[453,560,109,44,58],
     [475,646,96,36,32],[340,370,70,56,26],
   ],
   sanhok:[
-    [211,335,64,89,124],[529,124,72,56,102],[517,315,63,78,70],
+    [211,335,43,87,108,.71],[245,292,28,46,43,.37],[529,124,44,56,102,.63],
+    [572,181,52,28,58,.60],[517,315,53,75,70,.42],
     [399,418,37,52,39],[329,624,93,73,78],[567,523,64,86,59],
     [591,205,72,70,30],[237,549,49,66,46],
   ],
@@ -40,11 +42,13 @@ function bake(map:Island){
   const wet=new Uint8Array(size*size).fill(1),dist=new Float32Array(wet.length).fill(Infinity)
   const step=768/(size-1)
   for(let z=0;z<size;z++){
-    for(const poly of model.land){
-      const cuts=scanline(poly,z*step)
-      for(let k=0;k+1<cuts.length;k+=2){
-        const l=Math.ceil(cuts[k]/step),r=Math.min(size-1,Math.floor(cuts[k+1]/step))
-        wet.fill(0,z*size+l,z*size+r+1)
+    for(const [polys,water] of [[model.land,0],[model.lakes??[],1]] as const){
+      for(const poly of polys){
+        const cuts=scanline(poly,z*step)
+        for(let k=0;k+1<cuts.length;k+=2){
+          const l=Math.ceil(cuts[k]/step),r=Math.min(size-1,Math.floor(cuts[k+1]/step))
+          wet.fill(water,z*size+l,z*size+r+1)
+        }
       }
     }
   }
@@ -72,14 +76,20 @@ function bake(map:Island){
     const i=z*size+x
     dist[i]=Math.min(dist[i],1+dist[i+1],1+dist[i+size],d+dist[i+size-1],d+dist[i+size+1])
   }
+  const ridges=relief[map].map(([a,b,w,d,h,yaw=0])=>
+    [a,b,1/w,1/d,h,Math.cos(yaw),Math.sin(yaw)] as const)
   for(let z=0;z<size;z++)for(let x=0;x<size;x++){
     const i=z*size+x,metres=dist[i]*cellMetres
     if(wet[i]){dist[i]=-Math.min(42,metres*.32);continue}
     const east=x*step,south=z*step
-    const hills=relief[map].reduce((sum,[a,b,w,d,h])=>{
-      const shape=1-((east-a)/w)**2-((south-b)/d)**2
-      return sum+h*smooth(shape)
-    },0)
+    let hills=0
+    for(const [a,b,iw,id,h,cos,sin] of ridges){
+      const dx=east-a,dz=south-b
+      const u=(dx*cos+dz*sin)*iw,v=(-dx*sin+dz*cos)*id
+      const notch=.11*Math.sin(.07*dx+.14*dz)*Math.sin(.18*dz)
+      const shape=1-u*u-v*v+notch
+      if(shape>0)hills+=h*smooth(shape)
+    }
     const ripple=Math.sin(east*.085+south*.027)*Math.cos(east*.031-south*.046)*7+
       Math.sin(east*.26-south*.18)*2
     dist[i]=.17*Math.min(37,metres)+smooth((metres-11)/87)*Math.max(0,5+hills+ripple)

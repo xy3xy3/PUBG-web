@@ -38,8 +38,12 @@ test('compact minimap limits text to one localized district, away from center an
       assert.notEqual(labels[0].text,site.name)
       assert.ok(labels[0].max<52)
       assert.ok(labels[0].y>12)
-      assert.equal(paint(site.x,site.z+32,72).names.length,0)
-      assert.equal(paint(site.x+88,site.z,72).names.length,0)
+      // The current settlement must not cover the arrow or the rim. A
+      // neighboring district may legitimately supply the one visible label.
+      for(const nearby of [paint(site.x,site.z+32,72),paint(site.x+88,site.z,72)]){
+        assert.ok(nearby.names.length<=1)
+        assert.ok(!nearby.names.some(label=>label.text===labels[0].text))
+      }
     }
   }finally{setLanguage('en')}
 })
@@ -51,4 +55,14 @@ test('Monsoon minimap pins each district to its own world, not the Skeld atlas',
     assert.equal(names[0].text,name)
     assert.equal(names[0].x,0)
   }
+})
+
+test('the first-island minimap can label new districts in Chinese',()=>{
+  setLanguage('zh-CN')
+  try{
+    for(const label of [{name:'Academy',text:'学院'},{name:'Airfield',text:'南岛机场'}]){
+      const site=world('br').landmarks!.find(place=>place.name===label.name)!
+      assert.deepEqual(paint(site.x,site.z,72).names.map(n=>n.text),[label.text])
+    }
+  }finally{setLanguage('en')}
 })

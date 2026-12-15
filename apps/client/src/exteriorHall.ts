@@ -38,8 +38,8 @@ export function hallTreads(s:Flight):Box[]{
 // Orthographic depth from the same fixed NW sun as the island. Rasterize
 // axis-aligned solids only once. A local 8-bit texture avoids a shadow pass
 // over every page of the island and works through the actual window holes.
-export function hallSun(boxes:Box[],paving:readonly Slot[]=[]){
-  const bottom=Math.min(...boxes.map(b=>b.y-b.h/2))-1
+export function hallSun(boxes:Box[],paving:readonly Slot[]=[],receiverFloor=Infinity){
+  const bottom=Math.min(receiverFloor,...boxes.map(b=>b.y-b.h/2))-1
   const span=Math.max(...boxes.map(b=>b.y+b.h/2))-bottom+1
   const region=[...boxes,...paving]
   const u=Math.min(...region.map(b=>b.x-b.w/2))-4,v=Math.min(...region.map(b=>b.z-b.d/2))-4
@@ -111,10 +111,10 @@ const unite=(sites:readonly Slot[]):Slot=>{
 /** Build one local geometry batch and atlas without sharing paint choices,
  * reference levels or clearance rectangles between distant districts. */
 export function surveySite(parts:readonly Section[],paved:readonly Slot[],cleared:readonly Slot[],river=false,
-  shade:readonly Box[]=[]){
+  shade:readonly Box[]=[],receiverFloor?:number){
   const sections=parts.map(s=>({...s,bounds:hallBounds(s.model),steps:s.model.stairs.flatMap(hallTreads)}))
   const bounds=river?unite(sections.map(s=>s.bounds)):sections[0].bounds
-  const sun=hallSun([...sections.flatMap(({model,steps})=>[...model.walls,...model.floors,...steps]),...shade],paved)
+  const sun=hallSun([...sections.flatMap(({model,steps})=>[...model.walls,...model.floors,...steps]),...shade],paved,receiverFloor)
   const {x,z,w,d}=bounds
   const uniforms={sunHeight:{value:sun.tex},sunOrigin:{value:sun.origin},sunSize:{value:sun.size},
     sunSpan:{value:sun.span},sunStep:{value:sun.step},courtyard:{value:new T.Vector4(x,z,w/2,d/2)}}

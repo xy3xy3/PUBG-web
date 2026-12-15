@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {exteriorGeorgopol} from '@rift/game'
+import {exteriorGeorgopol,exteriorHeight} from '@rift/game'
 import {georgopolGeometry,georgopolSite} from '../src/exteriorGeorgopol.js'
-import {FieldHall} from '../src/exteriorHall.js'
+import {FieldHall,hallSun} from '../src/exteriorHall.js'
 import {islandSkin} from '../src/exteriorSkin.js'
 
 const light={density:{value:.001},fogTint:{value:new T.Color()}}
@@ -70,4 +70,25 @@ test('the dry freight yard reuses the riverfront shadow slot, not the sea or sch
   assert.equal(freed,0)
   skin.dispose();mask.dispose();depth.dispose()
   assert.equal(freed,count)
+})
+
+test('exposed shore sits above empty shadow texels without moving other charts',()=>{
+  const {centre:{x,z}}=exteriorGeorgopol(),{uniforms:u}=georgopolSite()
+  const origin=u.sunOrigin.value,step=u.sunStep.value,tex=u.sunHeight.value
+  const {width,data}=tex.image
+  for(let i=32;i<=72;i+=1){
+    const east=x+i,south=z+77
+    const h=exteriorHeight('br',east,south)-origin.y+step
+    const col=Math.floor((east-origin.x+.74*h)/step)
+    const row=Math.floor((south-origin.z+.47*h)/step)
+    assert.equal(data[2*(row*width+col)],0)
+    assert.ok(h>0)
+  }
+  assert.ok(width<=400)
+  tex.dispose()
+  const control=[{x:3,y:11,z:5,w:2,h:3,d:4}]
+  const normal=hallSun(control),shore=hallSun(control,[],0)
+  assert.equal(normal.origin.y,8.5)
+  assert.equal(shore.origin.y,-1)
+  normal.tex.dispose();shore.tex.dispose()
 })

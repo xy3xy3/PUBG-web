@@ -9,7 +9,9 @@ type Sun={density:T.IUniform<number>,fogTint:T.IUniform<T.Color>}
 
 export function georgopolSite(model=exteriorGeorgopol()){
   const cargo={...model,walls:model.walls.flatMap(dockRail)}
-  return surveySite([{model:cargo,finish:'rust'}],model.paving,model.clearings)
+  // The bare bank drops below the lowest step. Include dry ground down
+  // to sea level so zero (an empty shadow texel) cannot shade the slope.
+  return surveySite([{model:cargo,finish:'rust'}],model.paving,model.clearings,false,[],0)
 }
 
 // The surface material and rail profiles are shared with the smaller

@@ -28,7 +28,7 @@ const clearings=[
 ]
 const compoundWalk=[
   bootcampAt(-41.8,57.55),bootcampAt(-42.9,45.1),bootcampAt(-42.8,28.65),bootcampAt(-40.75,20.5),
-  bootcampAt(-20.8,20.5),bootcampAt(9,20.5),bootcampAt(35,24.5),bootcampAt(34.8,37.5),
+  bootcampAt(-20.8,20.5),bootcampAt(9,19.55),bootcampAt(32,19.55),bootcampAt(35,24.5),bootcampAt(34.8,37.5),
   bootcampAt(34.8,56.7),bootcampAt(12.6,56.7),
   bootcampAt(34.8,56.7),bootcampAt(34.9,84.93),bootcampAt(-16.0,87.42),bootcampAt(-48.2,86.65),bootcampAt(-48.2,57.55),bootcampAt(-41.8,57.55),
 ]

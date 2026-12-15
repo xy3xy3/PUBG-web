@@ -15,7 +15,7 @@ export type CampHall=Readonly<{
 type Rect=readonly [left:number,right:number,north:number,south:number]
 type Side=Door['side']
 type Step=Readonly<{y:number;stair:CampHallStair;landing:Point}>
-type RoofOpening=Readonly<{id:string;kind:'opening';area:Bounds;cuts:readonly Bounds[];depth:number}>
+type RoofOpening=Readonly<{id:string;kind:'opening'|'stair';area:Bounds;cuts:readonly Bounds[];depth:number}>
 export type BootcampRoofForm=Readonly<{
   pieces:readonly CampHallBox[];parapets:readonly CampHallBox[]
   openings:readonly RoofOpening[];recessPanels:readonly CampHallBox[]
@@ -39,8 +39,12 @@ const cuts:readonly Rect[]=[
   [-28.04,-23.40,57.70,59.05],[-26.92,-24.12,59.05,59.71],
 ]
 const first=[-8.72,-6.02,34.11,44.02] as const,next=[-6.13,-3.45,53.95,64.55] as const
-const gallery=[4.4,8.08,51.54,54.42] as const,flight=[5.15,7.75,54.42,63.92] as const
-const northSeam=38.83,southSeam=72.25,annexSeam=57.55,galleryDoor=52.94
+// The reference establishes the eastward final rise only. The lower
+// indoor approach and opening are authored for this shared collision model.
+const flight=[10.8,19.6,66.82,69.58] as const
+const flightCut=[12.45,19.6,66.82,69.58] as const
+const stairZ=68.2
+const northSeam=38.83,southSeam=72.25,annexSeam=57.55
 const sample=(p:Rect)=>{
   let low=Infinity,high=-Infinity
   const [l,r,n,s]=p
@@ -123,7 +127,7 @@ function redSpine():BootcampCorePart{
     const show=e.side==='east'?towardCourt:e.side==='west'?beyondAnnex:true
     face(b,e,base,mid,exterior,show)
     face(b,e,mid,up,[['west',annexSeam,3.3],['east',northSeam,3.45],['east',southSeam,3.62]],show)
-    face(b,e,up,top,[['east',northSeam,3.45],['east',southSeam,3.62],['east',galleryDoor,2.54]],e.side==='east'?towardCourt:true)
+    face(b,e,up,top,[['east',northSeam,3.45],['east',southSeam,3.62]],e.side==='east'?towardCourt:true)
   }
   deck(b,spine,mid,first);deck(b,spine,up,next)
   straight(b,first,base,mid);stairRim(b,first,mid)
@@ -132,23 +136,9 @@ function redSpine():BootcampCorePart{
   const parapets=roofGuard(b,spine,[['east',northSeam,14.2],['east',southSeam,17.2]])
   edge(b,parapets,'z',-10.45,37.3,43.1,top+.72,.55)
   edge(b,parapets,'z',4.27,49.51,53.78,top+.72,.57)
-  // Both walks are physical: the second exposed staircase touches the
-  // southwest edge of the south wing, never cuts the higher roof plane.
-  deck(b,gallery,up)
-  const f=straight(b,flight,up,top)
-  for(const x of [8.04])b.solid('rail',x-.075,x+.075,51.54,54.38,up,up+.84)
-  b.solid('rail',4.4,8.07,51.56,51.70,up,up+.86)
-  for(const x of [5.075,7.825])for(let i=0;i<9;i++){
-    const a=54.42+9.5*i/9,c=54.42+9.5*(i+1)/9,y=up+(top-up)*i/9
-    b.solid('rail',x-.062,x+.062,a,c,y,y+.9)
-  }
-  for(const [x,z] of [[7.91,52.23],[7.91,54.14],[7.94,59.33]]){
-    const soffit=z>57?up+(top-up)*(z-54.42)/9.5-.17:up-slab
-    b.solid('column',x-.135,x+.135,z-.135,z+.135,ground(x,z)-.15,soffit)
-  }
   return {id:'west-spine',role:'red-core',entry:b.doors[0].entry,bounds:inputBounds(b),base,doors:b.doors,
     roof:cap,roofForm:roofShape([cap],parapets),walls:b.walls,floors:b.floors,stairs:b.stairs,
-    upper:{y:up,stair:u,landing:at(-4.79,65.27)},roofAccess:{y:top,stair:f,landing:at(6.45,65.23)}}
+    upper:{y:up,stair:u,landing:at(-4.79,65.27)}}
 }
 
 function redWing(isNorth:boolean):BootcampCorePart{
@@ -164,13 +154,26 @@ function redWing(isNorth:boolean):BootcampCorePart{
   // Adjacent upper slabs touch their exact shared junctions. The lower
   // outside grades vary, so only the two upper circulation planes join.
   deck(b,p,mid);deck(b,p,up)
-  const cap=roof(b,p,top)
-  const rails:Portal[]=[['west',v,34]]
-  if(!isNorth)rails.push(['north',6.45,2.92])
-  const parapets=roofGuard(b,p,rails)
+  let pieces:CampHallBox[],openings:RoofOpening[]=[],roofAccess:Step|undefined
+  if(isNorth)pieces=[roof(b,p,top)]
+  else{
+    const [l,r,n,s]=p,[a,c,u,v]=flightCut
+    pieces=([[l,a,n,s],[c,r,n,s],[a,c,n,u],[a,c,v,s]] as const).map(q=>roof(b,q,top))
+    const opening=rect(...flightCut)
+    openings=[{id:'south-roof-stair',kind:'stair',area:opening,cuts:[opening],depth:top-up}]
+    b.run(...flight,up,top,'x')
+    roofAccess={y:top,stair:b.stairs.at(-1)!,landing:at(20.7,stairZ)}
+  }
+  const cap=pieces[0],parapets=roofGuard(b,p,[['west',v,34]])
+  if(!isNorth){
+    const [a,c,u,v]=flightCut
+    edge(b,parapets,'x',u-.115,a,c,top)
+    edge(b,parapets,'x',v+.115,a,c,top)
+    edge(b,parapets,'z',a-.115,u,v,top)
+  }
   edge(b,parapets,'x',isNorth?32.54:79.51,isNorth?16.9:10.1,isNorth?23.1:16.6,top+.72,.61)
   return {id:isNorth?'north-arm':'south-arm',role:'red-core',entry:b.doors[0].entry,bounds:inputBounds(b),base,
-    roof:cap,roofForm:roofShape([cap],parapets),doors:b.doors,walls:b.walls,floors:b.floors,stairs:b.stairs}
+    roof:cap,roofForm:roofShape(pieces,parapets,openings),roofAccess,doors:b.doors,walls:b.walls,floors:b.floors,stairs:b.stairs}
 }
 
 function lowAnnex():BootcampCorePart{
@@ -206,11 +209,12 @@ export function exteriorBootcampArrival(){
   return {...entry,yaw:Math.atan2(inside.x-entry.x,entry.z-inside.z)}
 }
 export function exteriorBootcampVisitorRoute():readonly RouteStop[]{
-  const [low,body]=exteriorBootcampCoreParts(),door=low.doors[0]
+  const [low,body,,southWing]=exteriorBootcampCoreParts(),door=low.doors[0]
   return [door.entry,{...door.inside,floor:mid},{...at(-14.10,annexSeam),floor:mid},
     {...at(-8.10,annexSeam),floor:mid},{...at(-8.1,52.92),floor:mid},{...at(-4.79,52.92),floor:mid},
-    {...body.upper!.landing,floor:up},{...at(-2.25,65.27),floor:up},{...at(-2.25,galleryDoor),floor:up},
-    {...at(6.45,galleryDoor),floor:up},{...at(6.45,54.42),floor:up},{...body.roofAccess!.landing,floor:top}]
+    {...body.upper!.landing,floor:up},{...at(-2.25,65.27),floor:up},{...at(-2.25,southSeam),floor:up},
+    {...at(9.7,southSeam),floor:up},{...at(9.7,stairZ),floor:up},{...at(10.8,stairZ),floor:up},
+    {...southWing.roofAccess!.landing,floor:top}]
 }
 export function exteriorBootcampLowOpening(){
   const p=exteriorBootcampCoreParts()[0]

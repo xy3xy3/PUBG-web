@@ -8,7 +8,7 @@ type Point=Readonly<{x:number;z:number}>
 type Bounds=Readonly<Point&{w:number;d:number}>
 type Box=Omit<CampHallBox,'kind'>
 type Light={density:T.IUniform<number>,fogTint:T.IUniform<T.Color>}
-export type BootcampArtKind='main'|'main-annex'|'east-warehouse'|'north-warehouse'|'service'|'village'|'village-timber'
+export type BootcampArtKind='gray-short'|'gray-long'|'gray-setback'|'main'|'main-annex'|'east-warehouse'|'north-warehouse'|'service'|'village'|'village-timber'
 export type BootcampArtPart=Readonly<{model:CampHall;kind:BootcampArtKind;key:string;roof?:CampHallBox;pitch?:Readonly<{h:number;a:number;c:number}>;accents?:readonly Bounds[];opening?:Bounds;
   roofForm?:Readonly<{pieces:readonly CampHallBox[];parapets:readonly CampHallBox[];recessPanels:readonly CampHallBox[]}>}>
 export type BootcampGroundPatch=Readonly<{outline:readonly Point[];ink:number;edge:number}>
@@ -88,6 +88,9 @@ export const bootcampYardTint=`
   }
 `
 const palettes:Record<BootcampArtKind,readonly [number,number,number]>={
+  'gray-short':[0xa5aaa3,0x858c8b,0x888d84],
+  'gray-long':[0x9fa6a3,0x828b89,0x858a83],
+  'gray-setback':[0xaab0a7,0x818989,0x888d85],
   main:[0xb2aea4,0x838a89,0x777970], 'main-annex':[0xaaa99e,0x7e8582,0x858477], 'east-warehouse':[0xa9ad9f,0x918076,0x717872],
   'north-warehouse':[0xa9aa9f,0x867269,0x808277], service:[0xacae9e,0x92968c,0x767d74],
   village:[0xb8ae93,0x7b8077,0x7f8275], 'village-timber':[0x977d63,0x7e796f,0x656e64],
@@ -139,6 +142,18 @@ function material(site:HallSite,light:Light,stone:T.Texture,wood:T.Texture){
           float age=.82+.17*lichen;
           paint=mix(paint,oxide*clamp(.72+1.65*grit,.61,1.29),plinth*mix(.22,.94,coating)*age);
           paint*=1.-.10*(1.-smoothstep(.025,.138,abs(height-3.29)));
+        }else if(finish>10.5){
+          // Unpainted poured concrete: paler caps, subtle mould joints
+          // and a darker skirt without a colored belt or new texture.
+          float moisture=(1.-smoothstep(.03,.83,height+.64*weather));
+          float line=grooves(panel.x*.29+style*.27,.011);
+          if(n.y>.45){
+            float slabLine=max(grooves(p.x*.24,.012),grooves(p.y*.26,.012));
+            paint*=.95+.09*lichen-.085*slabLine;
+          }else{
+            paint*=.96-.15*moisture-.07*line;
+            paint=mix(paint,paint*vec3(.81,.90,.89),lichen*.17);
+          }
         }else if(finish>9.5){
           // The annex's dark gap comes from omitted shared roof faces.
           // Only surviving solid coping gets a little exposed aggregate.
@@ -228,14 +243,14 @@ export function bootcampArtGeometry(site:HallSite,light:Light,stone:T.Texture,wo
   const styleAt=(i:number)=>((principalCount&&i>=principalCount?i+7-principalCount:i)*.61803398+.37)%1
   for(let index=0;index<art.length;index++){
     const {model,kind,roof,pitch,accents,roofForm,opening}=art[index],section=site.sections[index],tone=palettes[kind]
-    const historic=kind==='main',annex=kind==='main-annex',warehouse=kind.endsWith('-warehouse'),timber=kind==='village-timber'
+    const gray=kind.startsWith('gray-'),historic=kind==='main',annex=kind==='main-annex',warehouse=kind.endsWith('-warehouse'),timber=kind==='village-timber'
     const grade=Math.min(...model.floors.filter(b=>historic?b.kind==='floor':b.kind==='foundation'||b.kind==='floor').map(b=>b.y+b.h*.5))
     const raw=Math.max(...model.floors.filter(b=>b.kind==='roof').map(b=>b.w*b.d))
     const style=styleAt(index)
     for(const b of model.floors){
       const top=b.kind==='roof',major=top&&(roof?b===roof:b.w*b.d>=raw-.01)
       const recess=roofForm?.recessPanels.includes(b)??false
-      const finish=recess?9:annex&&top?10:historic&&top?6:warehouse&&major?4:!historic&&!warehouse&&!kind.startsWith('service')&&major?5:0
+      const finish=gray?11:recess?9:annex&&top?10:historic&&top?6:warehouse&&major?4:!historic&&!warehouse&&!kind.startsWith('service')&&major?5:0
       add(b,recess?0x454b4b:top?tone[1]:tone[2],finish,grade,style,major||recess||annex&&top,
         major?accents?.[0]:undefined,annex&&top?opening:undefined)
       if(major&&pitch){
@@ -250,9 +265,9 @@ export function bootcampArtGeometry(site:HallSite,light:Light,stone:T.Texture,wo
       const stonework=b.kind==='rail'||b.kind==='column'
       const parapet=roofForm?.parapets.includes(b)??false
       const trim=historic?0xa06d5f:0x93998d
-      add(b,parapet?trim:stonework?tone[2]:tone[0],parapet?8:stonework?0:historic?1:timber?3:2,grade,style)
+      add(b,parapet?trim:stonework?tone[2]:tone[0],gray?11:parapet?8:stonework?0:historic?1:timber?3:2,grade,style)
     }
-    for(const b of section.steps)add(b,0x99988b,0,grade,style)
+    for(const b of section.steps)add(b,gray?0x959b92:0x99988b,gray?11:0,grade,style)
   }
   const shell=(batch.vertexCount-3*hipTris)/cube.attributes.position.count*cube.index!.count+3*hipTris
   for(let index=0;index<art.length;index++){
@@ -262,7 +277,7 @@ export function bootcampArtGeometry(site:HallSite,light:Light,stone:T.Texture,wo
       const xAxis=b.w>b.d,wide=Math.max(b.w,b.d),y=b.y-b.h*.5
       // Dark line through solid frame, never fill an actual opening or
       // force a high near vertex bill on the smaller peripheral cottages.
-      const tone=kind==='main'?0x65706b:kind.startsWith('village')?0x726759:0x64716e
+      const tone=kind.startsWith('gray-')?0x777e78:kind==='main'?0x65706b:kind.startsWith('village')?0x726759:0x64716e
       add({...b,y:y+.039,h:.078,w:xAxis?b.w+.095:b.w+.053,d:xAxis?b.d+.053:b.d+.095},tone,0,y,style)
       if(wide<2.42)continue
       for(const sign of [-1,1])add({x:b.x+(xAxis?sign*(b.w*.5+.028):0),z:b.z+(xAxis?0:sign*(b.d*.5+.028)),

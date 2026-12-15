@@ -26,12 +26,14 @@ test('Bootcamp plan: the red U opens east, with three physically connected copla
   const [spine,north,south]=red
   assert.equal(red.length,3)
   for(const p of red){
-    assert.equal(p.role,'red-core');assert.deepEqual(p.roofForm.pieces,[p.roof])
-    assert.equal(p.roofForm.openings.length,0)
+    assert.equal(p.role,'red-core');assert.ok(p.roofForm.pieces.includes(p.roof))
+    assert.equal(p.roofForm.openings.length,p===south?1:0)
+    for(const plate of p.roofForm.pieces)near(y(plate),y(spine.roof),'coplanar roof infill')
     near(y(p.roof),y(spine.roof),'shared level')
     assert.ok(p.floors.includes(p.roof))
   }
-  const [sx1,sx2,sz1,sz2]=range(spine.roof),[nx1,nx2,nz1,nz2]=range(north.roof),[tx1,tx2,tz1,tz2]=range(south.roof)
+  const [sx1,sx2,sz1,sz2]=range(spine.roof),[nx1,nx2,nz1,nz2]=range(north.roof),[tx1,,tz1,tz2]=range(south.roof)
+  const tx2=Math.max(...south.roofForm.pieces.map(b=>range(b)[1]))
   near(sx2,nx1,'north shares west spine edge');near(sx2,tx1,'south shares west spine edge')
   assert.ok(sz1<=nz1+.01&&sz2>=tz2-.01&&nx2>sx2+22&&tx2>sx2+22&&nz2+17<tz1)
   assert.notEqual(north.roof.w,south.roof.w)
@@ -60,7 +62,8 @@ test('Bootcamp plan: the only irregular break is a genuine open column in the lo
   assert.equal(kind,'opening');assert.equal(cuts.length,5)
   const [l,r,n,s]=range(area),w=r-l,d=s-n
   assert.ok(w>=5&&d>=6&&roof-base>=2.8)
-  assert.ok(annex.roofForm.openings.length===1&&red.every(x=>!x.roofForm.openings.length))
+  assert.ok(annex.roofForm.openings.length===1&&red.slice(0,2).every(x=>!x.roofForm.openings.length)
+    &&red[2].roofForm.openings.every(o=>o.kind==='stair'))
   for(const hz of rates){
     near(drop(hole,hz).y-eye,base,'can descend from air through the physical roof break')
     for(const p of [at(-29.2,56.2),at(-22.2,56.2),at(-25.6,52),at(-25.6,60.25)])
@@ -79,5 +82,20 @@ test('Bootcamp plan: grey surrounding outworks still stand apart from the red U 
   for(const out of detached)for(const body of parts){
     const air=away(out.bounds,body.bounds)
     assert.ok(air>2.5,`physical gap not separating ${out.id} and ${body.id}: ${air}`)
+  }
+})
+
+test('the south red flight rises east through one physically open stairwell',()=>{
+  const south=red.find(p=>p.id==='south-arm')!,access=south.roofAccess!
+  const [hole]=south.roofForm.openings
+  assert.ok(access&&hole.kind==='stair')
+  assert.equal(access.stair.up,'x')
+  assert.ok(access.landing.x>hole.area.x+hole.area.w/2)
+  assert.ok(south.roofForm.pieces.every(b=>away(b,{...hole.area,w:1,d:1})>.3))
+  for(const hz of rates){
+    const stair=access.stair
+    const fraction=(hole.area.x-stair.x)/stair.w+.5
+    near(drop(hole.area,hz).y-eye,stair.low+fraction*(stair.high-stair.low),'stair beneath genuine roof opening')
+    near(drop(access.landing,hz).y-eye,access.y,'east landing')
   }
 })

@@ -40,9 +40,33 @@ These views and the 31.2 north-up chart establish which roofs touch, not
 surveyed interiors or precise parapet and opening dimensions.
 
 The redesign replaces the previous stepped high cap. The official aerial
-marker, wider approaches and detached warehouses do not move. The red hall's
-stairs and inside passages are authored in the new footprint, not copied from
-the reference or kept at the old coordinates.
+marker, wider approaches and detached warehouses do not move. The first
+floor-to-floor stair preserves a continuous walk from the old west entry.
+The final flight rises east inside the south arm through one rectangular
+landing cut and exits on the same roof plane. Its orientation is informed
+by the PC UGC 10607 roof landing and [PC stairs footage at 02:35](https://youtu.be/tQwhlcdsomM?t=155).
+The evidence does not establish the exact door-to-roof route, so the
+remaining approach is authored. The western annex keeps its separate,
+irregular opening.
+
+### Detached grey building variants
+
+Two small north-lane buildings step around the existing paths and leave
+an open strip between them. The original yard hut uses the short flat
+variant without moving its entrance. The western workshop uses the
+setback variant: the east and south doors remain usable, and an authored
+interior flight reaches an offset upper platform. These are four separate
+buildings; none adds a wing to the red hall.
+
+The [PUGC placement catalogue](https://github.com/dokerrrrr/pugcthreejs/blob/main/catalog/placement_profile.json)
+identifies the PC Bootcamp short and long flat buildings (10605, 10606)
+and medium setback forms (10603, 10604). The matching
+[PC catalogue thumbnails](https://github.com/PlzDntKilMeh/pugc-editor/tree/3bd69a10c3ad9ebe8f9aa44964a36784b7bce29b/dump/TslGame/Content/Assets/Mod/Thumbnail)
+support roof proportions, side placement of steps and the grey concrete
+finish. The two local north-lane sheds are smaller than those model
+envelopes; use the map and venue footage to place buildings, and the
+catalogue to inform their form. Project mesh, collision and rendering are
+authored together. No source mesh, texture or thumbnail is distributed.
 
 ### Roads and terrain
 

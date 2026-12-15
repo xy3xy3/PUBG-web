@@ -77,7 +77,7 @@ test('shared exterior openings retain their true widths in both detail ranges',(
   core.uniforms.sunHeight.value.dispose();perimeter.uniforms.sunHeight.value.dispose()
 })
 
-test('one continuous red U cap, one low roof, and no invisible floor across its true opening',()=>{
+test('level red U with one southern stair aperture and a separate exact low opening',()=>{
   const {core,perimeter}=bootcampSites(),stone=new T.Texture(),ray=new T.Raycaster()
   const {mesh,shell}=bootcampArtGeometry(core,light,stone),g=mesh.geometry,klass=g.getAttribute('faceClass')
   const parts=exteriorBootcampCoreParts(),red=parts.filter(p=>p.role==='red-core')
@@ -90,7 +90,14 @@ test('one continuous red U cap, one low roof, and no invisible floor across its 
   assert.equal(annex.roofForm.openings.length,1)
   assert.equal(hole.kind,'opening')
   assert.equal(hole.cuts.length,5)
-  assert.ok(red.every(p=>p.roofForm.openings.length===0&&p.roofForm.pieces.every(b=>Math.abs(b.y+b.h/2-redY)<.0001)))
+  const south=red.find(p=>p.id==='south-arm')!
+  const access=south.roofAccess!
+  const stairOpening=south.roofForm.openings[0]
+  assert.ok(access&&access.stair.up==='x')
+  assert.equal(red.flatMap(p=>p.roofForm.openings).length,1)
+  assert.equal(stairOpening.kind,'stair')
+  assert.equal(stairOpening.cuts.length,1)
+  assert.ok(red.every(p=>p.roofForm.pieces.every(b=>Math.abs(b.y+b.h/2-redY)<.0001)))
   assert.equal(g.groups.length,0)
   const join=red.find(p=>p.id==='west-spine')!.roof
   assert.ok(Math.abs(annex.roof.x+annex.roof.w*.5-(join.x-join.w*.5))<.001,'only the low annex meets the outer west edge')
@@ -117,6 +124,21 @@ test('one continuous red U cap, one low roof, and no invisible floor across its 
       assert.ok(hit.length>0&&Math.abs(hit[0].point.y-annex.base)<.004,
         'visible silhouettes leave a real hole all the way to the same shared lower support')
     }
+    const cut=stairOpening.area
+    const openTreads=hallTreads(access.stair).filter(b=>Math.abs(b.x-cut.x)+b.w/2<cut.w/2-.03)
+    assert.ok(openTreads.length>5)
+    for(const tread of openTreads)for(const offset of [-.29,0,.29]){
+      const y=tread.y+tread.h/2,z=tread.z+offset*tread.d
+      const hit=down(tread.x,redY+.055,z,stairOpening.depth+.18)[0]
+      assert.ok(hit&&Math.abs(hit.point.y-y)<.004&&hit.face&&klass.getX(hit.face.a)===0,
+        'the functional opening shows the actual tread below, not a flat cover or decal')
+    }
+    const a=openTreads[0],b=openTreads.at(-2)!
+    const length=Math.hypot(b.x-a.x,b.y+b.h/2-a.y-a.h/2)
+    ray.set(new T.Vector3(a.x,a.y+a.h/2+1.5,a.z),
+      new T.Vector3(b.x-a.x,b.y+b.h/2-a.y-a.h/2,0).normalize())
+    ray.far=length
+    assert.equal(ray.intersectObject(mesh).length,0,'stair headroom under the open roof')
     for(const wing of red.filter(p=>p.id!=='west-spine')){
       const seam=join.x+join.w*.5
       for(const dx of [-.081,.081]){

@@ -9,16 +9,17 @@ type Face='north'|'south'|'east'|'west'
 type Portal=Readonly<{face:Face;offset:number;width:number;head?:number;sill?:number}>
 type Finish='blue'|'rust'|'plaster'|'timber'
 type District='north-pad'|'east-halls'|'inner'|'perimeter'
+type Prefab='short-flat'|'long-flat'|'setback'
 type Pitch=Readonly<{h:number;a:number;c:number}>
 type OutworkPlan=Readonly<{
   id:string;x:number;z:number;w:number;d:number;head:number;finish:Finish
-  doors:readonly Portal[];kind:'warehouse'|'workshop'|'control'|'mess'|'office'|'house';district:District;pitch?:Pitch
+  doors:readonly Portal[];kind:'warehouse'|'workshop'|'control'|'mess'|'office'|'house';district:District;pitch?:Pitch;prefab?:Prefab
 }>
 
 export type CampOutworkDoor=Readonly<{entry:Point;inside:Point;width:number}>
 export type CampOutwork=CampHall&Readonly<{
   id:string;finish:Finish;district:District;bounds:Bounds;doors:readonly CampOutworkDoor[]
-  roof:CampHallBox;pitch?:Pitch;roofAccents:readonly (Bounds&{y:number})[]
+  roof:CampHallBox;pitch?:Pitch;prefab?:Prefab;roofAccents:readonly (Bounds&{y:number})[]
 }>
 
 // The large roofs are divided into a 2+1 pad outside the retained
@@ -43,9 +44,16 @@ const plans:readonly OutworkPlan[]=[
     {face:'south',offset:-2.7,width:2.27},{face:'east',offset:3.7,width:2.14}]},
   {id:'upper-yard-shed',district:'inner',x:-42.5,z:-5.8,w:17.95,d:12.5,head:3.4,finish:'blue',kind:'mess',doors:[
     {face:'south',offset:1.7,width:2.65}]},
-  {id:'inner-yard-hut',district:'inner',x:-70.8,z:26.4,w:12.1,d:10.5,head:3.16,finish:'plaster',kind:'office',doors:[
+  // Public Bootcamp catalog 10605/10606 (small) and 10603/10604 (medium)
+  // inform short/long silhouettes only; the two small chart roof marks are not verified full assets.
+  // The west two-storey variant uses an original setback, informed by 10603/10604.
+  {id:'north-lane-short',district:'inner',x:22,z:14,w:9,d:6,head:2.88,finish:'plaster',kind:'house',prefab:'short-flat',doors:[
+    {face:'west',offset:.27,width:2.20},{face:'east',offset:-.31,width:2.05}]},
+  {id:'north-lane-board',district:'inner',x:22,z:24,w:9,d:5,head:2.76,finish:'blue',kind:'house',prefab:'long-flat',doors:[
+    {face:'west',offset:-.18,width:2.14},{face:'east',offset:.29,width:2.11}]},
+  {id:'inner-yard-hut',district:'inner',x:-70.8,z:26.4,w:12.1,d:10.5,head:3.16,finish:'plaster',kind:'office',prefab:'short-flat',doors:[
     {face:'east',offset:.12,width:2.05}]},
-  {id:'west-workshop',district:'inner',x:-67.5,z:77.2,w:14.75,d:15.9,head:3.41,finish:'plaster',kind:'workshop',doors:[
+  {id:'west-workshop',district:'inner',x:-67.5,z:77.2,w:14.75,d:15.9,head:3.41,finish:'plaster',kind:'workshop',prefab:'setback',doors:[
     {face:'east',offset:.72,width:2.68},{face:'south',offset:-3.5,width:2.22}]},
   {id:'south-mess',district:'inner',x:-42.8,z:118.9,w:20.4,d:11.6,head:3.31,finish:'plaster',kind:'mess',doors:[
     {face:'east',offset:.42,width:2.45},{face:'west',offset:.12,width:2.39}]},
@@ -143,7 +151,7 @@ function site(plan:OutworkPlan,x0:number,z0:number):CampOutwork{
       inside:{x:atX-dx*1.4,z:atZ-dz*1.4},width:p.width})
   }
 
-  if(plan.kind==='control'){
+  if(plan.kind==='control'||plan.prefab==='setback'){
     // Concrete ground floor; a narrower upper room leaves a walkable
     // front roof terrace. The stair hole fits the width of the same ramp.
     const a=-3.9,b=-1.5,c=-3.75,e=3.05
@@ -191,7 +199,7 @@ function site(plan:OutworkPlan,x0:number,z0:number):CampOutwork{
   }
   const bounds={x:(l+r)/2,z:(n+s)/2,w:r-l,d:s-n}
   const roofBox=floors.find(b=>b.kind==='roof')!
-  return {id,finish,district,pitch,roof:roofBox,roofAccents,entry:doors[0]?.entry??{x,z},walls,floors,stairs,bounds,doors}
+  return {id,finish,district,pitch,...plan.prefab&&{prefab:plan.prefab},roof:roofBox,roofAccents,entry:doors[0]?.entry??{x,z},walls,floors,stairs,bounds,doors}
 }
 
 let district:readonly CampOutwork[]|undefined

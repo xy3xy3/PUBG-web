@@ -14,7 +14,7 @@ export function bootcampSites(){
   const coreOut=all.filter(x=>x.district!=='perimeter'),outer=all.filter(x=>x.district==='perimeter')
   const side=(b:(typeof all)[number]):BootcampArtPart=>({
     model:b,key:b.id,roof:b.roof,pitch:b.pitch,accents:b.roofAccents,
-    kind:b.district==='east-halls'?'east-warehouse':b.district==='north-pad'?'north-warehouse':
+    kind:b.prefab==='short-flat'?'gray-short':b.prefab==='long-flat'?'gray-long':b.prefab==='setback'?'gray-setback':b.district==='east-halls'?'east-warehouse':b.district==='north-pad'?'north-warehouse':
       b.district==='inner'?'service':b.finish==='timber'?'village-timber':'village',
   })
   const parts:BootcampArtPart[]=[

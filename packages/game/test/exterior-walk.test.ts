@@ -58,7 +58,7 @@ test('Bootcamp: starting at the walking gate, the two restored flights reach the
   near(entry.x,west.entry.x,'west arrival x');near(entry.z,west.entry.z,'west arrival z')
   near(entry.yaw,Math.atan2(west.inside.x-entry.x,entry.z-west.inside.z),'faces true west opening')
   near(entry.x,at(-41.87,57.55).x,'retained west spawn x');near(entry.z,at(-41.87,57.55).z,'retained west spawn z')
-  near(body.upper!.y,18.2747613,'retained raised floor');near(body.roofAccess!.y,21.2547613,'retained reachable high roof')
+  near(body.upper!.y,18.2747613,'retained raised floor');near(parts.find(p=>p.id==='south-arm')!.roofAccess!.y,21.2547613,'retained reachable high roof')
   const [start,...path]=exteriorBootcampVisitorRoute()
   for(const hz of rates)for(const fast of [false,true]){
     const {go}=walking(start,hz,fast)

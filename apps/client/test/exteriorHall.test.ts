@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {exteriorActiveRoads,exteriorBlueprint,exteriorBootcampLayout,exteriorCampHall,exteriorCampOutworks,exteriorCampOutworkRoofHeight,exteriorRoads} from '@rift/game'
+import {exteriorActiveRoads,exteriorBlueprint,exteriorBootcampCentre,exteriorBootcampCoreParts,exteriorBootcampLayout,exteriorCampHall,exteriorCampOutworks,exteriorCampOutworkRoofHeight,exteriorRoads} from '@rift/game'
 import {FieldHall,hallSite,hallTreads,hallTreeOverlap} from '../src/exteriorHall.js'
 import {bootcampSites} from '../src/exteriorBootcamp.js'
 import {bootcampArtGeometry} from '../src/exteriorBootcampArt.js'
@@ -53,6 +53,73 @@ test('Bootcamp core and outskirts are independent single draws with the physical
     g.dispose();mesh.material.dispose();site.uniforms.sunHeight.value.dispose()
   }
   plaster.dispose()
+})
+
+test('the raised south wing leaves the old east-side window clear off centre in both detail ranges',()=>{
+  const {core,perimeter}=bootcampSites(),stone=new T.Texture()
+  const {mesh,shell}=bootcampArtGeometry(core,light,stone),g=mesh.geometry
+  const spine=exteriorBootcampCoreParts().find(p=>p.id==='west-spine')!
+  const w=spine.walls.find(b=>b.kind==='lintel'&&Math.abs(b.x-exteriorBootcampCentre.x+12.525)<.02&&
+    Math.abs(b.z-exteriorBootcampCentre.z-71.734)<.02)!
+  assert.ok(w,'the original side window itself is not replaced')
+  const lintel=w.y-w.h/2,sill=spine.walls.find(b=>b.kind==='sill'&&b.x===w.x&&b.z===w.z)!
+  assert.ok(sill)
+  const bottom=sill.y+sill.h/2,ray=new T.Raycaster()
+  for(const count of [shell,g.index!.count]){
+    g.setDrawRange(0,count)
+    for(const u of [-.25,0,.25])for(const t of [.33,.67]){
+      ray.set(new T.Vector3(w.x-.42,bottom+(lintel-bottom)*t,w.z+w.d*u),new T.Vector3(1,0,0))
+      ray.far=.84
+      assert.equal(ray.intersectObject(mesh).length,0,'the new upper wall must not block the existing window')
+    }
+  }
+  g.dispose();mesh.material.dispose();stone.dispose()
+  core.uniforms.sunHeight.value.dispose();perimeter.uniforms.sunHeight.value.dispose()
+})
+
+test('setbacks, parapets and closed roof recesses use the shared collision faces in both visual LODs',()=>{
+  const {core,perimeter}=bootcampSites(),stone=new T.Texture(),ray=new T.Raycaster()
+  const {mesh,shell}=bootcampArtGeometry(core,light,stone),g=mesh.geometry,klass=g.getAttribute('faceClass')
+  const parts=exteriorBootcampCoreParts(),spine=parts.find(p=>p.id==='west-spine')!
+  assert.ok(spine.roofForm&&spine.roofAccess)
+  let capCount=0,parapetCount=0,recessCount=0
+  const probe=(b:{x:number;y:number;z:number;h:number},finish:number)=>{
+    const y=b.y+b.h*.5
+    ray.set(new T.Vector3(b.x,y+.045,b.z),new T.Vector3(0,-1,0));ray.far=.08
+    assert.ok(ray.intersectObject(mesh).some(m=>Math.abs(m.point.y-y)<.004&&m.face&&klass.getX(m.face.a)===finish),
+      'no matching solid roof or curb finish '+JSON.stringify(b)+' class '+finish)
+  }
+  for(const far of [false,true]){
+    g.setDrawRange(0,far?shell:g.index!.count)
+    for(const part of parts){
+      const shape=part.roofForm
+      if(!shape)continue
+      for(const b of shape.pieces){
+        assert.ok(part.floors.includes(b),'a roof insert is shared with the walker')
+        probe(b,shape.recessPanels.includes(b)?9:6)
+        capCount++
+      }
+      for(const b of shape.parapets){
+        assert.ok(part.walls.includes(b),'a curb is physical, not a duplicate overlay')
+        probe(b,8);parapetCount++
+      }
+    }
+    for(const opening of spine.roofForm.openings){
+      const {x,z}=opening.area,y=spine.roofAccess.y
+      ray.set(new T.Vector3(x,y+.04,z),new T.Vector3(0,-1,0))
+      ray.far=.10
+      assert.equal(ray.intersectObject(mesh).length,0,'roof display bridges a recessed or open surface')
+      if(opening.kind==='recess'){
+        ray.far=opening.depth+.09
+        assert.ok(ray.intersectObject(mesh).some(m=>Math.abs(m.point.y-(y-opening.depth))<.004),
+          'cosmetic inset is a closed, physical deck not a cut-out texture')
+        recessCount++
+      }
+    }
+  }
+  assert.ok(capCount>=22&&parapetCount>=12&&recessCount===4)
+  g.dispose();mesh.material.dispose();stone.dispose()
+  core.uniforms.sunHeight.value.dispose();perimeter.uniforms.sunHeight.value.dispose()
 })
 
 test('perimeter roof slopes meet the shared surfaces in both visual ranges; only the far core is kept loaded',()=>{

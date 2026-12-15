@@ -18,7 +18,8 @@ export function bootcampSites(){
       b.district==='inner'?'service':b.finish==='timber'?'village-timber':'village',
   })
   const parts:BootcampArtPart[]=[
-    ...principal.map(model=>({model,key:model.id,roof:model.roof,kind:'main' as const})),
+    ...principal.map(model=>({model,key:model.id,roof:model.roof,kind:'main' as const,
+      roofForm:model.roofForm})),
     ...coreOut.map(side),
   ]
   const grass=layout.clearings.filter(b=>!layout.paving.includes(b))
@@ -46,6 +47,13 @@ export function bootcampSites(){
     patch(36,1.59,[[94,1],[104,-1],[104,18],[97,20],[95,15]]),
     patch(22,1.67,[[16,151],[24,153],[34,155],[31,168],[15,165]]),
     patch(50,1.7,[[-35,-29],[-21,-26],[-23,-20],[-32,-19],[-39,-22]]),
+    // Sun-faded earthen strips wind around the original concrete apron,
+    // and retain dry gaps from the registered walk, warehouses and roads.
+    patch(107,3.42,[[-75,42],[-64,37],[-53,40],[-49,44],[-55,48],[-62,46],[-75,53],[-82,51]]),
+    patch(116,2.92,[[-53,66],[-48,63],[-43,65],[-46,73],[-50,80],[-49,85],[-57,85],[-60,79]]),
+    patch(104,2.83,[[28,31],[40,26],[48,26],[49,30],[40,32],[37,37],[32,38]]),
+    patch(107,2.71,[[28,74],[39,72],[42,78],[48,84],[44,88],[34,85],[29,80]]),
+    patch(119,2.81,[[-42,96],[-31,91],[-21,95],[-10,96],[-10,100],[-21,102],[-38,101]]),
   ],clearings:[...layout.paving,...principal.map(b=>b.bounds),...coreOut.map(b=>b.bounds)]})
   const perimeter=bootcampArtSite({parts:outer.map(side),
     patches:outer.map((b,i)=>({outline:footprint(b.roof,i%3===1?2:2.65),ink:i%3===0?117:93,edge:2.4})),

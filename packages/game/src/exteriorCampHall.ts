@@ -26,6 +26,7 @@ export type BootcampCorePart=CampHall&Readonly<{
   id:string;bounds:Bounds;doors:readonly (Door&{via?:readonly Point[]})[];base:number;roof:CampHallBox
   upper?:Readonly<{y:number;stair:CampHallStair;landing:Point}>
   roofAccess?:Readonly<{y:number;stair:CampHallStair;landing:Point}>
+  roofForm?:BootcampRoofForm
 }>
 
 const {at,rect,ground,builder}=campBuilder(exteriorBootcampCentre)
@@ -47,6 +48,102 @@ const modules:readonly RoomPlan[]=[
   {id:'low-west-return',extent:[-45.2,-38.55,65.3,76.1],wall:2.74,
     doors:[['south',-42,2.26]]},
 ]
+
+type Rect=readonly [left:number,right:number,north:number,south:number]
+type Face=Readonly<{axis:'x'|'z';line:number;start:number;end:number;inset:number}>
+type BootcampRoofOpening=Readonly<{id:string;area:Bounds;kind:'stair'|'recess';depth:number}>
+type BootcampRoofForm=Readonly<{
+  pieces:readonly CampHallBox[];parapets:readonly CampHallBox[]
+  openings:readonly BootcampRoofOpening[];recessPanels:readonly CampHallBox[]
+}>
+
+const westSkylines:readonly Rect[]=[
+  [-32.96,-13.25,39.2,47.4],[-36.14,-12.4,47.4,55.94],[-34.1,-14.08,55.94,65.95],
+  [-31.82,-12.4,65.95,73.56],[-25.7,-15.05,73.56,76.94],
+]
+const westReveals:readonly Rect[]=[[-32.0,-29.18,41.7,45.83],[-20.71,-18.14,51.6,56.38]]
+const raisedArms:Readonly<Record<string,{extent:Rect;top:number}>>={
+  // Leave a narrow separation where a new upper plane meets an old
+  // side window. Ground footprints and window frames stay in place.
+  'north-arm':{extent:[-11.74,.88,33.38,47.4],top:18.083},
+  'north-arm-tip':{extent:[2.86,21.16,32.78,45.84],top:16.02},
+  'south-arm':{extent:[-11.74,-2.44,65.58,78.90],top:17.952},
+  'south-arm-step':{extent:[-.84,7.6,66.76,78.85],top:15.84},
+  'south-arm-tip':{extent:[9.86,21.84,66.19,77.30],top:14.21},
+}
+
+// A setback envelope is the ordered union of adjacent spans, not a tray
+// with vertical fins placed on top of a still-rectangular roof.
+function skylineOutline(ranges:readonly Rect[]){
+  const faces:Face[]=[]
+  const face=(axis:Face['axis'],line:number,start:number,end:number,inset:number)=>{
+    if(end-start>.06)faces.push({axis,line,start,end,inset})
+  }
+  function endFace(q:Rect,next:Rect|undefined,north:boolean){
+    const [l,r,n,s]=q,line=north?n:s,side=north?1:-1
+    if(!next){face('x',line,l,r,side);return}
+    face('x',line,l,Math.min(r,next[0]),side)
+    face('x',line,Math.max(l,next[1]),r,side)
+  }
+  for(const [i,q] of ranges.entries()){
+    const [l,r,n,s]=q
+    face('z',l,n,s,1);face('z',r,n,s,-1)
+    endFace(q,ranges[i-1],true);endFace(q,ranges[i+1],false)
+  }
+  return faces
+}
+
+function partitionCap(span:Rect,cuts:readonly Rect[],emit:(p:Rect,cut:number)=>void){
+  const [l,r,n,s]=span
+  const overlap=cuts.flatMap(([a,b,c,d],i)=>{
+    a=Math.max(l,a);b=Math.min(r,b);c=Math.max(n,c);d=Math.min(s,d)
+    return b>a&&d>c?[{span:[a,b,c,d] as Rect,i}]:[]
+  })
+  const edges=[...new Set([n,s,...overlap.flatMap(({span:q})=>[q[2],q[3]])])].sort((a,b)=>a-b)
+  for(let i=1;i<edges.length;i++){
+    const a=edges[i-1],b=edges[i],mid=(a+b)*.5
+    const row=overlap.filter(({span:q})=>q[2]<mid&&q[3]>mid).sort((u,v)=>u.span[0]-v.span[0])
+    let x=l
+    for(const {span:q,i} of row){
+      if(x<q[0])emit([x,q[0],a,b],-1)
+      emit([q[0],q[1],a,b],i);x=q[1]
+    }
+    if(x<r)emit([x,r,a,b],-1)
+  }
+}
+
+function form(g:ReturnType<typeof builder>){
+  const pieces:CampHallBox[]=[],parapets:CampHallBox[]=[],recessPanels:CampHallBox[]=[],openings:BootcampRoofOpening[]=[]
+  function slab(p:Rect,y:number,thin=.22,panel=false){
+    const box=g.solid('roof',...p,y-thin,y)
+    if(box){pieces.push(box);if(panel)recessPanels.push(box)}
+    return box
+  }
+  function roofEdges(edges:readonly Face[],top:number,rich:boolean){
+    for(const [i,e] of edges.entries()){
+      const w=.24,u=e.line+(w*.5+.012)*e.inset
+      const {start:a,end:b}=e
+      const band=(l:number,r:number,lo:number,hi:number)=>{
+        const p=e.axis==='x'?[l,r,u-w*.5,u+w*.5] as const:[u-w*.5,u+w*.5,l,r] as const
+        const edge=g.solid('rail',...p,lo,hi)
+        if(edge)parapets.push(edge)
+      }
+      const low=top+[.79,.71,.72,.84,.74][i%5]
+      band(a,b,top,low)
+      if(rich&&[1,3,7,10,14].includes(i)&&b-a>3.15)
+        band(a+.18,a+Math.min(b-a-.18,4.77+(i%2)*1.94),low,top+1.24+(i%3)*.10)
+    }
+  }
+  function shell(edges:readonly Face[],lo:number,hi:number){
+    for(const [i,e] of edges.entries()){
+      const {axis,line,start,end,inset}=e,d=end-start
+      const width=d>8?1.65:1.28
+      const windows=d>4.7?[[start+d*(i%2?.54:.43),width,.91,2.18] as const]:[]
+      g.face(axis,line+.125*inset,start,end,lo,hi,windows,'wall',.25)
+    }
+  }
+  return {meta:{pieces,parapets,openings,recessPanels},slab,shell,roofEdges}
+}
 
 function buildPart(p:RoomPlan):BootcampCorePart{
   const [l,r,n,s]=p.extent,g=builder(),bounds=rect(l,r,n,s)
@@ -81,7 +178,6 @@ function buildPart(p:RoomPlan):BootcampCorePart{
     const upper=Array.from({length:count},(_,i)=>[start+(stop-start)*(i+.75)/(count+.52),count>3?2.70:2.28,1.0,2.58] as const)
     const ground=upper.filter(([u,w])=>atDoor.every(([v,d])=>Math.abs(u-v)>(w+d)*.5+.42))
     g.face(alongX?'x':'z',mid,start,stop,base,top-slab,[...ground,...atDoor].sort((a,b)=>a[0]-b[0]),'wall',th)
-    if(p.second)g.face(alongX?'x':'z',mid,start,stop,top,cap-slab,upper,'wall',th)
   }
   let upper:BootcampCorePart['upper']
   if(p.second){
@@ -106,26 +202,49 @@ function buildPart(p:RoomPlan):BootcampCorePart{
       else g.solid('partition',x,x+.20,s-4.22,s-th,base,top-slab)
     }
   }
-  let roof:CampHallBox,roofAccess:BootcampCorePart['roofAccess']
+  let roof:CampHallBox,roofAccess:BootcampCorePart['roofAccess'],roofForm:BootcampRoofForm|undefined
   if(p.second){
-    // The quieter upper storey provides a second real staircase and an
-    // open roof terrace. Both slabs share the exact stair holes.
     const a=l+13.6,b=a+2.96,i=n+23.84,j=i+10.58
-    roof=g.solid('roof',l,a,n,s,cap-slab,cap)!
-    g.solid('roof',b,r,n,s,cap-slab,cap)
-    g.solid('roof',a,b,n,i,cap-slab,cap)
-    g.solid('roof',a,b,j,s,cap-slab,cap)
+    const f=form(g),stair=[a,b,i,j] as const
+    const edges=skylineOutline(westSkylines)
+    f.shell(edges,top,cap-slab)
+    for(const row of westSkylines)partitionCap(row,[stair,...westReveals],(q,index)=>{
+      if(index===0)return // existing open stair, full size
+      if(index>0){
+        // Low closed inset, not an open destroyed roof or a cloth overlay.
+        const inset=.125+(index-1)*.04
+        f.slab(q,cap-inset,slab-inset,true)
+      }else f.slab(q,cap,slab)
+    })
+    f.meta.openings.push({id:'original-stair',area:rect(...stair),kind:'stair',depth:cap-top},
+      ...westReveals.map((q,k)=>({id:'closed-vent-'+k,area:rect(...q),kind:'recess' as const,depth:.125+k*.04})))
     g.run(a,b,i,j,top,cap,'z')
-    const stair=g.stairs.at(-1)!
+    const stairs=g.stairs.at(-1)!
     for(const x of [a-.075,b+.075])g.solid('rail',x-.074,x+.074,i,j,cap,cap+.84)
-    g.solid('rail',a,b,i-.152,i,cap,cap+.84)
-    for(const z of [n,s-.16])g.solid('rail',l,r,z,z+.16,cap,cap+.81)
-    for(const x of [l,r-.16])g.solid('rail',x,x+.16,n+.16,s-.16,cap,cap+.81)
-    roofAccess={y:cap,stair,landing:at((a+b)*.5,j+1.29)}
-  }else roof=g.solid('roof',l,r,n,s,cap-slab,cap)!
-  return {id:p.id,base,bounds,roof,doors:courtDoor?[g.doors[0],courtDoor,...g.doors.slice(1)]:g.doors,upper,roofAccess,entry:g.doors[0].entry,
+    g.solid('rail',a,b,i-.152,i,cap,cap+.86)
+    f.roofEdges(edges,cap,true)
+    // Keep existing upper terrace boundaries real and well clear of the
+    // lower gateways, which still enter the original ground-level shell.
+    for(const z of [n,s-.16])g.solid('rail',l,r,z,z+.16,top,top+.81)
+    for(const x of [l,r-.16])g.solid('rail',x,x+.16,n+.16,s-.16,top,top+.81)
+    roof=f.meta.pieces.filter(x=>!f.meta.recessPanels.includes(x)).sort((x,y)=>y.w*y.d-x.w*x.d)[0]
+    roofAccess={y:cap,stair:stairs,landing:at((a+b)*.5,j+1.29)}
+    roofForm=f.meta
+  }else{
+    const baseRoof=g.solid('roof',l,r,n,s,cap-slab,cap)!,rise=raisedArms[p.id]
+    roof=baseRoof
+    if(rise){
+      const f=form(g),edges=skylineOutline([rise.extent]),y=rise.top
+      f.shell(edges,cap,y-slab)
+      roof=f.slab(rise.extent,y)!
+      f.roofEdges(edges,y,p.id==='north-arm'||p.id==='south-arm')
+      roofForm=f.meta
+    }
+  }
+  return {id:p.id,base,bounds,roof,roofForm,doors:courtDoor?[g.doors[0],courtDoor,...g.doors.slice(1)]:g.doors,upper,roofAccess,entry:g.doors[0].entry,
     walls:g.walls,floors:g.floors,stairs:g.stairs}
 }
+
 let parts:readonly BootcampCorePart[]|undefined
 export function exteriorBootcampCoreParts(){return parts??=modules.map(buildPart)}
 let hall:CampHall|undefined

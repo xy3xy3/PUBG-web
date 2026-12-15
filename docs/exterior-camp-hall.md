@@ -25,6 +25,22 @@ The table uses coordinates relative to the unchanged Bootcamp pin, with east and
 
 The two eastern centres are within about 2.5 m of their image guides, down from about 90 m and 129 m. The two near northern roofs are intentionally 13–15 m farther north to clear the retained road; the rear roof remains offset. The staged design has seven low inner buildings and ten detached peripheral forms, of which six have enterable rooms and four are closed silhouettes. Those are authored counts, not counts of buildings in PUBG. The main hall's stair, supported landings and interior openings are original rather than surveyed.
 
+
+### Main hall roof and side volumes
+
+The roof and side-volume pass uses opposing low aerial views plus current PC
+gameplay: [Liu Bandeng, landing at 00:22](https://www.bilibili.com/video/BV1broJBLE6W/?t=22),
+[XDD's channel, opening aerial and 01:12](https://www.bilibili.com/video/BV1L3WZzeE1Q/?t=72),
+and [the stepped grey walls at 01:10](https://www.bilibili.com/video/BV1nPf2BVEbc/?t=70).
+These clips support the unequal roof masses, grey side volumes and patchy
+red walls. The clips do not establish exact heights or whether detached grey
+steps belong to the main hall. The project's higher west roof now has setbacks,
+a genuinely open stairwell, closed shallow insets and visibly unequal guard
+heights. The two adjoining wings have separate lower terraces rather than
+matching strips. No new roof breach is inferred from the reference footage.
+The surrounding access roads, aerial approach and west stair do not move.
+
+
 ### Roads and terrain
 
 Only the finite **active explorer** road sections near Bootcamp are reworked. The two western legs are 130.2 m and 197.0 m long, 9 m wide. The 9 m north approach bends around the detached warehouse pad instead of passing through it. Its 114.3 m approach and 48.2 m connector meet a 6 m eastern branch, which runs 252.8 m and stops southeast of the core instead of making a new road to the coast. The dry junctions retain the existing endpoint elevations. The 183 × 9 m western river span and its first dry land section remain in place. The prototype bridge reaches land lower along the perimeter than in the reference, so it is not an exact control point. The island's shoreline, remote terrain/network and compact match layout are outside this change.

@@ -9,7 +9,8 @@ type Bounds=Readonly<Point&{w:number;d:number}>
 type Box=Omit<CampHallBox,'kind'>
 type Light={density:T.IUniform<number>,fogTint:T.IUniform<T.Color>}
 export type BootcampArtKind='main'|'east-warehouse'|'north-warehouse'|'service'|'village'|'village-timber'
-export type BootcampArtPart=Readonly<{model:CampHall;kind:BootcampArtKind;key:string;roof?:CampHallBox;pitch?:Readonly<{h:number;a:number;c:number}>;accents?:readonly Bounds[]}>
+export type BootcampArtPart=Readonly<{model:CampHall;kind:BootcampArtKind;key:string;roof?:CampHallBox;pitch?:Readonly<{h:number;a:number;c:number}>;accents?:readonly Bounds[];
+  roofForm?:Readonly<{pieces:readonly CampHallBox[];parapets:readonly CampHallBox[];recessPanels:readonly CampHallBox[]}>}>
 export type BootcampGroundPatch=Readonly<{outline:readonly Point[];ink:number;edge:number}>
 type Plan={parts:readonly BootcampArtPart[];patches:readonly BootcampGroundPatch[];cutouts?:readonly BootcampGroundPatch[];clearings:readonly Bounds[];boundary?:Bounds}
 const ramp=(t:number)=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
@@ -75,10 +76,10 @@ export const bootcampYardTint=`
     float fragments=smoothstep(.079,.228,.61*grain.g+.64*rock.g);
     float repair=smoothstep(.920,.974,pad);
     float lane=smoothstep(.863,.916,pad)*(1.-repair);
-    vec3 gravel=mix(vec3(.186,.119,.073),vec3(.257,.202,.152),bootWeather)*(.60+.52*fragments);
-    vec3 slab=mix(vec3(.113,.120,.113),vec3(.238,.222,.192),bootWeather)*(.63+.56*fragments);
+    vec3 gravel=mix(vec3(.169,.103,.061),vec3(.315,.198,.113),bootWeather)*(.60+.52*fragments);
+    vec3 slab=mix(vec3(.115,.128,.129),vec3(.250,.244,.215),bootWeather)*(.63+.56*fragments);
     float dirt=smoothstep(.178,.30,washed*.77+grain.r*.49+cover.g*.32);
-    slab=mix(slab,vec3(.161,.117,.077)*(1.+.22*fragments),dirt*.34);
+    slab=mix(slab,vec3(.219,.146,.100)*(1.+.22*fragments),dirt*.34);
     slab=mix(slab,slab*vec3(.64,.70,.73),repair*(.44+.37*fragments));
     slab=mix(slab,slab*vec3(1.14,1.09,.99),lane*.71);
     float weeds=smoothstep(.119,.287,grass.g*.79+.31*cover.g);
@@ -87,7 +88,7 @@ export const bootcampYardTint=`
   }
 `
 const palettes:Record<BootcampArtKind,readonly [number,number,number]>={
-  main:[0xb4b0a4,0x83847f,0x798077], 'east-warehouse':[0xa9ad9f,0x918076,0x717872],
+  main:[0xb9b7ac,0x838784,0x7f8179], 'east-warehouse':[0xa9ad9f,0x918076,0x717872],
   'north-warehouse':[0xa9aa9f,0x867269,0x808277], service:[0xacae9e,0x92968c,0x767d74],
   village:[0xb8ae93,0x7b8077,0x7f8275], 'village-timber':[0x977d63,0x7e796f,0x656e64],
 }
@@ -125,12 +126,46 @@ function material(site:HallSite,light:Light,stone:T.Texture,wood:T.Texture){
         float grit=texture2D(stone,uv*.602).g;
         float lichen=smoothstep(.085,.253,weather+stoneColor.g*.46);
         vec3 paint=tint*clamp(.58+1.27*stoneColor.r+1.41*grit,.53,1.45);
-        if((finish>.5&&finish<1.5)||finish>6.5){
-          float threshold=finish>6.5?2.22:3.23;
-          float painted=smoothstep(threshold-.08,threshold+.19,height+.24*weather);
-          vec3 upper=mix(vec3(.245,.076,.048),vec3(.355,.114,.073),.70*lichen);
-          paint=mix(paint,upper*clamp(.57+2.44*stoneColor.g,.58,1.50),painted);
-          paint*=1.-.24*(1.-smoothstep(.04,.19,abs(height-3.2)));
+        if(finish>.5&&finish<1.5){
+          // Weathered oxide on the main volume. Face-specific wash
+          // preserves the cooler rear elevation instead of a wrapped stripe.
+          float exposure=smoothstep(-.45,.65,.66*n.x-.74*n.z);
+          float elevation=smoothstep(.34,1.21,height+.7*weather);
+          float bands=smoothstep(2.68,3.48,height);
+          float rainWash=smoothstep(.08,.27,.81*weather+.39*stoneColor.g);
+          vec3 oxide=mix(vec3(.192,.091,.068),vec3(.342,.138,.105),rainWash);
+          vec3 warm=mix(oxide*vec3(.93,.83,.78),oxide,.71*exposure);
+          float coat=elevation*mix(.12,.45,bands)+bands*.48*exposure;
+          paint=mix(paint,warm*clamp(.73+1.65*grit,.65,1.23),coat);
+          paint*=1.-.22*(1.-smoothstep(.030,.143,abs(height-3.288)));
+        }else if(finish>6.5&&finish<7.5){
+          // Rough pale stair-step wings and their tall setback walls.
+          // A uniform red belt made both sides look mirror-built.
+          float damp=(1.-smoothstep(.08,.79,height+weather*.89));
+          float joints=grooves(panel.x*.392+.28*style,.015);
+          float seep=smoothstep(.112,.277,weather+.66*grit);
+          paint*=1.-.36*damp-.13*joints;
+          paint=mix(paint,paint*vec3(.70,.81,.80),seep*.19);
+        }else if(finish>5.5&&finish<6.5&&n.y>.42){
+          float seep=smoothstep(.088,.227,.69*stoneColor.g+.77*weather);
+          float repair=smoothstep(-.36,.57,sin(p.x*.18+p.y*.113)+.65*sin(p.y*.27-p.x*.079));
+          float joints=max(grooves(p.x*.219,.012),grooves(p.y*.183,.016));
+          // Spalled coating varies within a slab, independent of the
+          // section boxes that honor the shared collider.
+          paint*=1.-joints*(.029+.075*seep);
+          paint=mix(paint,paint*vec3(.58,.68,.66),.31*seep*(.58+.42*repair));
+          paint*=.94+.12*repair;
+        }else if(finish>8.5&&finish<9.5){
+          // This panel is a real closed support below its visible rim. A
+          // recessed color is not a texture-only aperture or missing slab.
+          vec2 packed=abs(coverUV-.5);
+          float border=smoothstep(.402,.486,max(packed.x,packed.y));
+          float fine=grooves(uv.x*4.42,.057);
+          paint*=mix(1.,.73,fine)*mix(1.,.70,border);
+        }else if(finish>7.5&&finish<8.5){
+          float cap=smoothstep(.36,.61,n.y);
+          paint=mix(paint,paint*vec3(.85,.90,.93),.22*lichen);
+          paint*=.92+.18*cap;
         }else if(finish>1.5&&finish<2.5){
           float damp=(1.-smoothstep(.033,.97,height+weather*.86));
           paint*=1.-.39*damp;
@@ -141,7 +176,7 @@ function material(site:HallSite,light:Light,stone:T.Texture,wood:T.Texture){
           float grain=texture2D(wood,vec2(panel.x*.61,panel.y*.082)).g;
           paint*=clamp(.61+1.85*grain-.47*boards-.18*sill,.41,1.42);
           paint=mix(paint,paint*vec3(.55,.66,.53),lichen*.31);
-        }else if(finish>3.5&&n.y>.42){
+        }else if(finish>3.5&&finish<5.5&&n.y>.42){
           vec2 roof=coverUV;
           float corrugation=(finish<4.5?abs(n.x)>.035?p.y:p.x:p.x+p.y*.17);
           float ribs=.5+.5*cos(corrugation*28.588);
@@ -183,15 +218,17 @@ export function bootcampArtGeometry(site:HallSite,light:Light,stone:T.Texture,wo
     if(top)uvs.push({offset,end:batch.vertexCount,box:b,hatch})
   }
   for(let index=0;index<art.length;index++){
-    const {model,kind,key,roof,pitch,accents}=art[index],section=site.sections[index],tone=palettes[kind]
+    const {model,kind,key,roof,pitch,accents,roofForm}=art[index],section=site.sections[index],tone=palettes[kind]
     const historic=kind==='main',warehouse=kind.endsWith('-warehouse'),timber=kind==='village-timber'
     const grade=Math.min(...model.floors.filter(b=>b.kind==='foundation'||b.kind==='floor').map(b=>b.y+b.h*.5))
     const raw=Math.max(...model.floors.filter(b=>b.kind==='roof').map(b=>b.w*b.d))
     const style=(index*.61803398+.37)%1
     for(const b of model.floors){
       const top=b.kind==='roof',major=top&&(roof?b===roof:b.w*b.d>=raw-.01)
-      const finish=warehouse&&major?4:!historic&&!warehouse&&!kind.startsWith('service')&&major?5:0
-      add(b,top?tone[1]:tone[2],finish,grade,style,major,major?accents?.[0]:undefined)
+      const recess=roofForm?.recessPanels.includes(b)??false
+      const finish=recess?9:historic&&top?6:warehouse&&major?4:!historic&&!warehouse&&!kind.startsWith('service')&&major?5:0
+      const roofTone=historic?(key==='west-spine'?0x818988:key.startsWith('south')?0x92948c:0x858984):tone[1]
+      add(b,recess?0x454b4b:top?roofTone:tone[2],finish,grade,style,major||recess,major?accents?.[0]:undefined)
       if(major&&pitch){
         const g=hippedRoof(b,pitch,pitch.a>0),offset=batch.vertexCount
         batch.part(g,tone[1],b.x,b.y+b.h*.5,b.z)
@@ -202,7 +239,10 @@ export function bootcampArtGeometry(site:HallSite,light:Light,stone:T.Texture,wo
     }
     for(const b of model.walls){
       const stonework=b.kind==='rail'||b.kind==='column'
-      add(b,stonework?tone[2]:tone[0],stonework?0:historic?(key==='west-spine'?1:7):timber?3:2,grade,style)
+      const parapet=roofForm?.parapets.includes(b)??false
+      const wallTone=historic&&key!=='west-spine'?(key.startsWith('north')?0xb3b8af:0xbebbb0):tone[0]
+      const trim=key==='west-spine'?0x907870:key.startsWith('north')?0xa9aaa0:0x969c94
+      add(b,parapet?trim:stonework?tone[2]:wallTone,parapet?8:stonework?0:historic?(key==='west-spine'?1:7):timber?3:2,grade,style)
     }
     for(const b of section.steps)add(b,0x99988b,0,grade,style)
   }

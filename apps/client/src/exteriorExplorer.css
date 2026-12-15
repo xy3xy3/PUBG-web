@@ -27,6 +27,8 @@
 .extChartHeader{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .extChartHeader p{margin:2px 0 0;font-size:.85em}
 #exteriorChartCanvas{width:min(86vw,72vh,780px);height:auto;max-width:100%;aspect-ratio:1;cursor:crosshair;align-self:center}
+.extChartTravel{display:grid;gap:8px}
+.extChartTravel button{min-height:36px}
 .extChart label{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .extChart select{max-width:78%}
 .extPicker{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -48,10 +50,12 @@
 }
 /* Keep the travel picker visible without scrolling on phone landscape. */
 #exteriorChartCanvas{width:min(86vw,calc(100dvh - 180px),780px)}
+.extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{width:min(86vw,calc(100dvh - 216px),780px)}
 @media(orientation:landscape) and (max-height:480px){
   .extChart section{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,210px);align-items:start}
-  #exteriorChartCanvas{grid-column:1;grid-row:1 / span 2;width:min(56vw,calc(100dvh - 48px),560px)}
+  #exteriorChartCanvas,.extChart section:has(#exteriorCampDoor) #exteriorChartCanvas{grid-column:1;grid-row:1 / span 2;width:min(56vw,calc(100dvh - 48px),560px)}
   .extChartHeader{grid-column:2;grid-row:1}
-  .extChart label{grid-column:2;grid-row:2;display:grid}
+  .extChartTravel{grid-column:2;grid-row:2}
+  .extChart label{display:grid}
   .extChart select{max-width:100%;min-width:0}
 }

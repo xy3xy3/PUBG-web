@@ -1,4 +1,5 @@
 import type {BrMap} from './types.js'
+import {settleBuilding,walkBuilding} from './exteriorWalk.js'
 import {exteriorBlueprint} from './exteriorBlueprint.js'
 import {exteriorHeight,exteriorSurface} from './exteriorElevation.js'
 
@@ -42,6 +43,7 @@ export function placeExplorer(s:ExplorerState,x:number,z:number,height=90){
   s.vy=0
   s.y=s.flying?clamp(Math.max(0,surface)+height,Math.max(surface+eye,waterEye),ceiling)
     :Math.max(surface+eye,waterEye)
+  if(!s.flying)settleBuilding(s,eye,stepHeight)
 }
 
 export function stepExplorer(s:ExplorerState,input:ExplorerInput,dtSeconds:number){
@@ -52,6 +54,7 @@ export function stepExplorer(s:ExplorerState,input:ExplorerInput,dtSeconds:numbe
     s.flying=!s.flying
     s.vy=0
     s.grounded=false
+    if(!s.flying)settleBuilding(s,eye,stepHeight)
   }
   if(input.jump&&s.grounded&&!s.flying){
     s.vy=5.2
@@ -68,18 +71,21 @@ export function stepExplorer(s:ExplorerState,input:ExplorerInput,dtSeconds:numbe
   for(let i=0;i<n;i++){
     const afloat=!s.flying&&!s.grounded&&s.y<=waterEye
     const speed=s.flying?(input.fast?120:38):afloat?(input.fast?4.5:2.8):(input.fast?7.5:4.5)
-    s.x=clamp(s.x+dx*speed*h,-s.radius,s.radius)
-    s.z=clamp(s.z+dz*speed*h,-s.radius,s.radius)
+    const x=clamp(s.x+dx*speed*h,-s.radius,s.radius)
+    const z=clamp(s.z+dz*speed*h,-s.radius,s.radius)
+    const hall=s.flying?undefined:walkBuilding(s,x,z,eye,stepHeight)
+    s.x=hall?.x??x;s.z=hall?.z??z
     // A bridge has two traversable layers. A swimmer entering from the
     // side stays below it, but a walker arriving from either bank stays on it.
     const top=exteriorSurface(s.map,s.x,s.z)
     const below=!s.flying&&top+eye>s.y+stepHeight
-    const floor=Math.max(waterEye,(below?exteriorHeight(s.map,s.x,s.z):top)+eye)
+    const floor=Math.max(waterEye,hall?.floor??-Infinity,(below?exteriorHeight(s.map,s.x,s.z):top)+eye)
     if(s.flying){
       s.y=clamp(s.y+axis(input.up)*(input.fast?70:22)*h,floor,ceiling)
     }else{
       s.vy=Math.max(-42,s.vy-16*h)
       s.y+=s.vy*h
+      if(hall&&s.y>hall.ceiling){s.y=hall.ceiling;s.vy=0}
       if(s.grounded&&s.y-floor>stepHeight)s.grounded=false
       if(s.grounded||s.y<=floor){
         s.y=floor

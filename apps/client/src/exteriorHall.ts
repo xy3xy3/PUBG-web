@@ -1,0 +1,233 @@
+import * as T from 'three'
+import {exteriorCampHall} from '@rift/game'
+import {Batch,cube} from './scene/geometry.js'
+
+type Hall=ReturnType<typeof exteriorCampHall>
+type Flight=Hall['stairs'][number]
+type Box=Pick<Hall['walls'][number],'x'|'y'|'z'|'w'|'h'|'d'>
+
+// Preserve the courtyard, not just the building: a canopy on the steps
+// would intersect the walkable upper gallery even if its root were clear.
+export function hallBounds(hall:Hall){
+  const solids=[...hall.walls,...hall.floors]
+  const left=Math.min(...solids.map(b=>b.x-b.w/2)),right=Math.max(...solids.map(b=>b.x+b.w/2))
+  const north=Math.min(...solids.map(b=>b.z-b.d/2)),south=Math.max(...solids.map(b=>b.z+b.d/2))
+  return {x:(left+right)/2,z:(north+south)/2,w:right-left,d:south-north}
+}
+
+// The walker uses a continuous ramp. Centre each tread on the ramp so
+// transitions at either end are at most half a riser from that surface.
+export function hallTreads(s:Flight):Box[]{
+  const alongX=s.up.endsWith('x'),sign=s.up.startsWith('-')?-1:1
+  const count=Math.ceil((s.high-s.low)/.18),rise=(s.high-s.low)/count
+  const run=(alongX?s.w:s.d)/count
+  return Array.from({length:count},(_,i)=>{
+    const offset=sign*(i-(count-1)/2)*run
+    const h=rise*(i+.5)
+    return {x:s.x+(alongX?offset:0),z:s.z+(alongX?0:offset),y:s.low+(i+.5)*rise-h/2,
+      w:alongX?run:s.w,h,d:alongX?s.d:run}
+  })
+}
+
+// Orthographic depth from the same fixed NW sun as the island. Rasterize
+// axis-aligned solids only once. A local 8-bit texture avoids a shadow pass
+// over every page of the island and works through the actual window holes.
+export function hallSun(boxes:Box[]){
+  const n=384
+  const bottom=Math.min(...boxes.map(b=>b.y-b.h/2))-1
+  const span=Math.max(...boxes.map(b=>b.y+b.h/2))-bottom+1
+  const u=Math.min(...boxes.map(b=>b.x-b.w/2))-1,v=Math.min(...boxes.map(b=>b.z-b.d/2))-1
+  const size=Math.max(...boxes.map(b=>Math.max(b.x+b.w/2-u,b.z+b.d/2-v)))+span+1
+  const step=size/n,depth=new Uint8Array(n*n)
+  for(const {x,y,z,w,h,d} of boxes){
+    const lo=y-bottom-h/2,hi=lo+h
+    const x0=x-u-w/2,x1=x0+w,z0=z-v-d/2,z1=z0+d
+    const i0=Math.floor((x0+.74*lo)/step),i1=Math.floor((x1+.74*hi)/step)
+    const j0=Math.floor((z0+.47*lo)/step),j1=Math.floor((z1+.47*hi)/step)
+    for(let j=j0;j<=j1;j++){
+      const b=(j+.5)*step
+      const top=Math.min(hi,(b-z0)/.47),base=Math.max(lo,(b-z1)/.47)
+      for(let i=i0;i<=i1;i++){
+        const a=(i+.5)*step
+        const upper=Math.min(top,(a-x0)/.74)
+        if(upper<Math.max(base,(a-x1)/.74))continue
+        const k=j*n+i
+        depth[k]=Math.max(depth[k],Math.round(255*upper/span))
+      }
+    }
+  }
+  const tex=new T.DataTexture(depth,n,n,T.RedFormat)
+  tex.needsUpdate=true
+  return {tex,origin:new T.Vector3(u,bottom,v),size,span,step}
+}
+
+// Reuse the same lookup on the apron and inside the building. Four offset
+// taps soften the texels; bias just enough to clear a grazing wall face.
+export const hallShadow=`
+  uniform sampler2D sunHeight;
+  uniform vec3 sunOrigin;
+  uniform float sunSize,sunSpan,sunStep;
+  uniform vec4 courtyard;
+  float occluded(vec2 st,float h){
+    return smoothstep(h+.09,h+.29,texture2D(sunHeight,st).r*sunSpan);
+  }
+  float inShade(vec3 world,vec3 n){
+    vec3 p=world-sunOrigin+n*sunStep;
+    vec2 uv=(p.xz+vec2(.74,.47)*p.y)/sunSize;
+    vec2 tap=vec2(.6,.24)*sunStep/sunSize;
+    return .25*(occluded(uv+tap,p.y)+occluded(uv-tap,p.y)+
+      occluded(uv+vec2(tap.y,-tap.x),p.y)+occluded(uv+vec2(-tap.y,tap.x),p.y));
+  }
+`
+
+export function hallSite(){
+  const hall=exteriorCampHall(),bounds=hallBounds(hall),steps=hall.stairs.flatMap(hallTreads)
+  const sun=hallSun([...hall.walls,...hall.floors,...steps])
+  const {x,z,w,d}=bounds
+  const uniforms={sunHeight:{value:sun.tex},sunOrigin:{value:sun.origin},sunSize:{value:sun.size},
+    sunSpan:{value:sun.span},sunStep:{value:sun.step},courtyard:{value:new T.Vector4(x,z,w/2,d/2)}}
+  return {hall,bounds,steps,uniforms}
+}
+
+export type HallSite=ReturnType<typeof hallSite>
+type Light={density:T.IUniform<number>,fogTint:T.IUniform<T.Color>}
+
+function hallMaterial(site:HallSite,light:Light,plaster:T.Texture){
+  const {floors}=site.hall
+  const level=(kind:string)=>Math.min(...floors.filter(b=>b.kind===kind).map(b=>b.y+.5*b.h))
+  const base=level('foundation')
+  return new T.ShaderMaterial({
+    vertexColors:true,
+    uniforms:{...site.uniforms,plaster:{value:plaster},density:light.density,fogTint:light.fogTint,
+      grade:{value:base},rise:{value:level('floor')-base}},
+    vertexShader:`
+      attribute float surface;
+      varying vec3 world,face,tint;
+      varying float finish;
+      void main(){
+        world=position;face=normal;tint=color;finish=surface;
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+      }
+    `,
+    fragmentShader:hallShadow+`
+      varying vec3 world,face,tint;
+      varying float finish;
+      uniform sampler2D plaster;
+      uniform float density,grade,rise;
+      uniform vec3 fogTint;
+      void main(){
+        vec3 n=normalize(face),delta=cameraPosition-world;
+        vec2 p=abs(n.y)>.5?world.xz:vec2(world.x+world.z,world.y);
+        float grain=texture2D(plaster,p*.28).g-.21;
+        float stain=texture2D(plaster,p*vec2(.077,.042)).r-.23;
+        vec3 paint=tint;
+        float y=world.y-grade;
+        float floorY=mod(y+.003,rise);
+        if(finish>.5&&finish<1.5){
+          // Painted upper storey with a ribbed, rain-worn concrete plinth.
+          float upper=smoothstep(rise-.05,rise+.05,y+.38+grain*.15);
+          paint=mix(paint,vec3(.305,.077,.042),upper);
+          float band=1.-smoothstep(.065,.095,abs(floorY-.78+grain*.08));
+          paint=mix(paint,vec3(.058,.098,.10),band*.72);
+          paint*=.59+.41*smoothstep(.0,.68,floorY+.24*stain);
+        }
+        if(finish>1.5&&n.y>.5){
+          // Slab seams disappear once they fall below a screen pixel.
+          vec2 q=(world.xz-courtyard.xy)/3.;
+          vec2 seam=abs(fract(q+.5)-.5);
+          float line=1.-smoothstep(.002,.006,min(seam.x,seam.y));
+          paint*=1.-.42*line*(1.-smoothstep(.003,.016,fwidth(q.x)+fwidth(q.y)));
+        }
+        paint*=clamp(1.+grain*2.4+stain*1.7,.31,1.42);
+        float shade=inShade(world,n);
+        float sun=max(0.,dot(n,normalize(vec3(-.74,1.,-.47))));
+        vec3 ambient=mix(vec3(.259,.234,.209),vec3(.57,.639,.69),.5+.5*n.y);
+        vec3 lit=paint*(ambient*(1.-shade*.47)+sun*vec3(1.13,1.04,.89)*(1.-shade));
+        gl_FragColor=vec4(mix(fogTint,lit,exp(-dot(delta,delta)*density*density)),1.);
+        #include <colorspace_fragment>
+      }
+    `
+  })
+}
+
+// One indexed draw. The main structure remains legible from the air; omit
+// fine metalwork beyond the distance where it would flicker across pixels.
+export function hallGeometry(site:HallSite,light:Light,plaster:T.Texture){
+  const {walls,floors,stairs}=site.hall
+  const batch=new Batch(),surface:number[]=[]
+  const add=(b:Box,tint:number,finish=0)=>{
+    batch.box(tint,b.x,b.y,b.z,b.w,b.h,b.d)
+    while(surface.length<batch.vertexCount)surface.push(finish)
+  }
+  for(const b of floors)add(b,b.kind==='roof'?0x797a74:0x99968b,2)
+  for(const b of walls)add(b,b.kind==='rail'||b.kind==='column'?0x858579:0xb6b1a4,b.kind==='rail'||b.kind==='column'?0:1)
+  for(const b of site.steps)add(b,0x9c9c91)
+  const shell=(walls.length+floors.length+site.steps.length)*cube.index!.count
+  for(const b of walls){
+    const acrossX=b.w>b.d
+    if(b.kind==='rail'||b.kind==='sill'){
+      add({...b,y:b.y+b.h/2-.04,w:b.w+(acrossX?0:.085),h:.1,d:b.d+(acrossX?.085:0)},0x4b504c)
+    }
+    if(b.kind!=='lintel')continue
+    // Keep frames entirely over the surrounding solid. The actual width
+    // and headroom of a portal match the walker's clearance.
+    const sill=walls.find(a=>a.kind==='sill'&&a.x===b.x&&a.z===b.z&&b.y-a.y>0&&b.y-a.y<3)
+    const top=b.y-b.h/2
+    const height=top-(sill?sill.y+sill.h/2:Math.max(...floors.map(f=>f.y+f.h/2).filter(y=>y<top)))
+    const coat=sill?0x455253:0x34494c
+    add({...b,y:top+.075,h:.15,w:b.w+(acrossX?.23:.10),d:b.d+(acrossX?.10:.23)},coat)
+    for(const side of [-1,1]){
+      const post={x:b.x+(acrossX?side*(b.w/2+.05):0),y:top-height/2,
+        z:b.z+(acrossX?0:side*(b.d/2+.05)),w:acrossX?.1:b.w+.07,h:height,d:acrossX?b.d+.07:.1}
+      add(post,coat)
+      if(!sill)add({...post,y:top-.34,w:post.w+.012,d:post.d+.012,h:.36},0xd3a54b)
+    }
+  }
+  for(const s of stairs){
+    const alongX=s.up.endsWith('x'),sign=s.up.startsWith('-')?-1:1
+    for(const b of hallTreads(s)){
+      const nose=sign*((alongX?b.w:b.d)/2-.026)
+      add({x:b.x-(alongX?nose:0),z:b.z-(alongX?0:nose),y:b.y+b.h/2-.01,
+        w:alongX?.052:b.w-.08,d:alongX?b.d-.08:.052,h:.036},0xc49e58)
+    }
+  }
+  const mesh=batch.mesh(hallMaterial(site,light,plaster))
+  mesh.geometry.setAttribute('surface',new T.Uint8BufferAttribute(surface,1))
+  mesh.geometry.computeBoundingSphere()
+  return {mesh,shell}
+}
+
+export class FieldHall{
+  private view?:ReturnType<typeof hallGeometry>
+  private texture?:T.Texture
+  constructor(readonly site:HallSite,private light:Light){}
+  update(scene:T.Scene,eye:T.Vector3){
+    const {x,z}=this.site.bounds
+    const distance2=(eye.x-x)**2+(eye.z-z)**2+(eye.y-this.site.hall.stairs[0].high)**2
+    if(distance2>1900**2){
+      if(this.view)this.view.mesh.visible=false
+      return
+    }
+    if(!this.view){
+      const plaster=new T.TextureLoader().load('/art/rough_plaster_broken_diff_1k.jpg')
+      plaster.colorSpace=T.SRGBColorSpace
+      plaster.wrapS=plaster.wrapT=T.RepeatWrapping
+      plaster.anisotropy=4
+      this.texture=plaster
+      this.view=hallGeometry(this.site,this.light,plaster)
+      scene.add(this.view.mesh)
+    }
+    const {mesh,shell}=this.view
+    mesh.visible=true
+    mesh.geometry.setDrawRange(0,distance2<270**2?Infinity:shell)
+  }
+  dispose(){
+    if(this.view){
+      this.view.mesh.removeFromParent()
+      this.view.mesh.geometry.dispose()
+      this.view.mesh.material.dispose()
+    }
+    this.texture?.dispose()
+    this.site.uniforms.sunHeight.value.dispose()
+  }
+}

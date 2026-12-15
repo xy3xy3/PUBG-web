@@ -2,6 +2,7 @@ import * as T from 'three'
 import {exteriorTile,exteriorTileSize} from '@rift/game'
 import {DistantIsland,farLod,makeTerrainPage,pageHeight,planTiles,stitchPage,type Detail,type Island,type TilePlan} from './exteriorGrid.js'
 import {bridges,islandSkin,landCover} from './exteriorSkin.js'
+import {FieldHall,hallSite} from './exteriorHall.js'
 import {IslandTrees} from './exteriorTrees.js'
 
 type CameraPose={x:number,y:number,z:number,yaw:number,pitch:number}
@@ -18,6 +19,7 @@ export class ExteriorView{
   private readonly skin:ReturnType<typeof islandSkin>
   private readonly crossings:ReturnType<typeof bridges>
   private readonly trees:IslandTrees
+  private readonly hall?:FieldHall
   private readonly fog=new T.FogExp2(0xc8d6dc,.0005)
   private readonly pages=new Map<number,Page>()
   private pending:TilePlan[]=[]
@@ -30,9 +32,11 @@ export class ExteriorView{
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
     try{
       this.overview=new DistantIsland(map)
-      this.cover=landCover(map)
-      this.skin=islandSkin(map,this.cover.mask,this.overview.depth)
+      const site=map==='sanhok'?hallSite():undefined
+      this.cover=landCover(map,site)
+      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site)
       const {dome,sea,land,common}=this.skin
+      if(site)this.hall=new FieldHall(site,common)
       this.trees=new IslandTrees(map,common.density,common.fogTint)
       this.crossings=bridges(map)
       this.scene.background=common.fogTint.value
@@ -108,6 +112,7 @@ export class ExteriorView{
     skin.dome.position.copy(camera.position)
     skin.common.clock.value+=Math.min(.1,dt)
     this.fog.density=skin.common.density.value=1/(1710+Math.max(0,state.y)*2.42)
+    this.hall?.update(this.scene,camera.position)
     renderer.render(this.scene,camera)
     const stats=this.stats
     stats.tiles=this.pages.size
@@ -124,6 +129,7 @@ export class ExteriorView{
     this.pending.length=0
     for(const p of this.pages.values())p.mesh.geometry.dispose()
     this.pages.clear()
+    this.hall?.dispose()
     this.overview.dispose();this.skin.dispose();this.trees.dispose()
     this.cover.mask.dispose();this.cover.forest.length=0
     this.crossings.geometry.dispose();this.crossings.material.dispose()

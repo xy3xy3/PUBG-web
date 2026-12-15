@@ -21,9 +21,10 @@ remain approximations. No original map mesh or height map is provided by the
 public 2D references. This pass should be judged on relative geography and valid
 connections, not on whether a published screenshot has identical colours.
 
-Large-map landmark interiors and regular battle royale on these new layouts
-are not implemented here. Do not use absence of building geometry, loot
-or opponents to estimate regular match performance. The next exterior
-check is a north-up comparison of key position, shore, bridge and road
-relationships. Then each major site needs a consistent PC edition, multiple
-video views and actual walkable routes before it can be marked aligned.
+Sanhok includes a [walkable Bootcamp training hall](exterior-camp-hall.md).
+Open M (or touch Map) and choose **Visit the Bootcamp main hall** to start at
+the entrance on foot. Ordinary location picks still arrive in the air.
+This is one original reference-based landmark, not the complete compound.
+Other landmark interiors and regular battle royale on these new layouts
+are not implemented. Do not use an isolated local survey to estimate
+regular match performance.

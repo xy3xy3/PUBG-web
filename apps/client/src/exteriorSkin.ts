@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {exteriorBlueprint,exteriorBridges,exteriorRoads,exteriorHeight,exteriorTileSize as side,type ExteriorBridge} from '@rift/game'
 import {Batch,random} from './scene/geometry.js'
+import {hallShadow,type HallSite} from './exteriorHall.js'
 import type {Island} from './exteriorGrid.js'
 
 export type Copse=Array<{x:number,y:number,z:number,h:number,angle:number}>
@@ -17,7 +18,7 @@ export function stemTouchesDeck(b:ExteriorBridge,x:number,z:number,radius:number
 
 // R: signed verge distance; G: crown contact and directional shade. The
 // atlas has a fixed texel size (~4 m) and no per-frame writes or readbacks.
-export function landCover(map:Island){
+export function landCover(map:Island,site?:HallSite){
   const extent=exteriorBlueprint[map].extent,n=extent===8000?2048:1024,scale=n/extent
   const data=new Uint8Array(n*n*2)
   const col=(w:number)=>Math.floor(w*scale+n/2)
@@ -62,6 +63,10 @@ export function landCover(map:Island){
       const h=(tropic?7:8)+rng()*10,angle=rng()*Math.PI
       const radius=treeWidth(map,h)*stemRatio
       if(decks.some(b=>stemTouchesDeck(b,x,z,radius)))continue
+      if(site){
+        const b=site.bounds,margin=treeWidth(map,h)*.5+1
+        if(Math.abs(x-b.x)<b.w/2+margin&&Math.abs(z-b.z)<b.d/2+margin)continue
+      }
       trees.push({x,y,z,h,angle})
       // Soft oblique shade extends away from the high north-west sun.
       const ox=x*scale+n/2-.5+h*scale*.4,oz=z*scale+n/2-.5+h*scale*.22
@@ -117,7 +122,7 @@ const vertexShader=`
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
   }`
 
-export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture){
+export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -141,10 +146,10 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture){
     }
   `
   const land=new T.ShaderMaterial({
-    uniforms:{...common,mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
+    uniforms:{...common,...site?.uniforms,mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
       grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')},
     vertexShader,
-    fragmentShader:haze+`
+    fragmentShader:haze+(site?hallShadow:'')+`
       uniform sampler2D mask,turf,grit,stone;
       void main(){
         vec2 xz=world.xz;
@@ -170,6 +175,17 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture){
         base=mix(base,lane,smoothstep(.435,.535,road));
         // Fine road dust, canopy occlusion and sun share the existing draw.
         vec3 lit=base*(1.-atlas.g*.55)*(.44+.99*max(dot(n,normalize(vec3(-.74,1.,-.47))),0.));
+        ${site?`
+          // Weathered aggregate in the training court, receiving the same
+          // baked sunlight as the building. No overlay mesh or z-fighting.
+          vec2 edge=abs(xz-courtyard.xy)-courtyard.zw;
+          float border=max(edge.x,edge.y);
+          if(border<16.){
+            float amount=1.-smoothstep(1.,11.,border+change*6.+(cover.g-.1)*7.);
+            vec3 apron=grain*vec3(1.32,1.02,.71)*(.61+.52*growth);
+            lit=mix(lit,apron,amount*(1.-.42*road));
+            lit*=1.-.62*inShade(world,n);
+          }`:''}
         gl_FragColor=vec4(air(lit),1.);
         `+finish+`
       }`

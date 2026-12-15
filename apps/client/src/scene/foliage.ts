@@ -149,7 +149,7 @@ function trunkGeometry(){
   return g
 }
 
-function clumps(){
+function clumps(meadow:boolean){
   const rng=random(915)
   return painted(256,128,c=>{
     // Mix splayed and upright blades in one mask. A dark root and a narrow
@@ -160,7 +160,7 @@ function clumps(){
       const bend=(rng()-.5)*24,half=.82+1.12*rng()
       const dry=rng()<.22
       const gradient=c.createLinearGradient(0,128,0,top)
-      gradient.addColorStop(0,'#373522')
+      gradient.addColorStop(0,meadow?'#51482c':'#373522')
       gradient.addColorStop(.52,dry?'#827146':rng()>.5?'#666b3c':'#52623d')
       gradient.addColorStop(1,dry?'#c0a675':rng()>.5?'#95a16a':'#a8a665')
       c.fillStyle=gradient
@@ -207,9 +207,9 @@ function bracken(){
   })
 }
 
-function foliageMaterial(map:T.Texture,wind:T.IUniform<number>,rain:T.IUniform<number>,blade:boolean,vertexColors=false){
+function foliageMaterial(map:T.Texture,wind:T.IUniform<number>,rain:T.IUniform<number>,blade:boolean|'meadow',vertexColors=false){
   const mat=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:blade?.36:.32,vertexColors})
-  mat.customProgramCacheKey=()=>blade?'grass':'conifer'
+  mat.customProgramCacheKey=()=>blade==='meadow'?'meadow':blade?'grass':'conifer'
   mat.onBeforeCompile=shader=>{
     shader.uniforms.swayTime=wind
     shader.uniforms.gust=rain
@@ -223,6 +223,17 @@ function foliageMaterial(map:T.Texture,wind:T.IUniform<number>,rain:T.IUniform<n
       ${blade?`float shrink=smoothstep(20.,33.,distance(cameraPosition,base));
         transformed.y*=1.-shrink;`:''}
     `)
+    // A grass card represents a cluster of blades facing every direction.
+    // Its back must not turn into a dark rectangular strip when viewed
+    // against the sun. Bend the lighting normal only, never the silhouette.
+    if(blade==='meadow'){
+      shader.vertexShader=shader.vertexShader.replace('#include <defaultnormal_vertex>',`
+        #include <defaultnormal_vertex>
+        transformedNormal=mix(normalize(transformedNormal),mat3(viewMatrix)[1],.68);`)
+      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
+        #include <normal_fragment_begin>
+        normal*=faceDirection;`)
+    }
   }
   return mat
 }
@@ -339,8 +350,9 @@ export class Foliage{
       }
     }
     const flat=new T.PlaneGeometry().translate(0,.5,0)
-    this.field=batch(scene,flat,foliageMaterial(clumps(),this.time,this.wet,true),13000)
-    this.shrubs=batch(scene,flat,foliageMaterial(bracken(),this.time,this.wet,true),1200)
+    const meadow=isBrMap(mode)
+    this.field=batch(scene,flat,foliageMaterial(clumps(meadow),this.time,this.wet,meadow?'meadow':true),13000)
+    this.shrubs=batch(scene,flat,foliageMaterial(bracken(),this.time,this.wet,meadow?'meadow':true),1200)
     this.scree=batch(scene,new T.DodecahedronGeometry(.5),
       new T.MeshStandardMaterial({map:texture('rocky_terrain_02_diff_1k'),roughness:1}),500)
   }

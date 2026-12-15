@@ -5,6 +5,7 @@ import {texture} from './geometry.js'
 import {bootcampYard} from './monsoon.js'
 import {Foliage} from './foliage.js'
 import {Weather} from './weather.js'
+import {bakeIslandShade,islandLight} from './islandShade.js'
 import {cutMesh,cutsNear,cutVersion} from './terrainCuts.js'
 import type {ShadowLevel} from '../controls.js'
 
@@ -30,9 +31,11 @@ function surfaceMap(mode:MapId,weather:Weather) {
   const n=isBrMap(mode)?512:192
   const channels=new Uint8Array(n*n*4)
   const step=2*radius/n
+  const heights=isBrMap(mode)?new Float32Array(n*n):null
   for(let i=0;i<n*n;i++){
     const x=(i%n+.5)*step-radius,z=(Math.floor(i/n)+.5)*step-radius
     const y=ground(mode,x,z)
+    if(heights)heights[i]=y
     channels[4*i]=T.MathUtils.clamp(128+y*20,0,255)
     // Keep the winding gravel lanes continuous on coarse LODs. Distance
     // shares the unused blue channel so this needs no extra texture fetch.
@@ -53,6 +56,7 @@ function surfaceMap(mode:MapId,weather:Weather) {
   // The same physical cover stops falling drops and screens the ground.
   // Include open-sided awnings and bridges, not just building foundations.
   for(const roof of weather.roofs)shadeFootprint(channels,n,step,roof)
+  if(heights)bakeIslandShade(channels,heights,n,step,boxes)
   const tex=new T.DataTexture(channels,n,n)
   tex.magFilter=tex.minFilter=T.LinearFilter
   tex.needsUpdate=true
@@ -141,10 +145,24 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
       uniform float radius,rain,windTime,fallingRain;
       varying vec4 vFields; varying float vCut;\n`+shader.fragmentShader.replace(
       '#include <map_fragment>',`
-      vec3 rock=texture2D(map,vMapUv).rgb;
+      #if defined(COASTLAND) || defined(MONSOON)
+        // Oblique projection exposes vertical strata instead of stretching
+        // the top-down swatch into streaks on steep banks. One map read.
+        vec2 rockUV=vec2(vMapUv.x-.41*vMapUv.y,vFields.y*.103+.22*vMapUv.y);
+        vec3 rock=texture2D(map,rockUV).rgb;
+      #else
+        vec3 rock=texture2D(map,vMapUv).rgb;
+      #endif
       vec3 gravel=texture2D(pebble,vMapUv*2.43).rgb;
       vec2 worldXZ=vMapUv*10.;
-      vec3 field=texture2D(aerial,worldXZ*.009).rgb;
+      #if defined(COASTLAND) || defined(MONSOON)
+        // A second scale folded into the existing world-space texture read:
+        // an irregular coarse drift breaks the repeated aerial swatch.
+        vec2 mosaic=mat2(.93,.36,-.36,.93)*worldXZ;
+        vec3 field=texture2D(aerial,mosaic*.0082+vec2(vFields.z-.5,vFields.w-1.)*.018).rgb;
+      #else
+        vec3 field=texture2D(aerial,worldXZ*.009).rgb;
+      #endif
       vec4 surfaceData=texture2D(surface,.5+worldXZ/(2.*radius));
       float canopy=surfaceData.g;
       vec2 xz=abs(worldXZ);
@@ -159,24 +177,54 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
       turf=mix(turf,litter,smoothstep(.09,.6,canopy+.68*rock.g));
       turf*=mix(vec3(.74,.9,.86),vec3(1.21,1.16,1.01),vFields.z);
       turf=mix(turf,field*vec3(.85,1.07,.99),smoothstep(21.,145.,length(vViewPosition))*.76);
+      #if defined(COASTLAND) || defined(MONSOON)
+        float viewRange=length(vViewPosition);
+        // Grass thins into soil at the road verge and into fine sand and
+        // rock along the waterline. Keep transitions in metres, not UVs.
+        float grit=clamp((gravel.g-.15)*2.1+(field.g-.119)*4.+(rock.r-.08)*3.,-.63,.69);
+        float cliff=1.-smoothstep(.71,.966,vFields.w+.115*grit);
+        float beach=1.-smoothstep(.48,3.23,vFields.y+1.46*grit);
+        float verge=smoothstep(2.93,4.68,track+grit);
+        grass=verge*mix(1.-beach,1.,cliff);
+        // Exposed rock has a cooler, less saturated face than pasture.
+        float strata=clamp(.55+grit+.33*(vFields.z-.5),.1,.82);
+        vec3 face=mix(vec3(.91,.83,.72)*max(.025,2.34*rock.g-.074),gravel*vec3(.38,.62,.98),strata);
+        face*=.67+1.3*field.g+.47*strata;
+        slope=max(slope,cliff);
+      #endif
       #ifdef COASTLAND
-        // Different rotations on either side of the valley break up the
-        // tiling without new textures. Keep hedges, steeper ridges and sand.
+        // Alternate the harvest in adjacent lowland fields; leave shaded
+        // ground, ridges and sand outside the crop mask.
         vec2 farm=mat2(.96,-.28,.28,.96)*worldXZ;
-        vec2 plots=fract(farm/vec2(54.,36.));
+        vec2 parcels=farm/vec2(54.,36.);
+        vec2 plots=fract(parcels);
+        float harvest=fract(dot(floor(parcels),vec2(.317,.799))+.43);
         vec2 rims=min(plots,1.-plots);
         float tilled=smoothstep(.014,.071,min(rims.x,rims.y)+.06*(gravel.g-.18));
         tilled*=smoothstep(.95,.998,vFields.w)*(1.-smoothstep(12.,24.,vFields.y))*(1.-canopy);
         tilled*=smoothstep(.04,.18,field.r);
-        turf=mix(turf,turf*vec3(1.82,1.21,.68),tilled*.8);
+        vec3 crop=mix(vec3(.78,.99,.89),vec3(1.64,1.29,.74),smoothstep(.03,.76,harvest));
+        turf=mix(turf,turf*crop,tilled*.86);
       #endif
-      turf=mix(turf,rock*vec3(1.03,1.,.98),slope);
+      #if defined(COASTLAND) || defined(MONSOON)
+        turf=mix(turf,face,slope);
+      #else
+        turf=mix(turf,rock*vec3(1.03,1.,.98),slope);
+      #endif
       turf*=(.68+1.23*field.g)*(1.-.55*canopy);
       vec3 dirt=gravel*mix(vec3(1.25,1.22,1.12),vec3(.57,.6,.63),smoothstep(1.,3.,vFields.y));
       float asphalt=1.-smoothstep(2.76,3.12,track+.32*rock.r);
       vec3 paving=texture2D(road,vMapUv*2.92).rgb*vec3(1.06,1.11,1.16);
       float wheel=1.-smoothstep(.08,.38,abs(abs(track-1.42)-.64));
       paving*=1.-.18*wheel;
+      #if defined(COASTLAND) || defined(MONSOON)
+        // A weathered gravel shoulder, not grass painted right up to the
+        // tarmac. The narrow paint stripe wears away before the verge.
+        asphalt=1.-smoothstep(2.68,3.23,track+.43*grit);
+        float shoulder=smoothstep(2.58,3.22,track)*(1.-smoothstep(3.19,4.85,track+grit));
+        dirt*=mix(vec3(.79,.86,.93),vec3(1.13,1.12,1.08),shoulder);
+        paving*=.83+.28*grit+.13*vFields.z;
+      #endif
       dirt=mix(dirt,paving,asphalt);
       float edge=1.-smoothstep(.055,.1,abs(track-2.51));
       float center=(1.-smoothstep(.02,.074,track))*step(.56,fract((xz.x+xz.y)*.186));
@@ -185,10 +233,11 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
         vec3 laterite=mix(gravel,field,.14)*vec3(.97,.74,.55)*(1.-.23*wheel);
         // Irregular abrasion breaks up the perfectly straight gravel verge.
         float scuff=clamp((gravel.r-.2)*2.4+(field.r-.11)*1.8,-.34,.42);
-        grass*=smoothstep(2.9,4.42,track+scuff);
+        grass*=smoothstep(2.48,3.75,track+scuff);
         dirt=mix(dirt*vec3(1.14,1.09,.96),laterite,asphalt);
         dirt*=.92+.32*rock.g+.18*field.r;
-        turf*=mix(vec3(.84,1.14,.91),vec3(.74,1.03,.95),canopy);
+        turf*=mix(vec3(.59,.93,.84),vec3(.49,.84,.75),canopy);
+        dirt*=mix(vec3(.78,.81,.89),vec3(1.),beach);
         float chalk=1.-smoothstep(43.,62.,length((worldXZ-vec2(224.,44.))*vec2(1.,1.14)));
         vec3 limestone=rock*vec3(1.6,1.45,1.18);
         turf=mix(turf,limestone,chalk*.91);
@@ -198,6 +247,10 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
         grass*=1.-max(court,surfaceData.a*.94);
         dirt=mix(dirt,gravel*vec3(1.36,.98,.66),surfaceData.a*(1.-asphalt));
         dirt=mix(dirt,mix(gravel,field,.15)*vec3(1.54,1.03,.68),court*(1.-asphalt));
+      #elif defined(COASTLAND)
+        float paint=smoothstep(-.27,.24,grit+.45*(vFields.z-.44));
+        float stripeFade=1.-smoothstep(.052,.24,fwidth(dist));
+        dirt+=mix(vec3(.26,.25,.22)*edge,vec3(.49,.32,.1),center)*paint*stripeFade;
       #else
         dirt+=mix(vec3(.39,.33,.23)*edge,vec3(.73,.41,.09),center)*smoothstep(.012,.125,gravel.r);
       #endif
@@ -227,6 +280,16 @@ function terrain(mode:MapId,scene:T.Scene,surface:T.DataTexture,weather:Weather)
       grass*=1.-exposed;
       diffuseColor.rgb=mix(dirt,turf,grass)*mix(vec3(.52,.58,.57),vec3(1.),wet)
         *(.86+.18*smoothstep(.04,.23,cloud));
+      #if defined(COASTLAND) || defined(MONSOON)
+        // The near shadow map covers 72 m. Introduce the soft canopy/roof
+        // projection as the real shadow leaves its footprint, never twice.
+        float shade=max(0.,(surfaceData.r*255.-128.)/127.);
+        #ifdef USE_SHADOWMAP
+          shade*=smoothstep(24.,53.,viewRange);
+        #endif
+        shade*=1.-.76*rain;
+        diffuseColor.rgb*=1.-vec3(.69,.62,.52)*shade;
+      #endif
       #ifdef RAIN_FILM
         // Water beads on sealed surfaces and drains from steep ground. Keep
         // the pools in world space so neither wind nor camera moves them.
@@ -373,7 +436,7 @@ export function terrainLod(pieces:TerrainPiece[],span:number){
 
 function skybox(sky:T.Texture,alps:T.Texture) {
   const shader=new T.ShaderMaterial({
-    uniforms:{clouds:{value:sky},alps:{value:alps},time:{value:0},overcast:{value:0},dusk:{value:false},submerged:{value:false}},
+    uniforms:{island:{value:0},clouds:{value:sky},alps:{value:alps},time:{value:0},overcast:{value:0},dusk:{value:false},submerged:{value:false}},
     side:T.BackSide, depthWrite:false,
     vertexShader:`
       varying vec2 vUv;
@@ -387,14 +450,25 @@ function skybox(sky:T.Texture,alps:T.Texture) {
       varying vec3 vSkyRay;
       uniform sampler2D clouds,alps;
       uniform bool dusk,submerged;
-      uniform float time,overcast;
+      uniform float time,overcast,island;
       void main() {
         vec3 sky=texture2D(clouds,vUv+vec2(time*.00082,0.)).rgb;
-        vec3 peaks=texture2D(alps,vec2(vUv.x,.527+(vUv.y-.5)*.89)).rgb;
+        // Inland maps keep the mountain panorama. A coastal horizon uses
+        // lower foothills, and the tropical sea has no snowline at all.
+        float horizon=island>.5?1.82:.89;
+        vec3 peaks=texture2D(alps,vec2(vUv.x,clamp(.527+(vUv.y-.5)*horizon,.3,.99))).rgb;
         vec3 mixed=mix(peaks,sky,smoothstep(.615,.77,vUv.y)*.51);
+        if(island>.5){
+          float skyMix=island>1.5?1.:.28+.72*smoothstep(.5,.61,vUv.y);
+          mixed=mix(peaks,sky,skyMix);
+        }
         mixed=mix(mixed,vec3(.32,.38,.47)*(.45+dot(mixed,vec3(.25,.52,.23))),overcast*.84);
         float veil=1.-smoothstep(.48,.728,vUv.y);
         vec3 color=mix(mixed,vec3(.53,.74,.84),.49*veil*veil);
+        if(island>.5){
+          vec3 air=mix(vec3(.56,.67,.74),vec3(.38,.46,.54),overcast);
+          color=mix(air,color,smoothstep(.492,island>1.5?.579:.55,vUv.y));
+        }
         if(dusk){
           vec3 ray=normalize(vSkyRay);
           float glow=max(0.,dot(ray,normalize(vec3(-.36,.33,.91))));
@@ -414,20 +488,24 @@ function skybox(sky:T.Texture,alps:T.Texture) {
   return new T.Mesh(new T.SphereGeometry(1800,60,28),shader)
 }
 
-function ocean(sky:T.Texture,surface:T.DataTexture,radius:number,weather:Weather,lagoon:boolean) {
+function ocean(sky:T.Texture,surface:T.DataTexture,radius:number,weather:Weather,mode:MapId) {
   const wave=texture('rocky_terrain_02_nor_gl_1k',false)
   const ocean=new T.ShaderMaterial({
     side:T.DoubleSide,
-    defines:lagoon?{MONSOON:1}:{},
-    uniforms:{wave:{value:wave},clouds:{value:sky},time:weather.time,surface:{value:surface},radius:{value:radius},rain:weather.wetness,
+    fog:isBrMap(mode),defines:mode==='sanhok'?{MONSOON:1}:{},
+    uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),wave:{value:wave},clouds:{value:sky},time:weather.time,surface:{value:surface},radius:{value:radius},rain:weather.wetness,
       mirror:{value:null},projection:{value:new T.Matrix4()},reflectScene:{value:false}},
     vertexShader:`
+      #include <fog_pars_vertex>
       varying vec3 vPos;
       void main() {
         vPos=position;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        vec4 mvPosition=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*mvPosition;
+        #include <fog_vertex>
       }`,
     fragmentShader:`
+      #include <fog_pars_fragment>
       uniform sampler2D wave, clouds,surface;
       uniform sampler2D mirror;
       uniform mat4 projection;
@@ -447,10 +525,20 @@ function ocean(sky:T.Texture,surface:T.DataTexture,radius:number,weather:Weather
         vec3 ray=reflect(-eye,n);
         float fresnel=pow(1.-max(0.,dot(n,eye)),3.);
         vec3 sky=texture2D(clouds,vec2(atan(ray.z,ray.x)/6.283+.5,asin(clamp(ray.y,-1.,1.))/3.1416+.5)).rgb;
-        float depth=max(0.,.50196-texture2D(surface,.5+vPos.xz/(2.*radius)).r)*12.75;
+        vec4 bed=texture2D(surface,.5+vPos.xz/(2.*radius));
+        float depth=max(0.,.50196-bed.r)*12.75;
         float crest=sin(depth*5.+time*1.21+perturb.x*3.);
         float foam=1.-smoothstep(.05,.57,depth-.3*crest-perturb.y);
-        #ifdef MONSOON
+        #ifdef USE_FOG
+          float wash=clamp(.57+.92*perturb.x+.52*ripple.y,0.,1.);
+          foam*=wash*(1.-smoothstep(20.,131.,span));
+          #ifdef MONSOON
+            vec3 base=mix(vec3(.065,.198,.153),vec3(.016,.085,.106),smoothstep(0.,5.8,depth));
+          #else
+            vec3 base=mix(vec3(.08,.151,.134),vec3(.021,.061,.078),smoothstep(0.,5.6,depth));
+          #endif
+          base*=(.86+.18*wash)*(1.-.49*bed.g);
+        #elif defined(MONSOON)
           vec3 base=mix(vec3(.07,.56,.45),vec3(.006,.12,.16),smoothstep(0.,6.,depth));
         #else
           vec3 base=mix(vec3(.044,.336,.287),vec3(.009,.067,.097),smoothstep(0.,5.,depth));
@@ -460,7 +548,9 @@ function ocean(sky:T.Texture,surface:T.DataTexture,radius:number,weather:Weather
           vec4 clip=projection*vec4(vPos,1.);
           vec2 q=clip.xy/max(.001,clip.w);
           vec2 edge=min(q,1.-q);
-          float weight=smoothstep(.002,.047,min(edge.x,edge.y))*(1.-smoothstep(80.,152.,span));
+          // A very narrow rectangular fade reads as the edge of a mirror.
+          vec2 rim=smoothstep(vec2(.0),vec2(.18),edge);
+          float weight=rim.x*rim.y*(1.-smoothstep(63.,152.,span));
           vec2 drift=perturb*(.009+.011*rain)*min(1.,depth)*vec2(.69,1.);
           sky=mix(sky,texture2D(mirror,q+drift).rgb,weight);
           reflectance+=weight*.18;
@@ -469,7 +559,9 @@ function ocean(sky:T.Texture,surface:T.DataTexture,radius:number,weather:Weather
         color+=pow(max(0.,dot(ray,normalize(vec3(-.81,.82,-.46)))),120.)*2.;
         color=mix(color,vec3(.69,.85,.84),foam*.54);
         color*=1.-.29*rain;
-        color=mix(color,vec3(.34,.53,.62),smoothstep(350.,1300.,span));
+        #ifndef USE_FOG
+          color=mix(color,vec3(.34,.53,.62),smoothstep(350.,1300.,span));
+        #endif
         if(cameraPosition.y<0.){
           float opening=smoothstep(.54,.83,-dot(n,eye));
           vec3 filtered=mix(vec3(.012,.23,.24),sky*vec3(.41,.84,.9),opening);
@@ -478,6 +570,9 @@ function ocean(sky:T.Texture,surface:T.DataTexture,radius:number,weather:Weather
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        if(cameraPosition.y>=0.){
+          #include <fog_fragment>
+        }
       }`
   })
   return new T.Mesh(new T.PlaneGeometry(3000,3000).rotateX(-Math.PI/2),ocean)
@@ -506,10 +601,11 @@ export class Landscape {
   private fog=new T.FogExp2(0xd4e2e2,.0041)
   constructor(private scene:T.Scene, mode:MapId){
     this.dusk=mode==='foundry'
-    this.sunOffset=this.dusk?new T.Vector3(-36,33,91):new T.Vector3(-78,79,-44)
+    this.sunOffset=this.dusk?new T.Vector3(-36,33,91):new T.Vector3(...islandLight)
     this.lightRight=new T.Vector3().crossVectors(this.sun.up,this.sunOffset).normalize()
     this.lightUp=new T.Vector3().crossVectors(this.sunOffset,this.lightRight).normalize()
     this.dome.material.uniforms.dusk.value=this.dusk
+    this.dome.material.uniforms.island.value=mode==='sanhok'?2:mode==='br'?1:0
     if(this.dusk){
       this.sun.color.setHex(0xffc080)
       this.ambient.color.setHex(0xb4d5ed)
@@ -521,7 +617,7 @@ export class Landscape {
     this.weather=new Weather(scene,mode)
     const mask=surfaceMap(mode,this.weather)
     this.dome.material.uniforms.overcast=this.weather.cloud
-    this.sea=ocean(this.sky,mask,world(mode).radius,this.weather,mode==='sanhok')
+    this.sea=ocean(this.sky,mask,world(mode).radius,this.weather,mode)
     // Test the view against shallow tiles instead of the ocean's unbounded
     // plane. Interior views should not pay for a second render of the island.
     if(isBrMap(mode)){
@@ -605,9 +701,11 @@ export class Landscape {
     this.dome.material.uniforms.time.value=clock
     const under=eye.y<0
     this.dome.material.uniforms.submerged.value=under
-    this.fog.color.setHex(under ? 0x00686f : this.dusk?0xd1b7a1:0xd4e2e2)
+    const island=this.sea.material.fog
+    this.fog.color.setHex(under ? 0x00686f : this.dusk?0xd1b7a1:island?0xc5d7df:0xd4e2e2)
     if(!under)this.fog.color.multiplyScalar(1.-cover*.37)
-    this.fog.density=under ? .142 : (1.+cover*.6)*T.MathUtils.lerp(1.44/Math.max(distance,140),.00167,T.MathUtils.smoothstep(eye.y,28,62))
+    this.fog.density=under ? .142 : (1.+cover*.6)*T.MathUtils.lerp((island?1.29:1.44)/Math.max(distance,140),
+      island?.00112:.00167,T.MathUtils.smoothstep(eye.y,28,62))
     if(this.dusk)this.fog.density=Math.max(this.fog.density,.0072)
     const target=this.sun.target.position
     this.sun.castShadow=shadows&&level!=='off'&&!under&&eye.y<65

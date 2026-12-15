@@ -4,30 +4,11 @@
  * Run from the workspace root: node --import tsx scripts/exterior-audit.ts
  */
 import {ground,world,type BrMap} from '../packages/game/src/index.js'
-import {monsoonReference} from '../packages/game/src/monsoonReference.js'
+import {exteriorAnchors,exteriorReferenceSize} from '../packages/game/src/exteriorAnchors.js'
 
-const dims={br:{grid:8160,nominal:8000},sanhok:{grid:4080,nominal:4000}} as const
-// Approximate reference marker centroids. Erangel correspondences identify the
-// role of the existing location, not a claim that its architecture matches.
-// The numbers are geographic review inputs, not downloaded map/image assets.
-const erangel:ReadonlyArray<readonly [string,number,number,string?]>=[
-  ['Georgopol',1764,2562,'Freight Bay'],
-  ['Pochinki',3607,4043,'Relay City'],
-  ['Stalber',5733,1277,'North Array'],
-  ['School',4268,3297,'Academy'],
-  ['Sosnovka Military Base',4494,6492,'Airfield'],
-  ['Mylta Power',7186,4393,'Dynamo Works'],
-  ['Novorepnoye',6248,6099,'East Wharf'],
-  ['Primorsk',1628,6140,'West Yard'],
-  ['Rozhok',3913,2934],['Yasnaya Polyana',5418,2437],['Severny',3750,1282],
-  ['Zharki',1201,1261],['Kameshki',6667,1121],['Lipovka',7046,3289],['Mylta',5978,4807],
-  ['Gatka',2189,3913],['Hospital',1790,3094],['Ruins',3058,3236],['Quarry',1706,5222],
-  ['Ferry Pier',2882,5618],['Mansion',6243,2993],['Prison',6277,3749],
-  ['Shelter',5694,3860],['Farm',5443,4584],['Shooting Range',3346,1587],['Boatyard',3495,3155],
-]
 
 function audit(map:BrMap){
-  const {grid,nominal}=dims[map],{radius,places,landmarks=[]}=world(map)
+  const {grid,nominal}=exteriorReferenceSize[map],{radius,places,landmarks=[]}=world(map)
   const span=radius*2,step=Math.max(1,Math.round(span/900)),size=Math.floor(span/step)+1
   const data=new Uint8Array(size*size)
   const queue=new Uint32Array(data.length)
@@ -56,10 +37,9 @@ function audit(map:BrMap){
   }
   stats.sort((a,b)=>b.areaM2-a.areaM2)
   const existing=new Map([...places,...landmarks].map(p=>[p.name,p]))
-  const targets=map==='br'?erangel:Object.entries(monsoonReference).map(([n,[x,z]])=>[n,x,z,n] as const)
-  const anchors=targets.map(([name,x,z,project])=>{
+  const anchors=exteriorAnchors(map).map(({name,east,south,role:project})=>{
     const p=project===undefined?undefined:existing.get(project)
-    const target={east:x/grid,south:z/grid}
+    const target={east:east/nominal+.5,south:south/nominal+.5}
     const actual=p?{east:(p.x+radius)/span,south:(p.z+radius)/span}:null
     const errorPct=actual?Math.hypot(actual.east-target.east,actual.south-target.south)*100:null
     return {name,project:project??null,target,actual,errorPct}

@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorPaiNan,paiNanProfileBounds,paiNanToWorld,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaFocus,exteriorCampAlphaArrival,exteriorCampBravoFocus,exteriorCampBravoArrival,exteriorCampCharlieFocus,exteriorCampCharlieArrival,exteriorKhaoFocus,exteriorKhaoArrival,exteriorMongnaiFocus,exteriorMongnaiArrival,exteriorKampongFocus,exteriorKampongArrival,exteriorSahmeeFocus,exteriorSahmeeArrival,exteriorTatMokFocus,exteriorTatMokArrival,exteriorLakawiFocus,exteriorLakawiArrival,exteriorTambangFocus,exteriorTambangArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinki,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorYasnayaFocus,exteriorYasnayaArrival,exteriorMyltaPowerFocus,exteriorMyltaPowerArrival,exteriorMyltaFocus,exteriorMyltaArrival,exteriorNovorepnoyeFocus,exteriorNovorepnoyeArrival,exteriorPrimorskFocus,exteriorPrimorskArrival,exteriorHospitalFocus,exteriorHospitalArrival,exteriorPrisonFocus,exteriorPrisonArrival,exteriorShelterFocus,exteriorShelterArrival,exteriorQuarryWater,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorBootcampArrival,exteriorBootcampLayout,exteriorPaiNanArrival,exteriorPaiNan,paiNanProfileBounds,paiNanToWorld,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaFocus,exteriorCampAlphaArrival,exteriorCampBravoFocus,exteriorCampBravoArrival,exteriorCampCharlieFocus,exteriorCampCharlieArrival,exteriorKhaoFocus,exteriorKhaoArrival,exteriorMongnaiFocus,exteriorMongnaiArrival,exteriorKampongFocus,exteriorKampongArrival,exteriorSahmeeFocus,exteriorSahmeeArrival,exteriorTatMokFocus,exteriorTatMokArrival,exteriorLakawiFocus,exteriorLakawiArrival,exteriorTambangFocus,exteriorTambangArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinki,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorYasnayaFocus,exteriorYasnayaArrival,exteriorMyltaPowerFocus,exteriorMyltaPowerArrival,exteriorMyltaFocus,exteriorMyltaArrival,exteriorNovorepnoyeFocus,exteriorNovorepnoyeArrival,exteriorPrimorskFocus,exteriorPrimorskArrival,exteriorHospitalFocus,exteriorHospitalArrival,exteriorPrisonFocus,exteriorPrisonArrival,exteriorShelterFocus,exteriorShelterArrival,exteriorQuarryWater,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -259,9 +259,9 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
   el('exteriorMap').addEventListener('click',()=>mapOpen(chart.hidden),{signal})
   el('exteriorMapClose').addEventListener('click',()=>mapOpen(false),{signal})
   if(map==='sanhok')el('exteriorCampDoor').addEventListener('click',()=>{
-    const {entry}=exteriorCampHall()
-    placeExplorer(state,entry.x,entry.z,0)
-    state.yaw=0
+    const {x,z,yaw}=exteriorBootcampArrival()
+    placeExplorer(state,x,z,0)
+    state.yaw=yaw
     state.pitch=0
     mapOpen(false)
   },{signal})
@@ -332,7 +332,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
         :mark.name==='Tat Mok'?exteriorTatMokFocus
         :mark.name==='Lakawi'?exteriorLakawiFocus
         :mark.name==='Tambang'?exteriorTambangFocus
-        :mark.name==='Bootcamp'?exteriorCampHall().entry
+        :mark.name==='Bootcamp'?exteriorBootcampLayout().focus
         :mark.name==='Paradise Resort'?exteriorParadise().centre:undefined
       if(focus){
         state.yaw=Math.atan2(focus.x-state.x,state.z-focus.z)

@@ -1,10 +1,9 @@
-import {exteriorAnchors} from './exteriorAnchors.js'
+import {campBuilder,type Bounds,type Door,type Point} from './exteriorCampBuilder.js'
+import {exteriorHeight} from './exteriorElevation.js'
+import {bootcampFooting,exteriorBootcampCentre} from './exteriorBootcampLayout.js'
 
-// The reference marker is a district, not an entrance. Keep the intersection
-// clear and set the hall on a plinth on its NW side. All geometry below is
-// authored for this site. The aerial and clips in the reference notes show a
-// red upper facade, a recessed court, stepped rooflines and a straight stair.
-// The floor plan, storey heights and stair routes are our own, not surveyed.
+export {bootcampAt,bootcampRect,exteriorBootcampArea,exteriorBootcampCentre,exteriorBootcampLayout} from './exteriorBootcampLayout.js'
+
 type Kind='column'|'wall'|'partition'|'rail'|'floor'|'roof'|'foundation'|'lintel'|'sill'
 export type CampHallBox=Readonly<{
   x:number;y:number;z:number;w:number;h:number;d:number;kind:Kind
@@ -19,148 +18,123 @@ export type CampHall=Readonly<{
   entry:Readonly<{x:number;z:number}>
 }>
 
-// All coordinates returned are world metres. Boxes use centres and full
-// extents; a stair's low/high are tread elevations at the two opposite ends.
-function buildHall():CampHall{
-  const site=exteriorAnchors('sanhok').find(a=>a.name==='Bootcamp')!
-  const x0=site.east-30,z0=site.south-40,base=13.25,rise=3.6,slab=.26
-  const walls:CampHallBox[]=[],floors:CampHallBox[]=[],stairs:CampHallStair[]=[]
-  function floor(x1:number,x2:number,z1:number,z2:number,level:number,kind:Kind){
-    const h=level===0?3:slab
-    floors.push({kind,x:x0+(x1+x2)/2,z:z0+(z1+z2)/2,y:base+level*rise-h/2,w:x2-x1,d:z2-z1,h})
-  }
-  // These branches are not a mirrored pair: a long two-storey west wing,
-  // a short eastern porch wing, and a narrow north spine with a lower annex.
-  floor(-20,20,-16,4,0,'foundation')
-  floor(-20,-9,4,22,0,'foundation')
-  floor(-17.5,-10.5,22,25,0,'foundation')
-  floor(10.4,20,4,10.6,0,'foundation')
-  floor(-8.5,5.75,-22,-16,0,'foundation')
-  floor(5.75,17.75,-21,-16,0,'foundation')
-  floor(-3,3,4,6,0,'foundation')
-  floor(-21.8,-20,11,15,0,'foundation')
-  floor(10.4,20,4,10.6,1,'roof')
-  floor(5.75,17.75,-21,-16,1,'roof')
-  stairs.push(
-    {x:x0,z:z0+8.75,w:4.4,d:5.5,low:10.86,high:base,up:'-z'},
-    {x:x0-22.95,z:z0+13,w:2.3,d:3.5,low:12.45,high:base,up:'x'},
-  )
+type RoomPlan=Readonly<{
+  id:string;extent:readonly [number,number,number,number];doors:readonly (readonly [Door['side'],number,number])[]
+  wall:number;second?:number
+}>
+export type BootcampCorePart=CampHall&Readonly<{
+  id:string;bounds:Bounds;doors:readonly (Door&{via?:readonly Point[]})[];base:number;roof:CampHallBox
+  upper?:Readonly<{y:number;stair:CampHallStair;landing:Point}>
+  roofAccess?:Readonly<{y:number;stair:CampHallStair;landing:Point}>
+}>
 
-  // An opening is [centre, width, sill]. A zero sill is a walk-through
-  // portal. The mesh and the walker's collision use these same split panels.
-  function line(axis:'x'|'z',at:number,lo:number,hi:number,level:number,
-    cuts:readonly [number,number,number][]=[],kind:Kind='wall',height=rise-slab){
-    function panel(a:number,b:number,up:number,h:number,material:Kind){
-      if(a>=b||h<=0)return
-      const alongX=axis==='x',mid=(a+b)/2,thickness=kind==='partition' ? .2 : .3
-      walls.push({kind:material,x:x0+(alongX?mid:at),z:z0+(alongX?at:mid),
-        y:base+rise*level+up+h/2,w:alongX?b-a:thickness,d:alongX?thickness:b-a,h})
+const {at,rect,ground,builder}=campBuilder(exteriorBootcampCentre)
+// Three uneven masses form an open C. They settle on individually measured
+// ground and keep a real open court, not a copied or mirrored indoor plan.
+const modules:readonly RoomPlan[]=[
+  {id:'west-spine',extent:[-38.55,-12.4,35.3,77.85],wall:3.29,second:2.98,
+    doors:[['west',57.55,3.25],['east',51.35,3.14],['north',-34.9,2.75],['south',-26.8,2.57]]},
+  {id:'north-arm',extent:[-12.4,2.2,31.6,47.4],wall:3.26,
+    doors:[['north',-4.92,2.65]]},
+  {id:'north-arm-tip',extent:[2.2,28.2,31.6,47.4],wall:3.39,
+    doors:[['south',11.6,3.21],['north',6.15,2.65],['east',39.14,2.62]]},
+  {id:'south-arm',extent:[-12.4,-1.5,64.6,80.1],wall:3.07,
+    doors:[['south',-6.95,2.49]]},
+  {id:'south-arm-step',extent:[-1.5,9.2,64.6,80.1],wall:2.94,
+    doors:[['north',3.76,2.49]]},
+  {id:'south-arm-tip',extent:[9.2,26.9,64.6,80.1],wall:3.48,
+    doors:[['north',17.11,3.06],['south',14.7,2.71],['east',72.5,2.46]]},
+  {id:'low-west-return',extent:[-45.2,-38.55,65.3,76.1],wall:2.74,
+    doors:[['south',-42,2.26]]},
+]
+
+function buildPart(p:RoomPlan):BootcampCorePart{
+  const [l,r,n,s]=p.extent,g=builder(),bounds=rect(l,r,n,s)
+  let low=Infinity,high=-Infinity
+  for(let i=0;i<=24;i++)for(let j=0;j<=24;j++){
+    const y=ground(l+(r-l)*i/24,n+(s-n)*j/24)
+    low=Math.min(low,y);high=Math.max(high,y)
+  }
+  const base=high+.15,top=base+p.wall,cap=top+(p.second??0),th=.25,slab=.22
+  const supports=bootcampFooting(bounds,base,low,(x,z)=>exteriorHeight('sanhok',x,z))
+  g.floors.push(...supports.slabs);g.walls.push(...supports.piers)
+  const edge:Record<Door['side'],number>={west:l,east:r,north:n,south:s}
+  let courtDoor:(Door&{via:readonly Point[]})|undefined
+  for(const [side,offset,width] of p.doors){
+    if(p.id!=='west-spine'||side!=='east'){g.approach(side,edge[side],offset,width,base);continue}
+    // Follow the hillside with a parallel stair and small turn landing,
+    // not a short, steep ramp rising straight across the entire court.
+    const c=-9.66,a=c-1.74,b=c+1.74,v=offset+1.74,foot=62.94
+    const t=r+4.51,deck=rect(r,t,offset-1.74,v)
+    const supports=bootcampFooting(deck,base,Math.min(ground(r,offset),ground(t,offset)),(x,z)=>exteriorHeight('sanhok',x,z))
+    g.floors.push(...supports.slabs);g.walls.push(...supports.piers)
+    g.run(a,b,v,foot,Math.min(base-.03,ground(c-.74,foot),ground(c+.74,foot))+.015,base,'-z')
+    g.solid('rail',t-.14,t,offset-1.74,v,base,base+.82)
+    g.solid('rail',r,t-.14,offset-1.74,offset-1.59,base,base+.82)
+    courtDoor={side,entry:at(c,foot+.62),via:[at(c,offset)],inside:at(r-1.1,offset),width}
+  }
+  for(const side of ['north','south','west','east'] as const){
+    const alongX=side==='north'||side==='south',low=side==='north'||side==='west'
+    const start=alongX?l:n+th,stop=alongX?r:s-th,mid=edge[side]+(low?1:-1)*th*.5
+    const atDoor=p.doors.filter(([q])=>q===side).map(([,u,w])=>[u,w] as const)
+    const count=Math.max(2,Math.floor((stop-start)/7.3))
+    const upper=Array.from({length:count},(_,i)=>[start+(stop-start)*(i+.75)/(count+.52),count>3?2.70:2.28,1.0,2.58] as const)
+    const ground=upper.filter(([u,w])=>atDoor.every(([v,d])=>Math.abs(u-v)>(w+d)*.5+.42))
+    g.face(alongX?'x':'z',mid,start,stop,base,top-slab,[...ground,...atDoor].sort((a,b)=>a[0]-b[0]),'wall',th)
+    if(p.second)g.face(alongX?'x':'z',mid,start,stop,top,cap-slab,upper,'wall',th)
+  }
+  let upper:BootcampCorePart['upper']
+  if(p.second){
+    const x0=l+6.15,x1=x0+3.12,t=n+8.21,b=t+10.52
+    for(const [a,d,e,f] of [[l,x0,n,s],[x1,r,n,s],[x0,x1,n,t],[x0,x1,b,s]])
+      g.solid('floor',a,d,e,f,top-slab,top)
+    g.run(x0,x1,t,b,base,top,'z')
+    const stair=g.stairs.at(-1)!
+    for(const x of [x0-.075,x1+.075])g.solid('rail',x-.073,x+.073,t,b,top,top+.86)
+    g.solid('rail',x0,x1,t-.15,t,top,top+.86)
+    upper={y:top,stair,landing:at((x0+x1)*.5,b+1.29)}
+  }
+  if(p.id==='west-spine'){
+    g.solid('sill',r-1.73,r-.44,n+10.6,n+14.5,base,base+.59)
+    g.solid('sill',r-1.78,r-.43,s-12.7,s-9.1,base,base+.65)
+  }
+  if(p.id.endsWith('-arm-tip')){
+    for(const side of ['north','south'] as const){
+      const x=l+(side==='north'?5.1:9.6)
+      if(p.doors.some(([q,o,w])=>q===side&&Math.abs(x-o)<w*.5+.56))continue
+      if(side==='north')g.solid('partition',x,x+.20,n+th,n+4.75,base,top-slab)
+      else g.solid('partition',x,x+.20,s-4.22,s-th,base,top-slab)
     }
-    let cursor=lo
-    for(const [centre,width,sill] of cuts){
-      const a=centre-width/2,b=centre+width/2
-      panel(cursor,a,0,height,kind)
-      panel(a,b,0,sill,'sill')
-      panel(a,b,2.52,height-2.52,'lintel')
-      cursor=b
-    }
-    panel(cursor,hi,0,height,kind)
   }
-  function rail(axis:'x'|'z',at:number,lo:number,hi:number,level:number,height=.92){
-    line(axis,at,lo,hi,level,[],'rail',height)
-  }
-
-  for(const level of [0,1]){
-    const next=level+1,kind=level?'roof':'floor'
-    // Split each slab around the *arriving* flight. The turning landing
-    // lies north of both wells, clear of the partition doorways.
-    const cx=level?4.5:0
-    floor(-20,cx-1.6,-16,4,next,kind)
-    floor(cx+1.6,20,-16,4,next,kind)
-    floor(cx-1.6,cx+1.6,-16,-7,next,kind)
-    floor(cx-1.6,cx+1.6,0,4,next,kind)
-    if(!level)floor(-20,-9,4,22,next,kind)
-    floor(-17.5,-10.5,22,25,next,kind)
-    floor(-8.5,5.75,-22,-16,next,kind)
-    stairs.push({x:x0+cx,z:z0-3.5,w:3.2,d:7,low:base+level*rise,high:base+next*rise,up:level?'z':'-z'})
-    for(const side of [-1,1])rail('z',cx+side*1.75,-7,0,next)
-    rail('x',level?-7.15:.15,cx-1.6,cx+1.6,next)
-
-    line('x',-15.85,-20,-8.5,level,[[-15,3,1],[-10.65,2.4,1]])
-    line('x',-15.85,-8.5,5.75,level,[[-5.8,2.4,1],[0,3.8,0],[3.8,2.4,1]],'partition')
-    line('x',-15.85,5.75,17.75,level,[[8.1,2.4,1],[13.5,3.2,0]],level?'wall':'partition')
-    line('x',-15.85,17.75,20,level)
-    line('x',3.85,-9,10.4,level,[[-5.7,2.8,1],[0,4,level?1:0],[5.1,2.4,1],[8.55,2.4,1]])
-    line('x',3.85,-19.7,-9,level,[[-14.5,3,0]],'partition')
-    line('x',3.85,10.4,19.7,level,[[13.5,3,0]],level?'wall':'partition')
-    for(const side of [-1,1]){
-      line('z',side*19.85,-15.7,4,level,[[-11,3,1],[-4,2.6,1],[1.5,2.4,1]])
-      const backEdge=side>0&&!level?-15.75:-15.7
-      const frontEdge=side>0?3.7:3.75
-      line('z',side*9.6,backEdge,frontEdge,level,[[-10,2.8,0],[1.6,2.6,0]],'partition')
-      line('x',-5.5,side<0?-19.7:9.7,side<0?-9.7:19.7,level,[[side*14.5,2.6,0]],'partition')
-    }
-    // Long wing, with a second ground entrance on the west.
-    line('z',-19.85,4,21.7,level,[[7,2.8,1],[13,2.8,level?1:0],[18,2.4,1]])
-    line('z',-9.15,4,21.7,level,[[7,2.6,1],[12,2.6,1],[18,2.6,1]])
-    line('x',21.85,-20,-9,level,[[-14.5,3,0]])
-    line('z',-17.35,22,24.7,level)
-    line('z',-10.65,22,24.7,level)
-    line('x',24.85,-17.5,-10.5,level,[[-14,3.2,1]])
-    line('x',9.5,-19.7,-9.3,level,[[-14.5,2.6,0]],'partition')
-
-    // The north spine joins the main gallery on both storeys. An east
-    // opening leads into the small annex downstairs and to its deck above.
-    line('x',-21.85,-8.5,5.75,level,[[-5.3,2.4,1],[1.5,3.8,1]])
-    line('z',-8.35,-21.7,-15.95,level,[[-18.8,2.5,1]])
-    line('z',5.6,-21.7,-16,level,[[-18.7,2.6,0]])
-  }
-  // Independent west-wing return from the gallery, using a narrow straight
-  // flight beside the wall. Leave a clear strip for the gallery door.
-  floor(-20,-19.25,4,22,2,'roof')
-  floor(-16.75,-9,4,22,2,'roof')
-  floor(-19.25,-16.75,4,11.5,2,'roof')
-  floor(-19.25,-16.75,18.5,22,2,'roof')
-  stairs.push({x:x0-18,z:z0+15,w:2.5,d:7,low:base+rise,high:base+2*rise,up:'z'})
-  rail('z',-19.4,11.5,18.5,2)
-  rail('z',-16.6,11.5,18.5,2)
-  rail('x',11.35,-19.25,-16.75,2)
-
-  // Short wing and low annex, each topped by a small outdoor gallery.
-  for(const x of [10.55,19.85])line('z',x,4,10.3,0,[[7.3,2.5,1]])
-  line('x',10.45,10.4,20,0,[[13.1,2.8,1],[17.3,2.6,1]])
-  line('z',16.8,5.2,9.6,0,[[7.4,2,0]],'partition')
-  line('x',-20.85,5.75,17.75,0,[[8.6,2.8,1],[14.3,3,1]])
-  line('z',17.6,-20.7,-15.95,0,[[-18.3,2.5,1]])
-  rail('x',10.45,10.4,20,1)
-  rail('z',10.55,4.1,10.3,1,1.35)
-  rail('z',19.85,4.1,10.3,1)
-  rail('x',-20.85,5.75,17.75,1)
-  rail('z',17.6,-20.7,-16,1,1.15)
-
-  rail('x',21.85,-20,-17.5,2,1.25)
-  rail('x',21.85,-10.5,-9,2,1.25)
-  rail('x',24.85,-17.5,-10.5,2,1.25)
-  rail('z',-17.35,22,24.7,2)
-  rail('z',-10.65,22,24.7,2)
-  rail('x',-15.85,-20,-8.5,2)
-  rail('x',-21.85,-8.5,5.75,2,1.56)
-  rail('z',-8.35,-21.7,-16,2)
-  rail('z',5.6,-21.7,-16,2)
-  rail('x',-15.85,5.75,13,2,1.56)
-  rail('z',-19.85,-11,7,2)
-  rail('z',-9.15,12,21.7,2)
-  rail('z',19.85,-10,3,2,1.27)
-  rail('x',3.85,-9,-2,2,1.75)
-  // Tall end posts punctuate the low curb without closing off the deck.
-  for(const [x,z] of [[-19.5,-11.5],[-7.7,-21.2],[13.5,-15.5],[19.5,-10.5],
-    [19.5,3.5],[-1.5,3.5],[-19.5,7.5],[-9.5,11.5]]){
-    walls.push({kind:'column',x:x0+x,y:base+2*rise+1.15,z:z0+z,w:1,h:2.3,d:1})
-  }
-  return {walls,floors,stairs,entry:{x:x0,z:z0+14}}
+  let roof:CampHallBox,roofAccess:BootcampCorePart['roofAccess']
+  if(p.second){
+    // The quieter upper storey provides a second real staircase and an
+    // open roof terrace. Both slabs share the exact stair holes.
+    const a=l+13.6,b=a+2.96,i=n+23.84,j=i+10.58
+    roof=g.solid('roof',l,a,n,s,cap-slab,cap)!
+    g.solid('roof',b,r,n,s,cap-slab,cap)
+    g.solid('roof',a,b,n,i,cap-slab,cap)
+    g.solid('roof',a,b,j,s,cap-slab,cap)
+    g.run(a,b,i,j,top,cap,'z')
+    const stair=g.stairs.at(-1)!
+    for(const x of [a-.075,b+.075])g.solid('rail',x-.074,x+.074,i,j,cap,cap+.84)
+    g.solid('rail',a,b,i-.152,i,cap,cap+.84)
+    for(const z of [n,s-.16])g.solid('rail',l,r,z,z+.16,cap,cap+.81)
+    for(const x of [l,r-.16])g.solid('rail',x,x+.16,n+.16,s-.16,cap,cap+.81)
+    roofAccess={y:cap,stair,landing:at((a+b)*.5,j+1.29)}
+  }else roof=g.solid('roof',l,r,n,s,cap-slab,cap)!
+  return {id:p.id,base,bounds,roof,doors:courtDoor?[g.doors[0],courtDoor,...g.doors.slice(1)]:g.doors,upper,roofAccess,entry:g.doors[0].entry,
+    walls:g.walls,floors:g.floors,stairs:g.stairs}
 }
-
+let parts:readonly BootcampCorePart[]|undefined
+export function exteriorBootcampCoreParts(){return parts??=modules.map(buildPart)}
 let hall:CampHall|undefined
 export function exteriorCampHall():CampHall{
-  return hall??=buildHall()
+  const buildings=exteriorBootcampCoreParts()
+  return hall??={entry:buildings[0].entry,walls:buildings.flatMap(b=>b.walls),
+    floors:buildings.flatMap(b=>b.floors),stairs:buildings.flatMap(b=>b.stairs)}
+}
+export function exteriorBootcampArrival(){
+  const {entry,inside}=exteriorBootcampCoreParts()[0].doors[0]
+  return {...entry,yaw:Math.atan2(inside.x-entry.x,entry.z-inside.z)}
 }

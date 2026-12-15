@@ -1,128 +1,110 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createExplorer,placeExplorer,stepExplorer} from '../src/explorer.js'
-import {exteriorCampHall} from '../src/exteriorCampHall.js'
+import {bootcampAt as at,exteriorBootcampArea,exteriorBootcampArrival,exteriorBootcampCoreParts,exteriorBootcampLayout} from '../src/exteriorCampHall.js'
+import {exteriorHeight} from '../src/exteriorElevation.js'
+import {walkBuilding} from '../src/exteriorWalk.js'
 
-const hall=exteriorCampHall()
-const x0=hall.entry.x,z0=hall.entry.z-14,eye=1.65
-const front=hall.stairs.find(b=>b.up==='-z'&&b.z>z0)!
-const main=hall.stairs.find(b=>b.up==='-z'&&b.z<z0)!
-const roof=hall.stairs.find(b=>b.up==='z'&&b.z<z0)!
-const near=(a:number,b:number)=>assert.ok(Math.abs(a-b)<.001,a+' expected '+b)
-
-function walker(x:number,z:number,hz:number,fast=false){
-  const s=createExplorer('sanhok')
-  placeExplorer(s,x0+x,z0+z,0)
-  const to=(x:number,z:number,feet?:number)=>{
-    const dx=x0+x-s.x,dz=z0+z-s.z
+type Point=Readonly<{x:number;z:number}>
+type Portal=Readonly<{entry:Point;inside:Point;via?:readonly Point[]}>
+const map='sanhok',eye=1.65,rates=[15,30,60,90,120] as const
+const near=(a:number,b:number,message:string)=>assert.ok(Math.abs(a-b)<.004,message+': '+a+' vs '+b)
+const ground=(p:Point)=>exteriorHeight(map,p.x,p.z)
+function walking(start:Point,hz:number,fast:boolean){
+  const s=createExplorer(map),speed=fast?7.5:4.5
+  placeExplorer(s,start.x,start.z,0)
+  const go=(p:Point,label:string,feet?:number)=>{
+    const dx=p.x-s.x,dz=p.z-s.z,dt=Math.hypot(dx,dz)/speed
+    if(dt<1e-8)return
     s.yaw=Math.atan2(dx,-dz)
-    const distance=Math.hypot(dx,dz),speed=fast?7.5:4.5
-    for(let t=0;t<distance/speed-1e-9;t+=1/hz){
-      const prev=s.y
-      stepExplorer(s,{forward:1,fast},Math.min(1/hz,distance/speed-t))
-      assert.ok(s.grounded&&Math.abs(s.y-prev)<.45,'lost footing at '+[s.x-x0,s.z-z0,s.y-eye])
+    for(let i=0;i<dt*hz-1e-8;i++){
+      const y=s.y
+      stepExplorer(s,{forward:1,fast},Math.min(1/hz,dt-i/hz))
+      assert.ok(s.grounded&&!s.flying&&Math.abs(s.y-y)<.45,label+' lost ordinary support')
+      assert.ok(s.y-eye>=ground(s)-.002,label+' below the terrain')
     }
-    near(s.x,x+x0);near(s.z,z+z0)
-    if(feet!==undefined)near(s.y-eye,feet)
+    near(s.x,p.x,label+' x');near(s.z,p.z,label+' z')
+    if(feet!==undefined)near(s.y-eye,feet,label+' elevation')
   }
-  return {s,to}
+  const portal=(d:Portal,id:string,feet:number)=>{
+    for(const p of [...(d.via??[]),d.inside])go(p,id,p===d.inside?feet:undefined)
+    for(const p of [...(d.via??[])].reverse())go(p,id+' return')
+    go(d.entry,id+' outside',ground(d.entry))
+  }
+  return {s,go,portal}
 }
 
-test('continuous front entry, switchback to the roof and exit, including slow and fast frames',()=>{
-  for(const hz of [15,30,60,90])for(const fast of [false,true]){
-    const {s,to}=walker(0,14,hz,fast)
-    const start=s.y
-    to(0,2,front.high);to(0,-3.5,(main.low+main.high)/2)
-    to(0,-10,main.high);to(4.5,-10,main.high);to(4.5,2,roof.high)
-    to(4.5,-10,main.high);to(0,-10,main.high);to(0,2,main.low);to(0,14)
-    near(s.y,start)
+const parts=exteriorBootcampCoreParts(),main=parts.find(p=>p.id==='west-spine')!,west=main.doors.find(d=>d.side==='west')!
+
+test('Bootcamp: the asymmetric hall and each of its declared doors remain physically walkable',()=>{
+  assert.ok(parts.some(p=>p.id.startsWith('north-arm'))&&parts.some(p=>p.id.startsWith('south-arm')))
+  assert.ok(parts.some(p=>p.id==='low-west-return'))
+  for(const b of parts){
+    for(const f of [...b.walls,...b.floors,...b.stairs]){
+      const a=exteriorBootcampArea
+      assert.ok(Math.abs(f.x-a.x)+f.w*.5<=a.w*.5&&Math.abs(f.z-a.z)+f.d*.5<=a.d*.5)
+    }
+    for(const d of b.doors)for(const hz of rates)for(const fast of [false,true])
+      walking(d.entry,hz,fast).portal(d,b.id+' '+d.side,b.base)
   }
 })
 
-test('side entrance reaches the front door under the upper stair and across the corridor',()=>{
-  const {to}=walker(-26,13,30)
-  to(-14.5,13,front.high);to(-14.5,1.6,front.high);to(4.5,1.6,front.high)
-  to(4.5,-3,front.high);to(4.5,1.6,front.high);to(0,1.6,front.high);to(0,14)
+test('Bootcamp: starting at the walking gate, the two restored flights reach the upper floor and guarded roof',()=>{
+  const entry=exteriorBootcampArrival(),u=main.upper!,r=main.roofAccess!
+  near(entry.x,west.entry.x,'west arrival x');near(entry.z,west.entry.z,'west arrival z')
+  near(entry.yaw,Math.atan2(west.inside.x-entry.x,entry.z-west.inside.z),'faces true west opening')
+  const route=[west.inside,at(-34.75,57.55),at(-34.75,42.25),at(-30.84,42.25),u.landing,at(-23.47,55.32),r.landing]
+  for(const hz of rates)for(const fast of [false,true]){
+    const {go}=walking(entry,hz,fast)
+    const level=(p:Point)=>p===r.landing?r.y:p===u.landing||p===route[5]?u.y:main.base
+    for(const q of [...route,...route.slice(0,-1).reverse()])go(q,'west stair loop',level(q))
+    go(entry,'west escape to ground',ground(entry))
+  }
 })
 
-test('a full wall stops forward motion but preserves tangential sliding; lintels stop jumps',()=>{
-  const {s,to}=walker(0,14,60)
-  to(0,2,front.high);to(2.7,2,front.high)
-  s.yaw=Math.PI
-  for(let i=0;i<60;i++)stepExplorer(s,{forward:1,fast:true},1/30)
-  assert.ok(s.z-z0>3&&s.z-z0<3.5)
-  for(let i=0;i<10;i++)stepExplorer(s,{forward:1,right:-1},1/30)
-  assert.ok(s.x-x0>3.6&&s.z-z0<3.5)
-  placeExplorer(s,x0,z0+3.85,0)
+test('Bootcamp: the west wall remains solid, supports tangential movement, and its entry lintel stops jumping',()=>{
+  const x=main.bounds.x-main.bounds.w*.5
+  const wall=main.walls.filter(b=>b.kind==='wall'&&Math.abs(b.x-x)<.24&&b.y<main.base+2&&b.d>2)
+    .sort((a,b)=>Math.abs(a.z-west.inside.z)-Math.abs(b.z-west.inside.z))[0]
+  assert.ok(wall)
+  const {s,go}=walking(west.entry,60,false)
+  go(west.inside,'west door',main.base)
+  go({x:west.inside.x,z:wall.z},'interior beside west wall',main.base)
+  s.yaw=-Math.PI/2
+  for(let i=0;i<60;i++)stepExplorer(s,{forward:1},1/60)
+  const clearance=s.x-wall.x-wall.w*.5
+  assert.ok(clearance>=.299&&clearance<.39)
+  const before=s.z
+  for(let i=0;i<7;i++)stepExplorer(s,{forward:1,right:1},1/60)
+  assert.ok(s.z<before-.20&&s.x>=wall.x+wall.w*.5+.3-1e-6)
+  const top=main.walls.find(b=>b.kind==='lintel'&&Math.abs(b.z-west.inside.z)<.01&&Math.abs(b.x-x)<.24)!
+  assert.ok(top)
+  placeExplorer(s,top.x,top.z,0)
   stepExplorer(s,{jump:true},1/60)
-  let maxY=s.y
-  for(let i=0;i<60;i++){stepExplorer(s,{},1/60);maxY=Math.max(maxY,s.y)}
-  assert.ok(maxY<=front.high+2.52-.17+1e-6&&maxY>front.high+eye+.5)
-  near(s.y,front.high+eye)
+  let max=s.y
+  for(let i=0;i<60;i++){stepExplorer(s,{},1/60);max=Math.max(max,s.y)}
+  assert.ok(max>main.base+eye+.2&&max<=top.y-top.h*.5-.17+1e-5)
 })
 
-test('leaving flight lands on solid roof, stair opening or lower gallery, not the terrain underneath',()=>{
-  const s=createExplorer('sanhok')
-  for(const [x,z,level] of [[0,-10,roof.high],[4.5,-3.5,(roof.low+roof.high)/2],[13.5,8,main.high],[13.5,-18.7,main.high]]){
-    placeExplorer(s,x0+x,z0+z,80)
+test('Bootcamp: the independent low roofs are solid flight landings but do not exist in Erangel',()=>{
+  for(const {roof} of parts){
+    const s=createExplorer(map)
+    placeExplorer(s,roof.x,roof.z,42)
     stepExplorer(s,{toggleFlight:true},1/30)
-    for(let i=0;i<100;i++)stepExplorer(s,{},1/15)
+    for(let i=0;i<100;i++)stepExplorer(s,{},1/20)
     assert.ok(s.grounded&&!s.flying)
-    near(s.y-eye,level)
-  }
-  // A low flight ending in the foundation finds the ground-floor room.
-  placeExplorer(s,x0,z0+2,1.8)
-  stepExplorer(s,{toggleFlight:true},1/30)
-  near(s.y-eye,front.high)
-})
-
-test('reach the roof by the central switchback and return by the west wing without teleporting',()=>{
-  for(const hz of [20,60,90]){
-    const {s,to}=walker(0,14,hz,true),start=s.y
-    to(0,-10,main.high);to(4.5,-10,main.high);to(4.5,2,roof.high)
-    to(-14.5,2,roof.high);to(-14.5,20,roof.high);to(-18,20,roof.high)
-    to(-18,10.6,main.high);to(-14.5,10.6,main.high);to(-14.5,-10,main.high)
-    to(0,-10,main.high);to(0,14)
-    near(s.y,start)
+    // A low guard on a bordering roof is itself a traversable support.
+    assert.ok(s.y-eye>=roof.y+roof.h*.5-.003&&s.y-eye<=roof.y+roof.h*.5+.9)
+    assert.equal(walkBuilding(createExplorer('br'),roof.x,roof.z,eye,.45),undefined)
   }
 })
 
-test('a landing with one foot on the outer tread or porch stays mobile',()=>{
-  for(const [x,z,yaw] of [[2.3,9.5,Math.PI/2],[-21,10.85,0]]){
-    const s=createExplorer('sanhok')
-    placeExplorer(s,x0+x,z0+z,30)
-    s.yaw=yaw
-    stepExplorer(s,{toggleFlight:true},1/30)
-    for(let i=0;i<100;i++)stepExplorer(s,{},1/30)
-    assert.ok(s.grounded)
-    const {x:a,z:b}=s
-    for(let i=0;i<15;i++)stepExplorer(s,{forward:1},1/30)
-    assert.ok(Math.hypot(s.x-a,s.z-b)>2,'stuck at '+[x,z])
-  }
-})
-
-test('north spine and side room join the hall on both levels, while the south yard stays open',()=>{
-  const ground=walker(0,14,30)
-  ground.to(0,1.6,front.high);ground.to(14.5,1.6,front.high)
-  ground.to(14.5,-10,front.high);ground.to(0,-10,front.high)
-  ground.to(0,-18.7,front.high);ground.to(13.5,-18.7,front.high)
-  ground.to(13.5,-10,front.high);ground.to(14.5,-10,front.high)
-  ground.to(14.5,1.6,front.high);ground.to(0,1.6,front.high)
-  ground.to(0,14)
-
-  const upper=walker(0,14,60,true)
-  upper.to(0,-10,main.high);upper.to(0,-18.7,main.high)
-  upper.to(13.5,-18.7,main.high);upper.to(13.5,-10,main.high)
-  upper.to(0,-10,main.high);upper.to(0,14)
-
-  const yard=walker(15,22,30)
-  yard.to(15,12)
-  assert.ok(yard.s.y-eye<front.high)
-})
-
-test('the long west leg tapers around a connected end room',()=>{
-  const {to}=walker(-26,13,60)
-  to(-14.5,13,front.high);to(-14.5,23.5,front.high);to(-14.5,13,front.high)
-  to(-26,13)
-  assert.ok(hall.floors.some(b=>b.kind==='roof'&&Math.abs(b.x-x0+14.5)<b.w/2&&Math.abs(b.z-z0-23.5)<b.d/2&&b.y+b.h/2===roof.high))
+test('Bootcamp: the main yard keeps a real open centre and an unfilled southeast notch',()=>{
+  const {mainPad,greenNotch,courtyard}=exteriorBootcampLayout()
+  assert.ok(mainPad.length>5&&greenNotch.length>=4)
+  const centre={x:courtyard.reduce((a,p)=>a+p.x,0)/courtyard.length,
+    z:courtyard.reduce((a,p)=>a+p.z,0)/courtyard.length}
+  const {go}=walking(centre,60,false)
+  go({x:centre.x+7,z:centre.z},'outdoor walk across the open courtyard')
+  go(centre,'return across the courtyard',ground(centre))
 })

@@ -6,6 +6,11 @@ import {paiNanLegacyBridgeId} from '../src/exteriorPaiNanProfile.js'
 
 for(const [map,count] of [['br',6],['sanhok',6]] as const){
   test(map+': the entire metric road network is dry and graded at one-metre intervals',()=>{
+    // This test inspects the immutable roads. Explorer-only reroutes have
+    // their own endpoint, grade and live walking checks; do not sample a
+    // retired alignment against the newer road overlay.
+    const baseline=exteriorNetwork(map),bed=baseline.height
+    const surface=(x:number,z:number)=>baseline.deck(x,z)??bed(x,z)
     let metres=0
     for(const {id,width,points} of exteriorRoads(map))for(let n=1;n<points.length;n++){
       const a=points[n-1],b=points[n],dx=b.x-a.x,dz=b.z-a.z
@@ -13,15 +18,15 @@ for(const [map,count] of [['br',6],['sanhok',6]] as const){
       const side=(width/2-.5)/length
       assert.ok(length>0&&width>6)
       metres+=length
-      let last=exteriorSurface(map,a.x,a.z)
+      let last=surface(a.x,a.z)
       for(let i=1;i<=steps;i++){
         const x=a.x+dx*i/steps,z=a.z+dz*i/steps
-        const y=exteriorSurface(map,x,z)
+        const y=surface(x,z)
         assert.ok(y>0&&Math.abs(y-last)<.12*length/steps,id+' longitudinal grade')
         if(i%5===1){
           assert.ok(exteriorRoadDistance(map,x,z)<1e-6)
           for(const k of [-side,side]){
-            const edge=exteriorHeight(map,x-k*dz,z+k*dx)
+            const edge=bed(x-k*dz,z+k*dx)
             assert.ok(edge>0&&Math.abs(edge-y)<.7,id+' road edge')
           }
         }

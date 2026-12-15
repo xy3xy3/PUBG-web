@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {exteriorCampHall,exteriorCampOutworks} from '@rift/game'
-import {hallGeometry,hallSite,hallTreads,hallTreeOverlap} from '../src/exteriorHall.js'
+import {exteriorActiveRoads,exteriorBlueprint,exteriorBootcampLayout,exteriorCampHall,exteriorCampOutworks,exteriorCampOutworkRoofHeight,exteriorRoads} from '@rift/game'
+import {FieldHall,hallSite,hallTreads,hallTreeOverlap} from '../src/exteriorHall.js'
+import {bootcampSites} from '../src/exteriorBootcamp.js'
+import {bootcampArtGeometry} from '../src/exteriorBootcampArt.js'
 import {landCover,treeWidth} from '../src/exteriorSkin.js'
 
 test('all stair meshes span the walker ramp and stay within half a riser of it',()=>{
@@ -24,29 +26,113 @@ test('all stair meshes span the walker ramp and stay within half a riser of it',
   }
 })
 
-test('the single survey mesh leaves every window and doorway open',()=>{
-  const site=hallSite(),plaster=new T.Texture()
-  const {mesh,shell}=hallGeometry(site,{density:{value:.001},fogTint:{value:new T.Color()}},plaster)
-  const g=mesh.geometry
-  const solids=site.sections.reduce((n,s)=>n+s.model.walls.length+s.model.floors.length+s.steps.length,0)
-  assert.equal(site.sections.length,1+exteriorCampOutworks().length)
-  assert.equal(shell,solids*36)
-  assert.ok(g.index!.count>shell&&g.index!.count/3<18500)
-  assert.ok(site.uniforms.sunHeight.value.image.width<=768)
-  assert.equal(g.attributes.position.count,g.attributes.surface.count)
-  assert.ok(g.attributes.position.array.every(Number.isFinite))
-  const ray=new T.Raycaster()
-  for(const {model:{walls}} of site.sections)for(const b of walls.filter(b=>b.kind==='lintel')){
-    const direction=b.w>b.d?new T.Vector3(0,0,1):new T.Vector3(1,0,0)
-    const top=b.y-b.h/2
-    const sill=walls.find(a=>a.kind==='sill'&&a.x===b.x&&a.z===b.z&&a.y+a.h/2<top&&a.y+a.h/2>top-2)
-    const centre=sill?(top+sill.y+sill.h/2)/2:top-.65
-    const point=new T.Vector3(b.x,centre,b.z)
-    ray.set(point.addScaledVector(direction,-.42),direction)
-    ray.far=.84
-    assert.equal(ray.intersectObject(mesh).length,0,JSON.stringify(b))
+const light={density:{value:.001},fogTint:{value:new T.Color()}}
+test('Bootcamp core and outskirts are independent single draws with the physical door and window openings',()=>{
+  const {core,perimeter}=bootcampSites(),plaster=new T.Texture()
+  assert.ok(core.sections.length>=16)
+  assert.equal(perimeter.sections.length,exteriorCampOutworks().filter(b=>b.district==='perimeter').length)
+  for(const site of [core,perimeter]){
+    const {mesh,shell}=bootcampArtGeometry(site,light,plaster),g=mesh.geometry
+    assert.equal(g.groups.length,0)
+    assert.ok(shell<g.index!.count&&g.index!.count/3<26000)
+    assert.ok(site.uniforms.sunHeight.value.image.width<=768)
+    for(const attribute of Object.values(g.attributes)){
+      assert.equal(attribute.count,g.attributes.position.count)
+      assert.ok(attribute.array.every(Number.isFinite))
+    }
+    const ray=new T.Raycaster()
+    for(const {model:{walls}} of site.sections)for(const b of walls.filter(b=>b.kind==='lintel')){
+      const direction=b.w>b.d?new T.Vector3(0,0,1):new T.Vector3(1,0,0)
+      const top=b.y-b.h/2
+      const sill=walls.find(a=>a.kind==='sill'&&a.x===b.x&&a.z===b.z&&a.y+a.h/2<top&&a.y+a.h/2>top-2)
+      const centre=sill?(top+sill.y+sill.h/2)/2:top-.65
+      ray.set(new T.Vector3(b.x,centre,b.z).addScaledVector(direction,-.42),direction)
+      ray.far=.84
+      assert.equal(ray.intersectObject(mesh).length,0,JSON.stringify(b))
+    }
+    g.dispose();mesh.material.dispose();site.uniforms.sunHeight.value.dispose()
   }
-  g.dispose();mesh.material.dispose();plaster.dispose();site.uniforms.sunHeight.value.dispose()
+  plaster.dispose()
+})
+
+test('perimeter roof slopes meet the shared surfaces in both visual ranges; only the far core is kept loaded',()=>{
+  const {core,perimeter}=bootcampSites(),stone=new T.Texture(),borrowed={base:stone,detail:stone}
+  const scene=new T.Scene(),ray=new T.Raycaster()
+  const principal=new FieldHall(core,light,bootcampArtGeometry,false,borrowed)
+  const fringe=new FieldHall(perimeter,light,bootcampArtGeometry,true,borrowed)
+  const {x,z}=perimeter.bounds,eye=new T.Vector3(x,22,z)
+  principal.update(scene,eye);fringe.update(scene,eye)
+  assert.equal(scene.children.length,2)
+  const mesh=scene.children[1] as T.Mesh
+  for(const far of [false,true]){
+    fringe.update(scene,eye.setY(far?330:22))
+    for(const b of exteriorCampOutworks().filter(b=>b.pitch)){
+      for(const u of [-.38,-.12,.17,.31])for(const v of [-.39,.05,.27]){
+        const a=b.roof.x+u*b.roof.w,c=b.roof.z+v*b.roof.d
+        const y=exteriorCampOutworkRoofHeight(b.roof,a,c)!
+        assert.ok(Number.isFinite(y))
+        ray.set(new T.Vector3(a,y+.02,c),new T.Vector3(0,-1,0));ray.far=.04
+        assert.ok(ray.intersectObject(mesh).some(h=>Math.abs(h.point.y-y)<.004),b.id)
+      }
+    }
+  }
+  principal.update(scene,eye.setY(750));fringe.update(scene,eye)
+  assert.equal(scene.children.length,1)
+  principal.dispose();fringe.dispose();stone.dispose()
+})
+
+test('north courtyard is separate; the southeast notch and road shoulder retain green ground',()=>{
+  const {core,perimeter}=bootcampSites(),src=exteriorBootcampLayout()
+  const {sunHeight,sunOrigin,sunStep}=core.uniforms
+  const {data,width}=sunHeight.value.image
+  function tint(u:number,v:number){
+    const i=Math.floor((src.centre.x+u-sunOrigin.value.x)/sunStep.value),j=Math.floor((src.centre.z+v-sunOrigin.value.z)/sunStep.value)
+    assert.ok(i>=0&&j>=0&&i<width&&j<width)
+    return data[2*(j*width+i)+1]
+  }
+  assert.ok(tint(0,60)>150&&tint(0,-117)>200,'north/main are real pad hues')
+  assert.ok(tint(82,137)<25&&tint(-60,-91)<25,'green notch and approach not paved over')
+  assert.ok(tint(-46,-145)<20&&tint(-18,-103)>193&&tint(-18,-88)<27,'angled independent north pad and gap')
+  assert.ok(tint(-58,92)>=240&&tint(65,57)>230,'repair island and courtyard walking strip are distinct')
+  core.uniforms.sunHeight.value.dispose();perimeter.uniforms.sunHeight.value.dispose()
+})
+
+test('Bootcamp ground R pixels use the same active roads as the explorer chart, not the retired ramp through the yard',()=>{
+  const site=exteriorBootcampLayout(),{mask}=landCover('sanhok')
+  const {width:n,data}=mask.image,scale=n/exteriorBlueprint.sanhok.extent
+  assert.equal(exteriorActiveRoads('br'),exteriorRoads('br'))
+  const col=(p:number)=>Math.floor(p*scale+n*.5)
+  const range={l:col(site.centre.x-165),r:col(site.centre.x+160),a:col(site.centre.z-138),b:col(site.centre.z+213)}
+  function widthAt(x:number,z:number,roads:ReturnType<typeof exteriorActiveRoads>){
+    let value=0
+    for(const r of roads)for(let j=1;j<r.points.length;j++){
+      const a=r.points[j-1],b=r.points[j],dx=b.x-a.x,dz=b.z-a.z,L=dx*dx+dz*dz,pad=r.width*.5+10
+      if(!L||x<Math.min(a.x,b.x)-pad||x>Math.max(a.x,b.x)+pad||z<Math.min(a.z,b.z)-pad||z>Math.max(a.z,b.z)+pad)continue
+      const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/L))
+      value=Math.max(value,Math.min(255,128+(r.width*.5-Math.hypot(x-a.x-t*dx,z-a.z-t*dz))*14))
+    }
+    return value
+  }
+  const old=exteriorRoads('sanhok'),active=exteriorActiveRoads('sanhok')
+  let removed=0,added=0
+  for(let j=range.a;j<=range.b;j++)for(let i=range.l;i<=range.r;i++){
+    const x=(i+.5-n*.5)/scale,z=(j+.5-n*.5)/scale,value=data[2*(j*n+i)]
+    const before=widthAt(x,z,old),after=widthAt(x,z,active)
+    if(before>=143&&after<12){removed++;assert.ok(value<13)}
+    if(after>=143&&before<12){added++;assert.ok(Math.abs(value-after)<=1)}
+  }
+  assert.ok(removed>=20&&added>=20,'non-trivial retired and current road pixels, '+removed+' / '+added)
+  const warehouses=exteriorCampOutworks().filter(q=>q.district==='north-pad'||q.district==='east-halls')
+  assert.equal(warehouses.length,5)
+  for(const {roof,id} of warehouses){
+    let peak=0
+    for(let v=0;v<11;v++)for(let u=0;u<23;u++){
+      const x=roof.x+roof.w*.9*(u/22-.5),z=roof.z+roof.d*.9*(v/10-.5)
+      peak=Math.max(peak,data[2*(col(z)*n+col(x))])
+    }
+    assert.ok(peak<95,id+' must be free of painted carriageways: channel='+peak)
+  }
+  mask.dispose()
 })
 
 test('the training court clears canopies without relocating unrelated trees',()=>{

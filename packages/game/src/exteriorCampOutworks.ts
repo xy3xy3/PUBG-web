@@ -1,52 +1,84 @@
 import {exteriorAnchors} from './exteriorAnchors.js'
 import {exteriorHeight} from './exteriorElevation.js'
+import {bootcampFooting} from './exteriorBootcampLayout.js'
 import type {CampHall,CampHallBox,CampHallStair} from './exteriorCampHall.js'
 
 type Point=Readonly<{x:number;z:number}>
 type Bounds=Readonly<{x:number;z:number;w:number;d:number}>
 type Face='north'|'south'|'east'|'west'
 type Portal=Readonly<{face:Face;offset:number;width:number;head?:number;sill?:number}>
-type Finish='blue'|'rust'|'plaster'
+type Finish='blue'|'rust'|'plaster'|'timber'
+type District='north-pad'|'east-halls'|'inner'|'perimeter'
+type Pitch=Readonly<{h:number;a:number;c:number}>
 type OutworkPlan=Readonly<{
   id:string;x:number;z:number;w:number;d:number;head:number;finish:Finish
-  doors:readonly Portal[];kind:'warehouse'|'workshop'|'control'|'mess'|'office'
+  doors:readonly Portal[];kind:'warehouse'|'workshop'|'control'|'mess'|'office'|'house';district:District;pitch?:Pitch
 }>
 
 export type CampOutworkDoor=Readonly<{entry:Point;inside:Point;width:number}>
 export type CampOutwork=CampHall&Readonly<{
-  id:string;finish:Finish;bounds:Bounds;doors:readonly CampOutworkDoor[]
+  id:string;finish:Finish;district:District;bounds:Bounds;doors:readonly CampOutworkDoor[]
+  roof:CampHallBox;pitch?:Pitch;roofAccents:readonly (Bounds&{y:number})[]
 }>
 
-// Original metre-scale buildings, grouped around the approach road and
-// central hall. Keep the north freight yard, east bays and inner court distinct.
+// The large roofs are divided into a 2+1 pad outside the retained
+// north road and a separate two-roof row along the east side. Small houses
+// form detached, deliberately unequal neighborhoods outside the yard.
 const plans:readonly OutworkPlan[]=[
-  {id:'north-freight',x:9,z:-92,w:24,d:12,head:5.2,finish:'rust',kind:'warehouse',doors:[
-    {face:'south',offset:-1.2,width:5,head:3.85},{face:'north',offset:2.1,width:4.4,head:3.7}]},
-  {id:'north-dispatch',x:9,z:-68,w:25,d:12,head:4.65,finish:'plaster',kind:'warehouse',doors:[
-    {face:'south',offset:0,width:4.9,head:3.8},{face:'east',offset:2.1,width:2.1}]},
-  {id:'north-west-store',x:-24,z:-69,w:21,d:11,head:4.8,finish:'blue',kind:'warehouse',doors:[
-    {face:'south',offset:-1,width:4.7,head:3.5},{face:'west',offset:.7,width:2.25}]},
-  {id:'east-motor-pool',x:31.3,z:-18,w:9.5,d:25,head:5.1,finish:'blue',kind:'warehouse',doors:[
-    {face:'south',offset:0,width:4.5,head:3.7},{face:'north',offset:0,width:4.5,head:3.85},
-    {face:'west',offset:4.8,width:1.9}]},
-  {id:'east-stores',x:30,z:13,w:9.2,d:20,head:4.7,finish:'rust',kind:'warehouse',doors:[
-    {face:'south',offset:0,width:4.1,head:3.35},{face:'north',offset:.3,width:3.9,head:3.4}]},
-  {id:'north-control',x:-34,z:-33,w:13,d:12,head:3.55,finish:'plaster',kind:'control',doors:[
-    {face:'south',offset:-2.7,width:2},{face:'east',offset:3.7,width:1.8}]},
-  {id:'west-workshop',x:-43,z:1,w:14,d:11,head:3.35,finish:'plaster',kind:'workshop',doors:[
-    {face:'east',offset:0,width:2.6},{face:'south',offset:-3.5,width:2.2}]},
-  {id:'south-mess',x:-18,z:32,w:15,d:7.8,head:3.25,finish:'plaster',kind:'mess',doors:[
-    {face:'east',offset:0,width:2.35},{face:'west',offset:0,width:2.35}]},
-  {id:'court-office',x:22.5,z:28,w:6.5,d:6,head:2.9,finish:'plaster',kind:'office',doors:[
-    {face:'west',offset:.15,width:1.65}]},
+  {id:'north-freight',district:'north-pad',x:39.5,z:-140.8,w:46.8,d:23.2,head:5.31,finish:'rust',kind:'warehouse',doors:[
+    {face:'east',offset:-1.3,width:5.9,head:3.95},{face:'north',offset:18.0,width:4.4,head:3.55}]},
+  {id:'north-dispatch',district:'north-pad',x:39.2,z:-111.4,w:47.1,d:21.6,head:4.75,finish:'plaster',kind:'warehouse',doors:[
+    {face:'east',offset:-3.1,width:5.30,head:3.79},{face:'north',offset:15.2,width:2.66}]},
+  {id:'north-west-store',district:'north-pad',x:-25.4,z:-113.3,w:46.6,d:21.2,head:5.21,finish:'blue',kind:'warehouse',doors:[
+    {face:'east',offset:.9,width:5.42,head:3.84},{face:'west',offset:1.3,width:2.76}]},
+
+  {id:'east-motor-pool',district:'east-halls',x:56.9,z:13.3,w:25.1,d:47.1,head:5.32,finish:'blue',kind:'warehouse',doors:[
+    {face:'south',offset:-.4,width:5.6,head:3.87},{face:'north',offset:.8,width:4.7,head:3.83},
+    {face:'west',offset:5.1,width:2.71}]},
+  {id:'east-stores',district:'east-halls',x:57.6,z:86.5,w:24.1,d:46.4,head:4.86,finish:'rust',kind:'warehouse',doors:[
+    {face:'south',offset:1.1,width:5.2,head:3.58},{face:'north',offset:-.5,width:5.1,head:3.76},
+    {face:'west',offset:-6.12,width:2.58}]},
+
+  {id:'north-control',district:'inner',x:2.1,z:-8.35,w:17.5,d:12.1,head:3.57,finish:'plaster',kind:'control',doors:[
+    {face:'south',offset:-2.7,width:2.27},{face:'east',offset:3.7,width:2.14}]},
+  {id:'upper-yard-shed',district:'inner',x:-42.5,z:-5.8,w:17.95,d:12.5,head:3.4,finish:'blue',kind:'mess',doors:[
+    {face:'south',offset:1.7,width:2.65}]},
+  {id:'inner-yard-hut',district:'inner',x:-70.8,z:26.4,w:12.1,d:10.5,head:3.16,finish:'plaster',kind:'office',doors:[
+    {face:'east',offset:.12,width:2.05}]},
+  {id:'west-workshop',district:'inner',x:-67.5,z:77.2,w:14.75,d:15.9,head:3.41,finish:'plaster',kind:'workshop',doors:[
+    {face:'east',offset:.72,width:2.68},{face:'south',offset:-3.5,width:2.22}]},
+  {id:'south-mess',district:'inner',x:-42.8,z:118.9,w:20.4,d:11.6,head:3.31,finish:'plaster',kind:'mess',doors:[
+    {face:'east',offset:.42,width:2.45},{face:'west',offset:.12,width:2.39}]},
+  {id:'court-office',district:'inner',x:-.7,z:126.8,w:13.3,d:12.1,head:3.02,finish:'plaster',kind:'office',doors:[
+    {face:'west',offset:.31,width:2.27}]},
+  {id:'south-inner-wing',district:'inner',x:-13.1,z:144.3,w:12.95,d:11.65,head:2.91,finish:'rust',kind:'office',doors:[
+    {face:'north',offset:1.31,width:2.62}]},
+
+  {id:'east-outside-house',district:'perimeter',x:148,z:-22,w:9.6,d:11.6,head:2.85,finish:'timber',kind:'house',pitch:{h:1.28,a:0,c:3.72},doors:[
+    {face:'east',offset:1.4,width:2.19},{face:'south',offset:1.9,width:2.04}]},
+  {id:'east-outside-studio',district:'perimeter',x:148,z:1,w:8.4,d:10.1,head:2.71,finish:'plaster',kind:'house',pitch:{h:1.08,a:0,c:2.78},doors:[
+    {face:'east',offset:-1.13,width:2.33}]},
+  {id:'east-outside-shed',district:'perimeter',x:151,z:16.6,w:7.25,d:8.4,head:2.57,finish:'rust',kind:'house',pitch:{h:.91,a:0,c:2.34},doors:[]},
+  {id:'northeast-cottage',district:'perimeter',x:149,z:-108,w:10.6,d:9.4,head:2.91,finish:'timber',kind:'house',pitch:{h:1.21,a:3.53,c:0},doors:[
+    {face:'south',offset:.9,width:2.27}]},
+  {id:'northeast-storefront',district:'perimeter',x:152,z:-87,w:8.7,d:11.5,head:2.73,finish:'plaster',kind:'house',pitch:{h:.95,a:0,c:3.15},doors:[]},
+  {id:'southeast-lane-house',district:'perimeter',x:6,z:187,w:8.4,d:12.2,head:2.97,finish:'plaster',kind:'house',pitch:{h:1.35,a:0,c:4.17},doors:[
+    {face:'east',offset:1.3,width:2.31}]},
+  {id:'southeast-lane-shed',district:'perimeter',x:15.3,z:168.5,w:6.5,d:7.7,head:2.71,finish:'timber',kind:'house',pitch:{h:1.14,a:0,c:2.54},doors:[]},
+  {id:'south-outside-veranda',district:'perimeter',x:-88.8,z:255.9,w:15.7,d:13.3,head:2.82,finish:'timber',kind:'house',pitch:{h:1.47,a:4.48,c:0},doors:[
+    {face:'north',offset:1.35,width:2.28},{face:'south',offset:2.25,width:2.24}]},
+  {id:'south-outside-small',district:'perimeter',x:-111.7,z:247.5,w:9.74,d:6.95,head:2.76,finish:'plaster',kind:'house',pitch:{h:1.16,a:2.61,c:0},doors:[
+    {face:'east',offset:.54,width:2.14}]},
+  {id:'south-outside-shed',district:'perimeter',x:-109.9,z:261.9,w:6.7,d:8.1,head:2.52,finish:'rust',kind:'house',pitch:{h:1.01,a:0,c:2.31},doors:[]},
 ]
 const axis:Record<Face,readonly [number,number]>={north:[0,-1],south:[0,1],east:[1,0],west:[-1,0]}
 const treadIn:Record<Face,CampHallStair['up']>={north:'z',south:'-z',west:'x',east:'-x'}
 const ground=(x:number,z:number)=>exteriorHeight('sanhok',x,z)
 
 function site(plan:OutworkPlan,x0:number,z0:number):CampOutwork{
-  const {id,w,d,head,finish}=plan,x=x0+plan.x,z=z0+plan.z
+  const {id,w,d,head,finish,district,pitch}=plan,x=x0+plan.x,z=z0+plan.z
   const walls:CampHallBox[]=[],floors:CampHallBox[]=[],stairs:CampHallStair[]=[],doors:CampOutworkDoor[]=[]
+  const roofAccents:(Bounds&{y:number})[]=[]
   const x1=-w/2,x2=w/2,z1=-d/2,z2=d/2,side=.26
   function box(group:CampHallBox[],kind:CampHallBox['kind'],a:number,b:number,c:number,e:number,lo:number,hi:number){
     if(b>a&&e>c&&hi>lo)group.push({kind,x:x+(a+b)/2,z:z+(c+e)/2,y:(lo+hi)/2,w:b-a,d:e-c,h:hi-lo})
@@ -60,7 +92,8 @@ function site(plan:OutworkPlan,x0:number,z0:number):CampOutwork{
   const floor=high+.16,roof=floor+head
   const slab=(kind:CampHallBox['kind'],a:number,b:number,c:number,e:number,top:number,thick=.24)=>
     box(floors,kind,a,b,c,e,top-thick,top)
-  slab('foundation',x1,x2,z1,z2,floor,floor-low+.40)
+  const supports=bootcampFooting({x,z,w,d},floor,low,ground)
+  floors.push(...supports.slabs);walls.push(...supports.piers)
 
   // Split each face into actual portals, sills and headers; a drawing and
   // a player share the same openings rather than a decorative door texture.
@@ -70,7 +103,8 @@ function site(plan:OutworkPlan,x0:number,z0:number):CampOutwork{
       if(dx){const i=dx*(w-side)*.5;box(walls,kind,i-side*.5,i+side*.5,a,b,lo,hi)}
       else{const i=dz*(d-side)*.5;box(walls,kind,a,b,i-side*.5,i+side*.5,lo,hi)}
     }
-    let p=-extent/2
+    const inset=dx?side:0
+    let p=-extent/2+inset
     for(const hole of [...holes].sort((a,b)=>a.offset-b.offset)){
       const a=hole.offset-hole.width/2,b=hole.offset+hole.width/2,sill=hole.sill??0
       line(p,a,base,base+h,'wall')
@@ -78,7 +112,7 @@ function site(plan:OutworkPlan,x0:number,z0:number):CampOutwork{
       line(a,b,base+(hole.head??2.42),base+h,'lintel')
       p=b
     }
-    line(p,extent/2,base,base+h,'wall')
+    line(p,extent/2-inset,base,base+h,'wall')
   }
   for(const f of Object.keys(axis) as Face[]){
     const width=axis[f][0]?d:w,portals=plan.doors.filter(h=>h.face===f)
@@ -91,7 +125,7 @@ function site(plan:OutworkPlan,x0:number,z0:number):CampOutwork{
         windows.push({face:f,offset,width:opening,head:plan.kind==='warehouse'?2.85:2.23,
           sill:plan.kind==='warehouse'?1.45:.90})
     }
-    face(f,floor,head-.24,[...portals,...windows])
+    face(f,floor,head-.24,plan.kind==='house'&&!plan.doors.length?[]:[...portals,...windows])
   }
 
   for(const p of plan.doors){
@@ -122,8 +156,8 @@ function site(plan:OutworkPlan,x0:number,z0:number):CampOutwork{
     // Setback roof room: real south doorway to the surrounding terrace.
     const u=.4,v=x2-.62,r=z1+.62,t=.8,top=roof+2.95
     slab('roof',u,v,r,t,top,.21)
-    box(walls,'wall',u,u+.22,r,t,roof,top-.21)
-    box(walls,'wall',v-.22,v,r,t,roof,top-.21)
+    box(walls,'wall',u,u+.22,r+.22,t-.22,roof,top-.21)
+    box(walls,'wall',v-.22,v,r+.22,t-.22,roof,top-.21)
     box(walls,'wall',u,v,r,r+.22,roof,top-.21)
     box(walls,'wall',u,u+.66,t-.22,t,roof,top-.21)
     box(walls,'wall',u+2.04,v,t-.22,t,roof,top-.21)
@@ -135,9 +169,10 @@ function site(plan:OutworkPlan,x0:number,z0:number):CampOutwork{
     // Roof steps / machinery hoods break up the skyline without another
     // full-storey volume over the entire footprint.
     if(plan.kind==='warehouse'){
-      const long=w>d,u=long?x1+1.25:-1.32,v=long?x2-1.25:1.32
-      const a=long?-1.1:z1+1.25,b=long?1.1:z2-1.25
-      slab('roof',u,v,a,b,roof+(finish==='blue'?.53:.37),(finish==='blue'?.53:.37))
+      const long=w>d
+      for(const offset of [-.31,-.06,.23]){
+        roofAccents.push({x:x+(long?offset*w:.23),z:z+(long?-.25:offset*d),y:roof,w:long?1.65:7.35,d:long?7.41:1.79})
+      }
       // Tough concrete loading bays, with offset posts so both aisle and
       // straight-through door routes stay open.
       for(const z of d>w?[-d*.31,d*.26]:[-d*.28]){
@@ -155,14 +190,22 @@ function site(plan:OutworkPlan,x0:number,z0:number):CampOutwork{
     n=Math.min(n,b.z-b.d/2);s=Math.max(s,b.z+b.d/2)
   }
   const bounds={x:(l+r)/2,z:(n+s)/2,w:r-l,d:s-n}
-  return {id,finish,entry:doors[0].entry,walls,floors,stairs,bounds,doors}
+  const roofBox=floors.find(b=>b.kind==='roof')!
+  return {id,finish,district,pitch,roof:roofBox,roofAccents,entry:doors[0]?.entry??{x,z},walls,floors,stairs,bounds,doors}
 }
 
 let district:readonly CampOutwork[]|undefined
 export function exteriorCampOutworks():readonly CampOutwork[]{
   if(!district){
     const anchor=exteriorAnchors('sanhok').find(a=>a.name==='Bootcamp')!
-    district=plans.map(p=>site(p,anchor.east-30,anchor.south-40))
+    district=plans.map(p=>site(p,anchor.east,anchor.south))
   }
   return district
+}
+
+export function exteriorCampOutworkRoofHeight(box:CampHallBox,x:number,z:number){
+  const building=exteriorCampOutworks().find(b=>b.roof===box)
+  if(!building?.pitch)return
+  const {h,a,c}=building.pitch,w=box.w*.5,d=box.d*.5
+  return box.y+box.h*.5+h*Math.max(0,Math.min(1,(w-Math.abs(x-box.x))/(w-a),(d-Math.abs(z-box.z))/(d-c)))
 }

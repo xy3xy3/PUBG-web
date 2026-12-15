@@ -2,8 +2,8 @@ import {exteriorAirfield,exteriorAirfieldArea} from './exteriorAirfield.js'
 import {exteriorCampAlpha,exteriorCampAlphaArea} from './exteriorCampAlpha.js'
 import {exteriorCampBravo,exteriorCampBravoArea} from './exteriorCampBravo.js'
 import {exteriorCampCharlie,exteriorCampCharlieArea} from './exteriorCampCharlie.js'
-import {exteriorCampHall} from './exteriorCampHall.js'
-import {exteriorCampOutworks} from './exteriorCampOutworks.js'
+import {exteriorBootcampArea,exteriorBootcampCoreParts,type CampHall} from './exteriorCampHall.js'
+import {exteriorCampOutworks,exteriorCampOutworkRoofHeight} from './exteriorCampOutworks.js'
 import {exteriorCave,exteriorCaveArea} from './exteriorCave.js'
 import {exteriorDocks,exteriorDocksArea} from './exteriorDocks.js'
 import {exteriorHeight} from './exteriorElevation.js'
@@ -33,7 +33,7 @@ import {exteriorTatMok,exteriorTatMokArea,exteriorTatMokRoofHeight} from './exte
 import {exteriorYasnaya,exteriorYasnayaArea,exteriorYasnayaRoofHeight} from './exteriorYasnaya.js'
 import type {ExplorerState} from './explorer.js'
 
-type Hall=ReturnType<typeof exteriorCampHall>
+type Hall=CampHall
 type Stair=Hall['stairs'][number]
 type Footprint={x:number;z:number;w:number;d:number}
 const radius=.30,body=1.82,epsilon=1e-6
@@ -61,6 +61,7 @@ function insidePlank(p:Footprint,x:number,z:number,r:number,t?:Turn){
 // ordinary walking and flying do not allocate or examine any building data.
 type Site={hall:Hall;bounds:Footprint}
 let campSites:readonly Site[]|undefined,paiSites:readonly Site[]|undefined
+const campHalls=new WeakSet<Hall>()
 let resort:ReturnType<typeof exteriorParadise>|undefined,docks:ReturnType<typeof exteriorDocks>|undefined
 let cave:ReturnType<typeof exteriorCave>|undefined
 let alpha:ReturnType<typeof exteriorCampAlpha>|undefined
@@ -88,16 +89,19 @@ let tatMok:ReturnType<typeof exteriorTatMok>|undefined
 let kampong:ReturnType<typeof exteriorKampong>|undefined
 let khao:ReturnType<typeof exteriorKhao>|undefined
 function camp(x:number,z:number){
-  const hall=exteriorCampHall()
-  if(Math.abs(x-hall.entry.x)>78||Math.abs(z-hall.entry.z)>130)return
+  if(!inside(exteriorBootcampArea,x,z,.55))return
   if(!campSites){
-    let l=Infinity,r=-Infinity,n=Infinity,s=-Infinity
-    for(const b of [...hall.floors,...hall.walls,...hall.stairs]){
-      l=Math.min(l,b.x-b.w*.5);r=Math.max(r,b.x+b.w*.5)
-      n=Math.min(n,b.z-b.d*.5);s=Math.max(s,b.z+b.d*.5)
-    }
-    campSites=[{hall,bounds:{x:(l+r)*.5,z:(n+s)*.5,w:r-l,d:s-n}},
-      ...exteriorCampOutworks().map(hall=>({hall,bounds:hall.bounds}))]
+    campSites=[...exteriorBootcampCoreParts(),...exteriorCampOutworks()].map(hall=>{
+      // Door ramps lie beyond the wall footprints. Cache their actual
+      // collision envelope, not the smaller art bounds of each room.
+      let l=Infinity,r=-Infinity,n=Infinity,s=-Infinity
+      for(const b of [...hall.floors,...hall.walls,...hall.stairs]){
+        l=Math.min(l,b.x-b.w*.5);r=Math.max(r,b.x+b.w*.5)
+        n=Math.min(n,b.z-b.d*.5);s=Math.max(s,b.z+b.d*.5)
+      }
+      campHalls.add(hall)
+      return {hall,bounds:{x:(l+r)*.5,z:(n+s)*.5,w:r-l,d:s-n}}
+    })
   }
   return campSites
 }
@@ -218,13 +222,13 @@ function nearby(map:ExplorerState['map'],x:number,z:number){
     cave??=exteriorCave()
     return inside(cave.bounds,x,z,.55)?cave:undefined
   }
-  return hallAt(camp(x,z),x,z)
+  return hallAt(camp(x,z),x,z,true)
 }
 function paiNanAt(x:number,z:number){
   if(!inside(exteriorPaiNanLocalArea,x,z,.55))return
   return hallAt(paiSites??=exteriorPaiNan().map(hall=>({hall,bounds:hall.bounds})),x,z)
 }
-function hallAt(sites:readonly Site[]|undefined,x:number,z:number){
+function hallAt(sites:readonly Site[]|undefined,x:number,z:number,bootcamp=false){
   if(!sites)return
   // Both shells can matter at a tight alley or between adjacent porches.
   let first:Hall|undefined,multiple:Hall[]|undefined
@@ -233,8 +237,10 @@ function hallAt(sites:readonly Site[]|undefined,x:number,z:number){
     else first=group.hall
   }
   if(!multiple)return first
-  return {entry:multiple[0].entry,walls:multiple.flatMap(g=>g.walls),floors:multiple.flatMap(g=>g.floors),
+  const merged={entry:multiple[0].entry,walls:multiple.flatMap(g=>g.walls),floors:multiple.flatMap(g=>g.floors),
     stairs:multiple.flatMap(g=>g.stairs)}
+  if(bootcamp)campHalls.add(merged)
+  return merged
 }
 
 // Resolve the continuous walking plane between the first and last treads.
@@ -252,6 +258,7 @@ function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number,pai=false){
   const flat=b.y+b.h*.5
   if(b.kind!=='roof')return flat
   if(pai)return exteriorPaiNanRoofHeight(b,x,z)??flat
+  if(campHalls.has(hall))return exteriorCampOutworkRoofHeight(b,x,z)??flat
   if(hall===resort)return exteriorParadiseRoofHeight(b,x,z)
   if(hall===northbank)return exteriorGeorgopolNorthRoofHeight(b,x,z)??flat
   if(hall===pochinki)return exteriorPochinkiRoofHeight(b,x,z)??flat
@@ -308,7 +315,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number,pai=false){
       if(ceiling<exteriorHeight('sanhok',p.x,p.z)+body-epsilon)return
     }else{
       const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta||hall===myltaTown||hall===novo||hall===primorsk||hall===hospital||hall===shelter?'br':
-        hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||hall===khao||hall===mongnai||hall===kampong||hall===sahmee||hall===tatMok||hall===lakawi||hall===tambang?'sanhok':undefined
+        hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||hall===khao||hall===mongnai||hall===kampong||hall===sahmee||hall===tatMok||hall===lakawi||hall===tambang||campHalls.has(hall)?'sanhok':undefined
       if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
     }
   }

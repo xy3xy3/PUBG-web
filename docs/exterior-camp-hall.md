@@ -1,72 +1,53 @@
-# Training district: reference and traversal checks
+# Sanhok Bootcamp: exterior reference and traversal
 
-This is an original playable site in the **4 km local [exploration map](full-size-exploration.md)**,
-not a replacement for the 900 m match or its sandbox. The district marker
-identifies the area. The main hall sits northwest of it, off the road junction.
+This is an original district in the **4 km local [exploration map](full-size-exploration.md)**. It does not replace Bootcamp in the compact match map or its sandbox. On the exploration chart (`M` or **Map**), select **Visit the Bootcamp main hall** to start on foot. The ordinary Bootcamp marker is still the aerial approach.
 
-## Reference checks
+## What the references establish
 
-Use the **After** side of the [17.1 comparison](https://wstatic-prod-boc.krafton.com/pubg-legacy/2022/04/4.Sanhok-BootCamp-1024x576.jpg)
-to distinguish the returning [classic district](https://pubg.com/en-asia/news/1350)
-from the earlier redesign. [33.1](https://pubg.com/en/news/7988) is a later
-environment update, not a set of floor plans. The links below point to sampled
-YouTube timeline previews, not continuous recordings of routes. The three
-PUBG BOX matches are separate views, not three independent sources.
+- The [dated 31.2 publisher map](https://github.com/pubg/api-assets/blob/32b13b51128b8d8909ae5e77f3b833e01230b24d/Assets/Maps/Sanhok_Main_No_Text_High_Res.png) (2024-10-28, 8192 × 8192) establishes the roof and road relationships. The [33.1 publisher map](https://wstatic-prod-boc.krafton.com/common/news/20241203/UNB2B57j.jpg) (2024-12-03) provides a second dated overview. The overlapping [PUBG.PLUS](https://pubg.plus/en/map) tile view registers to the same relief, five roofs and nearby houses; it is a separate viewer, not independent game data or a date for the underlying image.
+- The [October 2018 Inven PC feature](https://www.inven.co.kr/webzine/news/?news=209227&site=battlegrounds) shows [the compound from above](https://static.inven.co.kr/column/2018/10/24/news/i15075336990.jpg), [the eastern pair](https://static.inven.co.kr/column/2018/10/22/news/i14588632051.jpg) and [the detached northern 2+1 group](https://static.inven.co.kr/column/2018/10/22/news/i14539145121.jpg). The two groups have different orientations and are not mirror images. The older [Sina illustrated guide](https://k.sina.com.cn/article_6395522033_17d33ebf1001009xoo.html) shows the same grouping; the [2019 斧牛 overview](https://www.fnjiasu.com/content/15/910.html) is useful for coarse placement only.
+- The **After** side of the [official 17.1 comparison](https://wstatic-prod-boc.krafton.com/pubg-legacy/2022/04/4.Sanhok-BootCamp-1024x576.jpg) shows the [returning classic core](https://pubg.com/en/news/1715): a lobster/C-shaped silhouette, differently sized arms, grey flat roofs and dark red upper walls. [PC gameplay, published January 2026, 00:00–00:10](https://youtu.be/vqjrAurhpnI?t=0) shows the two broad eastern roofs against the smaller inner blocks. [Another clip, published June 2026, 00:00–00:10](https://youtu.be/68KWYnxWics?t=0) shows the compound against roads and green slopes; its description places the footage in 2024. Neither is a source for precise dimensions or current interior plans.
+- A [PC stair/landing clip at 03:08–03:16](https://youtu.be/ecmzvF8dBoQ?t=188) shows a straight stair and an overhead opening, without establishing exact location or floor count. The [remastered 15.1 notes](https://pubg.com/en/news/1727) and [21.2 bridge addition](https://pubg.com/en/news/4552) refer to their own editions. Don't infer the post-2022 bridge from the 2018 photos.
 
-| Source and sample interval | Visible evidence | Limit |
+## What changed in the layout
+
+The main compound now has a visibly open, asymmetric C around a grey court, smaller low blocks set apart, and an unpaved southeast notch. Two large roofs run roughly north–south **inside** the east side. Three roofs run roughly east–west **outside** the north road: two nearer the road and one behind the eastern one. Ordinary detached houses sit in uneven northeast, east, southeast and southern groups, not inside the compound or merged with the other riverside settlement.
+
+The table uses coordinates relative to the unchanged Bootcamp pin, with east and south positive. The source centres and roof dimensions are estimates from the 31.2 image at the nominal 4 km scale; they do not measure floors, doors or terrain heights. V1 and V2 figures are project model measurements. The V2 figures describe the project layout; the visual and walking checks below cover different things.
+
+| Major roof | Source centre; estimated width × depth | V1 centre; width × depth | V2 centre; width × depth |
+| --- | --- | --- | --- |
+| East, north | (+57.0, +13.2); ~25 × 49 m | (+1.3, −58); 9.5 × 25 m | (+56.9, +13.3); 25.1 × 47.1 m |
+| East, south | (+57.5, +88.9); ~25 × 49 m | (0, −27); 9.2 × 20 m | (+57.6, +86.5); 24.1 × 46.4 m |
+| North, near west | (−24.3, −98.1); ~50 × 25 m | (−54, −109); 21 × 11 m | (−25.4, −113.3); 46.6 × 21.2 m |
+| North, near east | (+40.2, −98.6); ~49 × 25 m | (−21, −108); 25 × 12 m | (+39.2, −111.4); 47.1 × 21.6 m |
+| North, rear east | (+40.2, −138.9); ~49 × 25 m | (−21, −132); 24 × 12 m | (+39.5, −140.8); 46.8 × 23.2 m |
+
+The two eastern centres are within about 2.5 m of their image guides, down from about 90 m and 129 m. The two near northern roofs are intentionally 13–15 m farther north to clear the retained road; the rear roof remains offset. The staged design has seven low inner buildings and ten detached peripheral forms, of which six have enterable rooms and four are closed silhouettes. Those are authored counts, not counts of buildings in PUBG. The main hall's stair, supported landings and interior openings are original rather than surveyed.
+
+### Roads and terrain
+
+Only the finite **active explorer** road sections near Bootcamp are reworked. The two western legs are 130.2 m and 197.0 m long, 9 m wide. The 9 m north approach bends around the detached warehouse pad instead of passing through it. Its 114.3 m approach and 48.2 m connector meet a 6 m eastern branch, which runs 252.8 m and stops southeast of the core instead of making a new road to the coast. The dry junctions retain the existing endpoint elevations. The 183 × 9 m western river span and its first dry land section remain in place. The prototype bridge reaches land lower along the perimeter than in the reference, so it is not an exact control point. The island's shoreline, remote terrain/network and compact match layout are outside this change.
+
+## Five matched views
+
+| Matched view | V1 issue | V2 acceptance check |
 | --- | --- | --- |
-| [Official, 00:33](https://www.youtube.com/watch?v=QYzDAu7lxn4&t=33s) and [00:37](https://www.youtube.com/watch?v=QYzDAu7lxn4&t=37s), 1 s | Red upper wall over a grey base, viewed across the yard and from below. | Damage obscures part of the facade. |
-| PUBG BOX, Jan 2026, [00:10](https://www.youtube.com/watch?v=vqjrAurhpnI&t=10s), [00:20](https://www.youtube.com/watch?v=vqjrAurhpnI&t=20s) and [01:00–01:20](https://www.youtube.com/watch?v=vqjrAurhpnI&t=60s), 10 s | Broad roof facing a court; green cabinet beside a window indoors; low parapets, taller piers and a rectangular roof opening outside. | The cuts do not connect a particular opening to a specific room. |
-| PUBG BOX, Feb 2026, [00:30](https://www.youtube.com/watch?v=93nEyDm1aI8&t=30s) and [01:00–01:10](https://www.youtube.com/watch?v=93nEyDm1aI8&t=60s), 10 s | A straight stair by a windowed passage, a floor stripe through successive doorways and a view down a stairwell. | A visible flight does not fix its compass direction or the total stair count. |
-| 一米八的坤儿, [00:06](https://www.youtube.com/watch?v=ecmzvF8dBoQ&t=6s), [00:14](https://www.youtube.com/watch?v=ecmzvF8dBoQ&t=14s) and [00:44–00:58](https://www.youtube.com/watch?v=ecmzvF8dBoQ&t=44s), 2 s | A window above a grey terrace and daylight through an opening. A later crossing leads toward a separate grey building. | Do not assign the later building's interior stairs to the main hall. |
-| 一米八的坤儿, [03:08](https://www.youtube.com/watch?v=ecmzvF8dBoQ&t=188s) and [03:16](https://www.youtube.com/watch?v=ecmzvF8dBoQ&t=196s), 2 s | A straight stair, green cabinets and an overhead opening appear together. A later view looks down a stairwell. | A new drop around [02:36](https://www.youtube.com/watch?v=ecmzvF8dBoQ&t=156s) separates this from the earlier route. |
-| PUBG BOX, Sep 2026, [01:30–01:50](https://www.youtube.com/watch?v=s_nsYqTSHao&t=90s) and [02:10](https://www.youtube.com/watch?v=s_nsYqTSHao&t=130s), 10 s | Stacked crates, outdoor concrete blocks, worn walls and painted floor lines within the district. | Neighbourhood finishes only; the main hall is not established in these views. |
+| Broad north-up, including the west river and outer approaches | Roads tapered into an emptier perimeter; west landing did not match the source. | Read separate northern pad, two eastern roofs, the finite eastern branch and detached houses at the same framing. Show the retained bridge discrepancy rather than cropping it out. |
+| Tight north-up over the main compound | The centre read as a slab with porches and broad orange fill. | The unequal C arms frame a visible opening; the low blocks are distinct, courtyard is grey and the southeast notch stays green. |
+| East oblique plus a lane-level view | Two buildings were present but skinny, short and too far north. | Read two broad, separate north–south roofs inside the compound. Check the lane and doors on foot; dark roof details are not passage openings. |
+| Above and across the north road | The 2+1 roofs were visible but much too small, with a generic apron. | Read two near roofs plus the offset rear roof, clearly separated by the road. Walk from the main side across to the north side and back. |
+| Northeast outside and southeast/south oblique | Scattered ordinary houses were absent at those framings. | Read unequal detached groups and gaps, not a second warehouse pad. Check that their silhouettes still make sense at the lower detail level. |
 
-## The district beyond the main hall
+The staged desktop renders show the different warehouse groups, open court, southeast notch and separated peripheral roofs, and the low courtyard and eastern warehouse views render at 360 × 200 as well. The surrounding slope, paving and retained west span are still visibly distinct from the reference; this is a footprint and massing pass, not an exact exterior or interior match.
 
-- The [annotated overhead reference](https://k.sinaimg.cn/n/front/487/w194h293/20180907/qxdM-hitesuz8130275.png/w700d1q75cms.jpg?by=cms_fixed_width)
-  groups three outer warehouses north of the road and two long warehouses to
-  the east of the central court; smaller buildings break up the inner yard.
-  It is an older reference, not a current PC floor plan.
-- The [official 33.1 map](https://wstatic-prod-boc.krafton.com/common/news/20241203/Gv4qUnTM.jpg)
-  shows the same group relationships, including one northern warehouse offset
-  from the other two. It supports north, east and inside/outside relationships,
-  not exact dimensions, door positions or floor counts.
-- [PC 17.1](https://pubg.com/zh-cn/news/4801) confirms the classic Y-shaped
-  main building returned. The northern warehousing notes in
-  [PC 15.1](https://pubg.com/zh-cn/news/4677) describe the previous redesign;
-  don't use them as a plan for the returned hall.
-- Cross-check the built forms in playable PC views:
-  [January, 00:00–00:10](https://www.youtube.com/watch?v=vqjrAurhpnI&t=0s)
-  shows the red-and-grey centre in a larger compound;
-  [February, 00:00–00:10](https://www.youtube.com/watch?v=93nEyDm1aI8&t=0s)
-  shows low roofs and side courts in the rain.
-  [September, 01:30–02:00](https://www.youtube.com/watch?v=s_nsYqTSHao&t=90s)
-  shows an outdoor yard, crate stacks and low concrete buildings at eye level.
-  Those cuts establish visual scale and variety, not a surveyed walk between
-  known doors.
+### Measured on-foot routes
 
-## Checking our buildings
+- **Hall stairs and roof:** start at the chart entrance, use the lower stair, cross the upper floor, go up to the roof and take the same route back. The measured round trip is 121.5 m, with 14/14 simulated runs reaching both levels and returning to the start.
+- **Hall to north pad:** the measured 292.7 m route goes in and out of the eastern warehouse's side door, crosses the north road, and ends inside the western north-pad warehouse. All 14/14 runs reached it from the on-foot start.
+- **Courtyard loop:** the 336.9 m on-foot loop leaves and returns to the west of the hall via the outer lane and open court. All 28 runs completed using the corrected waypoints, in both directions.
+- **Local roads:** all 420 simulated passes (615,692 movement steps) of the five road sections succeeded at centre and near-edge positions, in both directions, at two speeds and at 15–120 Hz. None of these sampled runs lost contact with the walkable surface or stopped short. These are measurements of project movement, not gameplay timing or performance in PUBG.
 
-The room divisions, stair routes, terrace, slab heights and site grading are
-our design. The [hall geometry](../packages/game/src/exteriorCampHall.ts)
-uses world metres: +X east, +Z south, +Y up. Box sizes are full extents
-around a centre. Stair heights describe foot contact, not camera height.
-The renderer and walker share the openings cut out of the walls and slabs.
+The route measurements do not replace interactive browser checks. In the desktop and narrow-screen explorer, use the chart entry and confirm the real doors, roof landing, stairs, blocked window sills and closed shells with normal inputs.
 
-- Start in the courtyard on foot. Walk through the entrance, up to the roof
-  and back without flying or moving the avatar between landings.
-- Approach from the west, enter the side wing and check access to the terrace.
-  A window sill must block walking even where a doorway would allow it.
-- Compare a roof view with the view from below. Check that the stairwell is
-  open, floors support the avatar, and trees do not grow through the hall.
-- From the main yard, walk to the two eastern warehouses and across the north
-  road to the three outer warehouses. Start outside, go through an open door
-  onto the floor and return on foot. Check entered rooms, not just visible
-  roofs, and check the smaller buildings the same way.
-- Use the overhead view to check that warehouse groups sit on different sides
-  of the road and courts. Check at ground level that door approaches are dry
-  and that foundations, roof edges and vegetation do not block the route.
-
-These are checks of the original geometry, not measurements of the source game.
-No external frames, textures or meshes are packaged with the district.
+No external frames, textures or meshes are packaged with this district.

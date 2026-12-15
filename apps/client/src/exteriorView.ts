@@ -2,7 +2,9 @@ import * as T from 'three'
 import {exteriorTile,exteriorTileSize} from '@rift/game'
 import {DistantIsland,farLod,makeTerrainPage,pageHeight,planTiles,stitchPage,type Detail,type Island,type TilePlan} from './exteriorGrid.js'
 import {bridges,islandSkin,landCover} from './exteriorSkin.js'
-import {FieldHall,hallSite} from './exteriorHall.js'
+import {FieldHall} from './exteriorHall.js'
+import {bootcampSites} from './exteriorBootcamp.js'
+import {bootcampArtGeometry} from './exteriorBootcampArt.js'
 import {riverTownGeometry,riverTownSite} from './exteriorRiverTown.js'
 import {paradiseGeometry,paradiseSite} from './exteriorParadise.js'
 import {ruinsGeometry,ruinsSite} from './exteriorRuins.js'
@@ -50,6 +52,7 @@ export class ExteriorView{
   private readonly crossings:ReturnType<typeof bridges>
   private readonly trees:IslandTrees
   private readonly hall?:FieldHall
+  private readonly bootcampOutskirts?:FieldHall
   private readonly riverfront?:FieldHall
   private readonly grounds?:FieldHall
   private readonly north?:FieldHall
@@ -89,7 +92,9 @@ export class ExteriorView{
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
     try{
       this.overview=new DistantIsland(map)
-      const site=map==='sanhok'?hallSite():schoolSite()
+      const bootcamp=map==='sanhok'?bootcampSites():undefined
+      const site=bootcamp?.core??schoolSite()
+      const edge=bootcamp?.perimeter
       const town=map==='sanhok'?riverTownSite():georgopolSite()
       const grounds=map==='sanhok'?paradiseSite():airfieldSite()
       const north=map==='br'?northBankSite():undefined
@@ -116,11 +121,13 @@ export class ExteriorView{
       const ruins=map==='sanhok'?ruinsSite():undefined
       const docks=map==='sanhok'?docksSite():undefined
       const cave=map==='sanhok'?caveSite():undefined
-      this.cover=landCover(map,site,town,grounds,ruins,docks,cave,north,pochinki,alpha,rozhok,bravo,yasnaya,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown,tatMok,prison,lakawi,shelter,tambang)
-      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,grounds,docks,cave,north,pochinki,bravo,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown,tatMok,prison,lakawi,shelter,tambang)
+      this.cover=landCover(map,site,town,grounds,ruins,docks,cave,north,pochinki,alpha,rozhok,bravo,yasnaya,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown,tatMok,prison,lakawi,shelter,tambang,edge)
+      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,grounds,docks,cave,north,pochinki,bravo,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown,tatMok,prison,lakawi,shelter,tambang,edge)
       const {dome,sea,land,common}=this.skin
-      this.hall=map==='sanhok'?new FieldHall(site,common):new FieldHall(site,common,schoolGeometry,true,
-        {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
+      const terrainArt={base:land.uniforms.stone.value,detail:land.uniforms.grit.value}
+      this.hall=bootcamp?new FieldHall(site,common,bootcampArtGeometry,false,terrainArt):
+        new FieldHall(site,common,schoolGeometry,true,terrainArt)
+      if(edge)this.bootcampOutskirts=new FieldHall(edge,common,bootcampArtGeometry,true,terrainArt)
       if(town)this.riverfront=map==='sanhok'?new FieldHall(town,common,riverTownGeometry,true):new FieldHall(town,common,georgopolGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       this.grounds=map==='sanhok'?new FieldHall(grounds,common,paradiseGeometry,true):
@@ -251,6 +258,7 @@ export class ExteriorView{
     skin.common.clock.value+=Math.min(.1,dt)
     this.fog.density=skin.common.density.value=1/(1710+Math.max(0,state.y)*2.42)
     this.hall?.update(this.scene,camera.position)
+    this.bootcampOutskirts?.update(this.scene,camera.position)
     this.riverfront?.update(this.scene,camera.position)
     this.grounds?.update(this.scene,camera.position)
     this.north?.update(this.scene,camera.position)
@@ -295,6 +303,7 @@ export class ExteriorView{
     for(const p of this.pages.values())p.mesh.geometry.dispose()
     this.pages.clear()
     this.hall?.dispose()
+    this.bootcampOutskirts?.dispose()
     this.riverfront?.dispose()
     this.grounds?.dispose()
     this.north?.dispose()

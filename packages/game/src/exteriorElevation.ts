@@ -1,6 +1,7 @@
 import {buildExteriorNetwork} from './exteriorInfrastructure.js'
 import {exteriorBlueprint,type OverviewPoint} from './exteriorBlueprint.js'
 
+import {exteriorBootcampRoadGrade} from './exteriorBootcampRoads.js'
 import {exteriorCaveProfile,inExteriorCave} from './exteriorCaveProfile.js'
 import {exteriorLakawiPanGrade} from './exteriorLakawiPans.js'
 import {exteriorQuarryPondLevel,exteriorQuarryProfile,inExteriorQuarry} from './exteriorQuarryProfile.js'
@@ -148,7 +149,8 @@ export function exteriorHeight(map:Island,x:number,z:number){
     if(inExteriorCave(x,z))return exteriorCaveProfile(x,z,ground,network.roadDistance(x,z))
     // Salt beds alter only their bounded exploration ground. The thin
     // reflective film is not an inland swimming volume or a sea-level change.
-    return exteriorLakawiPanGrade(x,z,exteriorPaiNanProfile(x,z,ground,network.roads))
+    const other=exteriorLakawiPanGrade(x,z,exteriorPaiNanProfile(x,z,ground,network.roads))
+    return exteriorBootcampRoadGrade(x,z,other,network.roads,network.height)
   }
   return ground
 }

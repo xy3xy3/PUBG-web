@@ -4,7 +4,7 @@
  * This samples approaches, not room connectivity, roof landings or match avatars.
  */
 import {createExplorer,placeExplorer,stepExplorer,type ExplorerState} from '../packages/game/src/explorer.js'
-import {exteriorCampHall,type CampHall} from '../packages/game/src/exteriorCampHall.js'
+import {exteriorBootcampCoreParts,type CampHall} from '../packages/game/src/exteriorCampHall.js'
 import {exteriorCampOutworks} from '../packages/game/src/exteriorCampOutworks.js'
 import {exteriorPaiNan} from '../packages/game/src/exteriorPaiNan.js'
 import {paiNanFrame,paiNanToWorld} from '../packages/game/src/exteriorPaiNanFrame.js'
@@ -35,7 +35,7 @@ import {exteriorTatMok} from '../packages/game/src/exteriorTatMok.js'
 
 type District={map:ExplorerState['map'];shells:()=>readonly CampHall[];frame?:{toWorld:(x:number,z:number)=>{x:number;z:number};yaw:number}}
 const districts:Record<string,District>={
-  Bootcamp:{map:'sanhok',shells:()=>[exteriorCampHall(),...exteriorCampOutworks()]},
+  Bootcamp:{map:'sanhok',shells:()=>[...exteriorBootcampCoreParts(),...exteriorCampOutworks()]},
   PaiNan:{map:'sanhok',shells:exteriorPaiNan,frame:{toWorld:paiNanToWorld,yaw:paiNanFrame.yaw}},
   Paradise:{map:'sanhok',shells:()=>[exteriorParadise()]},
   Ruins:{map:'sanhok',shells:()=>[exteriorRuins()]},

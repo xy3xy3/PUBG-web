@@ -1,10 +1,11 @@
 import * as T from 'three'
-import {exteriorBlueprint,exteriorBridgeHeight,exteriorActiveBridges,exteriorRoads,exteriorHeight,exteriorQuarryRockMask,exteriorTileSize as side,type ExteriorBridge} from '@rift/game'
+import {exteriorBlueprint,exteriorBridgeHeight,exteriorActiveBridges,exteriorActiveRoads,exteriorHeight,exteriorQuarryRockMask,exteriorTileSize as side,type ExteriorBridge} from '@rift/game'
 import {quarrySurface} from './exteriorQuarry.js'
 import {Batch,random} from './scene/geometry.js'
 import {hallShadow,hallTreeOverlap,type HallSite} from './exteriorHall.js'
 import type {Island} from './exteriorGrid.js'
 import {isLocalRiver,paiNanShadow} from './exteriorRiverTown.js'
+import {bootcampYardTint} from './exteriorBootcampArt.js'
 
 export type Copse=Array<{x:number,y:number,z:number,h:number,angle:number}>
 
@@ -25,7 +26,7 @@ export function landCover(map:Island,...sites:(CoverSite|undefined)[]){
   const extent=exteriorBlueprint[map].extent,n=extent===8000?2048:1024,scale=n/extent
   const data=new Uint8Array(n*n*2)
   const col=(w:number)=>Math.floor(w*scale+n/2)
-  for(const {width,points} of exteriorRoads(map))for(let j=1;j<points.length;j++){
+  for(const {width,points} of exteriorActiveRoads(map))for(let j=1;j<points.length;j++){
     const {x,z}=points[j-1],dx=points[j].x-x,dz=points[j].z-z
     const length=Math.hypot(dx,dz),steps=Math.ceil(length*scale)
     if(!length)continue
@@ -215,7 +216,7 @@ const localSun=(site:HallSite|undefined,id:string)=>site?
 type StreetSite=HallSite&{street:{x:number,z:number,w:number,d:number}}
 type ActivitySite=HallSite&{activity:{x:number,z:number,w:number,d:number}}
 export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,
-  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite,mongnai?:HallSite,primorsk?:HallSite,kampong?:HallSite,hospital?:HallSite,sahmee?:HallSite,myltaTown?:HallSite,tatMok?:HallSite,prison?:ActivitySite,lakawi?:HallSite,shelter?:HallSite,tambang?:HallSite){
+  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite,khao?:HallSite,novo?:HallSite,mongnai?:HallSite,primorsk?:HallSite,kampong?:HallSite,hospital?:HallSite,sahmee?:HallSite,myltaTown?:HallSite,tatMok?:HallSite,prison?:ActivitySite,lakawi?:HallSite,shelter?:HallSite,tambang?:HallSite,bootcampSide?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -251,9 +252,9 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')}
   const rotated=isLocalRiver(town)?town:undefined
   const ground=(site:HallSite|undefined,clay=false,slate=false,court?:ActivitySite['activity'],salt=false,trail=false,
-    river:HallSite|undefined=rotated?undefined:town)=>new T.ShaderMaterial({
+    river:HallSite|undefined=rotated?undefined:town,perimeter?:HallSite)=>new T.ShaderMaterial({
     uniforms:{...common,...site?.uniforms,...localSun(river,'River'),...localSun(resort,'Garden'),
-      ...localSun(cave,'Cave'),...localSun(north,'North'),...lane,...localSun(pochinki,'Pochinki'),...littleLane,...stoneCut,...cover,
+      ...localSun(cave,'Cave'),...localSun(perimeter,'BootcampSide'),...localSun(north,'North'),...lane,...localSun(pochinki,'Pochinki'),...littleLane,...stoneCut,...cover,
       ...court&&{activity:{value:new T.Vector4(court.x,court.z,court.w*.5,court.d*.5)}},
       ...isLocalRiver(river)&&{riverCentre:{value:new T.Vector2(river.localRiver.x,river.localRiver.z)},
         riverAxes:{value:new T.Vector4(river.localRiver.ux,river.localRiver.uz,river.localRiver.vx,river.localRiver.vz)}}},
@@ -261,6 +262,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     fragmentShader:haze+(site?hallShadow:'')+(river?district(isLocalRiver(river)?paiNanShadow:hallShadow,'River'):'')+
       (isLocalRiver(river)?'uniform vec2 riverCentre; uniform vec4 riverAxes;':'')+
       (resort?district(hallShadow,'Garden'):'')+(cave?district(hallShadow,'Cave'):'')+
+      (perimeter?district(hallShadow,'BootcampSide'):'')+
       (north?district(hallShadow,'North')+'uniform vec4 northLane;':'')+
       (pochinki?district(hallShadow,'Pochinki')+'uniform vec4 pochinkiLane;':'')+`
       uniform sampler2D mask,turf,grit,stone;
@@ -340,7 +342,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             vec3 apron=mix(vec3(.127,.126,.115),vec3(.176,.177,.163),weather)*(.61+.54*wet);
             apron=mix(apron,grain*.84,.44*smoothstep(.13,.28,grass.g));
             `:`vec3 apron=grain*mix(vec3(1.36,1.07,.78),vec3(1.07,.97,.84),weather)*(.68+.43*growth);`}
-            ${salt?`
+            ${site&&'bootcampSurface' in site?bootcampYardTint:salt?`
               // The diffuse bed remains visible in the distant LOD
               // where bounded shallow film meshes are released.
               float oldRoad=1.-smoothstep(.13,.41,road);
@@ -381,6 +383,14 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             lit*=1.-.62*inShade(world,n);
             `}
           }`:''}
+        ${perimeter?`
+          vec2 sideUV=(xz-sunOriginBootcampSide.xz)/sunSizeBootcampSide;
+          if(all(greaterThan(sideUV,vec2(0.)))&&all(lessThan(sideUV,vec2(1.)))){
+            float pad=texture2D(sunHeightBootcampSide,sideUV).g;
+            ${bootcampYardTint}
+            lit*=1.-.51*inShadeBootcampSide(world,n);
+          }
+        `:''}
         ${river?`
           ${isLocalRiver(river)?`
             vec2 dv=xz-riverCentre;
@@ -455,6 +465,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
       }`
   })
   const land=ground(site)
+  const outerBootcamp=map==='sanhok'&&bootcampSide?ground(site,false,false,undefined,false,false,undefined,bootcampSide):undefined
   const paiNan=rotated?ground(site,false,false,undefined,false,false,rotated):undefined
   // The east yard occupies one isolated streamed page. Rebind the distant
   // hall's existing chart slot *on that page only*, leaving the overview,
@@ -506,6 +517,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     if(shelterGround&&shelter&&touches(shelter))return shelterGround
     if(tambangYard&&tambang&&touches(tambang))return tambangYard
     if(parish&&primorsk&&touches(primorsk))return parish
+    if(outerBootcamp&&bootcampSide&&touches(bootcampSide))return outerBootcamp
     return land
   }
   // The original two giant Sanhok triangles can spuriously win depth
@@ -560,7 +572,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   dome.renderOrder=2
   return {land,landAt,dome,sea,common,dispose(){
     for(const t of assets)t.dispose()
-    land.dispose();paiNan?.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose();veranda?.dispose();townLane?.dispose();pavilion?.dispose();saltGround?.dispose();shelterGround?.dispose();tambangYard?.dispose()
+    land.dispose();outerBootcamp?.dispose();paiNan?.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose();veranda?.dispose();townLane?.dispose();pavilion?.dispose();saltGround?.dispose();shelterGround?.dispose();tambangYard?.dispose()
     for(const mesh of [dome,sea]){mesh.geometry.dispose();mesh.material.dispose()}
   }}
 }

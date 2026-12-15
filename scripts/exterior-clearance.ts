@@ -26,6 +26,7 @@ import {exteriorKhao} from '../packages/game/src/exteriorKhao.js'
 import {exteriorNovorepnoye} from '../packages/game/src/exteriorNovorepnoye.js'
 import {exteriorMongnai} from '../packages/game/src/exteriorMongnai.js'
 import {exteriorPrimorsk} from '../packages/game/src/exteriorPrimorsk.js'
+import {exteriorKampong} from '../packages/game/src/exteriorKampong.js'
 
 type District={map:ExplorerState['map'];shells:()=>readonly CampHall[]}
 const districts:Record<string,District>={
@@ -51,6 +52,7 @@ const districts:Record<string,District>={
   Novorepnoye:{map:'br',shells:()=>[exteriorNovorepnoye(),...exteriorNovorepnoye().buildings]},
   Mongnai:{map:'sanhok',shells:()=>[exteriorMongnai(),...exteriorMongnai().buildings]},
   Primorsk:{map:'br',shells:()=>[exteriorPrimorsk(),...exteriorPrimorsk().buildings]},
+  Kampong:{map:'sanhok',shells:()=>[exteriorKampong(),...exteriorKampong().buildings]},
 }
 const dt=1/15
 function canLeave(s:ExplorerState,yaw:number){

@@ -37,6 +37,7 @@ Choose **Walk Camp Bravo** for the [red-earth yard, four rooms and upper gallery
 Choose **Walk Camp Charlie** for [two hillside workshops and the upper terrace](exterior-camp-charlie.md).
 Choose **Walk Khao** for the [coastal timber house and hillside store](exterior-khao.md).
 Choose **Walk Mongnai** for the [coconut rows and two farmhouses](exterior-mongnai.md).
+Choose **Walk Kampong** for the [raised timber house and roadside workshop](exterior-kampong.md).
 On Erangel, choose **Walk the School** for the [two-level campus and gym](exterior-school.md).
 Choose **Walk Georgopol Freight Yard** for the [south-bank warehouse, loading steps and cargo lanes](exterior-georgopol.md).
 Choose **Walk Georgopol North Bank** for the [four enterable homes and apartment balcony across the river](exterior-georgopol-north.md).

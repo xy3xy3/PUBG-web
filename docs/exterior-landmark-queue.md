@@ -68,7 +68,7 @@ and buildings are separate from that ground.
 These are names in the project, **not** completed surveys. Choose an original
 route at each site after checking its surroundings. Smaller settlements follow
 the larger districts. Once both sides of Georgopol are verified, continue
-with Kampong, then Hospital. These are priorities, not claims
+with Hospital, then Sahmee. These are priorities, not claims
 of completed reference surveys.
 
 | Sanhok | Erangel |
@@ -78,7 +78,7 @@ of completed reference surveys.
 | [ ] Ha Tinh | |
 | [x] [Khao](exterior-khao.md) | [x] [Mylta Power](exterior-mylta-power.md) |
 | [x] [Mongnai](exterior-mongnai.md) | [x] [Novorepnoye](exterior-novorepnoye.md) |
-| [ ] Kampong | [x] [Primorsk](exterior-primorsk.md) |
+| [x] [Kampong](exterior-kampong.md) | [x] [Primorsk](exterior-primorsk.md) |
 | [ ] Sahmee | [ ] Hospital |
 | [ ] Tat Mok | [ ] Mylta |
 | [ ] Lakawi | [ ] Prison |

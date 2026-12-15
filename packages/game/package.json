@@ -2,7 +2,10 @@
   "name": "@rift/game",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./exterior-elevation": "./src/exteriorElevation.ts"
+  },
   "dependencies": {
     "pathfinding": "^0.4.18",
     "three": "0.180.0"

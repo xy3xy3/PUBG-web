@@ -37,6 +37,19 @@ function segmentDistance(x:number,z:number,a:OverviewPoint,b:OverviewPoint){
   const t=sat((u*dx+v*dz)/(dx*dx+dz*dz))
   return Math.hypot(u-dx*t,v-dz*t)
 }
+// A worker can transfer a freshly baked grid without detaching a grid
+// already in use by a view. Ordinary matches never need to call these.
+export const exteriorReady=(map:Island)=>cache.has(map)
+export const bakeExteriorGrid=(map:Island)=>bake(map).height.buffer
+export function adoptExteriorGrid(map:Island,buffer:unknown){
+  const extent=exteriorBlueprint[map].extent,size=extent/cellMetres+1
+  if(cache.has(map)||!(buffer instanceof ArrayBuffer)||buffer.byteLength!==size*size*4)return false
+  const height=new Float32Array(buffer)
+  for(let i=0;i<height.length;i++)if(!Number.isFinite(height[i]))return false
+  cache.set(map,{extent,size,height})
+  return true
+}
+
 function bake(map:Island){
   const model=exteriorBlueprint[map],size=model.extent/cellMetres+1
   const wet=new Uint8Array(size*size).fill(1),dist=new Float32Array(wet.length).fill(Infinity)

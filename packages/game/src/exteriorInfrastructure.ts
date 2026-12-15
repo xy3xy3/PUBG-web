@@ -178,7 +178,11 @@ export function buildExteriorNetwork(map:ExteriorMap,bed:Height) {
       levels+=importance*level
       blend=max(blend,w)
     }
-    return weights?base+(levels/weights-base)*blend*smooth(base/.75):base
+    // Raw shores rise about 0.17 m per metre inland. Feather a raised bed
+    // through the first ~18 m of dry bank, ending before the 19 m abutment
+    // setback. A short fringe here turns bridge shoulders into cliffs and
+    // lets the 3.125 m render triangles cut through eye level at the shore.
+    return weights?base+(levels/weights-base)*blend*smooth(base/3):base
   }
   return {roads,bridges,deck,roadDistance,height}
 }

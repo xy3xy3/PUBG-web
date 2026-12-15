@@ -30,7 +30,7 @@ picks still arrive in the air. **Walk Paradise Resort** lands outside
 the [resort compound](exterior-paradise-resort.md), at the foot of the
 north steps. Follow the courtyard and stairs onto its covered gallery.
 Under **More on foot**, choose **Walk the Ruins** for the [covered arcade and upper stone terrace](exterior-ruins.md).
-Choose **Walk the Docks** for the [harbour sheds, pier and swim exit](exterior-docks.md).
+Choose **Walk the Docks** for the [harbour warehouses, two piers and swim exits](exterior-docks.md).
 Choose **Walk the Cave** for the [covered walk and local pool](exterior-cave.md).
 Choose **Walk Camp Alpha** for the [shared courtyard, service rooms and rooftop stairs](exterior-camp-alpha.md).
 Choose **Walk Camp Bravo** for the [red-earth yard, four rooms and upper gallery](exterior-camp-bravo.md).

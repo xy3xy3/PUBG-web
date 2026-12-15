@@ -10,7 +10,7 @@ import {exteriorPaiNan} from '../packages/game/src/exteriorPaiNan.js'
 import {paiNanFrame,paiNanToWorld} from '../packages/game/src/exteriorPaiNanFrame.js'
 import {exteriorParadiseParts,exteriorParadiseCourt} from '../packages/game/src/exteriorParadise.js'
 import {exteriorRuinsParts} from '../packages/game/src/exteriorRuins.js'
-import {exteriorDocks} from '../packages/game/src/exteriorDocks.js'
+import {exteriorDocksParts} from '../packages/game/src/exteriorDocks.js'
 import {exteriorCave} from '../packages/game/src/exteriorCave.js'
 import {exteriorSchoolParts} from '../packages/game/src/exteriorSchool.js'
 import {exteriorGeorgopol} from '../packages/game/src/exteriorGeorgopol.js'
@@ -39,7 +39,7 @@ const districts:Record<string,District>={
   PaiNan:{map:'sanhok',shells:exteriorPaiNan,frame:{toWorld:paiNanToWorld,yaw:paiNanFrame.yaw}},
   Paradise:{map:'sanhok',shells:()=>[...exteriorParadiseParts(),exteriorParadiseCourt()]},
   Ruins:{map:'sanhok',shells:exteriorRuinsParts},
-  Docks:{map:'sanhok',shells:()=>[exteriorDocks()]},
+  Docks:{map:'sanhok',shells:exteriorDocksParts},
   Cave:{map:'sanhok',shells:()=>[exteriorCave()]},
   School:{map:'br',shells:exteriorSchoolParts},
   Georgopol:{map:'br',shells:()=>[exteriorGeorgopol()]},

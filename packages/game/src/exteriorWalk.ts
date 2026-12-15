@@ -5,7 +5,7 @@ import {exteriorCampCharlie,exteriorCampCharlieArea} from './exteriorCampCharlie
 import {exteriorBootcampArea,exteriorBootcampCoreParts,type CampHall} from './exteriorCampHall.js'
 import {exteriorCampOutworks,exteriorCampOutworkRoofHeight} from './exteriorCampOutworks.js'
 import {exteriorCave,exteriorCaveArea} from './exteriorCave.js'
-import {exteriorDocks,exteriorDocksArea} from './exteriorDocks.js'
+import {exteriorDocksParts,exteriorDocksArea} from './exteriorDocks.js'
 import {exteriorHeight} from './exteriorElevation.js'
 import {exteriorGeorgopol,exteriorGeorgopolArea} from './exteriorGeorgopol.js'
 import {exteriorGeorgopolNorth,exteriorGeorgopolNorthArea,exteriorGeorgopolNorthRoofHeight} from './exteriorGeorgopolNorth.js'
@@ -62,7 +62,8 @@ function insidePlank(p:Footprint,x:number,z:number,r:number,t?:Turn){
 type Site={hall:Hall;bounds:Footprint}
 let campSites:readonly Site[]|undefined,paiSites:readonly Site[]|undefined,paradiseSites:readonly Site[]|undefined
 const campHalls=new WeakSet<Hall>(),paradiseHalls=new WeakSet<Hall>()
-let docks:ReturnType<typeof exteriorDocks>|undefined
+let docksSites:readonly Site[]|undefined
+const docksHalls=new WeakSet<Hall>()
 let cave:ReturnType<typeof exteriorCave>|undefined
 let alpha:ReturnType<typeof exteriorCampAlpha>|undefined
 let bravo:ReturnType<typeof exteriorCampBravo>|undefined
@@ -213,8 +214,8 @@ function nearby(map:ExplorerState['map'],x:number,z:number){
     return hallAt(ruinsSites,x,z,ruinsHalls)
   }
   if(inside(exteriorDocksArea,x,z,.55)){
-    docks??=exteriorDocks()
-    return inside(docks.bounds,x,z,.55)?docks:undefined
+    docksSites??=exteriorDocksParts().map(h=>boundedSite(h,docksHalls))
+    return hallAt(docksSites,x,z,docksHalls)
   }
   if(inside(exteriorCaveArea,x,z,.55)){
     cave??=exteriorCave()
@@ -314,7 +315,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number,pai=false){
       if(ceiling<exteriorHeight('sanhok',p.x,p.z)+body-epsilon)return
     }else{
       const map=schoolHalls.has(hall)||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta||hall===myltaTown||hall===novo||hall===primorsk||hall===hospital||hall===shelter?'br':
-        hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||hall===khao||hall===mongnai||hall===kampong||hall===sahmee||hall===tatMok||hall===lakawi||hall===tambang||campHalls.has(hall)||paradiseHalls.has(hall)||ruinsHalls.has(hall)?'sanhok':undefined
+        hall===alpha||hall===bravo||hall===charlie||hall===cave||docksHalls.has(hall)||hall===khao||hall===mongnai||hall===kampong||hall===sahmee||hall===tatMok||hall===lakawi||hall===tambang||campHalls.has(hall)||paradiseHalls.has(hall)||ruinsHalls.has(hall)?'sanhok':undefined
       if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
     }
   }

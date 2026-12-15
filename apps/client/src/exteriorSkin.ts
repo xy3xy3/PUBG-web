@@ -9,6 +9,7 @@ import {bootcampYardTint} from './exteriorBootcampArt.js'
 import {paradiseGroundTint} from './exteriorParadiseTone.js'
 import {schoolGroundTint} from './exteriorSchool.js'
 import {ruinsGroundTint} from './exteriorRuins.js'
+import {docksGroundTint} from './exteriorDocks.js'
 
 export type Copse=Array<{x:number,y:number,z:number,h:number,angle:number}>
 
@@ -255,7 +256,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')}
   const rotated=isLocalRiver(town)?town:undefined
   const ground=(site:HallSite|undefined,clay=false,slate=false,court?:ActivitySite['activity'],salt=false,trail=false,
-    river:HallSite|undefined=rotated?undefined:town,perimeter?:HallSite,schoolTone=false,ruinsTone=false)=>new T.ShaderMaterial({
+    river:HallSite|undefined=rotated?undefined:town,perimeter?:HallSite,schoolTone=false,ruinsTone=false,docksTone=false)=>new T.ShaderMaterial({
     uniforms:{...common,...site?.uniforms,...localSun(river,'River'),...localSun(resort,'Garden'),
       ...localSun(cave,'Cave'),...localSun(perimeter,'BootcampSide'),...localSun(north,'North'),...lane,...localSun(pochinki,'Pochinki'),...littleLane,...stoneCut,...cover,
       ...court&&{activity:{value:new T.Vector4(court.x,court.z,court.w*.5,court.d*.5)}},
@@ -345,7 +346,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             vec3 apron=mix(vec3(.127,.126,.115),vec3(.176,.177,.163),weather)*(.61+.54*wet);
             apron=mix(apron,grain*.84,.44*smoothstep(.13,.28,grass.g));
             `:`vec3 apron=grain*mix(vec3(1.36,1.07,.78),vec3(1.07,.97,.84),weather)*(.68+.43*growth);`}
-            ${site&&'bootcampSurface' in site?bootcampYardTint:schoolTone?schoolGroundTint:ruinsTone?ruinsGroundTint:salt?`
+            ${site&&'bootcampSurface' in site?bootcampYardTint:schoolTone?schoolGroundTint:ruinsTone?ruinsGroundTint:docksTone?docksGroundTint:salt?`
               // The diffuse bed remains visible in the distant LOD
               // where bounded shallow film meshes are released.
               float oldRoad=1.-smoothstep(.13,.41,road);
@@ -383,7 +384,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             float ink=max(max(boundary,mid*.82),arc*.82)*(.15+.50*intact)*detail;
             lit=mix(lit,vec3(.258,.244,.207),ink*amount*(1.-smoothstep(.11,.4,road)));
             `:''}
-            lit*=1.-.62*inShade(world,n)${(schoolTone||ruinsTone)?'*(1.-smoothstep(.13,.405,road))':''};
+            lit*=1.-.62*inShade(world,n)${(schoolTone||ruinsTone||docksTone)?'*(1.-smoothstep(.13,.405,road))':''};
             `}
           }`:''}
         ${perimeter?`
@@ -475,6 +476,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   const schoolWestYard=map==='br'&&schoolEast&&site&&'schoolSurface' in site?schoolYard(site):undefined
   const schoolEastYard=map==='br'&&schoolEast?schoolYard(schoolEast):undefined
   const outerBootcamp=map==='sanhok'&&bootcampSide?ground(site,false,false,undefined,false,false,undefined,bootcampSide):undefined
+  const dockYard=map==='sanhok'&&docks?ground(docks,false,false,undefined,false,false,undefined,undefined,false,false,true):undefined
   const oldStone=map==='sanhok'&&ruins?ground(ruins,false,false,undefined,false,false,undefined,undefined,false,true):undefined
   const paiNan=rotated?ground(site,false,false,undefined,false,false,rotated):undefined
   // The east yard occupies one isolated streamed page. Rebind the distant
@@ -527,6 +529,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     if(shelterGround&&shelter&&touches(shelter))return shelterGround
     if(tambangYard&&tambang&&touches(tambang))return tambangYard
     if(parish&&primorsk&&touches(primorsk))return parish
+    if(dockYard&&docks&&touches(docks))return dockYard
     if(oldStone&&ruins&&touches(ruins))return oldStone
     if(schoolWestYard&&site&&touches(site))return schoolWestYard
     if(schoolEastYard&&schoolEast&&touches(schoolEast))return schoolEastYard
@@ -585,7 +588,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   dome.renderOrder=2
   return {land,landAt,dome,sea,common,dispose(){
     for(const t of assets)t.dispose()
-    land.dispose();oldStone?.dispose();schoolWestYard?.dispose();schoolEastYard?.dispose();outerBootcamp?.dispose();paiNan?.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose();veranda?.dispose();townLane?.dispose();pavilion?.dispose();saltGround?.dispose();shelterGround?.dispose();tambangYard?.dispose()
+    land.dispose();dockYard?.dispose();oldStone?.dispose();schoolWestYard?.dispose();schoolEastYard?.dispose();outerBootcamp?.dispose();paiNan?.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose();veranda?.dispose();townLane?.dispose();pavilion?.dispose();saltGround?.dispose();shelterGround?.dispose();tambangYard?.dispose()
     for(const mesh of [dome,sea]){mesh.geometry.dispose();mesh.material.dispose()}
   }}
 }

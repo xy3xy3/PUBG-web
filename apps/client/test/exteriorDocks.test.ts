@@ -1,59 +1,87 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {exteriorDocks} from '@rift/game'
+import {exteriorDocksLayout,exteriorDocksParts,exteriorHeight,exteriorTileSize} from '@rift/game'
 import {docksGeometry,docksSite} from '../src/exteriorDocks.js'
-import {islandSkin} from '../src/exteriorSkin.js'
-import {FieldHall} from '../src/exteriorHall.js'
+import {FieldHall,hallTreeOverlap} from '../src/exteriorHall.js'
+import {islandSkin,landCover,treeWidth} from '../src/exteriorSkin.js'
 
 const light={density:{value:.001},fogTint:{value:new T.Color()}}
-test('both pier LODs keep the swimmer lane, berth water, warehouse doors and wet stair clear',()=>{
-  const site=docksSite(),stone=new T.Texture(),grit=new T.Texture()
-  const {mesh,shell}=docksGeometry(site,light,stone,grit)
-  const g=mesh.geometry,ray=new T.Raycaster(),{centre,base,lower,berths}=exteriorDocks()
+const cast=(q:T.Mesh,x:number,y:number,z:number,dx:number,dy:number,dz:number,far:number)=>
+  new T.Raycaster(new T.Vector3(x,y,z),new T.Vector3(dx,dy,dz).normalize(),0,far).intersectObject(q)
+
+test('three warehouse shapes preserve their true openings and all tier/berth floor heights in both LODs',()=>{
+  const s=docksSite(),stone=new T.Texture(),grit=new T.Texture(),v=docksGeometry(s,light,stone,grit)
+  const g=v.mesh.geometry,parts=exteriorDocksParts(),[north,middle,south]=parts
+  assert.equal(parts.filter(p=>p.group==='warehouse').length,3)
+  assert.ok(north.roofPieces[0].w>north.roofPieces[0].d)
+  assert.ok(middle.roofPieces[0].d>middle.roofPieces[0].w)
+  assert.equal(south.roofPieces.length,2)
+  assert.notEqual(south.roofPieces[0].y,south.roofPieces[1].y)
   assert.ok(g.attributes.position.array.every(Number.isFinite))
-  assert.equal(g.attributes.position.count,g.attributes.surface.count)
-  assert.ok(g.index!.count>shell&&g.index!.count/3<11000&&shell/3<6200)
+  for(const a of ['surface','datum'])assert.equal(g.attributes[a].count,g.attributes.position.count)
+  assert.ok(g.index!.count>v.shell&&g.index!.count/3<14500&&v.shell/3<10200,
+    JSON.stringify({near:g.index!.count/3,far:v.shell/3}))
   assert.equal(g.groups.length,0)
-  const cast=(x:number,y:number,z:number,dx:number,dy:number,dz:number,far:number)=>{
-    ray.set(new T.Vector3(x,y,z),new T.Vector3(dx,dy,dz))
-    ray.far=far
-    return ray.intersectObject(mesh)
-  }
-  const {x,z}=centre
-  for(const range of [Infinity,shell]){
+  for(const range of [Infinity,v.shell]){
     g.setDrawRange(0,range)
-    for(const b of berths)assert.equal(cast(b.x,12,b.z,0,-1,0,17).length,0)
-    assert.equal(cast(x+31,.65,z+4,0,0,1,19).length,0)
-    assert.equal(cast(x+23.8,base+1.65,z-14,0,0,-1,7).length,0)
-    assert.equal(cast(x+6.7,base+1.65,z-22,0,0,1,5).length,0)
-    assert.ok(cast(x+52,lower+.9,z+14,0,0,1,5).length>0)
-    for(const b of site.sections[0].steps){
-      const y=b.y+b.h/2
-      const hit=cast(b.x,y+.18,b.z,0,-1,0,.28)[0]
-      assert.ok(hit&&Math.abs(hit.point.y-y)<.001,JSON.stringify({b,actual:hit?.point.y}))
+    for(const [i,p] of parts.entries()){
+      for(const d of p.doors){
+        const dx=d.inside.x-d.entry.x,dz=d.inside.z-d.entry.z,length=Math.hypot(dx,dz)
+        const from=Math.min(2.6,length)
+        const hit=cast(v.mesh,d.inside.x-from*dx/length,d.level+1.6,d.inside.z-from*dz/length,dx,0,dz,from)[0]
+        assert.equal(hit,undefined,p.id+' '+d.side+' cannot be covered by cosmetic frames')
+      }
+      for(const b of [...p.roofPieces,...p.berth?.deckPieces??[]]){
+        const top=b.y+b.h*.5,hit=cast(v.mesh,b.x,top+.18,b.z,0,-1,0,.20)[0]
+        assert.ok(hit&&Math.abs(hit.point.y-top)<.0015,p.id+' shared top')
+      }
+      for(const b of s.sections[i].steps){
+        const top=b.y+b.h*.5,hit=cast(v.mesh,b.x,top+.18,b.z,0,-1,0,.205)[0]
+        assert.ok(hit&&Math.abs(hit.point.y-top)<.003)
+      }
+    }
+    const {centre,berths}=exteriorDocksLayout()
+    assert.equal(berths.length,2)
+    // Mid-sea remains unroofed and both swim start points are native.
+    assert.ok(exteriorHeight('sanhok',centre.x+56,centre.z-5)<0)
+    assert.equal(cast(v.mesh,centre.x+56,10,centre.z-5,0,-1,0,30).length,0)
+    for(const b of berths){
+      const [outer]=b.wetJourney
+      assert.ok(exteriorHeight('sanhok',outer.x,outer.z)<0)
+      assert.equal(cast(v.mesh,outer.x,7,outer.z,0,-1,0,22).length,0,'wet stairs start with freestanding native water')
     }
   }
-  g.dispose();mesh.material.dispose();stone.dispose();grit.dispose();site.uniforms.sunHeight.value.dispose()
+  g.dispose();v.mesh.material.dispose();stone.dispose();grit.dispose();s.uniforms.sunHeight.value.dispose()
 })
 
-test('the pier borrows terrain maps and shares its chart with water alone, never touching the other island',t=>{
+test('the existing Docks chart protects road and sea defaults, and binds dry tint only on touching native pages',t=>{
   let loaded=0,freed=0
   t.mock.method(T.TextureLoader.prototype,'load',()=>{
-    const tex=new T.Texture()
-    loaded++;tex.addEventListener('dispose',()=>freed++)
+    const tex=new T.Texture();loaded++;tex.addEventListener('dispose',()=>freed++)
     return tex
   })
-  const site=docksSite(),mask=new T.DataTexture(),depth=new T.DataTexture()
-  const skin=islandSkin('sanhok',mask,depth,undefined,undefined,undefined,site)
-  const blank=islandSkin('sanhok',mask,depth),other=islandSkin('br',mask,depth)
+  const s=docksSite(),mask=new T.DataTexture(),depth=new T.DataTexture()
+  const skin=islandSkin('sanhok',mask,depth,undefined,undefined,undefined,s)
+  const blank=islandSkin('sanhok',mask,depth),other=islandSkin('br',mask,depth,undefined,undefined,undefined,s)
+  const cell=(q:{x:number;z:number})=>({x:Math.floor(q.x/exteriorTileSize)*exteriorTileSize,z:Math.floor(q.z/exteriorTileSize)*exteriorTileSize})
+  const q=skin.landAt(cell(s.bounds))
+  assert.notEqual(q,skin.land)
+  assert.equal(q.uniforms.sunHeight.value,s.uniforms.sunHeight.value)
   assert.equal(skin.land.fragmentShader,blank.land.fragmentShader)
-  assert.equal(skin.sea.material.uniforms.sunHeight.value,site.uniforms.sunHeight.value)
-  for(const island of [blank,other])assert.equal(island.sea.material.uniforms.sunHeight,undefined)
+  assert.equal(skin.land.fragmentShader.includes('tideRoad'),false)
+  assert.equal(skin.sea.material.uniforms.sunHeight.value,s.uniforms.sunHeight.value)
+  assert.equal(skin.sea.material.fragmentShader.includes('tideRoad'),false)
+  assert.equal(skin.landAt({x:-1200,z:0}),skin.land)
+  assert.equal(other.landAt(cell(s.bounds)),other.land)
+  assert.ok(s.uniforms.sunHeight.value.image.data.byteLength<=2*768**2)
+  const b=landCover('sanhok'),a=landCover('sanhok',s)
+  for(let i=0;i<a.mask.image.data.length;i+=2)assert.equal(a.mask.image.data[i],b.mask.image.data[i])
+  assert.deepEqual(a.forest.flat(),b.forest.flat().filter(t=>!hallTreeOverlap(s.cleared,t.x,t.z,treeWidth('sanhok',t.h)*.5+1)))
   const count=loaded,scene=new T.Scene()
-  const docks=new FieldHall(site,light,docksGeometry,true,
+  const docks=new FieldHall(s,light,docksGeometry,true,
     {base:skin.land.uniforms.stone.value,detail:skin.land.uniforms.grit.value})
-  const eye=new T.Vector3(site.bounds.x,4,site.bounds.z)
+  const eye=new T.Vector3(s.bounds.x,4,s.bounds.z)
   docks.update(scene,eye)
   assert.equal(scene.children.length,1)
   docks.update(scene,eye.setY(700))
@@ -61,6 +89,6 @@ test('the pier borrows terrain maps and shares its chart with water alone, never
   assert.equal(loaded,count)
   docks.dispose()
   assert.equal(freed,0)
-  skin.dispose();blank.dispose();other.dispose();mask.dispose();depth.dispose()
+  skin.dispose();blank.dispose();other.dispose();mask.dispose();depth.dispose();a.mask.dispose();b.mask.dispose()
   assert.equal(freed,count)
 })

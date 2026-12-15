@@ -20,7 +20,7 @@ site. They describe this project's walks, not routes in the reference videos.
 - [x] Sanhok / Quarry — [two pits and the road between them](exterior-quarry.md)
 - [x] Sanhok / Paradise Resort — [courtyard and gallery](exterior-paradise-resort.md)
 - [x] Sanhok / Ruins — [covered stone arcade and upper terrace](exterior-ruins.md)
-- [x] Sanhok / Docks — [road, working pier and swim lane](exterior-docks.md)
+- [x] Sanhok / Docks — [three warehouses, two piers and open water](exterior-docks.md)
 - [x] Sanhok / Cave — [rock roof, sunken passage and inland pool](exterior-cave.md)
 - [x] Erangel / School — [western campus, drained pool annex and eastern apartments](exterior-school.md)
 

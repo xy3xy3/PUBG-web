@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {exteriorDocks,type CampHallBox} from '@rift/game'
+import {exteriorDocksLayout,exteriorDocksParts,type CampHallBox,type DocksPart} from '@rift/game'
 import {hallShadow,surveySite,type HallSite} from './exteriorHall.js'
 import {Batch,cube} from './scene/geometry.js'
 
@@ -22,10 +22,79 @@ export function dockRail(b:CampHallBox):CampHallBox[]{
   return bars
 }
 
-export function docksSite(model=exteriorDocks()){
-  const harbor={...model,walls:model.walls.flatMap(dockRail)}
-  return surveySite([{model:harbor,finish:'rust'}],model.paving,model.clearings)
+type Point=Readonly<{x:number;z:number}>
+type Pad=ReturnType<typeof exteriorDocksLayout>['pavingPolygons'][number]
+type DocksArt=HallSite&{docksParts:readonly DocksPart[]}
+const envelope=(q:readonly Point[])=>{
+  const l=Math.min(...q.map(p=>p.x)),r=Math.max(...q.map(p=>p.x))
+  const n=Math.min(...q.map(p=>p.z)),s=Math.max(...q.map(p=>p.z))
+  return {x:(l+r)*.5,z:(n+s)*.5,w:r-l,d:s-n}
 }
+function edge(q:readonly Point[],x:number,z:number){
+  let near=Infinity,inside=false
+  for(let i=0,j=q.length-1;i<q.length;j=i++){
+    const a=q[j],b=q[i],dx=b.x-a.x,dz=b.z-a.z,len=dx*dx+dz*dz
+    if(!len)continue
+    const t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/len))
+    near=Math.min(near,(x-a.x-t*dx)**2+(z-a.z-t*dz)**2)
+    if((a.z>z)!==(b.z>z)&&x<a.x+dx*(z-a.z)/dz)inside=!inside
+  }
+  return Math.sqrt(near)*(inside?-1:1)
+}
+function paving(site:HallSite,marks:readonly Pad[]){
+  const {sunHeight,sunOrigin,sunStep}=site.uniforms
+  const {data,width:n}=sunHeight.value.image,{x:ox,z:oz}=sunOrigin.value,s=sunStep.value
+  for(let i=1;i<data.length;i+=2)data[i]=0
+  for(const q of marks){
+    const {x,z,w,d}=envelope(q.outline),earth=q.tone==='earth',feather=earth?1.58:1.08,margin=feather+.65
+    const l=Math.max(0,Math.floor((x-w*.5-margin-ox)/s)),r=Math.min(n-1,Math.ceil((x+w*.5+margin-ox)/s))
+    const a=Math.max(0,Math.floor((z-d*.5-margin-oz)/s)),b=Math.min(n-1,Math.ceil((z+d*.5+margin-oz)/s))
+    const ink=earth?96:223
+    for(let j=a;j<=b;j++)for(let i=l;i<=r;i++){
+      const u=ox+(i+.5)*s,v=oz+(j+.5)*s
+      const X=u+.306*Math.sin(v*.36+u*.28)+.12*Math.sin(v*1.43-u*.25)
+      const Z=v+.27*Math.sin(u*.52-v*.37)+.13*Math.sin(u*1.17+v*.49)
+      const t=Math.max(0,Math.min(1,.55-edge(q.outline,X,Z)/feather)),k=2*(j*n+i)+1
+      data[k]=Math.round(data[k]+(ink-data[k])*t*t*(3-2*t))
+    }
+  }
+}
+
+export function docksSite():DocksArt{
+  const parts=exteriorDocksParts(),layout=exteriorDocksLayout()
+  const sections=parts.map(p=>({model:{...p,walls:p.walls.flatMap(dockRail)},finish:'rust' as const}))
+  // Area and tint are independent of the source image and lake/sea
+  // polygon. The green channel never replaces the active road mask.
+  const marks=layout.pavingPolygons
+  const bounds=marks.map(q=>envelope(q.outline))
+  const clearing=parts.filter(p=>p.group==='warehouse').map(p=>p.bounds)
+  const site=surveySite(sections,bounds,clearing,false,[],0)
+  const {x,z,w,d}=layout.bounds
+  site.uniforms.courtyard.value.set(x,z,w*.5,d*.5)
+  paving(site,marks)
+  return {...site,bounds:layout.bounds,docksParts:parts}
+}
+
+export const docksGroundTint=`
+  if(pad>.004){
+    float tideRoad=1.-smoothstep(.12,.405,road);
+    float drySlope=smoothstep(.32,1.08,world.y);
+    float wash=texture2D(grit,xz*.052+vec2(.51,.28)).r;
+    float mottled=smoothstep(.063,.267,.45*grain.r+.62*wash+.41*rock.g);
+    float total=smoothstep(.026,.337,pad);
+    float poured=smoothstep(.415,.772,pad);
+    vec3 redBank=mix(vec3(.135,.073,.045),vec3(.230,.138,.086),mottled);
+    vec3 grayYard=mix(vec3(.104,.111,.104),vec3(.233,.213,.182),mottled);
+    float growthEdge=smoothstep(.187,.343,.71*grass.g+.48*wash+.42*cover.g);
+    float spill=smoothstep(.159,.322,.72*wash+.57*rock.g+.59*cover.r);
+    vec2 q=xz*vec2(.15,.188);
+    vec2 rim=abs(fract(q+.5)-.5);
+    float fissure=(1.-smoothstep(.004,.020,min(rim.x,rim.y)))*(1.-smoothstep(.053,.282,length(fwidth(q))));
+    grayYard*=1.-.21*fissure;
+    grayYard=mix(grayYard,grayYard*vec3(.58,.69,.64),spill*.36);
+    lit=mix(lit,mix(redBank,grayYard,poured),total*tideRoad*drySlope*(.94-.42*growthEdge));
+  }
+`
 
 export function dockMaterial(site:HallSite,light:Sun,stone:T.Texture,grit:T.Texture,masonry=false){
   return new T.ShaderMaterial({
@@ -106,121 +175,175 @@ export function dockMaterial(site:HallSite,light:Sun,stone:T.Texture,grit:T.Text
   })
 }
 
-/** Single streamable draw. The physical footprint of each deck, stair,
- * roof and pile comes from the walker, never from a filled-in shoreline. */
-export function docksGeometry(site:HallSite,light:Sun,stone:T.Texture,grit=stone){
-  const batch=new Batch(),surface:number[]=[]
-  const {walls,floors}=site.hall,steps=site.sections[0].steps
-  function mark(finish:number){
-    while(surface.length<batch.vertexCount)surface.push(finish)
-  }
-  function add(b:Block,color:number,finish=5,rz=0){
-    batch.box(color,b.x,b.y,b.z,b.w,b.h,b.d,0,0,rz)
-    mark(finish)
-  }
-  const iron=0x344046,red=0xb34226,ochre=0xe3ac44
-  for(const b of floors){
-    if(b.kind==='foundation')add(b,0x9d978b,0)
-    if(b.kind==='floor')add(b,0x89745c,b.w>b.d?1:2)
-    if(b.kind==='roof')add(b,b.w>6?0x375965:0x964634,3)
-  }
-  let crate=0
-  for(const b of walls){
-    if(b.kind==='rail')add(b,b.h<.12?ochre:iron)
-    if(b.kind==='column')add(b,b.h<1?iron:0x68655a,0)
-    if(b.kind==='partition'||b.kind==='sill')add(b,[0x456b82,0xa24b32,0xb89858][crate++%3],3)
-    if(b.kind==='wall'||b.kind==='lintel')add(b,b.y+b.h/2>site.grade+3?0x477587:0xe1c8a1,3)
-  }
-  let offset=0
-  for(const s of site.hall.stairs){
-    const count=Math.ceil((s.high-s.low)/.18)
-    const paved=s.low>site.grade-.5
-    for(const b of steps.slice(offset,offset+count))
-      add(b,paved?0xa09e92:0x887459,paved?0:b.d>b.w?1:2)
-    offset+=count
-  }
-  const shell=batch.vertexCount/cube.attributes.position.count*cube.index!.count
+// The original dockMaterial above still belongs to other charts such as
+// Georgopol. This program and its per-box finish tags are Docks only.
+function cargoMaterial(site:HallSite,light:Sun,stone:T.Texture,grit:T.Texture){
+  return new T.ShaderMaterial({
+    vertexColors:true,uniforms:{...site.uniforms,stone:{value:stone},grit:{value:grit},...light},
+    vertexShader:`
+      attribute float surface,datum;
+      varying float finish,level;
+      varying vec3 world,face,tint;
+      void main(){
+        world=position;face=normal;tint=color;finish=surface;level=datum;
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+      }`,
+    fragmentShader:hallShadow+`
+      varying vec3 world,face,tint;
+      varying float finish,level;
+      uniform sampler2D stone,grit;
+      uniform float density;
+      uniform vec3 fogTint;
+      float mark(float p,float w){
+        float foot=fwidth(p);
+        return (1.-smoothstep(w*.45,w+.28*foot,abs(fract(p+.5)-.5)))*(1.-smoothstep(.106,.61,foot));
+      }
+      void main(){
+        vec3 n=normalize(face),delta=cameraPosition-world;
+        float up=n.y,height=world.y-level;
+        vec2 p=world.xz-courtyard.xy;
+        vec2 faceUV=vec2(abs(n.x)>.55?p.y:p.x,height);
+        vec2 uv=abs(up)>.51?p:faceUV;
+        float fleck=texture2D(stone,uv*.348).g;
+        float broad=texture2D(grit,uv*vec2(.088,.067)+vec2(.21,.57)).r;
+        float gritValue=texture2D(grit,uv*.197).r;
+        float patina=smoothstep(.075,.238,broad*.84+.46*fleck);
+        vec3 pigment=tint;
+        if(finish<.5||finish>5.5&&finish<6.5){
+          // Concrete darkens at the grounded edge; no varnished orange
+          // planks or painted geometric slope beneath the real supports.
+          float concreteSeam=max(mark(uv.x*.265,.025),mark(uv.y*.249,.022));
+          float mildewed=(1.-smoothstep(.14,.79,height+.38*patina))*.62*patina;
+          pigment*=1.-.22*concreteSeam;
+          pigment=mix(pigment,pigment*vec3(.49,.58,.48),mildewed);
+          if(finish<.5)pigment*=.62+.38*smoothstep(.13,.86,world.y+.21*patina);
+        }else if(finish<2.5){
+          vec2 board=finish<1.5?uv:uv.yx;
+          float across=board.y*3.9,ends=board.x*.248+.36*floor(across);
+          float weave=texture2D(grit,board*vec2(.134,1.24)).r;
+          float fibre=.58+1.52*weave+.082*cos(floor(across)*3.672);
+          pigment*=clamp(fibre,.49,1.15)*(1.-.39*mark(across,.054)-.35*mark(ends,.013));
+          pigment*=.53+.47*smoothstep(.04,.86,world.y+.24*patina);
+        }else if(finish<3.5||finish>7.5){
+          float rhythm=faceUV.x*(finish<3.5?5.08:4.46);
+          float corrugation=.76+.26*smoothstep(.19,.81,.5+.5*cos(6.28318*rhythm));
+          float strip=1.-smoothstep(.129,.59,fwidth(rhythm));
+          float stained=smoothstep(.112,.265,broad*.68+.78*fleck);
+          pigment*=mix(1.,corrugation,strip*(1.-abs(up)));
+          pigment=mix(pigment,vec3(.252,.128,.064),stained*(finish<3.5?.22:.31));
+          pigment*=.79+.21*smoothstep(.21,1.3,height+.36*broad);
+        }else if(finish<5.5){
+          if(up>.45){
+            bool transverse=finish<4.5;
+            vec2 roofUV=transverse?p.yx:p;
+            float seamDir=roofUV.x*.558,splices=roofUV.y*.139+.24*floor(seamDir);
+            float panel=max(mark(seamDir,.026),.72*mark(splices,.011));
+            float weathering=smoothstep(.085,.236,.72*broad+.69*fleck);
+            pigment*=1.-.29*panel;
+            pigment=mix(pigment,pigment*vec3(.63,.70,.68),weathering*.62);
+            float olderLead=smoothstep(.151,.259,.71*broad+.57*gritValue);
+            pigment=mix(pigment,vec3(.245,.249,.229),olderLead*.21);
+          }else if(up<-.45)pigment=vec3(.264,.289,.274);
+        }
+        float shade=inShade(world,n),sun=max(0.,dot(n,normalize(vec3(-.74,1.,-.47))));
+        vec3 ambient=mix(vec3(.268,.285,.279),vec3(.569,.624,.656),.5+.5*up);
+        vec3 lit=pigment*(ambient*(1.-.44*shade)+sun*vec3(1.18,1.085,.922)*(1.-shade));
+        lit*=clamp(.73+.69*gritValue+.73*fleck,.55,1.36);
+        gl_FragColor=vec4(mix(fogTint,lit,exp(-dot(delta,delta)*density*density)),1.);
+        #include <colorspace_fragment>
+      }`
+  })
+}
 
-  // Breaking up the shed front, the frames stop at the door edges.
-  for(const b of walls){
-    const top=b.y+b.h/2,low=b.y-b.h/2
-    if(b.kind==='wall'){
-      const alongX=b.w>b.d,length=Math.max(b.w,b.d)
-      add({...b,y:low+.23,h:.46,w:b.w+(alongX?0:.042),d:b.d+(alongX?.042:0)},0x4c4d45,0)
-      const count=Math.ceil(length/3.5)
-      for(let i=0;i<=count;i++){
-        const t=(i/count-.5)*(length-.16)
-        add({...b,x:b.x+(alongX?t:0),z:b.z+(alongX?0:t),w:alongX?.13:.39,d:alongX?.39:.13},iron)
+const warehouseTone={
+  'grey-corrugate':[0x8e9290,0x777d7b,0x747d7c],
+  'salt-grey':[0x8d9896,0x7e8176,0x747f7a],
+  'red-corrugate':[0x92918a,0x886e63,0x8e5f51],
+  concrete:[0x8c8a7b,0x797b76,0x777d75],
+  'tidal-timber':[0x6d7772,0x5d6969,0x6f7770],
+} satisfies Record<DocksPart['finish'],readonly number[]>
+
+export function docksGeometry(site:HallSite,light:Sun,stone:T.Texture,grit=stone){
+  const art=site as DocksArt,batch=new Batch(),surface:number[]=[],datum:number[]=[]
+  const iron=0x3a4a4b,saltIron=0x85857a,wood=0x747a70,damp=0x71766c
+  let count=0
+  function mark(kind:number,level:number,tris:number){
+    count+=tris
+    while(surface.length<batch.vertexCount){surface.push(kind);datum.push(level)}
+  }
+  function add(b:Block,color:number,kind:number,base:number){
+    batch.box(color,b.x,b.y,b.z,b.w,b.h,b.d)
+    mark(kind,base,cube.index!.count)
+  }
+  for(const [i,p] of art.docksParts.entries()){
+    const [wall,roof,trim]=warehouseTone[p.finish]
+    const {model,steps}=site.sections[i]
+    for(const b of model.floors){
+      const cap=b.kind==='roof',board=b.kind==='floor'&&p.berth
+      add(b,cap?roof:board?wood:0x959a8d,cap?(b.w>b.d?4:5):board?(b.w>b.d?1:2):0,b.y+b.h*.5)
+    }
+    for(const [j,b] of model.walls.entries()){
+      if(p.group==='apron'){
+        add(b,[0x586f74,0x886c53,0x635c52,0x768184,0x9a7153][j%5],8,b.y-b.h*.5)
+      }else if(b.kind==='rail'){
+        add(b,b.h<.115?saltIron:iron,7,p.base)
+      }else if(b.kind==='column'){
+        add(b,p.berth?damp:iron,p.berth?0:7,p.base)
+      }else{
+        add(b,b.kind==='lintel'?trim:wall,p.finish==='salt-grey'?6:3,
+          p.tier?(b.z<p.roofPieces[0].z+p.roofPieces[0].d*.5?p.tier.north:p.tier.south):p.base)
       }
-      if(b.d>3){
-        // High louvres on the side panels; the dark backing is solid.
-        for(const side of [-1,1]){
-          const z=b.z+side*b.d*.24,width=b.d*.27,y=top-.82
-          add({x:b.x,y,z,w:b.w+.07,h:.57,d:width+.1},iron)
-          for(let i=-1;i<=1;i++)
-            add({x:b.x,y:y+i*.142,z,w:b.w+.137,h:.067,d:width},0x9ca499)
+    }
+    for(const b of steps)add(b,p.berth?0x7c7f73:0x97988c,
+      p.berth?(b.w>b.d?1:2):0,b.y+b.h*.5)
+  }
+  const shell=count,fender=new T.TorusGeometry(.31,.079,5,12)
+  for(const p of art.docksParts){
+    if(p.group==='apron'){
+      for(const b of p.walls){
+        for(const dy of [-1,1]){
+          add({...b,y:b.y+dy*(b.h*.5-.052),h:.089,w:b.w+.032,d:b.d+.043},0x56554a,7,p.base)
         }
       }
-      if(b.w>4){
-        for(const sign of [-1,1]){
-          const w=b.w*.45,h=b.h-.91
-          add({...b,x:b.x+sign*w*.5,y:b.y+.18,w:Math.hypot(w,h),h:.14,d:.305},red,5,sign*Math.atan2(h,w))
+      continue
+    }
+    if(p.berth){
+      const b=p.berth.deckPieces[0],wet=p.berth.wetStep,y=b.y+b.h*.5
+      for(const side of [-1,1]){
+        const x=b.x+side*(b.w*.5-.034)
+        add({x,y:y-.37,z:b.z,w:.128,h:.26,d:b.d-.13},0x444e4c,7,y)
+        const sections=Math.max(1,Math.floor(b.d/7.0))
+        for(let j=1;j<=sections;j++){
+          const z=b.z+(j/(sections+1)-.5)*b.d
+          if(Math.abs(z-wet.z)<wet.d*.5+.97&&Math.abs(x-wet.x)<wet.w*.5+2.4)continue
+          batch.part(fender,0x354241,x+side*.11,y-.61,z,1,1,1,0,Math.PI*.5,0)
+          mark(7,y,fender.index!.count)
         }
       }
+      continue
     }
-    if(b.kind==='lintel'){
-      add({...b,y:low+.096,h:.19,d:b.d+.102},ochre,4)
-      if(b.h>1){
-        // Roller housing and track above the open loading bay.
-        add({...b,y:low+.37,h:.26,d:b.d+.26},iron)
-        for(let i=0;i<4;i++)add({...b,y:low+.268+i*.063,h:.033,d:b.d+.287},0x919c99)
+    const [, ,trim]=warehouseTone[p.finish]
+    for(const b of p.walls){
+      const along=b.w>b.d,length=Math.max(b.w,b.d),thick=Math.min(b.w,b.d)
+      if(thick>.39||length<1.07)continue
+      // Narrow flashing and frame caps sit only on real shared walls.
+      // They end at the edge of each true door, not across the opening.
+      if(b.kind==='lintel'||b.kind==='sill'){
+        const h=Math.min(.089,b.h*.61),y=b.y+(b.kind==='lintel'?-1:1)*(b.h*.5-h*.58)
+        add({...b,y,h,w:along?b.w:b.w+.055,d:along?b.d+.055:b.d},trim,7,p.base)
+      }else if(b.kind==='wall'&&length>2.0&&b.h>3.3){
+        const columns=Math.max(1,Math.floor(length/4.8))
+        for(let j=0;j<=columns;j++){
+          const t=(j/columns-.5)*(length-.14)
+          add({...b,x:b.x+(along?t:0),z:b.z+(along?0:t),w:along?.103:thick+.056,d:along?thick+.056:.103},trim,7,p.base)
+        }
       }
-      for(const sign of [-1,1]){
-        const x=b.x+sign*(b.w*.5+.079)
-        add({...b,x,y:site.grade+.51,w:.146,h:1.02,d:b.d+.207},ochre,4)
-      }
-    }
-    if(b.kind==='partition'||b.kind==='sill'){
-      for(const sign of [-1,1]){
-        add({...b,y:b.y+sign*(b.h*.5-.051),w:b.w+.035,d:b.d+.04,h:.085},iron)
-        add({...b,x:b.x+sign*(b.w*.5-.15),h:b.h-.033,w:.086,d:b.d+.06},0xc5b48e)
-      }
-    }
-    if(b.kind==='column'){
-      if(b.h<1){
-        add({...b,y:top-.084,h:.084,w:b.w+.074,d:b.d+.074},ochre)
-        add({...b,y:low+.051,h:.098,w:b.w+.14,d:b.d+.14},iron)
-      }else if(top>1){
-        add({...b,y:top-.207,h:.22,w:b.w+.083,d:b.d+.083},iron)
-      }
-    }
-  }
-  for(const b of steps){
-    const alongX=b.w>b.d,cap={...b,y:b.y+b.h/2-.067,h:.076}
-    if(b.h>.12)add({...cap,w:b.w+(alongX?0:.012),d:b.d+(alongX?.012:0)},ochre)
-  }
-  const fender=new T.TorusGeometry(.34,.115,5,14)
-  for(const b of floors){
-    if(b.kind!=='floor')continue
-    const alongX=b.w>b.d,h=b.y+b.h/2
-    for(const side of [-1,1]){
-      add({...b,x:b.x+(alongX?0:side*(b.w/2-.13)),z:b.z+(alongX?side*(b.d/2-.13):0),
-        y:h-.382,w:alongX?b.w:.24,d:alongX?.24:b.d,h:.215},0x534736)
-    }
-    const length=alongX?b.w:b.d,count=Math.ceil(length/7)
-    const out=alongX&&b.z<site.bounds.z?-1:1
-    for(let i=0;i<count;i++){
-      const offset=((i+.5)/count-.5)*length
-      const x=b.x+(alongX?offset:b.w/2+.12),z=b.z+(alongX?out*(b.d/2+.12):offset)
-      if(site.hall.stairs.some(s=>Math.abs(x-s.x)<s.w/2+.6&&Math.abs(z-s.z)<s.d/2+.6))continue
-      batch.part(fender,0x282b29,x,h-.49,z,1,1,1,0,alongX?0:Math.PI/2)
-      mark(5)
-      add({x,y:h-.115,z,w:.055,h:.26,d:.055},0x96795a)
     }
   }
   fender.dispose()
-  const mesh=batch.mesh(dockMaterial(site,light,stone,grit))
+  const mesh=batch.mesh(cargoMaterial(site,light,stone,grit))
   mesh.geometry.setAttribute('surface',new T.Uint8BufferAttribute(surface,1))
+  mesh.geometry.setAttribute('datum',new T.Float32BufferAttribute(datum,1))
   mesh.geometry.computeBoundingSphere()
   return {mesh,shell}
 }

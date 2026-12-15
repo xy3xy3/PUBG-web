@@ -35,7 +35,7 @@ export function quarryGround(x:number,z:number,y:number){
   // Lower only the old hills around the industrial site, blending before the
   // boundary. A haul road should not meet the previous hill as a vertical cliff.
   if(abs(u)<90&&abs(v)<90){
-    const grading=1-ease(66,90,Math.hypot(u,v))
+    const grading=(1-ease(66,90,Math.hypot(u,v)))*ease(-84,-72,u)
     y-=max(0,y-yard)*grading
     // The west loading yard sits outside the rock cuts. Flatten only the
     // apron, blending back into Bhan's eastern slope before its road pad.

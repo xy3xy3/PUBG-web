@@ -24,7 +24,10 @@ export function gradeMonsoonMinor(x:number,z:number,y:number,road:number){
     const dx=Math.abs(x-p.x-p.u),dz=Math.abs(z-p.z-p.v)
     if(dx>=p.w+p.fade||dz>=p.d+p.fade||road<3.25)continue
     const edge=Math.max(0,1-Math.hypot(Math.max(0,dx-p.w),Math.max(0,dz-p.d))/p.fade)
-    const verge=Math.min(1,(road-3.25)/2.75)
+    // Stop short of the neighbouring shopfronts and balcony stairs.
+    const clearance=p.x===tat.x?Math.min((x-21)/6,(z+254)/9):
+      p.x===tam.x?Math.min((-243-x)/7,(209-z)/6):1
+    const verge=Math.max(0,Math.min(1,(road-3.25)/2.75,clearance))
     if(edge===1&&verge===1)y=p.y
     else y+=(p.y-y)*smooth(edge)*smooth(verge)
   }

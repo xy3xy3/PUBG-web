@@ -18,13 +18,15 @@ function pose(s:State,c:Car){
   return Math.min(...wheels)
 }
 
-for(const [x,z,yaw] of [[-87,-225,0],[239,-78,0],[236,262,Math.PI]]){
+// Keep three true upland descents, plus the original southeast coordinates:
+// the latter are now a shore shoulder rather than a 36 m spur off the wharf.
+for(const [x,z,yaw,minY] of [[-87,-225,0,30],[239,-78,0,30],[-252,-255,Math.PI,30],[236,262,Math.PI,8]]){
   test('BR slope without a solid continues without a false crash at '+x+','+z,()=>{
     const s=createGame({mode:'br',seed:47,bots:false,teamSize:1,difficulty:'normal'},[{id:'driver',name:'Driver',team:0}])
     const car={...s.cars[0],kind:'rover',x,y:ground('br',x,z),z,yaw,speed:16,hp:1000} as Car
     s.cars=[car]
     s.phase='playing'
-    assert.ok(pose(s,car)>30)
+    assert.ok(pose(s,car)>minY)
     assert.equal(obstructed(s,car),false)
     assert.ok(ride(s,s.players[0],car,0))
     const input={...neutral(),yaw,moveZ:1}

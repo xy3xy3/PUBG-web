@@ -1,3 +1,4 @@
+import {highlandRelief,tidalShelf} from './islandRelief.js'
 import {buildMonsoonWild,insideMonsoonWild} from './monsoonWild.js'
 import {buildMonsoonMinor,insideMonsoonMinor,monsoonMinorSites} from './monsoonMinor.js'
 import {buildBhan} from './monsoonBhan.js'
@@ -171,16 +172,15 @@ export function ground(mode:MapId,x:number,z:number) {
   }
   const coast=sqrt(r2)+13*sin(x*.039)+18*cos(z*.034)+5*sin(z*.131)
   if (coast>444) return -9
-  const mountain=sin(x*.019)*sin(z*.018)
   const noise=sin(x*.08-z*.065)*cos(z*.077)+.26*cos(x*.2+z*.13)+.12*sin(z*.43-x*.31)
-  let y=10 + 3*sin(x*.026) + 3*cos(z*.024) + 2*noise + mountain**2*(38+8*noise)
+  let y=highlandRelief(x,z)
   // A fjord winds from the south shore to the inland basin.
   if (z>10 && x>45 && x<195) {
     const shore=abs(x-122-19*sin(z*.043))
     const depth=fade((z-10)/58)*fade((61-shore)/49)
     y+=( -4-y)*depth
   }
-  y+=(-9-y)*fade((coast-346)/98)
+  y=tidalShelf(x,z,y,noise,coast)
   const r=sqrt(r2)
   // The south island and the western freight quay extend beyond the old
   // round shoreline. Grade approaches before cutting the waterways.

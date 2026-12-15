@@ -87,14 +87,22 @@ export function coastRelief(x:number,z:number,y:number,noise:number){
       y=max(y,7+noise*1.2)
       y+=(min(y,36+.75*noise)-y)*fade((x-179)/48)
     }
-    y+=(-6-y)*fade((15-shoreDistance)/26)
+    // A shallow approach on the western alluvial bank meets the launch
+    // beaches. Fall away gently at first; stay deep between the islands.
+    const west=fade((-x-122)/48)*(4.25+1.75*fade((-x-177)/80))
+    const surf=-6+13*fade((shoreDistance+11+west)/26)
+    const inner=fade((shoreDistance+4)/25)
+    y=min(y,surf+(y-7)*inner)
   }
-  if(x<128&&z< -62&&z> -159){
+  if(x<144&&z< -54&&z> -174){
     const river=-109+7*sin(x*.044)+5*sin(x*.019)
     const edge=abs(z-river)-11-8*fade((-x-276)/96)
     const delta=max(x-43,0),lake=sqrt((x-58)**2*.38+(z+119)**2)-19
     const bank=min(edge+delta,lake)+noise*1.45
-    y+=(-5-y)*fade((18-bank)/17)
+    // Split the floodplain from the river cut. This caps the waterline
+    // gradient below high ground while preserving the navigation channel.
+    const shoal=-5+10*fade((bank-1)/17)
+    y=min(y,shoal+(y-5)*fade((bank-7)/21))
   }
   return y
 }

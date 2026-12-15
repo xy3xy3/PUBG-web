@@ -1,3 +1,4 @@
+import {tropicalRelief} from './islandRelief.js'
 import {gradeMonsoonWild} from './monsoonWild.js'
 import {gradeMonsoonMinor} from './monsoonMinor.js'
 import {caveGround} from './monsoonCave.js'
@@ -93,33 +94,32 @@ export function sanhokRoadDistance(x:number,z:number){
   return sqrt(best)
 }
 
-function hill(x:number,z:number,rx:number,rz:number,height:number){
-  if(abs(x)>=rx||abs(z)>=rz)return 0
-  return height*fade(1-(x/rx)**2-(z/rz)**2)
-}
-
 // The main river runs north–south and opens into a western tidal branch.
-// A varying beach width softens the coast. Six independently shaped hills
+// A varying beach width softens the coast. Interlocking ridge spurs
 // give each quarter its own skyline without a tiled noise texture.
 export function sanhokGround(x:number,z:number){
   const ax=abs(x),az=abs(z)
   if(ax>430||az>430)return -8
   for(const p of groundedSites){
-    if(abs(x-p.x)<p.radius&&abs(z-p.z)<p.radius&&(x-p.x)**2+(z-p.z)**2<p.radius**2)
-      return p.elevation
+    if(abs(x-p.x)>=p.radius||abs(z-p.z)>=p.radius||(x-p.x)**2+(z-p.z)**2>=p.radius**2)continue
+    // These easements cross the edge of a major pad. Stopping the
+    // adjacent grade exactly on the circle used to leave a 2–3 m step.
+    if(p.name==='Star Falls'&&x>21||p.name==='Rain Mill'&&x< -243)
+      return gradeMonsoonMinor(x,z,p.elevation,sanhokRoadDistance(x,z))
+    if(p.name==='Shell Market'&&x>140)return quarryGround(x,z,p.elevation)
+    if(p.name==='Arrow Point'&&x<178||p.name==='Rain Mill'&&x> -183)
+      return gradeMonsoonWild(x,z,p.elevation,sanhokRoadDistance(x,z))
+    return p.elevation
   }
   const coast=353-sqrt(.71*(x*x+z*z)+.29*max(x*x,z*z))
     +13*sin(.035*x+.012*z)+12*cos(.039*z-.014*x)+6*sin(.075*x+.086*z)
   const main=abs(x+90-19*sin(z/71)+11*cos(z/38)-4*sin(z/19))-17
   const branch=abs(z+24-21*sin((x+90)*.022)+9*cos((x+90)*.046))-14
   const shore=min(coast,main,max(x+103,branch))
-  const inland=fade((shore+15)/39)
+  const inland=fade((shore+17)/43)
   const road=sanhokRoadDistance(x,z)
-  const hills=hill(x+236,z+235,109,100,41)+hill(x-81,z+180,103,110,26)+
-    hill(x-217,z+53,95,103,36)+hill(x+123,z-148,96,96,31)+
-    hill(x-104,z-216,115,110,8)+hill(x-237,z-49,102,91,21)
-  const folds=2*sin(x*.047+z*.032)+1.4*cos(x*.025-z*.085)+.55*sin(.12*x)*cos(.13*z)
-  let y=-8+inland*(16+hills+folds)
+  const relief=tropicalRelief(x,z)
+  let y=-8+inland*(16+(relief-8)*fade((shore+2)/37))
   // A constant grade at junctions avoids abrupt wheel height changes
   // when the nearest segment switches. Pads blend onto this same grade.
   y+=(6-y)*fade((26-road)/21)

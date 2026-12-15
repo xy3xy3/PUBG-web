@@ -51,7 +51,7 @@ not a continuous walk through the town.
 
 [Inven's 6 September 2019 picture survey](https://www.inven.co.kr/webzine/news/?news=226677&site=battlegrounds)
 shows two distinct building scales. One [aerial view](https://static.inven.co.kr/column/2019/09/06/news/i14464401615.jpg)
-shows low, flat-topped apartment blocks with repetitive window bays
+shows multi-storey, flat-topped apartment blocks with repeated window bays
 and open ground between them. Another [aerial view](https://static.inven.co.kr/column/2019/09/06/news/i14415735171.jpg)
 shows detached houses beside narrower yards and fences. The
 [2017 PC picture survey](https://www.inven.co.kr/webzine/news/?news=189023&site=battlegrounds)

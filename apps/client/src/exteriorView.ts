@@ -124,7 +124,7 @@ export class ExteriorView{
       const docks=map==='sanhok'?docksSite():undefined
       const cave=map==='sanhok'?caveSite():undefined
       this.cover=landCover(map,site,town,grounds,ruins,docks,cave,north,pochinki,alpha,rozhok,bravo,yasnaya,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown,tatMok,prison,lakawi,shelter,tambang,edge,schoolEast)
-      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,grounds,docks,cave,north,pochinki,bravo,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown,tatMok,prison,lakawi,shelter,tambang,edge,schoolEast)
+      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,grounds,docks,cave,north,pochinki,bravo,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown,tatMok,prison,lakawi,shelter,tambang,edge,schoolEast,ruins)
       const {dome,sea,land,common}=this.skin
       const terrainArt={base:land.uniforms.stone.value,detail:land.uniforms.grit.value}
       this.hall=bootcamp?new FieldHall(site,common,bootcampArtGeometry,false,terrainArt):

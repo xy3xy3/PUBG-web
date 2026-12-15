@@ -1,48 +1,65 @@
-# The stone court: daylight above a shaded walk
+# Sanhok Ruins: a stone terrace above a shaded hall
 
-This is the **Sanhok / Ruins** site in [local exploration](full-size-exploration.md).
-The **Erangel / Ruins** label is a different district. The [court](../packages/game/src/exteriorRuins.ts)
-uses a terrace beside an existing road bend, not the road itself. Its west
-gate, open inner court, opposing stairs and broken upper arcade are original.
+In [full-size local exploration](full-size-exploration.md), open the
+Sanhok map with **M** (or touch **Map**) and choose **More on foot →
+Walk the Ruins**. This starts west of the terrace. The regular Sanhok
+Ruins marker still starts in the air. Erangel has a different Ruins marker.
 
-## What to try
+## What you can explore
 
-- **Lower loop:** enter through the west gate. Walk between the outer piers
-  and the low boundary walls. Check the east steps, then follow the outer
-  route round to the north entrance.
-- **Upper loop:** from the gate, take the west flight north. Turn south
-  beside the stairwell and cross the covered southern gallery. Look for the
-  gap between its two canopies. Come down the east flight toward the centre.
-- **Return:** reverse the route using the other gallery. Walk under the
-  parts you just crossed. At both levels the floor, openings and headroom
-  must agree with the rendered stonework. Neither route needs a jump or
-  a second teleport.
+- **Under the terrace.** A broad stone deck shelters the lower hall and
+  its columns. Two openings in the deck catch daylight above the darker
+  interior. The openings are gaps in the geometry, not painted shadows.
+- **On the terrace.** The two stairways connect the lower hall to the
+  upper deck. The low stone crown stands on a separate raised base. It
+  is a closed sculptural feature, not another floor or room.
+- **Around the site.** Smaller detached stone pieces sit on separate
+  patches of native ground. The western fragments and rounded eastern
+  stone differ in scale from the terrace. There is no newly dug moat or
+  change to the river.
 
-The change of level is 3.7 m in this design. The well and gaps in the upper
-cover let daylight reach lower surfaces. They are not painted skylights.
-The stairs use continuous support planes while the rendered treads remain
-discrete, as on the other walking sites.
+## How it fits the map
 
-## Material and lighting references
+The [authored main platform](../packages/game/src/exteriorRuins.ts) is
+54 × 40 m in this project, centred roughly 34 m east and 8 m south of
+the unchanged Ruins marker. The publisher's map suggests a squarer and
+larger outer silhouette. Dropping that outline directly onto this
+project's terrain would cover part of an existing road. We kept the
+old road, used a smaller raised platform on the existing dry ground,
+and moved the southwestern fragment clear of the road rather than
+cutting a new approach. A higher native slope remains distinct from the
+main courtyard.
 
-[World Monuments Fund's Angkor archive](https://www.wmf.org/monuments/angkor-archaeological-park)
-shows how to distinguish the entrance from the interior without making every
-stone equally bright. In the [doorway study](https://wmf.imgix.net/images/DSC_0002.jpg?w=780),
-the upper edges catch warm light; the deep lintels and speckled uprights
-stay cooler. In the [terrace study](https://wmf.imgix.net/images/aa_KHM-PhnmBkhng-ext-gen-06_20.jpg?w=780),
-steps join grass and exposed soil. These are real sites, not templates for
-the layout. No photo is included in the game.
+The old roads and the northwest river bridge still follow the same
+routes. The work is limited to the local exploration site; the terrain,
+shoreline, water and regular battle royale layout are unchanged. The
+building and approaches are original to this project, not a measured
+copy of the map or a floor plan.
 
-[WMF's Angkor documentary, 00:36–00:46](https://www.youtube.com/watch?v=PjtaUajzcWQ&t=36s)
-shows raking light in a shaded gallery and successive openings framed in
-thick stone. The [01:14–01:22 passage](https://www.youtube.com/watch?v=PjtaUajzcWQ&t=74s)
-shows the contrast between tree roots and stepped masonry. Two-second
-previews cover several real locations, not a single continuous route.
+## Visual references
 
-The [17.1 release notes](https://pubg.com/en/news/1715) distinguish the
-restored district from an earlier redesign. One-second timeline previews
-of an [early Xbox feature, 00:22–00:31](https://www.youtube.com/watch?v=dfCa6mXhCug&t=22s)
-show daylight openings and a stair in shadow. The [later update, 01:23](https://www.youtube.com/watch?v=T5j0e9zCDVY&t=83s)
-offers an exterior silhouette only. Neither establishes current PC room
-connections, dimensions or the position of an entrance. No game mesh,
-source image or video frame is shipped.
+- The [official 31.2 north-up map asset, October 2024](https://github.com/pubg/api-assets/blob/32b13b51128b8d8909ae5e77f3b833e01230b24d/Assets/Maps/Sanhok_Main_No_Text_High_Res.png)
+  shows the broad square footprint, the low forms around it, and
+  separation from the northwest channel. The [33.1 overview, December
+  2024](https://wstatic-prod-boc.krafton.com/common/news/20241203/UNB2B57j.jpg)
+  gives the wider road context. We used the 8,192 px raster at nominal
+  4 km scale to compare visible shapes. The public [PUBG.PLUS map
+  viewer](https://pubg.plus/en/map) corroborates their broad arrangement;
+  its shading is different, and the tiles are not an independent survey
+  or a source for water levels.
+- [May 2018 PC test imagery](https://steamcdn-a.akamaihd.net/steamcommunity/public/images/clans/27971017/4bfeb042b37afa50a027edaaa2d9cbb374be88e5.jpg)
+  shows a squat central cap above a broad terrace. Dated [October 2018
+  PC photographs](https://www.inven.co.kr/webzine/news/?news=208923&site=battlegrounds)
+  show [layered stone decks and uneven moss](https://static.inven.co.kr/column/2018/10/18/news/i13343484950.jpg)
+  and a [separate short rounded stone on a low base](https://static.inven.co.kr/column/2018/10/18/news/i13849776812.jpg).
+  These support the massing and material contrast, not exact openings
+  or room connections.
+- The [2022 PC restoration notes](https://pubg.com/en/news/1715) and
+  [paired official image](https://wstatic-prod-boc.krafton.com/pubg-legacy/2022/04/4.Sanhok-Ruins-1024x576.jpg)
+  show the low stone mass on the **right (after)**. The tall pointed
+  silhouette on the left is the earlier redesign, not the reference for
+  this version. The [official 2022 trailer, 01:23](https://youtu.be/T5j0e9zCDVY?t=83)
+  adds a brief exterior view but does not establish the current PC
+  ground route or full interior.
+
+No reference images, map tiles, video frames or extracted models are included.

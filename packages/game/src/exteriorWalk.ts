@@ -17,6 +17,7 @@ import {exteriorMyltaPower,exteriorMyltaPowerArea,exteriorMyltaPowerRoofHeight} 
 import {exteriorMongnai,exteriorMongnaiArea,exteriorMongnaiRoofHeight} from './exteriorMongnai.js'
 import {exteriorNovorepnoye,exteriorNovorepnoyeArea,exteriorNovorepnoyeRoofHeight} from './exteriorNovorepnoye.js'
 import {exteriorPaiNan,exteriorPaiNanArea} from './exteriorPaiNan.js'
+import {exteriorPrison,exteriorPrisonArea} from './exteriorPrison.js'
 import {exteriorPrimorsk,exteriorPrimorskArea,exteriorPrimorskRoofHeight} from './exteriorPrimorsk.js'
 import {exteriorParadise,exteriorParadiseArea,exteriorParadiseRoofHeight} from './exteriorParadise.js'
 import {exteriorPochinki,exteriorPochinkiArea,exteriorPochinkiRoofHeight} from './exteriorPochinki.js'
@@ -55,6 +56,7 @@ let mylta:ReturnType<typeof exteriorMyltaPower>|undefined
 let myltaTown:ReturnType<typeof exteriorMylta>|undefined
 let novo:ReturnType<typeof exteriorNovorepnoye>|undefined
 let primorsk:ReturnType<typeof exteriorPrimorsk>|undefined
+let prison:ReturnType<typeof exteriorPrison>|undefined
 let hospital:ReturnType<typeof exteriorHospital>|undefined
 let mongnai:ReturnType<typeof exteriorMongnai>|undefined
 let sahmee:ReturnType<typeof exteriorSahmee>|undefined
@@ -77,6 +79,10 @@ function camp(x:number,z:number){
 }
 function nearby(map:ExplorerState['map'],x:number,z:number){
   if(map==='br'){
+    if(inside(exteriorPrisonArea,x,z,.55)){
+      prison??=exteriorPrison()
+      return inside(prison.bounds,x,z,.55)?prison:undefined
+    }
     if(inside(exteriorMyltaArea,x,z,.55)){
       myltaTown??=exteriorMylta()
       return inside(myltaTown.bounds,x,z,.55)?myltaTown:undefined

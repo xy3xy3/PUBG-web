@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {exteriorHeight,exteriorSurface} from '../src/exteriorElevation.js'
 import {exteriorBridges,exteriorDeckHeight,exteriorRoadDistance,exteriorRoads} from '../src/exteriorRoads.js'
 
-for(const [map,count] of [['br',6],['sanhok',4]] as const){
+for(const [map,count] of [['br',6],['sanhok',6]] as const){
   test(map+': the entire metric road network is dry and graded at one-metre intervals',()=>{
     let metres=0
     for(const {id,width,points} of exteriorRoads(map))for(let n=1;n<points.length;n++){

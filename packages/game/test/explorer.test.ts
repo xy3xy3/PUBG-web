@@ -1,0 +1,87 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createExplorer,stepExplorer,placeExplorer,exteriorHeight,world,type ExplorerState,type ExplorerInput} from '../src/index.js'
+
+function advance(s:ExplorerState,input:ExplorerInput,seconds:number,hz=60){
+  for(let i=0;i<seconds*hz;i++)stepExplorer(s,input,1/hz)
+}
+function near(a:number,b:number){
+  assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`)
+}
+
+for(const [map,radius] of [['br',4000],['sanhok',2000]] as const){
+  test(map+' explorer uses metric extents and local coordinates, without replacing the compact game',()=>{
+    const s=createExplorer(map)
+    assert.equal(s.radius,radius)
+    assert.equal(s.flying,true)
+    near(s.y,exteriorHeight(map,s.x,s.z)+125)
+    assert.equal(world(map).radius,450)
+    advance(s,{forward:1,fast:true},2)
+    near(s.z,-120)
+    near(s.x,0)
+    s.yaw=Math.PI/2
+    advance(s,{forward:1,fast:true},2)
+    near(s.x,240)
+    near(s.z,-120)
+    advance(s,{right:1,up:1,fast:true},1)
+    near(s.z,0)
+    placeExplorer(s,radius+30,-radius-10,9000)
+    assert.equal(s.x,radius)
+    assert.equal(s.z,-radius)
+    advance(s,{forward:1,right:-1,up:1,fast:true},2)
+    assert.equal(s.x,radius)
+    assert.equal(s.z,-radius)
+    assert.equal(s.y,1200)
+    assert.equal(world(map).radius,450)
+  })
+
+  test(map+' survey position is frame-rate invariant and does not jump on tab return',()=>{
+    const input={forward:.9,right:.9,fast:true}
+    for(const hz of [10,30,60,90,144]){
+      const s=createExplorer(map)
+      advance(s,input,3,hz)
+      near(Math.hypot(s.x,s.z-120),360)
+      const before={...s}
+      stepExplorer(s,{toggleFlight:true},Number.NaN)
+      placeExplorer(s,Infinity,8)
+      assert.deepEqual(s,before)
+      stepExplorer(s,{forward:1,fast:true},120)
+      near(s.z,before.z-30)
+      s.pitch=4
+      stepExplorer(s,{forward:NaN,up:Infinity,right:NaN},.1)
+      assert.ok(Number.isFinite(s.x+s.y+s.z))
+      assert.ok(s.pitch<Math.PI/2)
+    }
+  })
+
+  test(map+' gravity, walking, jumping, water and flight use the survey surface in metres',()=>{
+    const s=createExplorer(map)
+    stepExplorer(s,{toggleFlight:true},1/60)
+    assert.equal(s.flying,false)
+    assert.equal(s.grounded,false)
+    advance(s,{},6)
+    assert.equal(s.grounded,true)
+    near(s.y,exteriorHeight(map,s.x,s.z)+1.65)
+    const base=s.y
+    stepExplorer(s,{jump:true},1/60)
+    advance(s,{},.25)
+    assert.ok(s.y>base+.6)
+    advance(s,{},1)
+    near(s.y,base)
+    advance(s,{right:1},2)
+    near(s.x,9)
+    near(s.y,exteriorHeight(map,s.x,s.z)+1.65)
+    placeExplorer(s,-radius+60,-radius+60,0)
+    assert.equal(s.grounded,false)
+    assert.equal(s.flying,false)
+    advance(s,{jump:true,forward:1},2)
+    near(s.y,.65)
+    near(s.z,-radius+60-5.6)
+    stepExplorer(s,{toggleFlight:true,up:1},.1)
+    assert.ok(s.y>2)
+    assert.equal(s.flying,true)
+    assert.equal(s.vy,0)
+    advance(s,{up:-1},.5)
+    near(s.y,.65)
+  })
+}

@@ -50,3 +50,8 @@ export {roadSteeringGain} from './roadResponse.js'
 export {sandboxPlayer,removeSandboxPlayer} from './sandbox.js'
 export {sandboxLift,sandboxFlying,setSandboxFlight,previewSandboxFlight} from './sandboxFlight.js'
 export {type SandboxSpawn,spawnSandbox,clearSandboxSpawns,sandboxCounts,SANDBOX_LIMITS} from './sandboxSpawn.js'
+
+export * from './exteriorBlueprint.js'
+export * from './exteriorElevation.js'
+export * from './exteriorAnchors.js'
+export * from './explorer.js'

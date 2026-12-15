@@ -1,0 +1,80 @@
+import type {BrMap} from './types.js'
+import {exteriorBlueprint} from './exteriorBlueprint.js'
+import {exteriorHeight as exteriorSurface} from './exteriorElevation.js'
+
+// This is an offline survey camera, never a match Player or a network packet.
+// x runs east, z runs south. y is the eye (not feet), in simulation metres.
+export type ExplorerState={
+  readonly map:BrMap; readonly radius:number
+  x:number; y:number; z:number; yaw:number; pitch:number
+  flying:boolean; grounded:boolean; vy:number
+}
+export type ExplorerInput={
+  forward?:number; right?:number; up?:number; fast?:boolean
+  /** Edge-triggered; do not repeat on each rendered frame. */
+  toggleFlight?:boolean; jump?:boolean
+}
+const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
+const axis=(v=0)=>Number.isFinite(v)?clamp(v,-1,1):0
+const eye=1.65,waterEye=.65,ceiling=1200
+
+export function createExplorer(map:BrMap):ExplorerState{
+  const radius=exteriorBlueprint[map].extent/2
+  const s={map,radius,x:0,y:0,z:0,yaw:0,pitch:-.43,flying:true,grounded:false,vy:0}
+  placeExplorer(s,0,120,125)
+  return s
+}
+
+/** Place above a survey point. Zero height starts on foot or at the waterline. */
+export function placeExplorer(s:ExplorerState,x:number,z:number,height=90){
+  if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(height))return
+  s.x=clamp(x,-s.radius,s.radius)
+  s.z=clamp(z,-s.radius,s.radius)
+  const surface=exteriorSurface(s.map,s.x,s.z)
+  s.flying=height>0
+  s.grounded=!s.flying&&surface+eye>waterEye
+  s.vy=0
+  s.y=s.flying?clamp(Math.max(0,surface)+height,Math.max(surface+eye,waterEye),ceiling)
+    :Math.max(surface+eye,waterEye)
+}
+
+export function stepExplorer(s:ExplorerState,input:ExplorerInput,dtSeconds:number){
+  if(!(dtSeconds>0&&Number.isFinite(dtSeconds)))return
+  s.pitch=Number.isFinite(s.pitch)?clamp(s.pitch,-1.55,1.55):0
+  if(!Number.isFinite(s.yaw))s.yaw=0
+  if(input.toggleFlight){
+    s.flying=!s.flying
+    s.vy=0
+    s.grounded=false
+  }
+  if(input.jump&&s.grounded&&!s.flying){
+    s.vy=5.2
+    s.grounded=false
+  }
+  // Walk and fly horizontally independently of look pitch. Keep analog
+  // magnitude, without adding speed for diagonal keys or a second touch.
+  const forward=axis(input.forward),right=axis(input.right)
+  const norm=Math.max(1,Math.hypot(forward,right))
+  const sin=Math.sin(s.yaw),cos=Math.cos(s.yaw)
+  const dx=(right*cos+forward*sin)/norm,dz=(right*sin-forward*cos)/norm
+  // Bound tab-resume displacement; split long frames before sampling relief.
+  const dt=Math.min(.25,dtSeconds),n=Math.ceil(dt*60),h=dt/n
+  for(let i=0;i<n;i++){
+    const afloat=!s.flying&&!s.grounded&&s.y<=waterEye
+    const speed=s.flying?(input.fast?120:38):afloat?(input.fast?4.5:2.8):(input.fast?7.5:4.5)
+    s.x=clamp(s.x+dx*speed*h,-s.radius,s.radius)
+    s.z=clamp(s.z+dz*speed*h,-s.radius,s.radius)
+    const floor=Math.max(waterEye,exteriorSurface(s.map,s.x,s.z)+eye)
+    if(s.flying){
+      s.y=clamp(s.y+axis(input.up)*(input.fast?70:22)*h,floor,ceiling)
+    }else{
+      s.vy=Math.max(-42,s.vy-16*h)
+      s.y+=s.vy*h
+      if(s.grounded||s.y<=floor){
+        s.y=floor
+        s.grounded=floor>waterEye
+        s.vy=0
+      }
+    }
+  }
+}

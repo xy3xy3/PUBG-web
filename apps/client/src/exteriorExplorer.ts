@@ -1,10 +1,19 @@
 import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorHighways,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
-import {t} from './i18n.js'
+import {language,t} from './i18n.js'
 import {el,esc,icon} from './ui.js'
 
 const oldCoordinates=768
+const erangelLabels:Readonly<Record<string,string>>={
+  Georgopol:'G 港',Pochinki:'P 城',Stalber:'圣山',School:'学校','Sosnovka Military Base':'军事基地',
+  'Mylta Power':'核电站',Novorepnoye:'N 港',Primorsk:'P 港',Rozhok:'R 城','Yasnaya Polyana':'Y 城',
+  Severny:'S 城',Zharki:'Z 城',Kameshki:'K 城',Lipovka:'L 城',Mylta:'M 城',Gatka:'G 镇',
+  Hospital:'医院','Ferry Pier':'渡口',Mansion:'洋房',Prison:'监狱',Shelter:'防空洞',
+  Farm:'农场','Shooting Range':'靶场',Boatyard:'船坞',
+}
+const landmarkLabel=(map:BrMap,name:string)=>
+  map==='br'&&language==='zh-CN'?(erangelLabels[name]??t(name)):t(name)
 const keys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','ControlLeft','ControlRight'])
 const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n))
 
@@ -42,7 +51,8 @@ function paintChart(canvas:HTMLCanvasElement,map:BrMap){
   for(const mark of exteriorAnchors(map)){
     const x=oldCoordinates*(mark.east/extent+.5),z=oldCoordinates*(mark.south/extent+.5)
     c.beginPath();c.arc(x,z,2.8,0,Math.PI*2);c.fill()
-    c.strokeText(mark.name,x,z+11);c.fillText(mark.name,x,z+11)
+    const name=landmarkLabel(map,mark.name)
+    c.strokeText(name,x,z+11);c.fillText(name,x,z+11)
   }
   const scale=oldCoordinates/span
   c.lineWidth=3;c.strokeStyle='#fff';path([[18,740],[18+scale,740]]);c.stroke()
@@ -96,7 +106,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
       <section role="dialog" aria-label="${t('Map')}">
         <div class="extChartHeader"><div><strong>${esc(title)}</strong><p>${t('Choose a point on the map or select a landmark.')}</p></div><button type="button" id="exteriorMapClose" aria-label="${t('Close')}">${icon('X')}</button></div>
         <canvas id="exteriorChartCanvas" aria-label="${t('Map')}"></canvas>
-        <label>${t('Landmark')} <select id="exteriorLandmarks"><option value="">${t('Choose a landmark')}</option>${landmarks.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}</select></label>
+        <label>${t('Landmark')} <select id="exteriorLandmarks"><option value="">${t('Choose a landmark')}</option>${landmarks.map((p,i)=>`<option value="${i}">${esc(landmarkLabel(map,p.name))}</option>`).join('')}</select></label>
       </section>
     </div>
   `

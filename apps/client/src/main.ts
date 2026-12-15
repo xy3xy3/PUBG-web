@@ -420,9 +420,10 @@ function returnExterior(){
   exteriorLoading=undefined
   const dispose=disposeExterior
   disposeExterior=undefined
-  dispose?.()
-  el('home').hidden=false
-  resume()
+  try{dispose?.()}finally{
+    el('home').hidden=false
+    resume()
+  }
 }
 function chooseExterior(){
   if(state||net.room||net.hosted||net.state||view==='exterior'||view==='exteriorLoading')return

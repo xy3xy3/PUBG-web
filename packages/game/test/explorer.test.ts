@@ -9,9 +9,25 @@ function near(a:number,b:number){
   assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`)
 }
 
+function centralView(map:'br'|'sanhok'){
+  const s=createExplorer(map)
+  placeExplorer(s,0,120,125)
+  s.yaw=0
+  return s
+}
+
 for(const [map,radius] of [['br',4000],['sanhok',2000]] as const){
-  test(map+' explorer uses metric extents and local coordinates, without replacing the compact game',()=>{
+  test(map+' entry frames water and the opposite shore before the first movement',()=>{
     const s=createExplorer(map)
+    assert.ok(s.flying&&s.y>exteriorHeight(map,s.x,s.z)&&s.pitch<0)
+    const h=(d:number)=>exteriorHeight(map,s.x+d*Math.sin(s.yaw),s.z-d*Math.cos(s.yaw))
+    const line=Array.from({length:90},(_,i)=>h(i*10))
+    const water=line.findIndex(y=>y<-2)
+    assert.ok(water>0&&line.slice(water+1).some(y=>y>2))
+  })
+
+  test(map+' explorer uses metric extents and local coordinates, without replacing the compact game',()=>{
+    const s=centralView(map)
     assert.equal(s.radius,radius)
     assert.equal(s.flying,true)
     near(s.y,exteriorHeight(map,s.x,s.z)+125)
@@ -38,7 +54,7 @@ for(const [map,radius] of [['br',4000],['sanhok',2000]] as const){
   test(map+' survey position is frame-rate invariant and does not jump on tab return',()=>{
     const input={forward:.9,right:.9,fast:true}
     for(const hz of [10,30,60,90,144]){
-      const s=createExplorer(map)
+      const s=centralView(map)
       advance(s,input,3,hz)
       near(Math.hypot(s.x,s.z-120),360)
       const before={...s}
@@ -55,7 +71,7 @@ for(const [map,radius] of [['br',4000],['sanhok',2000]] as const){
   })
 
   test(map+' gravity, walking, jumping, water and flight use the survey surface in metres',()=>{
-    const s=createExplorer(map)
+    const s=centralView(map)
     stepExplorer(s,{toggleFlight:true},1/60)
     assert.equal(s.flying,false)
     assert.equal(s.grounded,false)

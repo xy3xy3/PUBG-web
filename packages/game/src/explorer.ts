@@ -18,10 +18,16 @@ const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 const axis=(v=0)=>Number.isFinite(v)?clamp(v,-1,1):0
 const eye=1.65,waterEye=.65,ceiling=1200
 
+// Start looking across a channel, not at a flat patch of the grid origin.
+// Keep the crossing close to the horizontal centre even in a portrait view.
+const approach={
+  br:{x:-950,z:1410,y:170,yaw:2.02,pitch:-.42},
+  sanhok:{x:-536,z:680,y:95,yaw:.82,pitch:-.33}
+}
 export function createExplorer(map:BrMap):ExplorerState{
   const radius=exteriorBlueprint[map].extent/2
-  const s={map,radius,x:0,y:0,z:0,yaw:0,pitch:-.43,flying:true,grounded:false,vy:0}
-  placeExplorer(s,0,120,125)
+  const s={map,radius,...approach[map],flying:true,grounded:false,vy:0}
+  s.y=Math.max(s.y,exteriorSurface(map,s.x,s.z)+eye)
   return s
 }
 

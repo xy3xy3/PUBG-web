@@ -25,7 +25,7 @@ about the source buildings.
 | Site | What is known; what still needs checking | First route to exercise |
 | --- | --- | --- |
 | [x] Sanhok / Ruins | [17.1](https://pubg.com/en-asia/news/1350) distinguishes a restored stone complex from the earlier redesign. Check ground-level material and scale separately. | Outside → open landing → sheltered chamber → daylight. Test headroom and elevated floors. |
-| [ ] Sanhok / Docks | The [same notes](https://pubg.com/en-asia/news/1350) distinguish the cargo port from Getaway. Verify the local shoreline and waterline before placing platforms. | Road → shed → quay → back to dry ground. Check swimming alongside the quay. |
+| [x] Sanhok / Docks | The [same notes](https://pubg.com/en-asia/news/1350) distinguish the cargo port from Getaway. Verify the local shoreline and waterline before placing platforms. | Road → shed → quay → back to dry ground. Check swimming alongside the quay. |
 | [ ] Sanhok / Cave | The [island overview](https://www.pubg.com/en/game-info/maps/sanhok) lists the cave; it doesn't establish hidden passages or ceiling heights. | Rim → lower path → lit exit. Verify roof and floor can share an X/Z position without a fall-through. |
 | [ ] Erangel / School | An existing area label is not proof of an accessible interior. Check the local slope and approach first. | Yard → main entrance → upper landing → second exit. |
 | [ ] Erangel / Georgopol | The [mainland overview](https://www.pubg.com/en/game-info/maps/erangel) identifies the district. Check both the river and existing roads; don't reuse the tropical port unchanged. | Street → covered bay → river edge → return. Keep crossings open. |

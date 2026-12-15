@@ -1,5 +1,7 @@
 import {exteriorCampHall} from './exteriorCampHall.js'
 import {exteriorCampOutworks} from './exteriorCampOutworks.js'
+import {exteriorDocks,exteriorDocksArea} from './exteriorDocks.js'
+import {exteriorHeight} from './exteriorElevation.js'
 import {exteriorPaiNan,exteriorPaiNanArea} from './exteriorPaiNan.js'
 import {exteriorParadise,exteriorParadiseArea,exteriorParadiseRoofHeight} from './exteriorParadise.js'
 import {exteriorRuins,exteriorRuinsArea} from './exteriorRuins.js'
@@ -16,7 +18,7 @@ const inside=(p:Footprint,x:number,z:number,r=0)=>
 // ordinary walking and flying do not allocate or examine any building data.
 type Site={hall:Hall;bounds:Footprint}
 let campSites:readonly Site[]|undefined,paiSites:readonly Site[]|undefined
-let resort:ReturnType<typeof exteriorParadise>|undefined
+let resort:ReturnType<typeof exteriorParadise>|undefined,docks:ReturnType<typeof exteriorDocks>|undefined
 function camp(x:number,z:number){
   const hall=exteriorCampHall()
   if(Math.abs(x-hall.entry.x)>78||Math.abs(z-hall.entry.z)>130)return
@@ -42,6 +44,10 @@ function nearby(map:ExplorerState['map'],x:number,z:number){
   if(inside(exteriorRuinsArea,x,z,.55)){
     const ruins=exteriorRuins()
     return inside(ruins.bounds,x,z,.55)?ruins:undefined
+  }
+  if(inside(exteriorDocksArea,x,z,.55)){
+    docks??=exteriorDocks()
+    return inside(docks.bounds,x,z,.55)?docks:undefined
   }
   const sites=inside(exteriorPaiNanArea,x,z)?(paiSites??=exteriorPaiNan().map(hall=>({hall,bounds:hall.bounds}))):camp(x,z)
   if(!sites)return
@@ -94,6 +100,10 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // Standing on a raised floor must leave headroom too, not just enough
   // space for the eye at the previous elevation.
   if(ceiling<Math.max(feet,top)+body-epsilon)return
+  // The coast rises underneath some of the elevated dock slabs. Check
+  // the destination's terrain before the step lifts the walker into a
+  // slab and leaves neither horizontal axis with a valid exit.
+  if(hall===docks&&ceiling<Infinity&&ceiling<exteriorHeight('sanhok',x,z)+body-epsilon)return
   return {top,ceiling}
 }
 

@@ -6,6 +6,7 @@ import {FieldHall,hallSite} from './exteriorHall.js'
 import {riverTownSite} from './exteriorRiverTown.js'
 import {paradiseGeometry,paradiseSite} from './exteriorParadise.js'
 import {ruinsGeometry,ruinsSite} from './exteriorRuins.js'
+import {docksGeometry,docksSite} from './exteriorDocks.js'
 import {QuarryPools} from './exteriorQuarry.js'
 import {IslandTrees} from './exteriorTrees.js'
 
@@ -27,6 +28,7 @@ export class ExteriorView{
   private readonly pai?:FieldHall
   private readonly resort?:FieldHall
   private readonly ruins?:FieldHall
+  private readonly docks?:FieldHall
   private readonly quarry?:QuarryPools
   private readonly fog=new T.FogExp2(0xc8d6dc,.0005)
   private readonly pages=new Map<number,Page>()
@@ -44,14 +46,17 @@ export class ExteriorView{
       const town=map==='sanhok'?riverTownSite():undefined
       const resort=map==='sanhok'?paradiseSite():undefined
       const ruins=map==='sanhok'?ruinsSite():undefined
-      this.cover=landCover(map,site,town,resort,ruins)
-      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,resort)
+      const docks=map==='sanhok'?docksSite():undefined
+      this.cover=landCover(map,site,town,resort,ruins,docks)
+      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,resort,docks)
       const {dome,sea,land,common}=this.skin
       if(site)this.hall=new FieldHall(site,common)
       if(town)this.pai=new FieldHall(town,common)
       if(resort)this.resort=new FieldHall(resort,common,paradiseGeometry,true)
       if(ruins)this.ruins=new FieldHall(ruins,common,ruinsGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.turf.value})
+      if(docks)this.docks=new FieldHall(docks,common,docksGeometry,true,
+        {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       if(map==='sanhok')this.quarry=new QuarryPools(common)
       this.trees=new IslandTrees(map,common.density,common.fogTint)
       this.crossings=bridges(map)
@@ -132,6 +137,7 @@ export class ExteriorView{
     this.pai?.update(this.scene,camera.position)
     this.resort?.update(this.scene,camera.position)
     this.ruins?.update(this.scene,camera.position)
+    this.docks?.update(this.scene,camera.position)
     this.quarry?.update(this.scene,camera.position)
     renderer.render(this.scene,camera)
     const stats=this.stats
@@ -153,6 +159,7 @@ export class ExteriorView{
     this.pai?.dispose()
     this.resort?.dispose()
     this.ruins?.dispose()
+    this.docks?.dispose()
     this.quarry?.dispose()
     this.overview.dispose();this.skin.dispose();this.trees.dispose()
     this.cover.mask.dispose();this.cover.forest.length=0

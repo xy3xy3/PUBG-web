@@ -158,7 +158,7 @@ const district=(s:string,id:string)=>s.replace(/\b(sunHeight|sunOrigin|sunSize|s
 const localSun=(site:HallSite|undefined,id:string)=>site?
   Object.fromEntries(Object.entries(site.uniforms).map(([key,value])=>[district(key,id),value])):{}
 
-export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite){
+export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,docks?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -274,9 +274,9 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
       }`
   })
   const sea=new T.Mesh(new T.PlaneGeometry(48000,48000).rotateX(-Math.PI/2),new T.ShaderMaterial({
-    uniforms:{...common,depth:{value:depth},samples:{value:depth.image.width}},
+    uniforms:{...common,...docks?.uniforms,depth:{value:depth},samples:{value:depth.image.width}},
     vertexShader,
-    fragmentShader:haze+`
+    fragmentShader:haze+(docks?hallShadow:'')+`
       uniform sampler2D depth;
       uniform float samples;
       void main(){
@@ -296,7 +296,15 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
         vec3 water=mix(nearWater,farWater,smoothstep(-1.,14.,metres+.42*broad));
         float fresnel=.09+.65*pow(1.-max(0.,dot(view,n)),4.);
         float glint=pow(max(0.,dot(ray,normalize(vec3(-.74,1.,-.47)))),126.);
-        gl_FragColor=vec4(air(mix(water,clouds,fresnel)+glint*vec3(.83,.74,.59)),1.);
+        vec3 seaLight=mix(water,clouds,fresnel)+glint*vec3(.83,.74,.59);
+        ${docks?`
+          // Use the pier's own chart only under its footprint and down-sun
+          // fringe. Fade out before the pier is released by the streamer.
+          if(all(lessThan(abs(xz-courtyard.xy),courtyard.zw+vec2(9.)))){
+            float reach=1.-smoothstep(510.,600.,length(cameraPosition-vec3(courtyard.x,4.,courtyard.y)));
+            if(reach>0.)seaLight*=1.-.58*reach*inShade(world,vec3(0.,1.,0.));
+          }`:''}
+        gl_FragColor=vec4(air(seaLight),1.);
         `+finish+`
       }`
   }))

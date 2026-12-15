@@ -39,6 +39,9 @@ test('island and training anchors are reachable and admit at least one safe plac
     const props=s.loot.filter(l=>items[l.item].kind==='portable')
     assert.equal(props.length,mode==='br'?17:mode==='training'?2:0)
     for(const l of props){
+      // A submerged anchor can pass the footprint check in every direction
+      // but is not reachable by a player standing on the shore.
+      if(mode==='br'&&l.item==='raft')assert.ok(ground('br',l.x,l.z)>0,`raft underwater at ${l.x},${l.z}`)
       place(s,a,l.x,l.z)
       assert.ok(clear(s,l.x,l.y,l.z,1.82))
       assert.ok(nearby(s,a).includes(l))

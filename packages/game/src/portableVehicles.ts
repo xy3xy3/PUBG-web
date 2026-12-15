@@ -30,8 +30,10 @@ export function spawnPortables(s:State){
       [-231,-55],[331,30],[42,351],[-340,-35],[284,257],[302,189]])drop('raft',x,z)
   }else if(m==='br'){
     for(const site of world(m).places)drop('bike',site.x,site.z-24)
-    for(const [x,z] of [[186.2,-322.6],[325.6,-188],[326.9,188.7],[189.5,328.2],
-      [-93.7,349.7],[-197.7,342.5],[-288.9,288.9],[-200.8,-347.7]])drop('raft',x,z)
+    // Two rafts on the island and two on the mainland side of the
+    // strait. Keep all eight on dry sand within deployment reach.
+    for(const [x,z] of [[186.2,-322.6],[325.6,-188],[326.9,188.7],[178,352.5],
+      [-93.7,349.7],[-176,229.5],[-275,232],[-200.8,-347.7]])drop('raft',x,z)
   }
 }
 

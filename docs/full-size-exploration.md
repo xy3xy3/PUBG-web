@@ -33,6 +33,7 @@ Under **More on foot**, choose **Walk the Ruins** for the [two-level stone court
 Choose **Walk the Docks** for the [harbour sheds, pier and swim exit](exterior-docks.md).
 Choose **Walk the Cave** for the [covered walk and local pool](exterior-cave.md).
 Choose **Walk Camp Alpha** for the [shared courtyard, service rooms and rooftop stairs](exterior-camp-alpha.md).
+Choose **Walk Camp Bravo** for the [red-earth yard, four rooms and upper gallery](exterior-camp-bravo.md).
 On Erangel, choose **Walk the School** for the [two-level campus and gym](exterior-school.md).
 Choose **Walk Georgopol Freight Yard** for the [south-bank warehouse, loading steps and cargo lanes](exterior-georgopol.md).
 Choose **Walk Georgopol North Bank** for the [four enterable homes and apartment balcony across the river](exterior-georgopol-north.md).

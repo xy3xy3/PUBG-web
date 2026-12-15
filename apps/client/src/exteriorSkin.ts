@@ -178,7 +178,7 @@ const localSun=(site:HallSite|undefined,id:string)=>site?
 
 type StreetSite=HallSite&{street:{x:number,z:number,w:number,d:number}}
 export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,
-  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite){
+  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -210,11 +210,11 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   const little=pochinki?.street
   const littleLane:Record<string,T.IUniform>=little?
     {pochinkiLane:{value:new T.Vector4(little.x,little.z,little.w*.5,little.d*.5)}}:{}
-  const land=new T.ShaderMaterial({
+  const cover={mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
+    grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')}
+  const ground=(site:HallSite|undefined,clay=false)=>new T.ShaderMaterial({
     uniforms:{...common,...site?.uniforms,...localSun(town,'River'),...localSun(resort,'Garden'),
-      ...localSun(cave,'Cave'),...localSun(north,'North'),...lane,...localSun(pochinki,'Pochinki'),...littleLane,...stoneCut,
-      mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
-      grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')},
+      ...localSun(cave,'Cave'),...localSun(north,'North'),...lane,...localSun(pochinki,'Pochinki'),...littleLane,...stoneCut,...cover},
     vertexShader,
     fragmentShader:haze+(site?hallShadow:'')+(town?district(hallShadow,'River'):'')+
       (resort?district(hallShadow,'Garden'):'')+(cave?district(hallShadow,'Cave'):'')+
@@ -276,11 +276,23 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             // The companion shadow channel lights the ground and buildings
             // consistently without a second mesh or a shadow render pass.
             float pad=texture2D(sunHeight,patchUV).g;
+            ${clay?`
+            // Local laterite: broken grass margins on the original slope,
+            // with real openings in the gallery's projected shadow.
+            float wear=pad+.51*change+.46*(grass.g-.13);
+            float amount=smoothstep(.0,.20,pad)*smoothstep(.19,.86,wear)*(1.-smoothstep(.10,.40,road));
+            vec3 soil=mix(vec3(.235,.082,.034),vec3(.365,.162,.078),growth);
+            soil*=clamp(.48+2.45*grain.r+.85*rock.r,.47,1.42);
+            lit=mix(lit,soil,amount*(.93-.26*smoothstep(.21,.34,grass.g)));
+            float reach=1.-smoothstep(510.,600.,length(cameraPosition-vec3(courtyard.x,16.,courtyard.y)));
+            if(reach>0.)lit*=1.-.59*reach*inShade(world,n);
+            `:`
             float amount=smoothstep(.17,.84,pad+change*.36);
             float weather=smoothstep(.05,.25,cover.r);
             vec3 apron=grain*mix(vec3(1.36,1.07,.78),vec3(1.07,.97,.84),weather)*(.68+.43*growth);
             lit=mix(lit,apron,amount*(1.-.48*road));
             lit*=1.-.62*inShade(world,n);
+            `}
           }`:''}
         ${town?`
           vec2 riverUV=(xz-sunOriginRiver.xz)/sunSizeRiver;
@@ -349,6 +361,16 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
         `+finish+`
       }`
   })
+  const land=ground(site)
+  // The east yard occupies one isolated streamed page. Rebind the distant
+  // hall's existing chart slot *on that page only*, leaving the overview,
+  // water, road atlas, other districts and sampler count untouched.
+  const yard=map==='sanhok'&&bravo?ground(bravo,true):undefined
+  function landAt(origin:{x:number,z:number}){
+    if(!yard||!bravo)return land
+    const {x,z}=bravo.bounds
+    return x>=origin.x&&x<origin.x+side&&z>=origin.z&&z<origin.z+side?yard:land
+  }
   const sea=new T.Mesh(new T.PlaneGeometry(48000,48000).rotateX(-Math.PI/2),new T.ShaderMaterial({
     uniforms:{...common,...docks?.uniforms,depth:{value:depth},samples:{value:depth.image.width}},
     vertexShader,
@@ -395,9 +417,9 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
       }`
   }))
   dome.renderOrder=2
-  return {land,dome,sea,common,dispose(){
+  return {land,landAt,dome,sea,common,dispose(){
     for(const t of assets)t.dispose()
-    land.dispose()
+    land.dispose();yard?.dispose()
     for(const mesh of [dome,sea]){mesh.geometry.dispose();mesh.material.dispose()}
   }}
 }

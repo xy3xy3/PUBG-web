@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaFocus,exteriorCampAlphaArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinki,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorQuarryWater,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaFocus,exteriorCampAlphaArrival,exteriorCampBravoFocus,exteriorCampBravoArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinki,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorQuarryWater,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -21,6 +21,7 @@ const walkDestinations={
     {id:'docks',title:'Walk the Docks',arrival:exteriorDocksArrival},
     {id:'cave',title:'Walk the Cave',arrival:exteriorCaveArrival},
     {id:'camp-alpha',title:'Walk Camp Alpha',arrival:exteriorCampAlphaArrival},
+    {id:'camp-bravo',title:'Walk Camp Bravo',arrival:exteriorCampBravoArrival},
   ],
   br:[
     {id:'school',title:'Walk the School',arrival:exteriorSchoolArrival},
@@ -259,6 +260,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
         ?mark.name==='Sosnovka Military Base'?exteriorAirfield().bounds
           :mark.name==='Pochinki'?exteriorPochinki().bounds:undefined
         :mark.name==='Camp Alpha'?exteriorCampAlphaFocus
+        :mark.name==='Camp Bravo'?exteriorCampBravoFocus
         :mark.name==='Bootcamp'?exteriorCampHall().entry
         :mark.name==='Paradise Resort'?exteriorParadise().centre:undefined
       if(focus){

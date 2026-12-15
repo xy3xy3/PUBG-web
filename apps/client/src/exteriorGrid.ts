@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {exteriorBlueprint,exteriorCavePool,exteriorHeight,paiNanProfileBounds,exteriorTile,exteriorTileSize as side} from '@rift/game'
+import {lakawiRimHeight,lakawiRimPage,rejoinLakawiRim,touchesLakawiPans} from './exteriorLakawiRim.js'
 
 export type Island=keyof typeof exteriorBlueprint
 export type Detail=0|1|2
@@ -28,6 +29,7 @@ export function planTiles(map:Island,x:number,z:number,resident:ReadonlyMap<numb
           // looking in from flight, without refining other island pages.
           lod=distance<(prev===0?510:465)?0:Math.min(lod,1) as Detail
       }
+      if(map==='sanhok'&&distance<(prev===0?410:375)&&touchesLakawiPans((column-count/2)*side,(row-count/2)*side))lod=0
       plan.push({key,column,row,lod,distance})
     }
   }
@@ -119,6 +121,10 @@ function basinPatch(tile:Samples){
 }
 
 export function makeTerrainPage(tile:Samples,map?:Island){
+  if(map==='sanhok'){
+    const rim=lakawiRimPage(tile)
+    if(rim)return rim
+  }
   const {origin,stride,delta,heights}=tile,n=stride-1
   const inset=map==='sanhok'?basinPatch(tile):undefined
   const extras=inset?inset.stride**2:0
@@ -174,6 +180,7 @@ export function stitchPage(geometry:T.BufferGeometry,tile:Samples,lod:Detail,nei
       pos.setY(origin+inc*t,(1-f)*heights[k]+f*heights[k+step*inc])
     }
   }
+  rejoinLakawiRim(geometry,pos)
   pos.needsUpdate=true
   geometry.computeVertexNormals()
   geometry.boundingSphere=null
@@ -182,6 +189,8 @@ export function stitchPage(geometry:T.BufferGeometry,tile:Samples,lod:Detail,nei
 // Return the actual rendered triangle, not a bilinear approximation or a
 // bridge deck. This only guards the visual near plane on sharp cut banks.
 export function pageHeight(tile:Samples,geometry:T.BufferGeometry,x:number,z:number){
+  const refined=lakawiRimHeight(tile,geometry,x,z)
+  if(refined!==undefined)return refined
   const p=geometry.userData.basin as ReturnType<typeof basinPatch>
   const pos=geometry.getAttribute('position').array
   if(p&&x>=p.origin.x&&z>=p.origin.z&&x<=p.origin.x+25&&z<=p.origin.z+25)

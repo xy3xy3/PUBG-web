@@ -341,16 +341,18 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             apron=mix(apron,grain*.84,.44*smoothstep(.13,.28,grass.g));
             `:`vec3 apron=grain*mix(vec3(1.36,1.07,.78),vec3(1.07,.97,.84),weather)*(.68+.43*growth);`}
             ${salt?`
-              // Dry sediment only on two marked strips. No added mesh,
-              // specular liquid, raised bed or changes to the sea shader.
-              float oldRoad=1.-smoothstep(.10,.40,road);
-              float dryPlot=smoothstep(.49,.79,pad)*smoothstep(2.4,3.3,world.y)*oldRoad;
-              float dustness=smoothstep(.052,.245,grain.g+.24*rock.g);
-              vec3 salts=mix(vec3(.166,.164,.139),vec3(.292,.292,.256),dustness);
-              salts*=.88+.23*smoothstep(.05,.17,grass.g+.36*grain.r);
-              vec3 shoulder=apron*vec3(1.03,.94,.86);
-              lit=mix(lit,shoulder,amount*.73*oldRoad);
-              lit=mix(lit,salts,dryPlot*.9);
+              // The diffuse bed remains visible in the distant LOD
+              // where bounded shallow film meshes are released.
+              float oldRoad=1.-smoothstep(.13,.41,road);
+              float dryBank=smoothstep(.30,1.12,world.y)*oldRoad;
+              float washed=smoothstep(.42,.68,pad)*dryBank;
+              float darkBed=smoothstep(.71,.94,pad)*dryBank;
+              float dustness=smoothstep(.057,.261,grain.g+.23*rock.g);
+              vec3 silt=mix(vec3(.173,.160,.130),vec3(.248,.229,.183),dustness);
+              vec3 damp=mix(vec3(.075,.069,.054),vec3(.126,.112,.087),dustness);
+              lit=mix(lit,apron*vec3(1.10,.96,.81),amount*.72*dryBank);
+              lit=mix(lit,silt,washed*.87);
+              lit=mix(lit,damp,darkBed*.94);
             `:trail?`
               // Thin worn gravel on the native hillside, not a widened road.
               float oldRoad=1.-smoothstep(.10,.40,road);

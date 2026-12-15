@@ -40,6 +40,23 @@ const radius=.30,body=1.82,epsilon=1e-6
 const inside=(p:Footprint,x:number,z:number,r=0)=>
   Math.abs(p.x-x)<=p.w*.5+r&&Math.abs(p.z-z)<=p.d*.5+r
 
+type Turn=Readonly<{c:number;s:number}>
+const lakawiTurns=new WeakMap<Footprint,Turn>()
+function lakawiTurn(box:Footprint){
+  const yaw=(box as Footprint&{yaw?:number}).yaw
+  if(!yaw)return
+  let turn=lakawiTurns.get(box)
+  if(!turn){turn={c:Math.cos(yaw),s:Math.sin(yaw)};lakawiTurns.set(box,turn)}
+  return turn
+}
+// Lakawi pan walkways can have local-width planks even when their world
+// axes are not square to the grid. Others retain the original fast AABB.
+function insidePlank(p:Footprint,x:number,z:number,r:number,t?:Turn){
+  if(!t)return inside(p,x,z,r)
+  const a=x-p.x,b=z-p.z
+  return Math.abs(a*t.c-b*t.s)<=p.w*.5+r&&Math.abs(a*t.s+b*t.c)<=p.d*.5+r
+}
+
 // Resolve local boxes only near an actual structure. Outside the districts
 // ordinary walking and flying do not allocate or examine any building data.
 type Site={hall:Hall;bounds:Footprint}
@@ -222,8 +239,9 @@ function hallAt(sites:readonly Site[]|undefined,x:number,z:number){
 
 // Resolve the continuous walking plane between the first and last treads.
 // The upper flight starts at its own level and cannot block the storey below.
-function ramp(b:Stair,x:number,z:number){
-  const along=b.up==='x'||b.up==='-x'?(x-b.x)/b.w:(z-b.z)/b.d
+function ramp(b:Stair,x:number,z:number,turn?:Turn){
+  const dx=x-b.x,dz=z-b.z
+  const along=b.up==='x'||b.up==='-x'?(turn?dx*turn.c-dz*turn.s:dx)/b.w:(turn?dx*turn.s+dz*turn.c:dz)/b.d
   const t=b.up[0]==='-'?.5-along:.5+along
   return b.low+Math.max(0,Math.min(1,t))*(b.high-b.low)
 }
@@ -256,19 +274,22 @@ function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number,pai=false){
 
 function room(hall:Hall,x:number,z:number,feet:number,step:number,pai=false){
   let top=-Infinity,rim=-Infinity,ceiling=Infinity
+  const turned=hall===lakawi
   for(const boxes of [hall.floors,hall.walls])for(const b of boxes){
-    if(!inside(b,x,z,radius))continue
+    const t=turned?lakawiTurn(b):undefined
+    if(!insidePlank(b,x,z,radius,t))continue
     const hi=boxTop(hall,b,x,z,pai),lo=b.y-b.h*.5
     if(hi<=feet+step+epsilon){
-      if(boxes===hall.walls||inside(b,x,z))top=Math.max(top,hi)
+      if(boxes===hall.walls||insidePlank(b,x,z,0,t))top=Math.max(top,hi)
       else rim=Math.max(rim,hi)
     }else ceiling=Math.min(ceiling,lo)
   }
   for(const b of hall.stairs){
-    if(!inside(b,x,z,radius))continue
-    const hi=ramp(b,x,z)
+    const t=turned?lakawiTurn(b):undefined
+    if(!insidePlank(b,x,z,radius,t))continue
+    const hi=ramp(b,x,z,t)
     if(hi<=feet+step+epsilon){
-      if(inside(b,x,z))top=Math.max(top,hi)
+      if(insidePlank(b,x,z,0,t))top=Math.max(top,hi)
       else rim=Math.max(rim,hi)
     }else ceiling=Math.min(ceiling,b.low)
   }
@@ -314,10 +335,13 @@ function settleAt(s:ExplorerState,hall:Hall,x:number,z:number,eye:number,step:nu
     return
   }
   const heights:number[]=[]
+  const turned=hall===lakawi
   for(const b of [...hall.floors,...hall.walls])
-    if(inside(b,x,z,radius))heights.push(boxTop(hall,b,x,z,pai))
-  for(const b of hall.stairs)
-    if(inside(b,x,z,radius))heights.push(ramp(b,x,z))
+    if(insidePlank(b,x,z,radius,turned?lakawiTurn(b):undefined))heights.push(boxTop(hall,b,x,z,pai))
+  for(const b of hall.stairs){
+    const t=turned?lakawiTurn(b):undefined
+    if(insidePlank(b,x,z,radius,t))heights.push(ramp(b,x,z,t))
+  }
   for(const y of heights.sort((a,b)=>a-b)){
     if(y<feet)continue
     const support=room(hall,x,z,y,step,pai)

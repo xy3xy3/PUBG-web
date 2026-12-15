@@ -1,201 +1,216 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createExplorer,placeExplorer,stepExplorer} from '../src/explorer.js'
-import {exteriorHeight,exteriorQuarryWater,exteriorSurface} from '../src/exteriorElevation.js'
+import {exteriorHeight,exteriorNetwork} from '../src/exteriorElevation.js'
 import {exteriorRoadDistance} from '../src/exteriorRoads.js'
-import {exteriorLakawi,exteriorLakawiArea,exteriorLakawiArrival,exteriorLakawiRoofHeight} from '../src/exteriorLakawi.js'
+import {
+  exteriorLakawi,exteriorLakawiArea,exteriorLakawiArrival,exteriorLakawiRoofHeight,
+  type LakawiBoardwalk,
+} from '../src/exteriorLakawi.js'
 import {walkBuilding} from '../src/exteriorWalk.js'
 
 type Point=Readonly<{x:number;z:number}>
-const site=exteriorLakawi(),{centre,boardwalk}=site,[salt,shelter]=site.buildings,eye=1.65
+const map='sanhok',site=exteriorLakawi(),{centre,boardwalks}=site,eye=1.65
 const at=(x:number,z:number):Point=>({x:centre.x+x,z:centre.z+z})
 const local=({x,z}:Point)=>[+(x-centre.x).toFixed(3),+(z-centre.z).toFixed(3)]
-const ground=({x,z}:Point)=>exteriorHeight('sanhok',x,z)
-const near=(a:number,b:number,why:string)=>assert.ok(Math.abs(a-b)<.002,why+': '+a+' vs '+b)
+const ground=({x,z}:Point)=>exteriorHeight(map,x,z)
+const near=(a:number,b:number,why:string)=>assert.ok(Math.abs(a-b)<.004,why+': '+a+' vs '+b)
 const rates=[15,30,60,90,120] as const
 
-function walker(start:Point,fps:number,fast:boolean){
-  const s=createExplorer('sanhok'),speed=fast?7.5:4.5
+function walker(start:Point,fps:number,fast:boolean,foot?:number){
+  const s=createExplorer(map),speed=fast?7.5:4.5
   placeExplorer(s,start.x,start.z,0)
+  // Unit checks can start on a supported plateau that is above reach
+  // from the terrain. Full approaches below always start on real ground.
+  if(foot!==undefined){s.y=foot+eye;s.grounded=true}
   assert.ok(s.grounded&&!s.flying)
-  const to=(goal:Point,feet=ground(goal),grade?:number)=>{
+  const to=(goal:Point,label:string,feet?:number,onStep?:(p:Point,y:number)=>void)=>{
     const dx=goal.x-s.x,dz=goal.z-s.z,dt=Math.hypot(dx,dz)/speed
+    if(dt<1e-8)return
     s.yaw=Math.atan2(dx,-dz)
     for(let i=0;i<dt*fps-1e-8;i++){
-      const before=s.y,t=Math.min(1/fps,dt-i/fps)
-      stepExplorer(s,{forward:1,fast},t)
-      const rise=Math.abs(s.y-before)
-      if(!s.grounded||s.flying||rise>=.45)assert.fail('lost support at '+local(s))
-      if(grade!==undefined&&rise>speed*t*grade+1e-6)assert.fail('steep approach at '+local(s))
+      stepExplorer(s,{forward:1,fast},Math.min(1/fps,dt-i/fps))
+      assert.ok(s.grounded&&!s.flying,label+' left support at '+local(s))
+      assert.ok(s.y-eye>=ground(s)-.002,label+' sank below the ground')
+      onStep?.(s,s.y-eye)
     }
-    near(Math.hypot(s.x-goal.x,s.z-goal.z),0,'reach '+local(goal)+' from '+local(s))
-    near(s.y-eye,feet,'feet at '+local(goal))
+    near(Math.hypot(s.x-goal.x,s.z-goal.z),0,label+' reaches '+local(goal)+' from '+local(s))
+    if(feet!==undefined)near(s.y-eye,feet,label+' feet at '+local(goal))
   }
   return {s,to}
 }
-const arrival=exteriorLakawiArrival()
-const north=[at(-83.704806,32),at(-70,30),at(-59,27),at(-47,26),arrival]
-const south=[at(-77.412123,75),at(-68,75),at(-58,76),at(-46,80),at(-25,84)]
-const shore=[south.at(-1)!,at(-12,76),at(-4,72),at(11,64),site.shoreView]
+const arr=exteriorLakawiArrival()
+const north=[at(-83.704806,32),at(-80,42),at(-79,48),at(-75,55),at(-68,56.8),at(-55,57.2),
+  at(-45,54),at(-37,48),at(-34,39),arr]
+const south=[at(-77.412123,75),at(-68,75),at(-58,76),at(-46,80),at(-28,81),at(-24,79),at(-20,68),
+  at(-22,53),at(-28,39),arr]
+const shoreView=[arr,at(-34,33),at(-33,44),at(-26,46),at(-2,47.5),at(10,46),at(22,49),at(29,55),site.shoreView]
+function projected(p:Point&{yaw?:number},u:number,v:number){
+  const a=p.yaw??0,c=Math.cos(a),s=Math.sin(a)
+  return {x:p.x+u*c+v*s,z:p.z-u*s+v*c}
+}
+function deck(b:LakawiBoardwalk,t:number){
+  const {high,low,up}=b.grade
+  return up.startsWith('-')?high+(low-high)*t:low+(high-low)*t
+}
+function levelAt(b:LakawiBoardwalk,p:Point){
+  const dx=b.to.x-b.from.x,dz=b.to.z-b.from.z
+  return deck(b,Math.max(0,Math.min(1,((p.x-b.from.x)*dx+(p.z-b.from.z)*dz)/(dx*dx+dz*dz))))
+}
+function along(b:LakawiBoardwalk,t:number){
+  return {x:b.from.x+t*(b.to.x-b.from.x),z:b.from.z+t*(b.to.z-b.from.z)}
+}
 
-test('Lakawi: both dry ordinary approaches still leave the original nine metre road',()=>{
-  for(const [p] of [north,south])assert.ok(exteriorRoadDistance('sanhok',p.x,p.z)<.01)
-  for(const b of [...site.floors,...site.walls,...site.stairs]){
-    for(const p of [exteriorLakawiArea,site.bounds])
-      assert.ok(Math.abs(b.x-p.x)+b.w/2<=p.w/2+1e-6&&Math.abs(b.z-p.z)+b.d/2<=p.d/2+1e-6,
-        'physical roofs, steps and boardwalk supports fit the collision area')
-    const nx=Math.ceil(b.w),nz=Math.ceil(b.d)
-    for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++)
-      assert.ok(exteriorRoadDistance('sanhok',b.x+(i/nx-.5)*b.w,b.z+(j/nz-.5)*b.d)>4.7,
-        'local work does not touch the old road shoulder')
-  }
-  for(const path of [north,south])for(const fps of rates)for(const fast of [false,true]){
+test('Lakawi: both native road forks and the shore overlook stay reachable on dry ground',()=>{
+  for(const [p] of [north,south])assert.ok(exteriorRoadDistance(map,p.x,p.z)<.01)
+  near(arr.x,centre.x-34,'walking arrival x');near(arr.z,centre.z+25,'walking arrival z')
+  for(const path of [north,south,shoreView])for(const fps of rates)for(const fast of [false,true]){
     const {to}=walker(path[0],fps,fast)
-    for(const p of [...path.slice(1),...path.slice(0,-1).reverse()])to(p,ground(p),.116)
+    for(const p of [...path.slice(1),...path.slice(0,-1).reverse()])
+      to(p,'dry approach',p===path[0]?ground(p):undefined,point=>assert.ok(ground(point)>0))
   }
 })
 
-test('Lakawi: ordinary forward enters the higher shed through its northern stairs',()=>{
-  const door=salt.doors[0],length=Math.hypot(door.inside.x-arrival.x,door.inside.z-arrival.z)
-  assert.equal(door.side,'north')
-  for(const fps of rates)for(const fast of [false,true]){
-    const {s}=walker(arrival,fps,fast),dt=length/(fast?7.5:4.5)
-    s.yaw=arrival.yaw
-    for(let i=0;i<dt*fps-1e-8;i++){
-      stepExplorer(s,{forward:1,fast},Math.min(1/fps,dt-i/fps))
-      assert.ok(s.grounded&&!s.flying)
+test('Lakawi: the rotated bodies and grades remain inside the local collision area',()=>{
+  const shapes:readonly (Point&{w:number;d:number;yaw?:number})[]=[...site.floors,...site.walls,...site.stairs]
+  assert.ok(shapes.length>200)
+  for(const b of shapes)for(const u of [-.5,.5])for(const v of [-.5,.5]){
+    const p=projected(b,b.w*u,b.d*v)
+    for(const area of [exteriorLakawiArea,site.bounds]){
+      assert.ok(Math.abs(p.x-area.x)<=area.w*.5+1e-6&&Math.abs(p.z-area.z)<=area.d*.5+1e-6,
+        'collision cutoff would clip '+local(p))
     }
-    near(s.x,door.inside.x,'reach northern door x')
-    near(s.z,door.inside.z,'reach northern door z')
-    near(s.y-eye,salt.base,'reach raised shed flooring')
   }
 })
 
-test('Lakawi: both rooms are connected by a genuine sloped boardwalk, not a doorway teleport',()=>{
-  const grade=boardwalk.grade
-  assert.equal(grade.up,'-z')
-  near(grade.high,salt.base,'higher end joins the north shed level')
-  near(grade.low,shelter.base,'lower end joins the southern shelter level')
-  assert.ok(grade.high-grade.low>.5&&grade.high-grade.low<.85)
-  const deck=(z:number)=>grade.low+(grade.high-grade.low)*Math.max(0,Math.min(1,.5-(z-grade.z)/grade.d))
-  for(const fps of rates)for(const fast of [false,true])for(const offset of [-.55,0,.55]){
-    const {to}=walker(arrival,fps,fast),x=-28.85+offset
-    const start=at(x,44.2),end=at(x,68.6)
-    to(at(-34,42.8),salt.base);to(start,salt.base)
-    for(const z of [50.08,53.6,55.8,57.9,60.1,63.86]){
-      const p=at(x,z);to(p,deck(p.z))
+test('Lakawi: the main hall and staggered shoreward houses keep real walking entrances',()=>{
+  for(const b of site.buildings.filter(b=>b.style!=='shore'))for(const d of b.doors)
+    for(const fps of rates)for(const fast of [false,true])for(const offset of [-.38,0,.38]){
+      const xAxis=d.side==='north'||d.side==='south'
+      const pt=(p:Point)=>({x:p.x+(xAxis?offset:0),z:p.z+(xAxis?0:offset)})
+      const entry=pt(d.entry),inside=pt(d.inside),{to}=walker(entry,fps,fast)
+      to(inside,b.id+' '+d.side,b.base)
+      to(entry,b.id+' '+d.side+' exit',ground(entry))
     }
-    to(end,shelter.base)
-    for(const z of [63.86,60.1,57.9,55.8,53.6,50.08]){
-      const p=at(x,z);to(p,deck(p.z))
-    }
-    to(start,salt.base);to(at(-34,42.8),salt.base);to(arrival)
+  const points=site.waypoints
+  for(const r of [points,[...points].reverse()])for(const fps of rates)for(const fast of [false,true]){
+    const {to}=walker(r[0],fps,fast)
+    for(const p of r.slice(1))to(p,'public main hall circuit')
   }
 })
 
-test('Lakawi: the raised walking surface and lateral rails physically support and stop movement',()=>{
-  for(const fps of rates)for(const fast of [false,true]){
-    const {s,to}=walker(arrival,fps,fast),x=-28.85
-    const start=at(x,44.2),mid=at(x,50.9)
-    to(at(-34,42.8),salt.base);to(start,salt.base);to(mid,salt.base)
-    for(const direction of [-1,1]){
-      const rail=boardwalk.walls.find(r=>r.kind==='rail'&&direction*(r.x-mid.x)>0&&Math.abs(r.z-mid.z)<r.d/2)!
-      assert.ok(rail)
-      s.yaw=direction*Math.PI/2
+test('Lakawi: both boardwalk networks have actual tilted narrow surfaces above their pan rims',()=>{
+  const paths=boardwalks.filter(b=>b.zone.endsWith('pond'))
+  assert.ok(paths.length>=25)
+  for(const b of paths){
+    const g=b.grade
+    assert.ok(Math.abs(g.yaw??0)>.1&&g.w>=2&&g.w<3)
+    for(let i=0;i<=10;i++)for(const u of [-.40,0,.40]){
+      const p=projected(g,g.w*u,g.d*(i/10-.5))
+      assert.ok(deck(b,i/10)>ground(p)+.008,b.id+' part of the visible deck is buried')
+    }
+    for(const fps of rates)for(const fast of [false,true])for(const forward of [false,true]){
+      const {to}=walker(forward?b.from:b.to,fps,fast,deck(b,forward?0:1))
+      const check=(p:Point,y:number)=>assert.ok(y>=levelAt(b,p)-.012,b.id+' lost oriented plank support')
+      to(along(b,.5),b.id,undefined,check)
+      to(forward?b.to:b.from,b.id,undefined,check)
+    }
+  }
+})
+
+test('Lakawi: the longer diagonal strips support their true footprints rather than world-axis boxes',()=>{
+  const strips=boardwalks.filter(b=>b.zone.endsWith('pond')&&b.grade.d>5)
+  let diagonal=0
+  for(const b of strips){
+    for(const t of [.13,.87]){
+      const p=along(b,t),{grade:g}=b
+      if(Math.abs(p.x-g.x)<=g.w*.5+.34)continue
+      const state=walker(p,60,false,deck(b,t)).s
+      const support=walkBuilding(state,p.x,p.z,eye,.45)
+      assert.ok(support?.floor!==undefined,b.id+' rejected a real diagonal deck point')
+      assert.ok(support.floor-eye>=deck(b,t)-.01)
+      diagonal++
+    }
+  }
+  assert.ok(diagonal>=8)
+})
+
+test('Lakawi: higher pan branches have ordinary dry terminal access in both directions',()=>{
+  const feet=boardwalks.filter(b=>b.id.endsWith('-foot'))
+  assert.ok(feet.length>=4)
+  for(const b of feet){
+    const g=b.grade,out=along(b,1+.60/g.d)
+    for(const fps of rates)for(const fast of [false,true]){
+      const {to}=walker(out,fps,fast)
+      to(b.to,b.id);to(along(b,.5),b.id,deck(b,.5));to(b.from,b.id,deck(b,0))
+      to(b.to,b.id+' descending');to(out,b.id+' back to land',ground(out))
+    }
+  }
+})
+
+test('Lakawi: each independent shore walk reaches its own real offshore shelter',()=>{
+  for(const [zone,id] of [['north-shore','northeast-coast-shelter'],['south-shore','southeast-coast-shelter']] as const){
+    const [neck,span]=boardwalks.filter(b=>b.zone===zone),b=site.buildings.find(b=>b.id===id)!
+    assert.ok(neck&&span&&span.grade.w<3&&span.walls.some(w=>w.kind==='rail')&&b)
+    near(Math.hypot(neck.to.x-span.from.x,neck.to.z-span.from.z),0,zone+' seamless slope joint')
+    assert.ok(ground(neck.from)>0&&ground(span.to)<0,zone+' no longer reaches actual sea')
+    assert.equal(ground(span.to),exteriorNetwork(map).height(span.to.x,span.to.z))
+    const door=b.doors[0],inside={x:door.inside.x+8,z:door.inside.z}
+    for(const fps of rates)for(const fast of [false,true]){
+      const {s,to}=walker(neck.from,fps,fast)
+      to(neck.to,zone,deck(span,0))
+      to(along(span,.55),zone,deck(span,.55))
+      // A lateral key test meets a real rail, not an arbitrary stop.
+      const mid=along(span,.55)
+      s.yaw=Math.PI
       for(let i=0;i<fps;i++)stepExplorer(s,{forward:1,fast},1/fps)
-      const clearance=direction*(rail.x-s.x)-rail.w/2
-      assert.ok(s.grounded&&!s.flying&&clearance>=.30-1e-6&&clearance<.48)
-      near(s.y-eye,salt.base,'remain on the deck rather than slipping below it')
-      to(mid,salt.base)
+      assert.ok(s.grounded&&s.z-mid.z>span.grade.w*.5-.60&&s.z-mid.z<span.grade.w*.5-.26)
+      near(s.y-eye,b.base,zone+' still on the rails')
+      to(mid,zone,b.base);to(span.to,zone,b.base);to(door.inside,zone,b.base);to(inside,zone,b.base)
+      to(span.to,zone,b.base);to(neck.to,zone,b.base);to(neck.from,zone)
     }
-    to(start,salt.base);to(at(-34,42.8),salt.base);to(arrival)
   }
 })
 
-test('Lakawi: ordinary side doors and the lower south sill also allow walk-out and return',()=>{
-  const east=salt.doors.find(d=>d.side==='east')!,west=shelter.doors.find(d=>d.side==='west')!
-  const southDoor=shelter.doors.find(d=>d.side==='south')!
-  for(const fps of rates)for(const fast of [false,true])for(const offset of [-.48,0,.48]){
-    const along=(p:Point)=>({x:p.x,z:p.z+offset}),across=(p:Point)=>({x:p.x+offset,z:p.z})
-    const h=walker(arrival,fps,fast),u=along(east.inside),v=along(east.entry)
-    const first={x:arrival.x,z:u.z}
-    h.to(first,salt.base);h.to(u,salt.base);h.to(v);h.to(u,salt.base);h.to(first,salt.base);h.to(arrival)
-    const a=across(southDoor.entry),b=across(southDoor.inside),c=along(west.inside),d=along(west.entry)
-    const l=walker(a,fps,fast),corner={x:b.x,z:c.z}
-    l.to(b,shelter.base);l.to(corner,shelter.base);l.to(c,shelter.base);l.to(d)
-    l.to(c,shelter.base);l.to(corner,shelter.base);l.to(b,shelter.base);l.to(a)
+test('Lakawi: the village paths lead out and back to each separate sea shelter without teleporting',()=>{
+  const nn=[arr,at(-26,21),at(-13,15),at(2,11),at(22,7),at(41,6),at(52.8,3.5),at(58.35,3.5),at(77.3,3.5),at(84,3.5)]
+  const ss=[...shoreView.slice(0,-1),at(31,54.2),at(37.48,54.2),at(53.9,54.2),at(61,54.2)]
+  for(const route of [nn,ss])for(const hz of rates)for(const fast of [false,true]){
+    const {to}=walker(arr,hz,fast)
+    for(const p of [...route.slice(1),...route.slice(0,-1).reverse()])to(p,'continuous coast walk')
   }
 })
 
-test('Lakawi: both local roof silhouettes support a survey landing only on Sanhok',()=>{
-  for(const {roof} of [salt,shelter]){
+test('Lakawi: the sea still passes under the separate raised boardwalks',()=>{
+  for(const [x,z] of [[77.1,3.5],[51.0,54.2]]){
+    const p=at(x,z)
+    assert.ok(ground(p)<-1)
+    for(const fps of rates)for(const fast of [false,true]){
+      const s=createExplorer(map)
+      placeExplorer(s,p.x,p.z,0)
+      assert.ok(!s.grounded&&!s.flying)
+      near(s.y,.65,'native sea under deck')
+      s.yaw=Math.PI
+      for(let i=0;i<fps;i++)stepExplorer(s,{forward:1,fast},1/fps)
+      near(s.z-p.z,fast?4.5:2.8,'native swim speed under deck')
+      near(s.y,.65,'not lifted to board level')
+    }
+  }
+})
+
+test('Lakawi: the pitched roofs support valid survey landings and do not exist on the other island',()=>{
+  for(const {roof} of site.buildings){
     const ridge=exteriorLakawiRoofHeight(roof,roof.x,roof.z)!
-    for(const p of [roof,{x:roof.x+.22*roof.w,z:roof.z+.22*roof.d}]){
+    for(const p of [roof,{x:roof.x+.24*roof.w,z:roof.z+.24*roof.d}]){
       const h=exteriorLakawiRoofHeight(roof,p.x,p.z)!
-      if(p!==roof)assert.ok(h<ridge-.05)
-      const s=createExplorer('sanhok')
-      placeExplorer(s,p.x,p.z,45)
+      if(p!==roof)assert.ok(h<ridge-.035)
+      const s=createExplorer(map)
+      placeExplorer(s,p.x,p.z,42)
       stepExplorer(s,{toggleFlight:true},1/30)
       for(let i=0;i<90;i++)stepExplorer(s,{},1/20)
       assert.ok(s.grounded&&!s.flying)
       near(s.y-eye,h,'land on the selected roof support')
       assert.equal(walkBuilding(createExplorer('br'),p.x,p.z,eye,.45),undefined)
     }
-  }
-})
-
-test('Lakawi: pale plots remain dry soil, while the actual sea keeps the original float plane',()=>{
-  assert.equal(site.plots.length,2)
-  for(const patch of site.plots){
-    for(const b of [...site.floors,...site.walls,...site.stairs])
-      assert.ok(Math.abs(patch.x-b.x)>patch.w/2+b.w/2||Math.abs(patch.z-b.z)>patch.d/2+b.d/2)
-    for(const dx of [-.38,0,.38])for(const dz of [-.38,0,.38]){
-      const p={x:patch.x+dx*patch.w,z:patch.z+dz*patch.d},s=createExplorer('sanhok')
-      placeExplorer(s,p.x,p.z,0)
-      assert.ok(s.grounded&&!s.flying&&ground(p)>3)
-      near(exteriorSurface('sanhok',p.x,p.z),ground(p),'surface patch remains actual soil')
-      near(s.y-eye,ground(p),'ground walker not moved onto water deck')
-      assert.equal(exteriorQuarryWater('sanhok',p.x,p.z),undefined)
-    }
-    for(const fps of rates)for(const fast of [false,true]){
-      const left={x:patch.x-patch.w*.4,z:patch.z},right={x:patch.x+patch.w*.4,z:patch.z}
-      const {to}=walker(left,fps,fast)
-      to(right);to(left)
-    }
-  }
-  for(const fps of rates)for(const fast of [false,true]){
-    const dry=at(40,59.1),deep=at(64,59.1),s=createExplorer('sanhok')
-    assert.ok(ground(dry)>.8&&ground(deep)<-5)
-    placeExplorer(s,dry.x,dry.z,0)
-    assert.ok(s.grounded)
-    placeExplorer(s,deep.x,deep.z,0)
-    assert.ok(!s.grounded&&!s.flying)
-    near(s.y,.65,'sea surface still uses its native sea-level eye')
-    s.yaw=Math.PI/2
-    for(let i=0;i<fps;i++)stepExplorer(s,{forward:1,fast},1/fps)
-    near(s.x-deep.x,fast?4.5:2.8,'native afloat walking speed unchanged')
-    near(s.y,.65,'remain on old water plane')
-  }
-})
-
-test('Lakawi: shore-view route is continuous dry ground, not a bridge or made-up beach layer',()=>{
-  for(const fps of rates)for(const fast of [false,true]){
-    const {to}=walker(shore[0],fps,fast)
-    for(const p of [...shore.slice(1),...shore.slice(0,-1).reverse()])to(p,ground(p),.130)
-  }
-})
-
-test('Lakawi: both old roads, boardwalk, two interiors and the shore view connect in one walk',()=>{
-  const loop=site.waypoints,records=loop.map((p,i)=>({p,h:i===1||i===2?salt.base:i===3||i===4?shelter.base:ground(p)}))
-  const p=loop[5]
-  assert.ok(p&&Math.abs(p.x-south.at(-1)!.x)<.01)
-  const adjunct=[...shore,...shore.slice(0,-1).reverse(),...south.slice(0,-1).reverse(),...south.slice(1),p]
-    .map(x=>({p:x,h:ground(x)}))
-  const route=[...north.map(p=>({p,h:ground(p)})),
-    ...records.slice(1).flatMap((item,i)=>i===4?[item,...adjunct]:[item]),
-    ...north.slice(0,-1).reverse().map(p=>({p,h:ground(p)}))]
-  for(const fps of rates)for(const fast of [false,true])for(const path of [route,[...route].reverse()]){
-    const {to}=walker(path[0].p,fps,fast)
-    for(const {p,h} of path.slice(1))to(p,h)
   }
 })

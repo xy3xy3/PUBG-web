@@ -2,6 +2,7 @@ import {buildExteriorNetwork} from './exteriorInfrastructure.js'
 import {exteriorBlueprint,type OverviewPoint} from './exteriorBlueprint.js'
 
 import {exteriorCaveProfile,inExteriorCave} from './exteriorCaveProfile.js'
+import {exteriorLakawiPanGrade} from './exteriorLakawiPans.js'
 import {exteriorQuarryPondLevel,exteriorQuarryProfile,inExteriorQuarry} from './exteriorQuarryProfile.js'
 import {paiNanToLocal} from './exteriorPaiNanFrame.js'
 import {exteriorPaiNanLocalDeck,exteriorPaiNanProfile,inPaiNanProfile,isNearPaiNanProfile} from './exteriorPaiNanProfile.js'
@@ -145,7 +146,9 @@ export function exteriorHeight(map:Island,x:number,z:number){
   if(map==='sanhok'){
     if(inExteriorQuarry(x,z))return exteriorQuarryProfile(x,z,ground,network.roadDistance(x,z))
     if(inExteriorCave(x,z))return exteriorCaveProfile(x,z,ground,network.roadDistance(x,z))
-    return exteriorPaiNanProfile(x,z,ground,network.roads)
+    // Salt beds alter only their bounded exploration ground. The thin
+    // reflective film is not an inland swimming volume or a sea-level change.
+    return exteriorLakawiPanGrade(x,z,exteriorPaiNanProfile(x,z,ground,network.roads))
   }
   return ground
 }

@@ -9,6 +9,7 @@ import {exteriorDocks,exteriorDocksArea} from './exteriorDocks.js'
 import {exteriorHeight} from './exteriorElevation.js'
 import {exteriorGeorgopol,exteriorGeorgopolArea} from './exteriorGeorgopol.js'
 import {exteriorGeorgopolNorth,exteriorGeorgopolNorthArea,exteriorGeorgopolNorthRoofHeight} from './exteriorGeorgopolNorth.js'
+import {exteriorMyltaPower,exteriorMyltaPowerArea,exteriorMyltaPowerRoofHeight} from './exteriorMyltaPower.js'
 import {exteriorPaiNan,exteriorPaiNanArea} from './exteriorPaiNan.js'
 import {exteriorParadise,exteriorParadiseArea,exteriorParadiseRoofHeight} from './exteriorParadise.js'
 import {exteriorPochinki,exteriorPochinkiArea,exteriorPochinkiRoofHeight} from './exteriorPochinki.js'
@@ -41,6 +42,7 @@ let airfield:ReturnType<typeof exteriorAirfield>|undefined
 let pochinki:ReturnType<typeof exteriorPochinki>|undefined
 let rozhok:ReturnType<typeof exteriorRozhok>|undefined
 let yasnaya:ReturnType<typeof exteriorYasnaya>|undefined
+let mylta:ReturnType<typeof exteriorMyltaPower>|undefined
 function camp(x:number,z:number){
   const hall=exteriorCampHall()
   if(Math.abs(x-hall.entry.x)>78||Math.abs(z-hall.entry.z)>130)return
@@ -57,6 +59,10 @@ function camp(x:number,z:number){
 }
 function nearby(map:ExplorerState['map'],x:number,z:number){
   if(map==='br'){
+    if(inside(exteriorMyltaPowerArea,x,z,.55)){
+      mylta??=exteriorMyltaPower()
+      return inside(mylta.bounds,x,z,.55)?mylta:undefined
+    }
     if(inside(exteriorYasnayaArea,x,z,.55)){
       yasnaya??=exteriorYasnaya()
       return inside(yasnaya.bounds,x,z,.55)?yasnaya:undefined
@@ -147,6 +153,7 @@ function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number){
   if(hall===pochinki)return exteriorPochinkiRoofHeight(b,x,z)??flat
   if(hall===rozhok)return exteriorRozhokRoofHeight(b,x,z)??flat
   if(hall===yasnaya)return exteriorYasnayaRoofHeight(b,x,z)??flat
+  if(hall===mylta)return exteriorMyltaPowerRoofHeight(b,x,z)??flat
   return flat
 }
 
@@ -178,7 +185,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // Read the destination's grade, on the right island, before a step
   // wedges the walker overhead.
   if(ceiling<Infinity){
-    const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya?'br':
+    const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta?'br':
       hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
     if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
   }

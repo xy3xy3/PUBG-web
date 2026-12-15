@@ -178,7 +178,7 @@ const localSun=(site:HallSite|undefined,id:string)=>site?
 
 type StreetSite=HallSite&{street:{x:number,z:number,w:number,d:number}}
 export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,
-  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite){
+  docks?:HallSite,cave?:HallSite,north?:StreetSite,pochinki?:StreetSite,bravo?:HallSite,charlie?:HallSite,mylta?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -370,17 +370,20 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   // water, road atlas, other districts and sampler count untouched.
   const yard=map==='sanhok'&&bravo?ground(bravo,true):undefined
   const saddle=map==='sanhok'&&charlie?ground(charlie,true):undefined
+  const apron=map==='br'&&mylta?ground(mylta):undefined
   function landAt(origin:{x:number,z:number}){
     if(yard&&bravo){
       const {x,z}=bravo.bounds
       if(x>=origin.x&&x<origin.x+side&&z>=origin.z&&z<origin.z+side)return yard
     }
-    if(saddle&&charlie){
-      // Charlie's projected chart may cross a page edge as the slope
-      // continues south; choose by footprint, not by the marker centre.
-      const {x,z}=charlie.uniforms.sunOrigin.value,size=charlie.uniforms.sunSize.value
-      if(x<origin.x+side&&x+size>origin.x&&z<origin.z+side&&z+size>origin.z)return saddle
+    function touches(local:HallSite){
+      const {x,z}=local.uniforms.sunOrigin.value,size=local.uniforms.sunSize.value
+      return x<origin.x+side&&x+size>origin.x&&z<origin.z+side&&z+size>origin.z
     }
+    // These charts can cross a page edge; only streamed terrain pages
+    // that touch the chart use its apron/shadow, not the whole island.
+    if(saddle&&charlie&&touches(charlie))return saddle
+    if(apron&&mylta&&touches(mylta))return apron
     return land
   }
   const sea=new T.Mesh(new T.PlaneGeometry(48000,48000).rotateX(-Math.PI/2),new T.ShaderMaterial({
@@ -431,7 +434,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   dome.renderOrder=2
   return {land,landAt,dome,sea,common,dispose(){
     for(const t of assets)t.dispose()
-    land.dispose();yard?.dispose();saddle?.dispose()
+    land.dispose();yard?.dispose();saddle?.dispose();apron?.dispose()
     for(const mesh of [dome,sea]){mesh.geometry.dispose();mesh.material.dispose()}
   }}
 }

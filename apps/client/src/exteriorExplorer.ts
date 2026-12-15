@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaFocus,exteriorCampAlphaArrival,exteriorCampBravoFocus,exteriorCampBravoArrival,exteriorCampCharlieFocus,exteriorCampCharlieArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinki,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorYasnayaFocus,exteriorYasnayaArrival,exteriorQuarryWater,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaFocus,exteriorCampAlphaArrival,exteriorCampBravoFocus,exteriorCampBravoArrival,exteriorCampCharlieFocus,exteriorCampCharlieArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinki,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorYasnayaFocus,exteriorYasnayaArrival,exteriorMyltaPowerFocus,exteriorMyltaPowerArrival,exteriorQuarryWater,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -32,6 +32,7 @@ const walkDestinations={
     {id:'pochinki',title:'Walk Pochinki',arrival:exteriorPochinkiArrival},
     {id:'rozhok',title:'Walk Rozhok',arrival:exteriorRozhokArrival},
     {id:'yasnaya',title:'Walk Yasnaya Polyana',arrival:exteriorYasnayaArrival},
+    {id:'mylta-power',title:'Walk Mylta Power',arrival:exteriorMyltaPowerArrival},
   ],
 } as const
 const keys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','ControlLeft','ControlRight'])
@@ -261,7 +262,8 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
       const focus=map==='br'
         ?mark.name==='Sosnovka Military Base'?exteriorAirfield().bounds
           :mark.name==='Pochinki'?exteriorPochinki().bounds
-          :mark.name==='Yasnaya Polyana'?exteriorYasnayaFocus:undefined
+          :mark.name==='Yasnaya Polyana'?exteriorYasnayaFocus
+          :mark.name==='Mylta Power'?exteriorMyltaPowerFocus:undefined
         :mark.name==='Camp Alpha'?exteriorCampAlphaFocus
         :mark.name==='Camp Bravo'?exteriorCampBravoFocus
         :mark.name==='Camp Charlie'?exteriorCampCharlieFocus

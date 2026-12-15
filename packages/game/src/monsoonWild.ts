@@ -30,7 +30,9 @@ export function gradeMonsoonWild(x:number,z:number,y:number,road:number){
   return y
 }
 export function insideMonsoonWild(x:number,z:number){
-  return wildCompounds.some(p=>Math.abs(x-p.x)<p.halfX+2&&Math.abs(z-p.z)<p.halfZ+2)
+  // Keep the footpaths clear as well as the yards. A rerouted road must
+  // not leave a pine or boulder between the new verge and the gate.
+  return monsoonWildSurface(x,z)>0||wildCompounds.some(p=>Math.abs(x-p.x)<p.halfX+2&&Math.abs(z-p.z)<p.halfZ+2)
 }
 /** Narrow worn approaches and irregular grassy edges, shared by both client passes. */
 export function monsoonWildSurface(x:number,z:number){

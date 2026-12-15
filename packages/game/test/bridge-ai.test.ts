@@ -63,19 +63,21 @@ test('a bot already on the same bank does not detour to the bridge',()=>{
   assert.fail('failed to regroup on the west bank')
 })
 
-test('Monsoon squad members approach both river crossings from either bank',t=>{
+test('Monsoon squad members approach all four river crossings from either bank',t=>{
   let seed=51
   t.mock.method(Math,'random',()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-  for(const {x,z,y,length,width} of sanhokBridges)for(const dir of [-1,1]){
+  for(const {x,z,y,length,width,axis} of sanhokBridges)for(const dir of [-1,1]){
     const {state,lead,bot}=squad('sanhok')
-    place(lead,x+dir*(length/2+17),z-9,'sanhok')
-    place(bot,x-dir*(length/2+17),z-9,'sanhok')
+    const offset=dir*(length/2+17)
+    place(lead,x+(axis==='x'?offset:-9),z+(axis==='x'?-9:offset),'sanhok')
+    place(bot,x+(axis==='x'?-offset:-9),z+(axis==='x'?-9:-offset),'sanhok')
     let crossed=false
     for(let n=0;n<30*25&&Math.hypot(bot.x-lead.x,bot.z-lead.z)>9;n++){
       step(state,{},1/30)
       assert.notEqual(bot.motion,'swim')
-      if(Math.abs(bot.x-x)<1){
-        assert(Math.abs(bot.z-z)<width/2&&Math.abs(bot.y-y)<.02)
+      const dx=Math.abs(bot.x-x),dz=Math.abs(bot.z-z)
+      if((axis==='x'?dx:dz)<1){
+        assert((axis==='x'?dz:dx)<width/2&&Math.abs(bot.y-y)<.02)
         crossed=true
       }
     }

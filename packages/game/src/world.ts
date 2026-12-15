@@ -90,8 +90,10 @@ export const localRoads=[
 ] as const
 export function roadHeight(mode:MapId,x:number,z:number) {
   if(mode==='sanhok'){
-    for(const span of sanhokBridges)
-      if(abs(x-span.x)<=span.length/2&&abs(z-span.z)<=span.width/2)return span.y
+    for(const b of sanhokBridges){
+      const dx=abs(x-b.x),dz=abs(z-b.z)
+      if((b.axis==='x'?dx:dz)<=b.length/2&&(b.axis==='x'?dz:dx)<=b.width/2)return b.y
+    }
     return sanhokGround(x,z)
   }
   if(mode==='br')for(const span of erangelBridges)
@@ -417,11 +419,13 @@ export function world(mode:MapId):World {
       boxes.push({kind,x,y,z,w,h,d,id:String(boxes.length)})
     const landmark:MonsoonLayout={box,part,building,loot:(x,z)=>{loot.push({x,z})},
       spawn:(x,z)=>{spawns.push({x,z})},vehicle:(x,z)=>{vehicles.push({x,z})}}
-    for(const {x,z,y,width,length} of sanhokBridges){
-      part('bridge',x,y-.7,z,length,.7,width)
+    for(const {x,z,y,width,length,axis} of sanhokBridges){
+      const span=(kind:string,u:number,h:number,v:number,l:number,t:number,w:number)=>
+        axis==='x'?part(kind,x+u,h,z+v,l,t,w):part(kind,x+v,h,z+u,w,t,l)
+      span('bridge',0,y-.7,0,length,.7,width)
       for(const side of [-1,1]){
-        part('parapet',x,y,z+side*(width/2-.16),length,1,.32)
-        part('pier',x+side*length*.29,-9,z,1.3,y+9-.7,width-1)
+        span('parapet',0,y,side*(width/2-.16),length,1,.32)
+        span('pier',side*length*.29,-9,0,1.3,y+9-.7,width-1)
       }
     }
     // Build each district around an open cross street. Preserve clear

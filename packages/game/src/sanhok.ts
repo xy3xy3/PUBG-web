@@ -25,8 +25,8 @@ export const sanhokSites=[
 ] as const
 
 // Keep the approaches cardinal through each town, with curves between.
-// The west and south coast routes cross tidal flats on raised causeways.
-// Two transverse spurs bridge the deep channel, leaving boat clearance.
+// Keep all four road crossings above a navigable bed: grading the coastal
+// roads across the river used to dam the western and southern outlets.
 export const docksPad={x:249,z:277,elevation:5,radius:44,kind:'port',name:'Docks'} as const
 const groundedSites=[...sanhokSites,docksPad]
 
@@ -35,7 +35,7 @@ export const sanhokRoads:ReadonlyArray<ReadonlyArray<readonly [number,number]>>=
   [[0,-254],[72,-254],[117,-236],[162,-249],[205,-249],[254,-249],
     [289,-208],[302,-151],[302,-43],[302,56],[280,98],[249,131],[249,182]],
   [[249,182],[249,277],[199,277],[150,289],[82,277],[34,277],
-    [-44,277],[-110,247],[-143,219],[-214,219],[-265,219],[-302,161],[-302,-111]],
+    [-28,277],[-44,266],[-58,230],[-69,219],[-143,219],[-214,219],[-265,219],[-302,161],[-302,-111]],
   [[-302,90],[-201,90],[0,90],[111,90],[168,90],[206,111],[249,131]],
   [[-201,90],[-201,134],[-214,169],[-214,219]],
   [[0,-254],[0,-179],[0,0],[0,90],[0,148],[34,207],[34,277]],
@@ -46,8 +46,10 @@ export const sanhokRoads:ReadonlyArray<ReadonlyArray<readonly [number,number]>>=
 ]
 
 export const sanhokBridges=[
-  {x:-101,z:-179,y:6,width:10,length:68},
-  {x:-68,z:90,y:6,width:10,length:68}
+  {x:-101,z:-179,y:6,width:10,length:68,axis:'x'},
+  {x:-68,z:90,y:6,width:10,length:68,axis:'x'},
+  {x:-302,z:5,y:6,width:10,length:60,axis:'z'},
+  {x:-102,z:219,y:6,width:10,length:54,axis:'x'}
 ] as const
 export const sanhokBoatSpawns:Point[]=[
   {x:-84,z:-285},{x:-98,z:-110},{x:-60,z:138},{x:-105,z:310},
@@ -130,7 +132,8 @@ export function sanhokGround(x:number,z:number){
     if(abs(dx)<reach&&abs(dz)<reach)y+=(p.elevation-y)*fade((reach-sqrt(dx*dx+dz*dz))/blend)
   }
   for(const b of sanhokBridges){
-    const xIn=b.length/2-abs(x-b.x),verge=abs(z-b.z)
+    const dx=abs(x-b.x),dz=abs(z-b.z)
+    const xIn=b.length/2-(b.axis==='x'?dx:dz),verge=b.axis==='x'?dz:dx
     if(xIn<=-10||verge>27)continue
     // Preserve the riverbed below the deck. There is a 3 m overlap so
     // a coarse render mesh and all four wheel contacts meet dry banks.

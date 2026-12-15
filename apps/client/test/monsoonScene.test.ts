@@ -22,9 +22,9 @@ test('the two tropical crowns use deterministic bounded geometry above the trunk
   }
 })
 
-test('Monsoon decks, piers and rails match world collision bounds in both tidal crossings',()=>{
+test('Monsoon decks, piers and rails match world collision bounds in all four tidal crossings',()=>{
   const spans=world('sanhok').boxes.filter(b=>['bridge','pier','parapet'].includes(b.kind))
-  assert.equal(spans.filter(b=>b.kind==='bridge').length,2)
+  assert.equal(spans.filter(b=>b.kind==='bridge').length,4)
   for(const b of spans){
     const patch={walls:new Batch(),trim:new Batch()}
     estuarySpan(b,patch)

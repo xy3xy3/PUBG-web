@@ -4,7 +4,7 @@ import type {MonsoonLayout} from './monsoonLayout.js'
 // for two neighbours; the hillside bend has one cottage and a drying shed.
 export const wildSouth=[
   {id:'plank-yard',x:-162,z:235,y:7.75,halfX:11,halfZ:9,fromX:-162,fromZ:219},
-  {id:'reed-shed',x:-131,z:252,y:5.5,halfX:8,halfZ:7,fromX:-131,fromZ:219+12*28/33}
+  {id:'reed-shed',x:-131,z:252,y:5.5,halfX:8,halfZ:7,fromX:-131,fromZ:219}
 ] as const
 
 export function buildWildSouth(a:MonsoonLayout){

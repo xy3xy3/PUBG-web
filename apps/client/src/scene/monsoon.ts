@@ -9,23 +9,27 @@ export const inBootcampYard=(x:number,z:number)=>
   Math.abs(x-bootcampYard.x)<bootcampYard.halfWidth&&Math.abs(z-bootcampYard.z)<bootcampYard.halfLength
 
 // A bridge is a set of shared colliders, not a hard-coded point on the map.
-// Decks run east/west; edge paint and expansion joints follow their extents.
+// Paint in local deck coordinates so joints also cross the west coast road.
 export function estuarySpan(b:Box,{walls,trim}:Pick<DistrictBatch,'walls'|'trim'>){
   const {x,y,z,w,h,d,kind}=b
   const deck=kind==='bridge',rail=kind==='parapet'
   walls.box(deck?0x847769:rail?0xf3deb9:0x766957,x,y+h/2,z,w,h,d)
+  if(!rail&&!deck)return
+  const northSouth=d>w,length=Math.max(w,d),width=Math.min(w,d)
+  const paint=(color:number,u:number,py:number,v:number,l:number,t:number,breadth:number)=>
+    northSouth?trim.box(color,x+v,py,z+u,breadth,t,l):trim.box(color,x+u,py,z+v,l,t,breadth)
   if(rail){
-    trim.box(0x286057,x,y+h-.052,z,w+.015,.104,d+.026)
-    for(let i=1;i<w;i+=5)trim.box(0xfab33b,x-w/2+i,y+h*.64,z,.3,h*.27,d+.031)
+    paint(0x286057,0,y+h-.052,0,length+.015,.104,width+.026)
+    for(let i=1;i<length;i+=5)paint(0xfab33b,i-length/2,y+h*.64,0,.3,h*.27,width+.031)
+    return
   }
-  if(!deck)return
   for(const side of [-1,1]){
-    trim.box(0xe8d7b4,x,y+h,z+side*(d/2-.9),w,.009,.13)
-    trim.box(0x554437,x,y+.12,z+side*(d/2-.09),w,.2,.23)
+    paint(0xe8d7b4,0,y+h,side*(width/2-.9),length,.009,.13)
+    paint(0x554437,0,y+.12,side*(width/2-.09),length,.2,.23)
   }
-  for(let i=1;i<w-1;i+=6){
-    trim.box(0xf5be54,x-w/2+i,y+h,z,1.86,.009,.13)
-    trim.box(0x443d37,x-w/2+i,y+h,z,.046,.008,d-.32)
+  for(let i=1;i<length-1;i+=6){
+    paint(0xf5be54,i-length/2,y+h,0,1.86,.009,.13)
+    paint(0x443d37,i-length/2,y+h,0,.046,.008,width-.32)
   }
 }
 

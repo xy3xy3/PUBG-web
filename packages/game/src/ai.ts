@@ -176,6 +176,13 @@ function bridgeWaypoint(p: Pick<Player,'x'|'z'|'y'|'motion'>,goal: Goal,b:Vec & 
   return entry
 }
 
+function northSouthWaypoint(p: Player,goal: Goal,b:Vec & {length:number;width:number}): Goal {
+  if(Math.abs(p.x-b.x)>80 || Math.abs(p.z-b.z)>100)return goal
+  const target={x:goal.z,z:goal.x,y:goal.y}
+  const crossing=bridgeWaypoint({x:p.z,z:p.x,y:p.y,motion:p.motion},target,{...b,x:b.z,z:b.x})
+  return crossing===target?goal:{x:crossing.z,z:crossing.x,y:crossing.y}
+}
+
 function move(s: State, p: Player, m: Memory, goal: Goal, i: Input, dt: number, watch=false) {
   const layout=mapId(s.config)
   if(layout==='br'){
@@ -183,11 +190,9 @@ function move(s: State, p: Player, m: Memory, goal: Goal, i: Input, dt: number, 
     // Test them before the inlet so an agent already on a deck stays on it.
     let redirected=false
     for(const b of erangelBridges){
-      if(Math.abs(p.x-b.x)>80 || Math.abs(p.z-b.z)>100)continue
-      const target={x:goal.z,z:goal.x,y:goal.y}
-      const crossing=bridgeWaypoint({x:p.z,z:p.x,y:p.y,motion:p.motion},target,{...b,x:b.z,z:b.x})
-      if(crossing!==target){
-        goal={x:crossing.z,z:crossing.x,y:crossing.y}
+      const crossing=northSouthWaypoint(p,goal,b)
+      if(crossing!==goal){
+        goal=crossing
         redirected=true
         break
       }
@@ -196,7 +201,7 @@ function move(s: State, p: Player, m: Memory, goal: Goal, i: Input, dt: number, 
   }
   else if(layout==='sanhok'){
     for(const span of sanhokBridges){
-      const crossing=bridgeWaypoint(p,goal,span)
+      const crossing=span.axis==='z'?northSouthWaypoint(p,goal,span):bridgeWaypoint(p,goal,span)
       if(crossing!==goal){goal=crossing;break}
     }
   }

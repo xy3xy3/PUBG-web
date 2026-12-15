@@ -23,6 +23,8 @@ const at=(x:number,z:number):Point=>({x:centre.x+x,z:centre.z+z})
 const rect=(l:number,r:number,n:number,s:number):Bounds=>({...at((l+r)/2,(n+s)/2),w:r-l,d:s-n})
 const ground=(x:number,z:number)=>{const p=at(x,z);return exteriorHeight('sanhok',p.x,p.z)}
 export const exteriorCampAlphaArea:Bounds=rect(-85,-20,-91,-22)
+// Look between the two rooms to keep the outside staircase in portrait view.
+export const exteriorCampAlphaFocus=at(-60,-57)
 
 // Flat-roof concrete outbuildings and a visibly open sheet canopy are
 // original survey geometry on the dry northwest bench, not copied plans.

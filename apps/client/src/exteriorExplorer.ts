@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorQuarryWater,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaFocus,exteriorCampAlphaArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinki,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorQuarryWater,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -254,8 +254,11 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
     if(mark){
       const dry=dryExteriorAnchor(mark,(x,z)=>exteriorHeight(map,x,z))
       travel(dry?.east??mark.east,dry?.south??mark.south)
-      // The airfield buildings sit west of the dry marker, behind the default heading.
-      const focus=map==='br'?(mark.name==='Sosnovka Military Base'?exteriorAirfield().bounds:undefined)
+      // Several walks lie off their dry markers. Aim at the buildings without moving the flight.
+      const focus=map==='br'
+        ?mark.name==='Sosnovka Military Base'?exteriorAirfield().bounds
+          :mark.name==='Pochinki'?exteriorPochinki().bounds:undefined
+        :mark.name==='Camp Alpha'?exteriorCampAlphaFocus
         :mark.name==='Bootcamp'?exteriorCampHall().entry
         :mark.name==='Paradise Resort'?exteriorParadise().centre:undefined
       if(focus){

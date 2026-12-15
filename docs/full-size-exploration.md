@@ -21,10 +21,10 @@ remain approximations. No original map mesh or height map is provided by the
 public 2D references. This pass should be judged on relative geography and valid
 connections, not on whether a published screenshot has identical colours.
 
-Sanhok includes a [walkable Bootcamp training hall](exterior-camp-hall.md).
+Sanhok includes a [walkable Bootcamp hall and adjoining buildings](exterior-camp-hall.md).
 Open M (or touch Map) and choose **Visit the Bootcamp main hall** to start at
 the entrance on foot. Ordinary location picks still arrive in the air.
-This is one original reference-based landmark, not the complete compound.
-Other landmark interiors and regular battle royale on these new layouts
-are not implemented. Do not use an isolated local survey to estimate
-regular match performance.
+The one hall and its outbuildings are original, reference-based geometry.
+The underground spaces and all interiors outside this district are not
+implemented. This mode is still separate from regular battle royale;
+do not use an isolated local survey to estimate regular match performance.

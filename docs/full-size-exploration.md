@@ -35,6 +35,7 @@ Choose **Walk the Cave** for the [covered walk and local pool](exterior-cave.md)
 Choose **Walk Camp Alpha** for the [shared courtyard, service rooms and rooftop stairs](exterior-camp-alpha.md).
 Choose **Walk Camp Bravo** for the [red-earth yard, four rooms and upper gallery](exterior-camp-bravo.md).
 Choose **Walk Camp Charlie** for [two hillside workshops and the upper terrace](exterior-camp-charlie.md).
+Choose **Walk Khao** for the [coastal timber house and hillside store](exterior-khao.md).
 On Erangel, choose **Walk the School** for the [two-level campus and gym](exterior-school.md).
 Choose **Walk Georgopol Freight Yard** for the [south-bank warehouse, loading steps and cargo lanes](exterior-georgopol.md).
 Choose **Walk Georgopol North Bank** for the [four enterable homes and apartment balcony across the river](exterior-georgopol-north.md).

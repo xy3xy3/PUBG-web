@@ -15,6 +15,7 @@ import {buildQuarry,inQuarry,quarryLabel,quarryTrackDistance} from './monsoonQua
 import {docksPad,sanhokSites,sanhokBridges,sanhokGround,sanhokRoadDistance} from './sanhok.js'
 export {sanhokRoads,sanhokBridges,sanhokBoatSpawns,sanhokGliderSpawn,sanhokBikeSpawns} from './sanhok.js'
 import {indoorRange} from './indoorRange.js'
+import {buildNewDistricts} from './erangelPlaces.js'
 import {buildDuelHall} from './duelHall.js'
 import type {MapId, World, Point, Box} from './types.js'
 
@@ -354,6 +355,8 @@ export function world(mode:MapId):World {
       }
       vehicles.push({x:x-5,z:z+9})
     }
+    map.landmarks=additionalSites.map(({x,z,name})=>({x,z,name}))
+    buildNewDistricts({box,building,loot:(x,z)=>{loot.push({x,z})}})
   } else if(mode==='sanhok'){
     map.places=sanhokSites.map(({x,z,name})=>({x,z,name:monsoonSiteNames[name]??name}))
     // These are visual map labels, separate from the authoritative district/circle list.
@@ -548,7 +551,7 @@ export function world(mode:MapId):World {
     const x=(rng()*2-1)*extent,z=(rng()*2-1)*extent
     if (ground(mode,x,z)<.7 || roadDistance(mode,x,z)<6) continue
     if (island) {
-      const towns=mode==='sanhok'?sanhokSites:sites
+      const towns=mode==='sanhok'?sanhokSites:pads
       if(mode==='sanhok'&&(insideMonsoonWild(x,z)||insideMonsoonMinor(x,z)||insidePaiNan(x,z)||inQuarry(x,z)||insideCave(x,z)||insideSouth(x,z)||Math.hypot(x-docksPad.x,z-docksPad.z)<docksPad.radius+2))continue
       if (towns.some(s=>(s.x-x)**2+(s.z-z)**2<(s.radius+2)**2)) continue
     } else if (mode==='foundry' ? abs(x)<50 && abs(z)<49 :

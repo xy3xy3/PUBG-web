@@ -71,7 +71,8 @@ export class Sites {
         estuarySpan(b,patchAt(b.x,b.z))
       } else if(mode==='sanhok'&&b.kind.startsWith('resort')){
         resortPart(b,patchAt(b.x,b.z))
-      } else if(mode==='sanhok'&& !architectureParts.has(b.id) && (b.kind.startsWith('poi-')||['wall','roof','deck','stair','sill'].includes(b.kind))) {
+      } else if((isBrMap(mode)&&b.kind.startsWith('poi-')) ||
+          (mode==='sanhok'&&!architectureParts.has(b.id)&&['wall','roof','deck','stair','sill'].includes(b.kind))) {
         monsoonLandmark(b,patchAt(b.x,b.z))
       } else if(mode==='br' && ['gantry','rail','post','stair'].includes(b.kind)) {
         arrayWalk(b,patchAt(b.x,b.z))

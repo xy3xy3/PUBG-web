@@ -6,29 +6,32 @@ import {clear} from '../src/collision.js'
 const game=(seed:number,mode:Mode='br')=>createGame(
   {mode,seed,difficulty:'normal',teamSize:1,bots:false},[{id:'p',name:'Pilot',team:0}]
 )
-// The original 216 anchors roll two general items each and 144 also get a gear pair.
-const baseCount=720
+// Each group of 12 anchors rolls 24 general items, eight gear pairs and
+// eight common supplements. The new districts each contribute one group.
+const anchors=216+12*12
+const baseCount=anchors/12*40
+const supplementCount=anchors/12*8
 const seeds=[1,12,42,2026,12013]
 
-test('BR supplements are seeded, limited to common supplies and spread over the original loot anchors',()=>{
+test('BR supplements are seeded, limited to common supplies and spread over the island loot anchors',()=>{
   const map=world('br')
   for(const seed of seeds){
     const s=game(seed)
     assert.deepEqual(s.loot,game(seed).loot)
     assert.equal(new Set(s.loot.map(l=>l.id)).size,s.loot.length)
-    const extra=s.loot.slice(baseCount,baseCount+144)
+    const extra=s.loot.slice(baseCount,baseCount+supplementCount)
     const regular=s.loot.filter(l=>items[l.item].kind!=='portable'&&l.item!=='repairKit'&&l.item!=='orb')
-    const mist=regular.slice(baseCount+144+18,baseCount+144+18+12)
+    const mist=regular.slice(baseCount+supplementCount+18,baseCount+supplementCount+18+12)
     assert.equal(mist.filter(l=>l.item==='mist').length,6)
     assert.equal(mist.filter(l=>l.item==='mistPod').length,6)
-    assert.equal(regular.length,baseCount+144+18+12+map.places.length)
-    assert.ok(regular.slice(baseCount+144+18+12).every(l=>l.item==='gasCan'))
-    assert.equal(extra.length,144)
-    assert.equal(extra.filter(l=>items[l.item].kind==='mod').length,108)
-    assert.equal(extra.filter(l=>['bandage','aid'].includes(l.item)).length,18)
-    assert.equal(extra.filter(l=>['drink','pain'].includes(l.item)).length,18)
+    assert.equal(regular.length,baseCount+supplementCount+18+12+map.places.length)
+    assert.ok(regular.slice(baseCount+supplementCount+18+12).every(l=>l.item==='gasCan'))
+    assert.equal(extra.length,supplementCount)
+    assert.equal(extra.filter(l=>items[l.item].kind==='mod').length,anchors/12*6)
+    assert.equal(extra.filter(l=>['bandage','aid'].includes(l.item)).length,anchors/12)
+    assert.equal(extra.filter(l=>['drink','pain'].includes(l.item)).length,anchors/12)
     assert.equal(new Set(extra.map(l=>l.x+','+l.z)).size,extra.length)
-    for(const place of map.places){
+    for(const place of [...map.places,...(map.landmarks??[])]){
       const local=extra.filter(l=>Math.hypot(l.x-place.x,l.z-place.z)<64)
       for(const kind of ['heal','boost','mod'])
         assert.ok(local.some(l=>items[l.item].kind===kind),place.name+' lacks '+kind+' for seed '+seed)

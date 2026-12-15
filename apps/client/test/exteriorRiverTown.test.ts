@@ -1,57 +1,99 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
-import {exteriorBridgeHeight,exteriorBridges,exteriorPaiNan} from '@rift/game'
-import {hallGeometry,hallSite,hallTreeOverlap} from '../src/exteriorHall.js'
-import {riverTownSite} from '../src/exteriorRiverTown.js'
-import {bridges,landCover,treeWidth} from '../src/exteriorSkin.js'
+import {exteriorBridgeHeight,exteriorActiveBridges,exteriorPaiNan,exteriorPaiNanRoofHeight,paiNanToWorld,paiNanProfileBounds} from '@rift/game'
+import {hallSite,hallTreeOverlap} from '../src/exteriorHall.js'
+import {riverTownGeometry,riverTownSite} from '../src/exteriorRiverTown.js'
+import {bridges,islandSkin,landCover,treeWidth} from '../src/exteriorSkin.js'
+import {planTiles} from '../src/exteriorGrid.js'
 
-test('the river district has one indexed batch, open window centres and real plank faces',()=>{
-  const site=riverTownSite()!
-  assert.deepEqual(new Set(exteriorPaiNan().map(b=>b.bank)),new Set(['west','east']))
-  assert.equal(site.sections.length,exteriorPaiNan().length)
+const light={density:{value:.001},fogTint:{value:new T.Color()}}
+test('Pai Nan packs both rows in one oriented batch, with exact roof and clear apertures at both LODs',()=>{
+  const site=riverTownSite()!,model=exteriorPaiNan()
+  assert.deepEqual(new Set(model.map(b=>b.bank)),new Set(['west','east']))
+  assert.ok(model.length>=22&&model.length<=26)
+  assert.ok(model.filter(b=>!b.closed).length>=14)
+  assert.equal(site.sections.length,model.length)
   assert.ok(site.uniforms.sunHeight.value.image.width<=768)
-  const light={density:{value:.001},fogTint:{value:new T.Color()}}
-  const rock=new T.Texture(),wood=new T.Texture()
-  const {mesh,shell}=hallGeometry(site,light,rock,wood)
-  const {geometry:g}=mesh
-  assert.ok(g.index!.count>shell&&g.index!.count/3<10500)
+  const rock=new T.Texture(),wood=new T.Texture(),{mesh,shell}=riverTownGeometry(site,light,rock,wood)
+  mesh.updateMatrixWorld(true)
+  const {geometry:g}=mesh,ray=new T.Raycaster()
+  assert.equal(g.groups.length,0)
+  assert.ok(g.index!.count>shell&&g.index!.count/3<18000&&shell/3<15000)
   assert.ok(g.attributes.position.array.every(Number.isFinite))
-  assert.ok(g.attributes.surface.array.some(n=>n===3)&&g.attributes.surface.array.some(n=>n===4))
-  const ray=new T.Raycaster()
-  for(const {model:{walls}} of site.sections)for(const b of walls.filter(w=>w.kind==='lintel')){
-    const head=b.y-b.h/2
-    const sill=walls.find(w=>w.kind==='sill'&&w.x===b.x&&w.z===b.z&&w.y+w.h/2<head&&w.y+w.h/2>head-3.2)
-    const mid=sill?(head+sill.y+sill.h/2)/2:head-.61
-    const direction=new T.Vector3(b.w>b.d?0:1,0,b.w>b.d?1:0)
-    ray.set(new T.Vector3(b.x,mid,b.z).addScaledVector(direction,-.36),direction)
-    ray.far=.72
-    assert.equal(ray.intersectObject(mesh).length,0,JSON.stringify(b))
+  for(const count of [Infinity,shell]){
+    g.setDrawRange(0,count)
+    for(const b of model){
+      const r=b.roof
+      for(const u of [-.45,-.18,0,.23,.46])for(const v of [-.43,0,.43]){
+        const x=r.x+r.w*u,z=r.z+r.d*v,p=paiNanToWorld(x,z)
+        const y=exteriorPaiNanRoofHeight(r,x,z)
+        assert.notEqual(y,undefined,b.id)
+        ray.set(new T.Vector3(p.x,y!+.3,p.z),new T.Vector3(0,-1,0))
+        ray.far=.51
+        const hit=ray.intersectObject(mesh)[0]
+        assert.ok(hit&&Math.abs(hit.point.y-y!)<.004,b.id+' roof')
+      }
+      if(b.closed)continue
+      for(const door of b.doors){
+        const {entry,inside}=door,u=inside.x-entry.x,v=inside.z-entry.z,length=Math.hypot(u,v),x=u/length,z=v/length
+        const origin=paiNanToWorld(entry.x,entry.z),end=paiNanToWorld(entry.x+x,entry.z+z)
+        ray.set(new T.Vector3(origin.x,b.base+1.58,origin.z),new T.Vector3(end.x-origin.x,0,end.z-origin.z))
+        ray.far=length
+        assert.equal(ray.intersectObject(mesh).length,0,b.id+' doorway')
+      }
+    }
   }
   rock.dispose();wood.dispose();g.dispose();mesh.material.dispose()
   site.uniforms.sunHeight.value.dispose()
 })
 
-test('street clearing for the second site does not reroll distant trees',()=>{
+test('rotated town clearing leaves other tropical trees and road pixels untouched',()=>{
   const camp=hallSite(),town=riverTownSite()!
   const before=landCover('sanhok',camp),after=landCover('sanhok',camp,town)
   const kept=before.forest.flat().filter(t=>!hallTreeOverlap(town.cleared,t.x,t.z,treeWidth('sanhok',t.h)*.5+1))
   assert.deepEqual(after.forest.flat(),kept)
+  const a=before.mask.image.data,b=after.mask.image.data
+  for(let i=0;i<a.length;i+=2)assert.equal(a[i],b[i])
   before.mask.dispose();after.mask.dispose()
   camp.uniforms.sunHeight.value.dispose();town.uniforms.sunHeight.value.dispose()
 })
 
-test('the timber deck follows the same arch as the walker under a vertical ray',()=>{
-  const deck=exteriorBridges('sanhok').find(b=>b.lift)!
-  assert.ok(deck)
+test('both visible short bridge styles retain the exact traversable arch',()=>{
+  const active=exteriorActiveBridges('sanhok')
+  const decks=active.filter(b=>b.id.startsWith('sanhok-painan-'))
+  assert.equal(decks.length,2)
+  assert.ok(!active.some(b=>b.id==='sanhok-walk-0'))
   const mesh=bridges('sanhok'),ray=new T.Raycaster()
-  const {x,y,z,dx,dz,length}=deck
-  for(let i=0;i<41;i++){
-    const s=(i/40-.5)*(length-.14)
-    ray.set(new T.Vector3(x+s*dx,y+4,z+s*dz),new T.Vector3(0,-1,0))
-    const hit=ray.intersectObject(mesh)[0]
-    assert.ok(hit,'bridge must be solid at '+s)
-    assert.ok(Math.abs(hit.point.y-exteriorBridgeHeight(deck,s))<.008,JSON.stringify(hit.point))
+  for(const deck of decks){
+    const {x,y,z,dx,dz,length}=deck
+    for(let i=0;i<=64;i++)for(const offset of [-.33,0,.33]){
+      const s=(i/64-.5)*(length-.05),u=offset*deck.width
+      ray.set(new T.Vector3(x+s*dx+u*dz,y+4,z+s*dz-u*dx),new T.Vector3(0,-1,0))
+      const hit=ray.intersectObject(mesh)[0]
+      assert.ok(hit,'bridge must be visible at '+s)
+      assert.ok(Math.abs(hit.point.y-exteriorBridgeHeight(deck,s))<.008,deck.id+' '+s+': '+hit.point.y)
+    }
   }
   mesh.geometry.dispose();mesh.material.dispose()
+})
+
+test('the river-specific lookups and higher-detail allowance are bounded to Pai Nan',t=>{
+  t.mock.method(T.TextureLoader.prototype,'load',()=>new T.Texture())
+  const school=hallSite(),town=riverTownSite()!,mask=new T.DataTexture(),depth=new T.DataTexture()
+  const island=islandSkin('sanhok',mask,depth,school,town)
+  const peer=islandSkin('sanhok',mask,depth,school)
+  const local=island.landAt({x:-200,z:600})
+  assert.equal(island.land.fragmentShader,peer.land.fragmentShader)
+  assert.equal(island.sea.material.fragmentShader,peer.sea.material.fragmentShader)
+  assert.notEqual(local,island.land)
+  assert.equal(local.uniforms.sunHeightRiver.value,town.uniforms.sunHeight.value)
+  assert.match(local.fragmentShader,/riverAxes/)
+  assert.equal(island.landAt({x:800,z:200}),island.land)
+  const p=paiNanProfileBounds
+  const stands=planTiles('sanhok',p.x-385,p.z,new Map())
+  const cell=stands.find(q=>q.column===9&&q.row===13)
+  assert.ok(cell&&cell.lod<=1)
+  island.dispose();peer.dispose();mask.dispose();depth.dispose()
+  school.uniforms.sunHeight.value.dispose();town.uniforms.sunHeight.value.dispose()
 })

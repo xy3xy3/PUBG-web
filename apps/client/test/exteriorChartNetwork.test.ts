@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {exteriorBlueprint,exteriorBridges,exteriorRoads} from '@rift/game'
+import {exteriorBlueprint,exteriorActiveBridges,exteriorRoads} from '@rift/game'
 import {exteriorChartNetwork} from '../src/exteriorChartNetwork.js'
 
 for(const map of ['br','sanhok'] as const){
   test(map+': chart highlights just the metric deck and keeps every dry approach a road',()=>{
     const width=768,metres=exteriorBlueprint[map].extent/width
     const {roads,bridges}=exteriorChartNetwork(map,width)
-    const deck=exteriorBridges(map),routes=exteriorRoads(map)
+    const deck=exteriorActiveBridges(map),routes=exteriorRoads(map)
     const close=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-7,a+' != '+b)
     assert.equal(roads.length,routes.length)
     assert.equal(bridges.length,deck.length)

@@ -7,6 +7,7 @@ import {createExplorer,placeExplorer,stepExplorer,type ExplorerState} from '../p
 import {exteriorCampHall,type CampHall} from '../packages/game/src/exteriorCampHall.js'
 import {exteriorCampOutworks} from '../packages/game/src/exteriorCampOutworks.js'
 import {exteriorPaiNan} from '../packages/game/src/exteriorPaiNan.js'
+import {paiNanFrame,paiNanToWorld} from '../packages/game/src/exteriorPaiNanFrame.js'
 import {exteriorParadise} from '../packages/game/src/exteriorParadise.js'
 import {exteriorRuins} from '../packages/game/src/exteriorRuins.js'
 import {exteriorDocks} from '../packages/game/src/exteriorDocks.js'
@@ -32,10 +33,10 @@ import {exteriorSahmee} from '../packages/game/src/exteriorSahmee.js'
 import {exteriorMylta} from '../packages/game/src/exteriorMylta.js'
 import {exteriorTatMok} from '../packages/game/src/exteriorTatMok.js'
 
-type District={map:ExplorerState['map'];shells:()=>readonly CampHall[]}
+type District={map:ExplorerState['map'];shells:()=>readonly CampHall[];frame?:{toWorld:(x:number,z:number)=>{x:number;z:number};yaw:number}}
 const districts:Record<string,District>={
   Bootcamp:{map:'sanhok',shells:()=>[exteriorCampHall(),...exteriorCampOutworks()]},
-  PaiNan:{map:'sanhok',shells:exteriorPaiNan},
+  PaiNan:{map:'sanhok',shells:exteriorPaiNan,frame:{toWorld:paiNanToWorld,yaw:paiNanFrame.yaw}},
   Paradise:{map:'sanhok',shells:()=>[exteriorParadise()]},
   Ruins:{map:'sanhok',shells:()=>[exteriorRuins()]},
   Docks:{map:'sanhok',shells:()=>[exteriorDocks()]},
@@ -72,12 +73,13 @@ function canLeave(s:ExplorerState,yaw:number){
   return false
 }
 
-function check({map,shells}:District){
+function check({map,shells,frame}:District){
   let approaches=0,contacts=0,traps=0
   const examples:object[]=[]
   function approach(x:number,z:number,yaw:number,distance:number){
     const s=createExplorer(map)
-    placeExplorer(s,x,z,0);s.yaw=yaw
+    const start=frame?.toWorld(x,z)??{x,z},worldYaw=yaw-(frame?.yaw??0)
+    placeExplorer(s,start.x,start.z,0);s.yaw=worldYaw
     approaches++
     // At 15 Hz even the swimming sprint advances 30 cm per clear tick.
     for(let i=0;i<Math.ceil(distance/.30)+20;i++){
@@ -87,9 +89,9 @@ function check({map,shells}:District){
       contacts++
       // A wall stopping forward movement is expected. Count a trap only
       // if *none* of eight independent exits works from the same contact.
-      for(let k=0;k<8;k++)if(canLeave(s,yaw+Math.PI+k*Math.PI/4))return
+      for(let k=0;k<8;k++)if(canLeave(s,worldYaw+Math.PI+k*Math.PI/4))return
       traps++
-      if(examples.length<3)examples.push({start:[x,z],yaw,at:[s.x,s.y,s.z]})
+      if(examples.length<3)examples.push({start:[start.x,start.z],yaw:worldYaw,at:[s.x,s.y,s.z]})
       return
     }
   }

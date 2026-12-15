@@ -38,7 +38,8 @@ export function hallTreads(s:Flight):Box[]{
 // Orthographic depth from the same fixed NW sun as the island. Rasterize
 // axis-aligned solids only once. A local 8-bit texture avoids a shadow pass
 // over every page of the island and works through the actual window holes.
-export function hallSun(boxes:Box[],paving:readonly Slot[]=[],receiverFloor=Infinity){
+export function hallSun(boxes:Box[],paving:readonly Slot[]=[],receiverFloor=Infinity,projection:readonly [number,number]=[.74,.47]){
+  const [sunX,sunZ]=projection
   const bottom=Math.min(receiverFloor,...boxes.map(b=>b.y-b.h/2))-1
   const span=Math.max(...boxes.map(b=>b.y+b.h/2))-bottom+1
   const region=[...boxes,...paving]
@@ -51,15 +52,15 @@ export function hallSun(boxes:Box[],paving:readonly Slot[]=[],receiverFloor=Infi
   for(const {x,y,z,w,h,d} of boxes){
     const lo=y-bottom-h/2,hi=lo+h
     const x0=x-u-w/2,x1=x0+w,z0=z-v-d/2,z1=z0+d
-    const i0=Math.floor((x0+.74*lo)/step),i1=Math.floor((x1+.74*hi)/step)
-    const j0=Math.floor((z0+.47*lo)/step),j1=Math.floor((z1+.47*hi)/step)
+    const i0=Math.floor((x0+sunX*lo)/step),i1=Math.floor((x1+sunX*hi)/step)
+    const j0=Math.floor((z0+sunZ*lo)/step),j1=Math.floor((z1+sunZ*hi)/step)
     for(let j=j0;j<=j1;j++){
       const b=(j+.5)*step
-      const top=Math.min(hi,(b-z0)/.47),base=Math.max(lo,(b-z1)/.47)
+      const top=Math.min(hi,(b-z0)/sunZ),base=Math.max(lo,(b-z1)/sunZ)
       for(let i=i0;i<=i1;i++){
         const a=(i+.5)*step
-        const upper=Math.min(top,(a-x0)/.74)
-        if(upper<Math.max(base,(a-x1)/.74))continue
+        const upper=Math.min(top,(a-x0)/sunX)
+        if(upper<Math.max(base,(a-x1)/sunX))continue
         const k=2*(j*n+i)
         depth[k]=Math.max(depth[k],Math.round(255*upper/span))
       }
@@ -111,10 +112,10 @@ const unite=(sites:readonly Slot[]):Slot=>{
 /** Build one local geometry batch and atlas without sharing paint choices,
  * reference levels or clearance rectangles between distant districts. */
 export function surveySite(parts:readonly Section[],paved:readonly Slot[],cleared:readonly Slot[],river=false,
-  shade:readonly Box[]=[],receiverFloor?:number){
+  shade:readonly Box[]=[],receiverFloor?:number,projection?:readonly [number,number]){
   const sections=parts.map(s=>({...s,bounds:hallBounds(s.model),steps:s.model.stairs.flatMap(hallTreads)}))
   const bounds=river?unite(sections.map(s=>s.bounds)):sections[0].bounds
-  const sun=hallSun([...sections.flatMap(({model,steps})=>[...model.walls,...model.floors,...steps]),...shade],paved,receiverFloor)
+  const sun=hallSun([...sections.flatMap(({model,steps})=>[...model.walls,...model.floors,...steps]),...shade],paved,receiverFloor,projection)
   const {x,z,w,d}=bounds
   const uniforms={sunHeight:{value:sun.tex},sunOrigin:{value:sun.origin},sunSize:{value:sun.size},
     sunSpan:{value:sun.span},sunStep:{value:sun.step},courtyard:{value:new T.Vector4(x,z,w/2,d/2)}}

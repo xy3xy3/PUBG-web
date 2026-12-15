@@ -1,13 +1,23 @@
 import {exteriorNetwork} from './exteriorElevation.js'
-import type {ExteriorMap} from './exteriorInfrastructure.js'
+import type {ExteriorBridge,ExteriorMap} from './exteriorInfrastructure.js'
+import {exteriorPaiNanWalkCrossings,paiNanLegacyBridgeId} from './exteriorPaiNanProfile.js'
 
 export {exteriorBridgeHeight} from './exteriorInfrastructure.js'
 export type {ExteriorRoad,ExteriorBridge} from './exteriorInfrastructure.js'
+export {exteriorActiveDeckHeight} from './exteriorElevation.js'
 
 /** Dry carriageways and their approaches. Bridge decks are separate so
  * renderers never project a duplicate road onto the bottom of a river. */
 export function exteriorRoads(map:ExteriorMap){return exteriorNetwork(map).roads}
 export function exteriorBridges(map:ExteriorMap){return exteriorNetwork(map).bridges}
+let activeSanhok:readonly ExteriorBridge[]|undefined
+/** Render/map bridge list for the exploration viewer. The authored island
+ * infrastructure and all original highway records remain independently
+ * available through exteriorBridges; this swaps only the old local walk. */
+export function exteriorActiveBridges(map:ExteriorMap){
+  if(map!=='sanhok')return exteriorBridges(map)
+  return activeSanhok??=[...exteriorBridges(map).filter(b=>b.id!==paiNanLegacyBridgeId),...exteriorPaiNanWalkCrossings()]
+}
 export function exteriorDeckHeight(map:ExteriorMap,x:number,z:number){
   return exteriorNetwork(map).deck(x,z)
 }

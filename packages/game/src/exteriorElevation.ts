@@ -3,6 +3,8 @@ import {exteriorBlueprint,type OverviewPoint} from './exteriorBlueprint.js'
 
 import {exteriorCaveProfile,inExteriorCave} from './exteriorCaveProfile.js'
 import {exteriorQuarryPondLevel,exteriorQuarryProfile,inExteriorQuarry} from './exteriorQuarryProfile.js'
+import {paiNanToLocal} from './exteriorPaiNanFrame.js'
+import {exteriorPaiNanLocalDeck,exteriorPaiNanProfile,inPaiNanProfile,isNearPaiNanProfile} from './exteriorPaiNanProfile.js'
 export {exteriorQuarryAccess,exteriorQuarryBounds,exteriorQuarryPonds,exteriorQuarryRockMask} from './exteriorQuarryProfile.js'
 
 type Island=keyof typeof exteriorBlueprint
@@ -143,6 +145,7 @@ export function exteriorHeight(map:Island,x:number,z:number){
   if(map==='sanhok'){
     if(inExteriorQuarry(x,z))return exteriorQuarryProfile(x,z,ground,network.roadDistance(x,z))
     if(inExteriorCave(x,z))return exteriorCaveProfile(x,z,ground,network.roadDistance(x,z))
+    return exteriorPaiNanProfile(x,z,ground,network.roads)
   }
   return ground
 }
@@ -156,9 +159,18 @@ export function exteriorQuarryWater(map:Island,x:number,z:number){
 }
 
 /** Top surface for walkers; boats and the terrain mesh use exteriorHeight. */
-export function exteriorSurface(map:Island,x:number,z:number){
+export function exteriorActiveDeckHeight(map:Island,x:number,z:number){
   const layout=exteriorNetwork(map)
-  return layout.deck(x,z)??exteriorHeight(map,x,z)
+  if(map==='sanhok'&&isNearPaiNanProfile(x,z)){
+    const p=paiNanToLocal(x,z)
+    // This window contains the old village span and no highway bridge.
+    // Do not return the old deck under the relocated pedestrian spans.
+    if(inPaiNanProfile(p.x,p.z))return exteriorPaiNanLocalDeck(p.x,p.z)
+  }
+  return layout.deck(x,z)
+}
+export function exteriorSurface(map:Island,x:number,z:number){
+  return exteriorActiveDeckHeight(map,x,z)??exteriorHeight(map,x,z)
 }
 
 export const exteriorTileSize=200

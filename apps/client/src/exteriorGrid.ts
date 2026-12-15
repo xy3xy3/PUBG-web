@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {exteriorBlueprint,exteriorCavePool,exteriorHeight,exteriorTile,exteriorTileSize as side} from '@rift/game'
+import {exteriorBlueprint,exteriorCavePool,exteriorHeight,paiNanProfileBounds,exteriorTile,exteriorTileSize as side} from '@rift/game'
 
 export type Island=keyof typeof exteriorBlueprint
 export type Detail=0|1|2
@@ -19,7 +19,15 @@ export function planTiles(map:Island,x:number,z:number,resident:ReadonlyMap<numb
       const key=row*count+column,prev=resident.get(key)?.lod??farLod
       const distance=side*Math.hypot(column+.5-cx,row+.5-cz)
       if(distance>970+(prev<3?60:0))continue
-      const lod=distance<236+(prev===0?52:0)?0:distance<488+(prev<=1?56:0)?1:2
+      let lod:Detail=distance<236+(prev===0?52:0)?0:distance<488+(prev<=1?56:0)?1:2
+      if(map==='sanhok'){
+        const originX=(column-count/2)*side,originZ=(row-count/2)*side
+        const {x:tx,z:tz,w,d}=paiNanProfileBounds
+        if(tx-w*.5<originX+side&&tx+w*.5>originX&&tz-d*.5<originZ+side&&tz+d*.5>originZ)
+          // Keep the actual 3.125/6.25 m river cross section stable when
+          // looking in from flight, without refining other island pages.
+          lod=distance<(prev===0?510:465)?0:Math.min(lod,1) as Detail
+      }
       plan.push({key,column,row,lod,distance})
     }
   }

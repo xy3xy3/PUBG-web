@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createExplorer,stepExplorer,placeExplorer,exteriorHeight,exteriorBridgeHeight,exteriorBridges,world,type ExplorerState,type ExplorerInput} from '../src/index.js'
+import {createExplorer,stepExplorer,placeExplorer,exteriorHeight,exteriorBridgeHeight,exteriorActiveBridges,world,type ExplorerState,type ExplorerInput} from '../src/index.js'
 
 function advance(s:ExplorerState,input:ExplorerInput,seconds:number,hz=60){
   for(let i=0;i<seconds*hz;i++)stepExplorer(s,input,1/hz)
@@ -72,7 +72,7 @@ for(const [map,radius] of [['br',4000],['sanhok',2000]] as const){
 
   test(map+' walkers cross the raised deck, while swimmers can pass underneath',()=>{
     const s=createExplorer(map)
-    for(const b of exteriorBridges(map)){
+    for(const b of exteriorActiveBridges(map)){
       // Start on the graded approach and traverse both joints at walking speed.
       const run=b.length/2+3
       placeExplorer(s,b.x-b.dx*run,b.z-b.dz*run,0)

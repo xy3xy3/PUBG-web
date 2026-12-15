@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {exteriorHeight,exteriorSurface} from '../src/exteriorElevation.js'
+import {exteriorHeight,exteriorNetwork,exteriorSurface} from '../src/exteriorElevation.js'
 import {exteriorBridgeHeight,exteriorBridges,exteriorDeckHeight,exteriorRoadDistance,exteriorRoads} from '../src/exteriorRoads.js'
+import {paiNanLegacyBridgeId} from '../src/exteriorPaiNanProfile.js'
 
 for(const [map,count] of [['br',6],['sanhok',6]] as const){
   test(map+': the entire metric road network is dry and graded at one-metre intervals',()=>{
@@ -35,27 +36,33 @@ for(const [map,count] of [['br',6],['sanhok',6]] as const){
     assert.equal(bridges.filter(b=>!b.lift).length,count)
     assert.equal(bridges.filter(b=>b.lift).length,map==='sanhok'?1:0)
     for(const b of bridges){
+      // The authored legacy network still contains the first Pai Nan bridge.
+      // Its new active replacements have their own deck and ground tests.
+      const legacy=map==='sanhok'&&b.id===paiNanLegacyBridgeId
+      const ground=legacy?exteriorNetwork(map).height:(x:number,z:number)=>exteriorHeight(map,x,z)
+      const surface=legacy?(x:number,z:number)=>exteriorDeckHeight(map,x,z)??ground(x,z):
+        (x:number,z:number)=>exteriorSurface(map,x,z)
       assert.ok(Math.abs(Math.hypot(b.dx,b.dz)-1)<1e-8)
       const point=(s:number,t:number)=>[b.x+b.dx*s-b.dz*t,b.z+b.dz*s+b.dx*t] as const
       for(const k of [-1,1]){
         for(const t of [0,-b.width/2,b.width/2]){
           const [x,z]=point(k*b.length/2,t)
           assert.equal(exteriorDeckHeight(map,x,z),b.y)
-          assert.ok(Math.abs(exteriorHeight(map,x,z)-b.y)<.03,b.id+' abutment')
+          assert.ok(Math.abs(ground(x,z)-b.y)<.03,b.id+' abutment')
           const outside=point(k*(b.length/2+.01),t)
           assert.equal(exteriorDeckHeight(map,...outside),undefined)
-          assert.ok(Math.abs(exteriorSurface(map,...outside)-b.y)<.03,b.id+' approach lip')
+          assert.ok(Math.abs(surface(...outside)-b.y)<.03,b.id+' approach lip')
         }
         const shoulder=point(0,k*(b.width/2+.1))
         assert.equal(exteriorDeckHeight(map,...shoulder),undefined)
-        assert.ok(exteriorSurface(map,...shoulder)<-2)
+        assert.ok(surface(...shoulder)<-2)
       }
       for(let s=-b.length/2;s<b.length/2;s+=2){
         const [x,z]=point(s,0)
-        assert.ok(Math.abs(exteriorSurface(map,x,z)-exteriorBridgeHeight(b,s))<1e-6)
+        assert.ok(Math.abs(surface(x,z)-exteriorBridgeHeight(b,s))<1e-6)
         assert.ok(exteriorRoadDistance(map,x,z)<1e-6)
       }
-      assert.ok(exteriorHeight(map,b.x,b.z)<-3,b.id+' water below')
+      assert.ok(ground(b.x,b.z)<-3,b.id+' water below')
     }
   })
 }

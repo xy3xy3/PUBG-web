@@ -17,7 +17,8 @@ import {exteriorMylta,exteriorMyltaArea,exteriorMyltaRoofHeight} from './exterio
 import {exteriorMyltaPower,exteriorMyltaPowerArea,exteriorMyltaPowerRoofHeight} from './exteriorMyltaPower.js'
 import {exteriorMongnai,exteriorMongnaiArea,exteriorMongnaiRoofHeight} from './exteriorMongnai.js'
 import {exteriorNovorepnoye,exteriorNovorepnoyeArea,exteriorNovorepnoyeRoofHeight} from './exteriorNovorepnoye.js'
-import {exteriorPaiNan,exteriorPaiNanArea} from './exteriorPaiNan.js'
+import {exteriorPaiNan,exteriorPaiNanArea,exteriorPaiNanLocalArea,exteriorPaiNanRoofHeight} from './exteriorPaiNan.js'
+import {paiNanToLocal,paiNanToWorld} from './exteriorPaiNanFrame.js'
 import {exteriorPrison,exteriorPrisonArea} from './exteriorPrison.js'
 import {exteriorPrimorsk,exteriorPrimorskArea,exteriorPrimorskRoofHeight} from './exteriorPrimorsk.js'
 import {exteriorParadise,exteriorParadiseArea,exteriorParadiseRoofHeight} from './exteriorParadise.js'
@@ -200,7 +201,13 @@ function nearby(map:ExplorerState['map'],x:number,z:number){
     cave??=exteriorCave()
     return inside(cave.bounds,x,z,.55)?cave:undefined
   }
-  const sites=inside(exteriorPaiNanArea,x,z)?(paiSites??=exteriorPaiNan().map(hall=>({hall,bounds:hall.bounds}))):camp(x,z)
+  return hallAt(camp(x,z),x,z)
+}
+function paiNanAt(x:number,z:number){
+  if(!inside(exteriorPaiNanLocalArea,x,z,.55))return
+  return hallAt(paiSites??=exteriorPaiNan().map(hall=>({hall,bounds:hall.bounds})),x,z)
+}
+function hallAt(sites:readonly Site[]|undefined,x:number,z:number){
   if(!sites)return
   // Both shells can matter at a tight alley or between adjacent porches.
   let first:Hall|undefined,multiple:Hall[]|undefined
@@ -223,9 +230,10 @@ function ramp(b:Stair,x:number,z:number){
 
 // A pitched cap changes only the outside support. Keep the flat underside
 // of the ceiling for anyone in the room below it.
-function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number){
+function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number,pai=false){
   const flat=b.y+b.h*.5
   if(b.kind!=='roof')return flat
+  if(pai)return exteriorPaiNanRoofHeight(b,x,z)??flat
   if(hall===resort)return exteriorParadiseRoofHeight(b,x,z)
   if(hall===northbank)return exteriorGeorgopolNorthRoofHeight(b,x,z)??flat
   if(hall===pochinki)return exteriorPochinkiRoofHeight(b,x,z)??flat
@@ -246,11 +254,11 @@ function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number){
   return flat
 }
 
-function room(hall:Hall,x:number,z:number,feet:number,step:number){
+function room(hall:Hall,x:number,z:number,feet:number,step:number,pai=false){
   let top=-Infinity,rim=-Infinity,ceiling=Infinity
   for(const boxes of [hall.floors,hall.walls])for(const b of boxes){
     if(!inside(b,x,z,radius))continue
-    const hi=boxTop(hall,b,x,z),lo=b.y-b.h*.5
+    const hi=boxTop(hall,b,x,z,pai),lo=b.y-b.h*.5
     if(hi<=feet+step+epsilon){
       if(boxes===hall.walls||inside(b,x,z))top=Math.max(top,hi)
       else rim=Math.max(rim,hi)
@@ -274,9 +282,14 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // Read the destination's grade, on the right island, before a step
   // wedges the walker overhead.
   if(ceiling<Infinity){
-    const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta||hall===myltaTown||hall===novo||hall===primorsk||hall===hospital||hall===shelter?'br':
-      hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||hall===khao||hall===mongnai||hall===kampong||hall===sahmee||hall===tatMok||hall===lakawi||hall===tambang||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
-    if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
+    if(pai){
+      const p=paiNanToWorld(x,z)
+      if(ceiling<exteriorHeight('sanhok',p.x,p.z)+body-epsilon)return
+    }else{
+      const map=hall===school||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta||hall===myltaTown||hall===novo||hall===primorsk||hall===hospital||hall===shelter?'br':
+        hall===alpha||hall===bravo||hall===charlie||hall===cave||hall===docks||hall===khao||hall===mongnai||hall===kampong||hall===sahmee||hall===tatMok||hall===lakawi||hall===tambang?'sanhok':undefined
+      if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
+    }
   }
   return {top,ceiling}
 }
@@ -285,28 +298,68 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
 // lowest clear support above the overlap, never through the building to
 // the ground. A camera already clear of solids continues falling normally.
 export function settleBuilding(s:ExplorerState,eye:number,step:number){
+  if(s.map==='sanhok'&&inside(exteriorPaiNanArea,s.x,s.z,.8)){
+    const p=paiNanToLocal(s.x,s.z),local=paiNanAt(p.x,p.z)
+    if(local)return settleAt(s,local,p.x,p.z,eye,step,true)
+  }
   const hall=nearby(s.map,s.x,s.z)
   if(!hall)return
+  settleAt(s,hall,s.x,s.z,eye,step,false)
+}
+function settleAt(s:ExplorerState,hall:Hall,x:number,z:number,eye:number,step:number,pai:boolean){
   const feet=s.y-eye
-  const space=room(hall,s.x,s.z,feet,step)
+  const space=room(hall,x,z,feet,step,pai)
   if(space){
     s.y=Math.max(s.y,space.top+eye)
     return
   }
   const heights:number[]=[]
   for(const b of [...hall.floors,...hall.walls])
-    if(inside(b,s.x,s.z,radius))heights.push(boxTop(hall,b,s.x,s.z))
+    if(inside(b,x,z,radius))heights.push(boxTop(hall,b,x,z,pai))
   for(const b of hall.stairs)
-    if(inside(b,s.x,s.z,radius))heights.push(ramp(b,s.x,s.z))
+    if(inside(b,x,z,radius))heights.push(ramp(b,x,z))
   for(const y of heights.sort((a,b)=>a-b)){
     if(y<feet)continue
-    const support=room(hall,s.x,s.z,y,step)
+    const support=room(hall,x,z,y,step,pai)
     if(support){s.y=Math.max(y,support.top)+eye;return}
   }
 }
 
+/** The district has one orthogonal frame: check collisions and slide
+ * along its walls there, then return only world coordinates to Explorer. */
+function walkPaiNan(s:ExplorerState,x:number,z:number,eye:number,step:number){
+  const p=paiNanToLocal(x,z),hall=paiNanAt(p.x,p.z)
+  if(!hall)return
+  const feet=s.y-eye
+  const contact=(space:ReturnType<typeof room>,worldX:number,worldZ:number)=>({
+    x:worldX,z:worldZ,floor:(space?.top??-Infinity)+eye,ceiling:(space?.ceiling??Infinity)-body+eye,
+  })
+  const goal=room(hall,p.x,p.z,feet,step,true)
+  if(goal)return contact(goal,x,z)
+  const start=paiNanToLocal(s.x,s.z)
+  const attempt=(u:number,v:number)=>{
+    const nearby=paiNanAt(u,v)
+    return nearby?room(nearby,u,v,feet,step,true):{top:-Infinity,ceiling:Infinity}
+  }
+  const alongU=attempt(p.x,start.z)
+  if(alongU){
+    const q=paiNanToWorld(p.x,start.z)
+    return contact(alongU,q.x,q.z)
+  }
+  const alongV=attempt(start.x,p.z)
+  if(alongV){
+    const q=paiNanToWorld(start.x,p.z)
+    return contact(alongV,q.x,q.z)
+  }
+  return contact(attempt(start.x,start.z),s.x,s.z)
+}
+
 // Retest axes separately so a diagonal input slides along the wall.
 export function walkBuilding(s:ExplorerState,x:number,z:number,eye:number,step:number){
+  if(s.map==='sanhok'&&inside(exteriorPaiNanArea,x,z,.8)){
+    const local=walkPaiNan(s,x,z,eye,step)
+    if(local)return local
+  }
   const hall=nearby(s.map,x,z)
   if(!hall)return
   const feet=s.y-eye

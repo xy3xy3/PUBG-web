@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaFocus,exteriorCampAlphaArrival,exteriorCampBravoFocus,exteriorCampBravoArrival,exteriorCampCharlieFocus,exteriorCampCharlieArrival,exteriorKhaoFocus,exteriorKhaoArrival,exteriorMongnaiFocus,exteriorMongnaiArrival,exteriorKampongFocus,exteriorKampongArrival,exteriorSahmeeFocus,exteriorSahmeeArrival,exteriorTatMokFocus,exteriorTatMokArrival,exteriorLakawiFocus,exteriorLakawiArrival,exteriorTambangFocus,exteriorTambangArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinki,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorYasnayaFocus,exteriorYasnayaArrival,exteriorMyltaPowerFocus,exteriorMyltaPowerArrival,exteriorMyltaFocus,exteriorMyltaArrival,exteriorNovorepnoyeFocus,exteriorNovorepnoyeArrival,exteriorPrimorskFocus,exteriorPrimorskArrival,exteriorHospitalFocus,exteriorHospitalArrival,exteriorPrisonFocus,exteriorPrisonArrival,exteriorShelterFocus,exteriorShelterArrival,exteriorQuarryWater,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorPaiNan,paiNanProfileBounds,paiNanToWorld,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaFocus,exteriorCampAlphaArrival,exteriorCampBravoFocus,exteriorCampBravoArrival,exteriorCampCharlieFocus,exteriorCampCharlieArrival,exteriorKhaoFocus,exteriorKhaoArrival,exteriorMongnaiFocus,exteriorMongnaiArrival,exteriorKampongFocus,exteriorKampongArrival,exteriorSahmeeFocus,exteriorSahmeeArrival,exteriorTatMokFocus,exteriorTatMokArrival,exteriorLakawiFocus,exteriorLakawiArrival,exteriorTambangFocus,exteriorTambangArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinki,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorYasnayaFocus,exteriorYasnayaArrival,exteriorMyltaPowerFocus,exteriorMyltaPowerArrival,exteriorMyltaFocus,exteriorMyltaArrival,exteriorNovorepnoyeFocus,exteriorNovorepnoyeArrival,exteriorPrimorskFocus,exteriorPrimorskArrival,exteriorHospitalFocus,exteriorHospitalArrival,exteriorPrisonFocus,exteriorPrisonArrival,exteriorShelterFocus,exteriorShelterArrival,exteriorQuarryWater,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -83,6 +83,45 @@ function paintChart(canvas:HTMLCanvasElement,map:BrMap){
     c.beginPath()
     points.forEach(([u,v],i)=>i?c.lineTo(u,v):c.moveTo(u,v))
     if(closed)c.closePath()
+  }
+  if(map==='sanhok'){
+    // Supersample only the affected patch. The ordinary chart is 15.6 m
+    // per sample; it erases a ~22 m river or a thin space between houses.
+    const bounds=paiNanProfileBounds,pad=24,scale=oldCoordinates/extent
+    const w=bounds.w+2*pad,d=bounds.d+2*pad
+    const x=bounds.x-w*.5,z=bounds.z-d*.5
+    const patch=document.createElement('canvas')
+    patch.width=Math.ceil(w/2.5);patch.height=Math.ceil(d/2.5)
+    const local=patch.getContext('2d')!,buf=local.createImageData(patch.width,patch.height)
+    const prior=new Float32Array(patch.width)
+    for(let j=0;j<patch.height;j++){
+      let last=0
+      for(let i=0;i<patch.width;i++){
+        const east=x+(i+.5)*w/patch.width,south=z+(j+.5)*d/patch.height
+        const y=exteriorHeight(map,east,south),wet=y<0
+        const ridge=clamp((j?y-prior[i]:0)+(i?y-last:0),-13,13)*.82
+        prior[i]=last=y
+        const k=(j*patch.width+i)*4,alt=clamp(y/128,0,1),shore=clamp((y+6)/6,0,1)
+        buf.data[k]=wet?17+12*shore:46+60*alt+ridge
+        buf.data[k+1]=wet?45+19*shore:87+52*alt+ridge
+        buf.data[k+2]=wet?58+20*shore:54+32*alt+ridge
+        buf.data[k+3]=255*clamp(Math.min(i,j,patch.width-1-i,patch.height-1-j)*2.5/pad,0,1)
+      }
+    }
+    local.putImageData(buf,0,0)
+    c.drawImage(patch,(x+extent*.5)*scale,(z+extent*.5)*scale,w*scale,d*scale)
+    // Roof silhouettes are world-projected from live shared footprints,
+    // never pasted from the external reference or snapped to north.
+    for(const b of exteriorPaiNan()){
+      const {x,z,w,d}=b.footprint
+      const outline=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{
+        const p=paiNanToWorld(x+u*w*.5,z+v*d*.5)
+        return [(p.x+extent*.5)*scale,(p.z+extent*.5)*scale] as const
+      })
+      path(outline,true)
+      c.fillStyle=b.finish==='timber'?'#bbb095':b.finish==='rust'?'#be9b86':'#bac5b2'
+      c.fill()
+    }
   }
   const network=exteriorChartNetwork(map,oldCoordinates)
   c.lineCap='round';c.lineJoin='round';c.lineWidth=2;c.strokeStyle='#cead83'

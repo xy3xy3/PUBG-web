@@ -50,8 +50,9 @@ measurements of any other game. Recheck after changing a shoreline or road.
 Compare the ground with the local water level, not just zero; raised decks
 and buildings are separate from that ground.
 
-- **Three labels are over water.** Pai Nan has a bed at −0.75 m and
-  Georgopol at −14.16 m. The dry-anchor search moves 8 m and 56 m,
+- **Three labels were over water in this baseline.** Pai Nan had a bed at −0.75 m and
+  Georgopol at −14.16 m. The Pai Nan revision retains its label coordinates,
+  but that point is now on the rebuilt local bank at approximately +2.36 m. The dry-anchor search moves 8 m and 56 m,
   respectively. Quarry reads +3.44 m but lies under a +5.45 m inland pool.
   Use a checked bank or rim arrival, not the label, for a walking visit.
 - **Two labels lie on the road.** Bootcamp is 3.34 m from the road centre

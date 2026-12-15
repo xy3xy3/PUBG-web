@@ -3,7 +3,7 @@ import {exteriorTile,exteriorTileSize} from '@rift/game'
 import {DistantIsland,farLod,makeTerrainPage,pageHeight,planTiles,stitchPage,type Detail,type Island,type TilePlan} from './exteriorGrid.js'
 import {bridges,islandSkin,landCover} from './exteriorSkin.js'
 import {FieldHall,hallSite} from './exteriorHall.js'
-import {riverTownSite} from './exteriorRiverTown.js'
+import {riverTownGeometry,riverTownSite} from './exteriorRiverTown.js'
 import {paradiseGeometry,paradiseSite} from './exteriorParadise.js'
 import {ruinsGeometry,ruinsSite} from './exteriorRuins.js'
 import {docksGeometry,docksSite} from './exteriorDocks.js'
@@ -121,7 +121,7 @@ export class ExteriorView{
       const {dome,sea,land,common}=this.skin
       this.hall=map==='sanhok'?new FieldHall(site,common):new FieldHall(site,common,schoolGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
-      if(town)this.riverfront=map==='sanhok'?new FieldHall(town,common):new FieldHall(town,common,georgopolGeometry,true,
+      if(town)this.riverfront=map==='sanhok'?new FieldHall(town,common,riverTownGeometry,true):new FieldHall(town,common,georgopolGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       this.grounds=map==='sanhok'?new FieldHall(grounds,common,paradiseGeometry,true):
         new FieldHall(grounds,common,airfieldGeometry,true,

@@ -1,9 +1,10 @@
 import * as T from 'three'
-import {exteriorBlueprint,exteriorBridgeHeight,exteriorBridges,exteriorRoads,exteriorHeight,exteriorQuarryRockMask,exteriorTileSize as side,type ExteriorBridge} from '@rift/game'
+import {exteriorBlueprint,exteriorBridgeHeight,exteriorActiveBridges,exteriorRoads,exteriorHeight,exteriorQuarryRockMask,exteriorTileSize as side,type ExteriorBridge} from '@rift/game'
 import {quarrySurface} from './exteriorQuarry.js'
 import {Batch,random} from './scene/geometry.js'
 import {hallShadow,hallTreeOverlap,type HallSite} from './exteriorHall.js'
 import type {Island} from './exteriorGrid.js'
+import {isLocalRiver,paiNanShadow} from './exteriorRiverTown.js'
 
 export type Copse=Array<{x:number,y:number,z:number,h:number,angle:number}>
 
@@ -47,7 +48,7 @@ export function landCover(map:Island,...sites:(CoverSite|undefined)[]){
       }
     }
   }
-  const count=extent/side,tropic=map==='sanhok',decks=exteriorBridges(map)
+  const count=extent/side,tropic=map==='sanhok',decks=exteriorActiveBridges(map)
   const forest:Copse[]=[],cleared=sites.flatMap(site=>site?.cleared??[])
   for(let i=0;i<count*count;i++){
     const trees:Copse=[],rng=random(0x56738+i*137)
@@ -105,10 +106,45 @@ export function landCover(map:Island,...sites:(CoverSite|undefined)[]){
 // contact. Nothing raises the water bed to draw a crossing.
 export function bridges(map:Island){
   const batch=new Batch()
-  for(const b of exteriorBridges(map)){
+  for(const b of exteriorActiveBridges(map)){
     const angle=Math.atan2(b.dx,b.dz)
     const box=(color:number,u:number,h:number,v:number,w:number,d:number,l:number)=>
       batch.box(color,b.x+u*b.dz+v*b.dx,b.y+h,b.z-u*b.dx+v*b.dz,w,d,l,0,angle)
+    if(b.id==='sanhok-painan-north'||b.id==='sanhok-painan-south'){
+      const stone=b.id==='sanhok-painan-north'
+      const panels=Math.ceil(b.length/(stone?.96:.78)),step=b.length/panels
+      for(let i=0;i<panels;i++){
+        const a=-b.length*.5+i*step,e=a+step,m=(a+e)*.5
+        const lo=exteriorBridgeHeight(b,a)-b.y,hi=exteriorBridgeHeight(b,e)-b.y
+        const h=(lo+hi)*.5,tilt=Math.atan2(lo-hi,step),span=Math.hypot(step,lo-hi)
+        const deck=stone?[0x989182,0xa39b8b,0x9d9587][i%3]:[0x84745f,0x8d7c68,0x766758,0x93826f][i%4]
+        const slab=stone?.28:.19
+        // Rotate about the top centre so both shared curve samples align.
+        const centre=m-Math.sin(tilt)*slab*.5
+        batch.box(deck,b.x+centre*b.dx,b.y+h-Math.cos(tilt)*slab*.5,b.z+centre*b.dz,b.width,slab,span+.004,tilt,angle)
+        for(const side of [-1,1]){
+          const edge=side*(b.width*.5-.09),x=b.x+edge*b.dz+m*b.dx,z=b.z-edge*b.dx+m*b.dz
+          batch.box(stone?0xb1aa98:0x786552,x,b.y+h+(stone?.75:.81),z,stone?.133:.113,stone?.128:.095,span+.007,tilt,angle)
+          if(!stone)batch.box(0x625445,x,b.y+h+.44,z,.075,.064,span+.005,tilt,angle)
+        }
+      }
+      const spaces=Math.ceil(b.length/(stone?1.77:2.63))
+      for(let i=0;i<=spaces;i++){
+        const v=(b.length-.28)*(i/spaces-.5),h=exteriorBridgeHeight(b,v)-b.y
+        for(const side of [-1,1])box(stone?0xa49e90:0x6c5b4d,side*(b.width*.5-.09),h+(stone?.375:.405),v,stone?.143:.113,stone?.77:.83,.14)
+      }
+      for(const v of [-.29,0,.29].map(v=>v*b.length)){
+        const h=exteriorBridgeHeight(b,v)-b.y
+        if(!stone)box(0x5b4d40,0,h-.24,v,b.width+.06,.24,.23)
+        for(const sign of [-1,1]){
+          const u=sign*b.width*.33,x=b.x+u*b.dz+v*b.dx,z=b.z-u*b.dx+v*b.dz
+          const base=exteriorHeight(map,x,z)-b.y-.095
+          const top=h-(stone?.15:.20)
+          if(top>base+.05)box(stone?0x827d70:0x605447,u,(top+base)*.5,v,stone?.26:.18,top-base,stone?.48:.24)
+        }
+      }
+      continue
+    }
     if(b.lift){
 // Timber boards follow the same arched support as the walker.
       // Short, sloped slabs keep a continuous deck; narrow dark seams and
@@ -213,12 +249,17 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
     {pochinkiLane:{value:new T.Vector4(little.x,little.z,little.w*.5,little.d*.5)}}:{}
   const cover={mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
     grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')}
-  const ground=(site:HallSite|undefined,clay=false,slate=false,court?:ActivitySite['activity'],salt=false,trail=false)=>new T.ShaderMaterial({
-    uniforms:{...common,...site?.uniforms,...localSun(town,'River'),...localSun(resort,'Garden'),
+  const rotated=isLocalRiver(town)?town:undefined
+  const ground=(site:HallSite|undefined,clay=false,slate=false,court?:ActivitySite['activity'],salt=false,trail=false,
+    river:HallSite|undefined=rotated?undefined:town)=>new T.ShaderMaterial({
+    uniforms:{...common,...site?.uniforms,...localSun(river,'River'),...localSun(resort,'Garden'),
       ...localSun(cave,'Cave'),...localSun(north,'North'),...lane,...localSun(pochinki,'Pochinki'),...littleLane,...stoneCut,...cover,
-      ...court&&{activity:{value:new T.Vector4(court.x,court.z,court.w*.5,court.d*.5)}}},
+      ...court&&{activity:{value:new T.Vector4(court.x,court.z,court.w*.5,court.d*.5)}},
+      ...isLocalRiver(river)&&{riverCentre:{value:new T.Vector2(river.localRiver.x,river.localRiver.z)},
+        riverAxes:{value:new T.Vector4(river.localRiver.ux,river.localRiver.uz,river.localRiver.vx,river.localRiver.vz)}}},
     vertexShader,
-    fragmentShader:haze+(site?hallShadow:'')+(town?district(hallShadow,'River'):'')+
+    fragmentShader:haze+(site?hallShadow:'')+(river?district(isLocalRiver(river)?paiNanShadow:hallShadow,'River'):'')+
+      (isLocalRiver(river)?'uniform vec2 riverCentre; uniform vec4 riverAxes;':'')+
       (resort?district(hallShadow,'Garden'):'')+(cave?district(hallShadow,'Cave'):'')+
       (north?district(hallShadow,'North')+'uniform vec4 northLane;':'')+
       (pochinki?district(hallShadow,'Pochinki')+'uniform vec4 pochinkiLane;':'')+`
@@ -338,14 +379,20 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             lit*=1.-.62*inShade(world,n);
             `}
           }`:''}
-        ${town?`
-          vec2 riverUV=(xz-sunOriginRiver.xz)/sunSizeRiver;
+        ${river?`
+          ${isLocalRiver(river)?`
+            vec2 dv=xz-riverCentre;
+            vec2 localXZ=vec2(dot(dv,riverAxes.xy),dot(dv,riverAxes.zw));
+            vec3 riverPoint=vec3(localXZ.x,world.y,localXZ.y);
+            vec3 riverNormal=vec3(dot(n.xz,riverAxes.xy),n.y,dot(n.xz,riverAxes.zw));
+          `:`vec2 localXZ=xz; vec3 riverPoint=world,riverNormal=n;`}
+          vec2 riverUV=(localXZ-sunOriginRiver.xz)/sunSizeRiver;
           if(all(greaterThan(riverUV,vec2(0.)))&&all(lessThan(riverUV,vec2(1.)))){
-            float dryBank=smoothstep(.38,1.09,world.y);
-            float silt=smoothstep(.17,.84,texture2D(sunHeightRiver,riverUV).g+change*.33);
-            vec3 packed=grain*vec3(1.24,.99,.74)*(.71+.38*growth);
-            lit=mix(lit,packed,dryBank*silt*(1.-.48*road));
-            lit*=1.-.52*inShadeRiver(world,n);
+            float dryBank=smoothstep(.29,1.07,world.y);
+            float silt=smoothstep(.15,.83,texture2D(sunHeightRiver,riverUV).g+change*.31);
+            vec3 packed=grain*vec3(1.26,1.00,.76)*(.69+.37*growth);
+            lit=mix(lit,packed,dryBank*silt*(1.-smoothstep(.16,.53,road)));
+            lit*=1.-.51*inShadeRiver(riverPoint,riverNormal);
           }`:''}
         ${resort?`
           vec2 gardenUV=(xz-sunOriginGarden.xz)/sunSizeGarden;
@@ -406,6 +453,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
       }`
   })
   const land=ground(site)
+  const paiNan=rotated?ground(site,false,false,undefined,false,false,rotated):undefined
   // The east yard occupies one isolated streamed page. Rebind the distant
   // hall's existing chart slot *on that page only*, leaving the overview,
   // water, road atlas, other districts and sampler count untouched.
@@ -426,6 +474,11 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   const townLane=map==='br'&&myltaTown?ground(myltaTown,false,true):undefined
   const parish=map==='br'&&primorsk?ground(primorsk,false,true):undefined
   function landAt(origin:{x:number,z:number}){
+    if(paiNan&&rotated){
+      const {x,z,w,d}=rotated.bounds,pad=13
+      if(x-w*.5-pad<origin.x+side&&x+w*.5+pad>origin.x
+        &&z-d*.5-pad<origin.z+side&&z+d*.5+pad>origin.z)return paiNan
+    }
     if(yard&&bravo){
       const {x,z}=bravo.bounds
       if(x>=origin.x&&x<origin.x+side&&z>=origin.z&&z<origin.z+side)return yard
@@ -501,7 +554,7 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   dome.renderOrder=2
   return {land,landAt,dome,sea,common,dispose(){
     for(const t of assets)t.dispose()
-    land.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose();veranda?.dispose();townLane?.dispose();pavilion?.dispose();saltGround?.dispose();shelterGround?.dispose();tambangYard?.dispose()
+    land.dispose();paiNan?.dispose();yard?.dispose();saddle?.dispose();apron?.dispose();cove?.dispose();wharf?.dispose();grove?.dispose();parish?.dispose();hamlet?.dispose();hillWard?.dispose();veranda?.dispose();townLane?.dispose();pavilion?.dispose();saltGround?.dispose();shelterGround?.dispose();tambangYard?.dispose()
     for(const mesh of [dome,sea]){mesh.geometry.dispose();mesh.material.dispose()}
   }}
 }

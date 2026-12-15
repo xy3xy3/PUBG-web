@@ -1,46 +1,73 @@
-# Pai Nan: a river village in the exploration map
+# Pai Nan: narrowing the river village
 
-The new village is part of the [4 km local exploration map](full-size-exploration.md).
-It does not replace Pai Nan in the compact match, add multiplayer or mark
-every source building as reconstructed. The town name marks a district, not a
-dry place to spawn; enter at the walkable bank landing.
+Pai Nan is part of the [4 km Sanhok exploration map](full-size-exploration.md).
+Open the map and select **Walk the Pai Nan riverbank** to start on
+foot. The regular **Pai Nan** label opens an aerial view. The
+ordinary compact match uses a different map and is not changed
+by this project.
 
-## Observed references and limits
+## The earlier walk and the v2 targets
 
-| Reference | Visible evidence | What it does not establish |
-| --- | --- | --- |
-| [17.1 notes](https://pubg.com/en-asia/news/1350) and the [33.1 north-up overview](https://wstatic-prod-boc.krafton.com/common/news/20241203/Gv4qUnTM.jpg) | 17.1 restored the classic settlement. The later overview puts two clusters on opposite sides of a northwest–southeast channel. Two fine crossing marks within the village are distinct from the larger upstream and downstream road crossings. | No deck profiles, water depths, pedestrian widths or surveyed house footprints. |
-| [Eternal Soldier, 00:00–00:02](https://www.youtube.com/watch?v=_jvZZeWKfoE&t=0s), [00:05–00:08](https://www.youtube.com/watch?v=_jvZZeWKfoE&t=5s), 2023 PC | A blue-green upper room looks across a gently arched crossing to low timber bankside buildings; later frames show wood flooring and an interior stair. The minimap identifies Pai Nan. | The frames, sampled once a second, show one crossing and one interior, not every building or the later version. |
-| [Official 33.1-era trailer, 00:05–00:06](https://www.youtube.com/watch?v=XGAFOfBpHvA&t=5s) | A short arched deck with slender rails and supports, surrounded by low pitched-roof buildings beside the river. | The cut does not label the site. It corroborates materials and form, not the identity or geometry of both village crossings. |
+The earlier exploration map had one 147 m pedestrian deck and
+about 104.3 m of water along its centerline. At the explorer's
+fast pace of 7.5 m/s the deck alone takes 19.6 seconds. It had
+three roofed buildings per bank across the broader site. Within
+the reference village's smaller map area, only three of those
+building centers fell inside, all on the southwest side.
 
-The landings, room interiors, path widths, stairs and water levels in our
-[geometry](../packages/game/src/exteriorPaiNan.ts) are original. Each shore has
-its own timber dwelling, two-level shop and open work shelter. The render
-and walker use the same solid geometry. No video frames or original meshes
-are distributed with the map.
+V2 **targets** two nearby footbridges and occupied streets on
+both banks. The water beside each deck should be about 20–27 m
+wide, with a deck roughly 27–35 m long and about 70–80 m between
+the two bridges. A deck in this range would take about four to
+five seconds at the same fast pace. Houses should sit close to
+the river, with a second strip behind them: about 10–12 original
+roofed forms to the northeast and 12–14 to the southwest, including
+larger sheds and smaller timber or plaster houses. The banks
+should look related, not mirrored. These are design targets, not
+results from a finished build or physical measurements of PUBG.
 
-## Acceptance checks
+The water should widen again outside the village. The upstream
+and downstream highway bridges stay distinct from the two short
+village crossings. The original island scale, shore outside
+the village and compact-mode map are not targets for this change.
 
-- Start at the bank landing. Enter buildings on that shore, cross the local
-  connection, and enter buildings on the other shore. Return on foot without
-  forcing a teleport or walking beneath an interior floor. Check the two-level
-  buildings' stairs and outside landings.
-- Check the dry approaches and walk over the original road crossing in both
-  directions. Sample the river cross-section and swim the channel under the
-  new span. Bankside props must not put a wall or foundation across the river.
-- Inspect the same low-angle and overhead views on desktop and touch. The two
-  banks, the crossing and the different rooflines should be legible without
-  rendering the village in the original compact match.
+The implemented exploration geometry has two 33 m decks, 74 m
+apart, with approximately 21.8 m of open water under each. At
+4.5 m/s, the deck alone takes about 7.3 seconds to walk. It has
+23 original roofs, including 16 enterable buildings; two have
+a walkable upper floor. The southeast mouth widens earlier
+than the northwest mouth. These are project measurements.
 
-## Candidate references for later landmarks
+## What we used as reference
 
-These are observations only, not claims that those sites have shipped.
+| Source | What it supports |
+| --- | --- |
+| [PC 17.1 notes, April 2022](https://pubg.com/en/news/1715) and [PC 33.1 map, December 2024](https://wstatic-prod-boc.krafton.com/common/news/20241203/UNB2B57j.jpg) | 17.1 says the classic Pai Nan and river returned. The later overview shows two built-up banks along a northwest–southeast reach, two local footbridges and separate highway crossings. |
+| [Official 8192 px API chart, October 2024 revision](https://github.com/pubg/api-assets/blob/32b13b51128b8d8909ae5e77f3b833e01230b24d/Assets/Maps/Sanhok_Main_No_Text_High_Res.png) | Scaling the full image to 4 km gives about 20–23 m of exposed water color through typical visible cuts in the built-up reach, and roughly 73 m between bridge centers. Twenty-plus main roof outlines are visible. Those are approximate measurements of a raster image, not surveyed beds, interior plans or an exact building count. |
+| [PUBG.PLUS Sanhok viewer](https://pubg.plus/zh-CN/map), checked 15 December 2026 | Registered north-up zoom-5 tiles matched both bridge positions and the roof bands on the official chart. The viewer corroborates image alignment, not an independent survey, game version or river depth. |
+| [Inven's September 2018 aerial view](https://static.inven.co.kr/column/2018/09/21/news/i14419910947.jpg) and [PC footage, July 2018, 01:00](https://media.gamereactor.eu/default/PlayerUnknownsBattlegrounds_388193.mp4#t=60) | Historically the houses form close lines above earth yards; the river opens out beyond the town. [The view from a timber window](https://static.inven.co.kr/column/2018/09/21/news/i14132402840.jpg) shows a low arch and a near opposite bank. |
+| [PC footage, June 2023, 00:00–00:04](https://youtu.be/_jvZZeWKfoE?t=0) and [May 2026, 06:40](https://youtu.be/hLupZfhvp0k?t=400) | Both HUDs identify Pai Nan. The former shows a low rail and opposite roofs through an upper window; the latter shows short gray steps beside water and long houses close to the bank. Neither clip gives a measured crossing time or complete present-day floor plan. |
 
-- **Paradise Resort:** [official Xbox footage, 00:16–00:24](https://www.youtube.com/watch?v=xDlpkKKkXoQ&t=16s)
-  shows red pitched roofs, planted courtyards and raised galleries. [2019 PC
-  footage, 01:05–01:20](https://www.youtube.com/watch?v=CVT5ZBBHyC8&t=65s)
-  gives ground-level views of the courtyard edges and dark timber rooms.
-  Do not transfer that early console or PC geometry into a current floor plan.
-- **Quarry:** the **After** half of the [official 17.1 comparison](https://wstatic-prod-boc.krafton.com/pubg-legacy/sites/6/2022/04/4.Sanhok-Quarry-1024x576.jpg)
-  depicts the restored flooded basin below exposed rock benches and a vegetated
-  rim. It supports the height relationship, not water level or exact slopes.
+The references inform spacing, silhouettes and materials. No source
+tiles, textures, video frames or geometry ship with the game.
+
+## Acceptance before calling the update complete
+
+- Capture the same north-up and downstream-oblique views at the
+  same framing before and after. Both short crossings and the
+  two close roof rows should be legible at the same zoom.
+- Compare eye-level views facing both ways at each bridge and
+  one view near an upper opening, using the same field of view.
+  The far end should visibly lead into a near bank street, not
+  an expanse of open grass. Check that roofs remain legible at
+  near and far detail levels on desktop and mobile.
+- Measure water between the banks separately from deck length and
+  approach length. Walk and run both bridges in both directions
+  without a jump or teleport. Record simulated play time rather
+  than software-rendered browser time. The second bank and its
+  paths must be reachable after stepping off the deck.
+- Check old road crossings, the continuous local water channel
+  and the unchanged compact map. Use the
+  [bridge](../packages/game/test/exterior-pai-nan-bridge.test.ts)
+  and [village](../packages/game/test/exterior-pai-nan.test.ts)
+  regressions together with actual in-browser walking.

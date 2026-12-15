@@ -1,3 +1,4 @@
+import {mapRaster} from './mapRaster.js'
 import {landmarkLabels} from './landmarkLabels.js'
 import {updateMovementCourse} from './movementCourseHud.js'
 import {allyColors,drawSignals,teamSignals} from './mapSignals.js'
@@ -32,18 +33,16 @@ function atlas(mode:MapId){
   if(atlases.has(mode))return atlases.get(mode)!
   const c=document.createElement('canvas'),ctx=c.getContext('2d')!
   const {radius:r,boxes}=world(mode)
-  // Keep the 480 m training chart within its 960 px tactical canvas.
-  const f=isBrMap(mode)?1:mode==='training'?2:4
-  c.width=c.height=2*r*f
-  // Rasterize the elevation field once, without changing the canvas paint
-  // state for each of the 810,000 island samples.
+  const {size,pixelsPerMetre:f,roadRadius}=mapRaster(mode,r)
+  c.width=c.height=size
+  // Rasterize once, with the same world-to-pixel transform as the overlays.
   const pixels=ctx.createImageData(c.width,c.height),lagoon=mode==='sanhok'
   const row=new Float32Array(c.width)
   for(let j=0;j<c.height;j++){
     let left=0
     for(let k=0;k<c.width;k++){
       const x=k/f-r,z=j/f-r,y=ground(mode,x,z)
-      const road=roadDistance(mode,x,z)<2
+      const road=roadDistance(mode,x,z)<roadRadius
       const shade=(j?(y-row[k]):0)+(k?(y-left):0)
       row[k]=left=y
       const contour=Math.round(y)%6===0?-8:0
@@ -71,7 +70,7 @@ function atlas(mode:MapId){
     }
   }
   ctx.putImageData(pixels,0,0)
-  ctx.setTransform(f,0,0,f,r*f,r*f)
+  ctx.setTransform(f,0,0,f,size/2,size/2)
   for(const b of boxes){
     if(b.kind==='pine'){
       ctx.fillStyle='#182c2566'
@@ -81,7 +80,9 @@ function atlas(mode:MapId){
       continue
     }
     if(b.kind==='pier')continue
-    ctx.fillStyle=b.kind==='bridge'?'#e8d6a8':b.kind==='parapet'||b.kind==='pylon'?'#a96947':b.kind==='rock'?'#5b584e':'#b4aa94'
+    // The freight stair and lower berth form one walkable shore connection.
+    const crossing=b.kind==='bridge'||b.kind==='poi-freight-step'||b.kind==='poi-freight-deck'
+    ctx.fillStyle=crossing?'#e8d6a8':b.kind==='parapet'||b.kind==='pylon'?'#a96947':b.kind==='rock'?'#5b584e':'#b4aa94'
     ctx.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d)
   }
   atlases.set(mode,c)

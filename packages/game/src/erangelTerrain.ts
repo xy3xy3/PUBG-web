@@ -110,4 +110,3 @@ export function gradeBanks(x:number,z:number,y:number){
   }
   return y
 }
-

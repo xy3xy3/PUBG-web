@@ -415,14 +415,17 @@ function openHosted(code?:string){
   if(code)net.joinHosted(profile.name,code,deploymentKit())
   else net.host(profile.name,{...matchConfig(),bots:profile.bots},deploymentKit())
 }
-function returnExterior(){
+function returnExterior(preserveRoom=false){
   exteriorLoading?.abort()
   exteriorLoading=undefined
   const dispose=disposeExterior
   disposeExterior=undefined
   try{dispose?.()}finally{
     el('home').hidden=false
-    resume()
+    // A late server notification is processed by onChange below. Don't use
+    // the normal lobby exit path here: it would send a redundant leave.
+    if(preserveRoom){hide();setView('home');mapTitle()}
+    else resume()
   }
 }
 function chooseExterior(){
@@ -479,7 +482,7 @@ net.onChange=()=>{
     if(online&&!net.room&&!net.state)leave()
     return
   }
-  if((net.state||net.room)&&(view==='exterior'||view==='exteriorLoading'))returnExterior()
+  if((net.state||net.room)&&(view==='exterior'||view==='exteriorLoading'))returnExterior(true)
   if(net.state){start(net.state,net.id);return}
   if(net.room){
     setView('party')

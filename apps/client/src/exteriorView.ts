@@ -14,7 +14,7 @@ import {schoolEastSite,schoolGeometry,schoolSite} from './exteriorSchool.js'
 import {georgopolGeometry,georgopolSite} from './exteriorGeorgopol.js'
 import {airfieldGeometry,airfieldSite} from './exteriorAirfield.js'
 import {northBankGeometry,northBankSite} from './exteriorGeorgopolNorth.js'
-import {pochinkiGeometry,pochinkiSite} from './exteriorPochinki.js'
+import {pochinkiGeometry,pochinkiSite,pochinkiSouthSite} from './exteriorPochinki.js'
 import {campAlphaGeometry,campAlphaSite} from './exteriorCampAlpha.js'
 import {campBravoGeometry,campBravoSite} from './exteriorCampBravo.js'
 import {campCharlieGeometry,campCharlieSite} from './exteriorCampCharlie.js'
@@ -63,6 +63,7 @@ export class ExteriorView{
   private readonly khao?:FieldHall
   private readonly mongnai?:FieldHall
   private readonly pochinki?:FieldHall
+  private readonly pochinkiSouth?:FieldHall
   private readonly rozhok?:FieldHall
   private readonly yasnaya?:FieldHall
   private readonly mylta?:FieldHall
@@ -101,6 +102,7 @@ export class ExteriorView{
       const grounds=map==='sanhok'?paradiseSite():airfieldSite()
       const north=map==='br'?northBankSite():undefined
       const pochinki=map==='br'?pochinkiSite():undefined
+      const pochinkiSouth=map==='br'?pochinkiSouthSite():undefined
       const alpha=map==='sanhok'?campAlphaSite():undefined
       const bravo=map==='sanhok'?campBravoSite():undefined
       const charlie=map==='sanhok'?campCharlieSite():undefined
@@ -123,8 +125,8 @@ export class ExteriorView{
       const ruins=map==='sanhok'?ruinsSite():undefined
       const docks=map==='sanhok'?docksSite():undefined
       const cave=map==='sanhok'?caveSite():undefined
-      this.cover=landCover(map,site,town,grounds,ruins,docks,cave,north,pochinki,alpha,rozhok,bravo,yasnaya,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown,tatMok,prison,lakawi,shelter,tambang,edge,schoolEast)
-      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,grounds,docks,cave,north,pochinki,bravo,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown,tatMok,prison,lakawi,shelter,tambang,edge,schoolEast,ruins)
+      this.cover=landCover(map,site,town,grounds,ruins,docks,cave,north,pochinki,alpha,rozhok,bravo,yasnaya,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown,tatMok,prison,lakawi,shelter,tambang,edge,schoolEast,pochinkiSouth)
+      this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,grounds,docks,cave,north,pochinki,bravo,charlie,mylta,khao,novo,mongnai,primorsk,kampong,hospital,sahmee,myltaTown,tatMok,prison,lakawi,shelter,tambang,edge,schoolEast,ruins,pochinkiSouth)
       const {dome,sea,land,common}=this.skin
       const terrainArt={base:land.uniforms.stone.value,detail:land.uniforms.grit.value}
       this.hall=bootcamp?new FieldHall(site,common,bootcampArtGeometry,false,terrainArt):
@@ -140,6 +142,7 @@ export class ExteriorView{
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       if(pochinki)this.pochinki=new FieldHall(pochinki,common,pochinkiGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
+      if(pochinkiSouth)this.pochinkiSouth=new FieldHall(pochinkiSouth,common,pochinkiGeometry,true,terrainArt)
       if(rozhok)this.rozhok=new FieldHall(rozhok,common,rozhokGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       if(yasnaya)this.yasnaya=new FieldHall(yasnaya,common,yasnayaGeometry,true,
@@ -272,6 +275,7 @@ export class ExteriorView{
     this.khao?.update(this.scene,camera.position)
     this.mongnai?.update(this.scene,camera.position)
     this.pochinki?.update(this.scene,camera.position)
+    this.pochinkiSouth?.update(this.scene,camera.position)
     this.rozhok?.update(this.scene,camera.position)
     this.yasnaya?.update(this.scene,camera.position)
     this.mylta?.update(this.scene,camera.position)
@@ -318,6 +322,7 @@ export class ExteriorView{
     this.khao?.dispose()
     this.mongnai?.dispose()
     this.pochinki?.dispose()
+    this.pochinkiSouth?.dispose()
     this.rozhok?.dispose()
     this.yasnaya?.dispose()
     this.mylta?.dispose()

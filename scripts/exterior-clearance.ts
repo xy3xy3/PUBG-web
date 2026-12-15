@@ -17,6 +17,7 @@ import {exteriorGeorgopol} from '../packages/game/src/exteriorGeorgopol.js'
 import {exteriorAirfield} from '../packages/game/src/exteriorAirfield.js'
 import {exteriorGeorgopolNorth} from '../packages/game/src/exteriorGeorgopolNorth.js'
 import {exteriorPochinki} from '../packages/game/src/exteriorPochinki.js'
+import {exteriorPochinkiSouth} from '../packages/game/src/exteriorPochinkiSouth.js'
 import {exteriorCampAlpha} from '../packages/game/src/exteriorCampAlpha.js'
 import {exteriorCampBravo} from '../packages/game/src/exteriorCampBravo.js'
 import {exteriorCampCharlie} from '../packages/game/src/exteriorCampCharlie.js'
@@ -47,6 +48,7 @@ const districts:Record<string,District>={
   GeorgopolNorth:{map:'br',shells:()=>exteriorGeorgopolNorth().houses},
   // The outer sweep also reaches the low courtyard walls between houses.
   Pochinki:{map:'br',shells:()=>[exteriorPochinki(),...exteriorPochinki().houses]},
+  PochinkiSouth:{map:'br',shells:()=>[...exteriorPochinkiSouth().groups,...exteriorPochinkiSouth().houses]},
   CampAlpha:{map:'sanhok',shells:()=>[exteriorCampAlpha(),...exteriorCampAlpha().buildings]},
   CampBravo:{map:'sanhok',shells:()=>[exteriorCampBravo(),...exteriorCampBravo().buildings]},
   CampCharlie:{map:'sanhok',shells:()=>[exteriorCampCharlie(),...exteriorCampCharlie().buildings]},

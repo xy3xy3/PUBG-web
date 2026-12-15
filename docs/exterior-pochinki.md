@@ -1,8 +1,9 @@
-# Pochinki: the north lane
+# Pochinki: the north lane and south courtyards
 
 In the Erangel [local exploration map](full-size-exploration.md), choose
 **More on foot → Walk Pochinki**. You start east of the homes, facing
-north. This walk visits one street, not the whole town.
+north. The original lane remains the starting point; the south-side
+courtyards are a separate short extension, not the whole town.
 
 ## The short circuit
 
@@ -35,6 +36,25 @@ switch off flight above it. The [walking tests](../packages/game/test/exterior-p
 also check the garden gate, the stairs and the road. To check whether a
 walker can back away from walls on the approach, run
 `node --import tsx scripts/exterior-clearance.ts Pochinki`.
+
+## Cross the road to the two south-side courtyards
+
+The [official north-up 31.2 map](https://github.com/pubg/api-assets/blob/32b13b51128b8d8909ae5e77f3b833e01230b24d/Assets/Maps/Erangel_Main_No_Text_High_Res.png)
+shows roof clusters on both sides of the main road. In [TGLTN's PC landing at 00:06](https://www.bilibili.com/video/BV1duJ6zTE31/?t=6)
+and [00:26–00:36](https://www.bilibili.com/video/BV1duJ6zTE31/?t=26), dark
+pitched roofs, pale flat roofs, low fencing and broken-up grass yards form
+distinct blocks. The map, not left and right in the footage, establishes
+the position of the south-side extension.
+
+The west yard has a long brick house and a separate lime-coloured flat
+house. The east yard has a taller slate-roofed house with a usable
+interior stair, plus a low ochre building with a shallow cover on real
+posts. Both yards use the existing terrain; no road or hillside moves.
+The [south circuit test](../packages/game/test/exterior-pochinki-south-walk.test.ts)
+exercises all eight doors, the upper landing and the on-foot connection
+between the road and the courts. The authored route between its road
+approaches is about 243 m. These are original game rooms and approaches,
+not reconstructed street addresses or surveyed interiors.
 
 ## Why the walk starts north of the marker
 

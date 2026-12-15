@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {exteriorPochinki,type CampHallBox,type PochinkiHouse} from '@rift/game'
+import {exteriorPochinki,exteriorPochinkiSouth,type CampHallBox,type PochinkiHouse} from '@rift/game'
 import {hallShadow,surveySite,type HallSite} from './exteriorHall.js'
 import {hippedRoof} from './exteriorHip.js'
 import {dockRail} from './exteriorDocks.js'
@@ -24,7 +24,11 @@ function pitchedShadow({roof:b,pitch}:PochinkiHouse):Box[]{
   })
 }
 
-export function pochinkiSite(town=exteriorPochinki()){
+type PochinkiAssembly=Pick<ReturnType<typeof exteriorPochinki>,'houses'|'walls'|'paving'|'clearings'|'entry'>
+type PochinkiArtSite=HallSite&{houses:readonly PochinkiHouse[]}
+const hasHomes=(site:HallSite):site is PochinkiArtSite=>'houses' in site
+
+function townSite(town:PochinkiAssembly,localSouth=false){
   const owns=new Set(town.houses.flatMap(h=>h.walls))
   const courts=town.walls.filter(b=>!owns.has(b))
   const sections=[
@@ -32,10 +36,30 @@ export function pochinkiSite(town=exteriorPochinki()){
       finish:'plaster' as const})),
     {model:{walls:courts,floors:[],stairs:[],entry:town.entry},finish:'plaster' as const}
   ]
-  const minReceiver=Math.min(...town.houses.map(h=>h.base))-7
-  const site=surveySite(sections,town.paving,town.clearings,true,town.houses.flatMap(pitchedShadow),minReceiver)
-  return {...site,street:town.street}
+  const minReceiver=Math.min(...town.houses.map(h=>h.base))-(localSouth?9:7)
+  const shade=town.houses.flatMap(pitchedShadow)
+  const site=localSouth?surveySite(sections,town.paving,town.clearings,true,shade,minReceiver,undefined,512):
+    surveySite(sections,town.paving,town.clearings,true,shade,minReceiver)
+  return {...site,houses:town.houses}
 }
+export function pochinkiSite(town=exteriorPochinki()){
+  return {...townSite(town),street:town.street}
+}
+export function pochinkiSouthSite(town=exteriorPochinkiSouth()){
+  return {...townSite(town,true),pochinkiSouthSurface:true as const}
+}
+
+export const pochinkiSouthGroundTint=`
+  float clearRoad=1.-smoothstep(.16,.41,road);
+  float yardEdge=smoothstep(.004,.181,pad);
+  float sandGrain=smoothstep(.046,.236,.69*grain.r+.67*rock.r);
+  float scuff=smoothstep(.11,.224,.86*grass.g+.43*cover.g+.18*change);
+  vec3 silt=mix(vec3(.133,.116,.086),vec3(.200,.167,.122),sandGrain);
+  vec3 gravel=mix(vec3(.132,.133,.116),vec3(.190,.187,.163),sandGrain);
+  vec3 yardColor=mix(silt,gravel,smoothstep(.48,.80,pad+.27*change)*.67);
+  float trample=yardEdge*smoothstep(.13,.57,pad+.38*change)*clearRoad*(.88-.39*scuff);
+  lit=mix(lit,yardColor,trample);
+`
 
 function townMaterial(site:HallSite,light:Sun,stone:T.Texture,grit:T.Texture){
   return new T.ShaderMaterial({
@@ -112,7 +136,7 @@ function townMaterial(site:HallSite,light:Sun,stone:T.Texture,grit:T.Texture){
 
 export function pochinkiGeometry(site:HallSite,light:Sun,stone:T.Texture,grit=stone){
   const batch=new Batch(),surface:number[]=[],datum:number[]=[]
-  const homes=exteriorPochinki().houses,iron=0x485451
+  const homes=hasHomes(site)?site.houses:exteriorPochinki().houses,iron=0x485451
   let count=0,level=0
   function add(finish:number,indices:number){
     count+=indices

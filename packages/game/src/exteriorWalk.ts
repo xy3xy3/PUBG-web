@@ -23,6 +23,7 @@ import {exteriorPrison,exteriorPrisonArea} from './exteriorPrison.js'
 import {exteriorPrimorsk,exteriorPrimorskArea,exteriorPrimorskRoofHeight} from './exteriorPrimorsk.js'
 import {exteriorParadiseParts,exteriorParadiseCourt,exteriorParadiseArea,exteriorParadiseRoofHeight} from './exteriorParadise.js'
 import {exteriorPochinki,exteriorPochinkiArea,exteriorPochinkiRoofHeight} from './exteriorPochinki.js'
+import {exteriorPochinkiSouth,exteriorPochinkiSouthArea,exteriorPochinkiSouthRoofHeight} from './exteriorPochinkiSouth.js'
 import {exteriorRozhok,exteriorRozhokArea,exteriorRozhokRoofHeight} from './exteriorRozhok.js'
 import {exteriorRuinsParts,exteriorRuinsArea,exteriorRuinsReliefTop} from './exteriorRuins.js'
 import {exteriorSahmee,exteriorSahmeeArea,exteriorSahmeeRoofHeight} from './exteriorSahmee.js'
@@ -74,6 +75,8 @@ let harbor:ReturnType<typeof exteriorGeorgopol>|undefined
 let northbank:ReturnType<typeof exteriorGeorgopolNorth>|undefined
 let airfield:ReturnType<typeof exteriorAirfield>|undefined
 let pochinki:ReturnType<typeof exteriorPochinki>|undefined
+let pochinkiSouthSites:readonly Site[]|undefined
+const pochinkiSouthHalls=new WeakSet<Hall>()
 let rozhok:ReturnType<typeof exteriorRozhok>|undefined
 let yasnaya:ReturnType<typeof exteriorYasnaya>|undefined
 let mylta:ReturnType<typeof exteriorMyltaPower>|undefined
@@ -145,6 +148,10 @@ function nearby(map:ExplorerState['map'],x:number,z:number){
     if(inside(exteriorPochinkiArea,x,z,.55)){
       pochinki??=exteriorPochinki()
       return inside(pochinki.bounds,x,z,.55)?pochinki:undefined
+    }
+    if(inside(exteriorPochinkiSouthArea,x,z,.55)){
+      pochinkiSouthSites??=exteriorPochinkiSouth().groups.map(h=>boundedSite(h,pochinkiSouthHalls))
+      return hallAt(pochinkiSouthSites,x,z,pochinkiSouthHalls)
     }
     if(inside(exteriorGeorgopolNorthArea,x,z,.55)){
       northbank??=exteriorGeorgopolNorth()
@@ -262,6 +269,7 @@ function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number,pai=false){
   if(ruinsHalls.has(hall))return exteriorRuinsReliefTop(b,x,z)??flat
   if(hall===northbank)return exteriorGeorgopolNorthRoofHeight(b,x,z)??flat
   if(hall===pochinki)return exteriorPochinkiRoofHeight(b,x,z)??flat
+  if(pochinkiSouthHalls.has(hall))return exteriorPochinkiSouthRoofHeight(b,x,z)??flat
   if(hall===rozhok)return exteriorRozhokRoofHeight(b,x,z)??flat
   if(hall===yasnaya)return exteriorYasnayaRoofHeight(b,x,z)??flat
   if(hall===shelter)return exteriorShelterRoofHeight(b,x,z)??flat
@@ -314,7 +322,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number,pai=false){
       const p=paiNanToWorld(x,z)
       if(ceiling<exteriorHeight('sanhok',p.x,p.z)+body-epsilon)return
     }else{
-      const map=schoolHalls.has(hall)||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||hall===rozhok||hall===yasnaya||hall===mylta||hall===myltaTown||hall===novo||hall===primorsk||hall===hospital||hall===shelter?'br':
+      const map=schoolHalls.has(hall)||hall===harbor||hall===airfield||hall===northbank||hall===pochinki||pochinkiSouthHalls.has(hall)||hall===rozhok||hall===yasnaya||hall===mylta||hall===myltaTown||hall===novo||hall===primorsk||hall===hospital||hall===shelter?'br':
         hall===alpha||hall===bravo||hall===charlie||hall===cave||docksHalls.has(hall)||hall===khao||hall===mongnai||hall===kampong||hall===sahmee||hall===tatMok||hall===lakawi||hall===tambang||campHalls.has(hall)||paradiseHalls.has(hall)||ruinsHalls.has(hall)?'sanhok':undefined
       if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
     }

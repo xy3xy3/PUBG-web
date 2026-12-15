@@ -24,7 +24,7 @@ site. They describe this project's walks, not routes in the reference videos.
 - [x] Sanhok / Cave — [rock roof, sunken passage and inland pool](exterior-cave.md)
 - [x] Erangel / School — [western campus, drained pool annex and eastern apartments](exterior-school.md)
 
-- [x] Erangel / Pochinki — [sloped street, courtyards and four homes](exterior-pochinki.md)
+- [x] Erangel / Pochinki — [north street, two south courts and eight homes](exterior-pochinki.md)
 
 - [x] Sanhok / Camp Alpha — [concrete rooms, roof stair and open canopy](exterior-camp-alpha.md)
 

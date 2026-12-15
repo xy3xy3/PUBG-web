@@ -1,6 +1,6 @@
 # Island sandbox
 
-Choose **Sandbox** in the lobby, select **Skeld Island** or **Sanhok**, then start locally or create a private sandbox room. Share the room code, and have everyone ready up. A sandbox room uses the dedicated game server and supports up to four people. It is not listed publicly or matched through the battle-royale queue.
+Choose **Sandbox** in the lobby, select **Erangel** or **Sanhok**, then start locally or create a private sandbox room. Share the room code, and have everyone ready up. A sandbox room uses the dedicated game server and supports up to four people. It is not listed publicly or matched through the battle-royale queue.
 
 The sandbox starts on the ground and has no closing circle or career result. Press **comma** (the existing configurable Training helper binding), or open the sandbox panel from the touch menu. The panel can enable free flight. Use the normal movement keys or stick, **Space** to ascend, **Ctrl** to descend and **Shift** to move faster. On touch, use the on-screen climb and descend controls.
 

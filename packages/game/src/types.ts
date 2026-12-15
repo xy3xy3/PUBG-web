@@ -10,14 +10,14 @@ export const isArena=(mode:Mode):mode is 'tdm'|'ffa'=>mode==='tdm'||mode==='ffa'
 export const ARENA_CAPACITY=10
 export const isDuel=(config:Config)=>config.mode==='ffa'&&config.arena==='duel'
 export const duelObserver=(config:Config,seat:number)=>isDuel(config)&&seat>=2
-// Older saves and room packets omit brMap and refer to Skeld Island.
+// Older saves and room packets omit brMap and select the first island.
 // A map changes geometry only: both islands use the same BR rules.
 export function mapId(config:Config):MapId{
   if(config.mode==='br')return config.brMap==='sanhok'?'sanhok':'br'
   if(isDuel(config))return 'training'
   return isArena(config.mode)?config.arena==='foundry'?'foundry':'tdm':config.mode
 }
-export const mapNames:Record<MapId,string>={br:'Skeld Island',sanhok:'Monsoon Isle',training:'Breakwater',tdm:'Switchyard',foundry:'Foundry'}
+export const mapNames:Record<MapId,string>={br:'Erangel',sanhok:'Sanhok',training:'Breakwater',tdm:'Switchyard',foundry:'Foundry'}
 export type Point = { x:number; z:number }
 export type Vec = Point & { y:number }
 export type Box = Vec & {id:string; w:number; h:number; d:number; kind:string} // center X,Z, bottom Y; full dimensions

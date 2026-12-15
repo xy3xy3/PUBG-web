@@ -1,6 +1,6 @@
 # Monsoon Isle / 潮雨岛
 
-The parachute mode keeps Skeld Island as an option and adds a compact tropical island
+The parachute mode keeps the first island as an option and adds a compact tropical island
 inspired by the Steam PC version of PUBG's Sanhok. Select either map and Solo, Duo or
 Squad in the lobby. Duo and Squad support 2 or 4 people per team, not a cap on the
 total number of players. A room fixes the island and team size before launch.

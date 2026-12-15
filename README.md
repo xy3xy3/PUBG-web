@@ -1,6 +1,6 @@
 # Riftfall
 
-Original multiplayer browser game set on the fictional Skeld archipelago. The client uses Three.js, the shared fixed-step simulation uses TypeScript, Three.js collision primitives and grid pathfinding, and the Node server hosts matches over WebSockets. No account or external asset service is required at runtime.
+Original multiplayer browser game set on original islands inspired by battle royale maps. The client uses Three.js, the shared fixed-step simulation uses TypeScript, Three.js collision primitives and grid pathfinding, and the Node server hosts matches over WebSockets. No account or external asset service is required at runtime.
 
 ## Run
 
@@ -32,11 +32,11 @@ Visit the production build once on localhost or HTTPS in a service-worker-capabl
 
 ## Play
 
-- **Island sandbox**: explore Skeld Island or Sanhok without a closing circle, fly freely, and place equipment, vehicles and NPCs. Play solo or [open a private room](docs/sandbox.md).
-- **Skeld Island**: solo, duo or four-person squads. Fly in, drop, gather supplies, and outlast the other teams as the rift closes. Downed teammates can be revived before they bleed out.
+- **Island sandbox**: explore Erangel or Sanhok without a closing circle, fly freely, and place equipment, vehicles and NPCs. Play solo or [open a private room](docs/sandbox.md).
+- **Erangel**: solo, duo or four-person squads. Fly in, drop, gather supplies, and outlast the other teams as the rift closes. Downed teammates can be revived before they bleed out.
 - The coastal bypass connects the island's settlements. South of Relay City, take the eastbound road across the inlet to Drift. The bridge supports cars, pedestrians and parachute landings. You can also swim between the piers below it. High graphics adds local water reflections on compatible GPUs.
 - **Swimming**: Move to breaststroke. Hold **Shift** (push the touch stick fully forward) to swim faster: freestyle in third person, quicker breaststroke in first person. Hold **Ctrl** (the down arrow on touch) to dive. Release to rise or tap **Space** for a faster ascent. The lung icon by your health drains underwater, then refills gradually at the surface. Running out costs health.
-- **Motorboats**: four-seat launches are moored off Skeld's coasts and in the inlet. Swim to the surface and press **F** to board. Steer with **A/D**, move with **W/S**, boost with **Shift** (72 to 90 km/h) and slow down before pressing **F** to leave. Pass through the middle of the bridge, not over the banks. Boats use fuel but have no road tires or trunk.
+- **Motorboats**: four-seat launches are moored off Erangel's coasts and in the inlet. Swim to the surface and press **F** to board. Steer with **A/D**, move with **W/S**, boost with **Shift** (72 to 90 km/h) and slow down before pressing **F** to leave. Pass through the middle of the bridge, not over the banks. Boats use fuel but have no road tires or trunk.
 - **Motor gliders**: practice on the southern lane by the training garage, or look for two clearings away from the island flight path. Board with **F**. Hold **Shift/Ctrl** to raise/lower the throttle, then release to hold it. Use **S/W** to lift/descend, **A/D** to turn and **Space** to brake on the ground. On touch screens use **+/−** and the left stick. The rear seat is for a passenger. Reduce power to glide in, land and slow down before leaving or refuelling.
 - **Inflatable boats**: deploy a packed raft facing open water. The first of four seats steers and rows; the other three can repeatedly tap forward to add one paddle stroke per press. Holding the key does not repeat strokes. A solo rower reaches 25 km/h and a full crew can reach 60 km/h. No motor, fuel, spare tires or repacking. If punctured, the raft sinks and the crew leaves it automatically.
 - **Mesa motorcycle**: look for the red tandem bike between the training garage and southern lane, or by the island roads. It has a narrow turning profile and leans in corners. It shares the road controls and gas cans, not the four-wheel repair slots or trunk. The rear seat accepts only the game's SMG or pistol categories. Its normal and boosted road speeds are 115 and 141 km/h.
@@ -133,7 +133,7 @@ Bandages and boost items work in moving vehicles. Only the driver must avoid ste
 
 Each wheel has its own condition indicator, in front-left/front-right and rear-left/rear-right order. White shows wear, orange means below half and a red slash means flat. A flat adds rolling resistance and pulls the vehicle toward that side. These are Riftfall handling and durability values.
 
-Fuel starts at a seeded 25–85%. Boosting spends more; an empty tank still allows coasting and braking. Find a red gas can in a building at each Skeld settlement or in training at the garage and near the vehicle row. Stop inside or next to an upright vehicle, open Inventory and right-click the can in your pack (tap on touch). Hold still for 4 seconds. One can adds up to 50 percentage points; cancel, movement or taking damage interrupts without spending it. These are local balance values, not official PC timing.
+Fuel starts at a seeded 25–85%. Boosting spends more; an empty tank still allows coasting and braking. Find a red gas can in a building at each settlement or in training at the garage and near the vehicle row. Stop inside or next to an upright vehicle, open Inventory and right-click the can in your pack (tap on touch). Hold still for 4 seconds. One can adds up to 50 percentage points; cancel, movement or taking damage interrupts without spending it. These are local balance values, not official PC timing.
 
 Speed affects collision damage and knockback. Hitting a pedestrian slows the vehicle without reducing its durability. Hard impacts with obstacles can damage the vehicle. A hard impact or sustained turn at high speed can overturn the vehicle. Once it settles, press F to leave. Press F beside an empty overturned vehicle to right it when there is enough space.
 

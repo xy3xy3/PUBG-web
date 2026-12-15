@@ -28,6 +28,8 @@ site. They describe this project's walks, not routes in the reference videos.
 
 - [x] Sanhok / Camp Alpha — [concrete rooms, roof stair and open canopy](exterior-camp-alpha.md)
 
+- [x] Erangel / Rozhok — [sloped housing lane, terrace and west yard](exterior-rozhok.md)
+
 ## Next, in order
 
 | Site | What still needs checking | First route to exercise |
@@ -62,13 +64,13 @@ and buildings are separate from that ground.
 These are names in the project, **not** completed surveys. Choose an original
 route at each site after checking its surroundings. Smaller settlements follow
 the larger districts. Once both sides of Georgopol are verified, continue
-with Rozhok, then Camp Bravo and Yasnaya Polyana. These are priorities, not claims
+with Camp Bravo, then Yasnaya Polyana. These are priorities, not claims
 of completed reference surveys.
 
 | Sanhok | Erangel |
 | --- | --- |
 | [ ] Camp Bravo | [ ] Stalber |
-| [ ] Camp Charlie | [ ] Rozhok |
+| [ ] Camp Charlie | |
 | [ ] Ha Tinh | [ ] Yasnaya Polyana |
 | [ ] Khao | [ ] Mylta Power |
 | [ ] Mongnai | [ ] Novorepnoye |

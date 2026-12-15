@@ -5,6 +5,7 @@ import {travelTraining} from './trainingTravel.js'
 import {portableAction} from './portableVehicles.js'
 import {mapId,type State,type Input,type Player,type Car} from './types.js'
 import { world } from './world.js'
+import {doorCandidates,DOOR_REACH} from './worldGrid.js'
 import { rearSeatAllowed } from './motorcycle.js'
 import { vehicleSpec, watercraft } from './vehicles.js'
 import { task, effect, distance, clamp } from './events.js'
@@ -64,7 +65,7 @@ function interaction(s:State,p:Player,perform=false,predicted=false):string {
     return 'Enter vehicle: '+name+' ('+occupied+'/'+seats+')'
   }
   if(p.motion==='swim')return ''
-  const door=world(mapId(s.config)).boxes.find(b=>b.kind==='door' && !s.burntDoors?.[b.id] && distance(p,b)<2.4 &&
+  const door=doorCandidates(world(mapId(s.config)),p.x,p.z)?.find(b=>!s.burntDoors?.[b.id] && distance(p,b)<DOOR_REACH &&
     reachable(s,p,{...b,z:b.z+Math.sign(p.z-b.z)*(b.d/2+.04)},1.2))
   if (door) {
     if (perform && (!s.doors[door.id] || (!s.cars.some(c=>overlapsCar(c,door)) &&

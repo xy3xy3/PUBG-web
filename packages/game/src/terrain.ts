@@ -1,5 +1,6 @@
 import {mapId,type MapId,type State,type TerrainCut,type Vec} from './types.js'
 import {ground,roadHeight,mountainSite,world} from './world.js'
+import {overlapsStatic} from './worldGrid.js'
 
 const radius=3.2, maxDepth=.72, limit=48
 type Landscape=Pick<State,'terrainCuts'|'config'>
@@ -29,8 +30,7 @@ function openMountain(map:MapId,x:number,z:number){
   if(!mountainSite(x,z,radius,map))return false
   // Include closed and open doors, foundations, rocks and trees. Never
   // alter the cached map, which is shared by every room and the lobby.
-  for(const b of world(map).boxes)
-    if(Math.abs(b.x-x)<radius+.5+b.w/2&&Math.abs(b.z-z)<radius+.5+b.d/2)return false
+  if(overlapsStatic(world(map),x,z,radius+.5))return false
   const base=ground(map,x,z)
   for(let i=0;i<8;i++){
     const angle=i*Math.PI/4

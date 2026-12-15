@@ -1,39 +1,20 @@
 import {smokeHorizon} from './smoke.js'
 import { Box3, Ray, Vector3, Euler, Matrix4 } from 'three'
 import { OBB } from 'three/examples/jsm/math/OBB.js'
-import {mapId,type World,type Box,type Vec,type State,type Player,type Car} from './types.js'
+import {mapId,type Box,type Vec,type State,type Player,type Car} from './types.js'
 import { world } from './world.js'
 import { terrainHeight } from './terrain.js'
 import { clamp, distance } from './events.js'
 import { bikeShape,motoShape,seatMount,type VehicleType } from './vehicles.js'
 import { leanPose } from './lean.js'
-
-const cell=(v:number)=>Math.floor(v/10)
-const grids=new WeakMap<World,Map<number,Box[]>>()
-
-// Static broad phase is shared by all rooms on this map. Door state belongs to each room.
-function grid(map:World) {
-  let bins=grids.get(map)
-  if (!bins) {
-    bins=new Map()
-    for (const b of map.boxes)
-      for (let i=cell(b.x-b.w/2); i<=cell(b.x+b.w/2); i++)
-        for (let j=cell(b.z-b.d/2); j<=cell(b.z+b.d/2); j++) {
-          const k=i*1024+j
-          if (!bins.has(k)) bins.set(k,[])
-          bins.get(k)!.push(b)
-        }
-    grids.set(map,bins)
-  }
-  return bins
-}
+import {cell,cellKey,worldGrid} from './worldGrid.js'
 
 export function solids(s:State,x:number,z:number,r:number,rz=r) {
-  const bins=grid(world(mapId(s.config))), result:Box[]=[]
+  const bins=worldGrid(world(mapId(s.config))).solids, result:Box[]=[]
   const left=cell(x-r),right=cell(x+r),back=cell(z-rz),front=cell(z+rz)
   for (let i=left; i<=right; i++)
     for (let j=back; j<=front; j++) {
-      const boxes=bins.get(i*1024+j)
+      const boxes=bins.get(cellKey(i,j))
       if (boxes) for (const b of boxes) {
         if (Math.abs(b.x-x)>r+b.w/2 || Math.abs(b.z-z)>rz+b.d/2) continue
         // A box occupies a rectangle of cells. Emit it at the first
@@ -160,11 +141,11 @@ export function clearLean(s:State,p:Player,desired:number){
 // Foot contact and headroom only need an extremum or an early exit,
 // never an allocated list. Multiple hits of the same box are idempotent.
 function column(s:State,x:number,z:number,r:number,top:number,bottom?:number) {
-  const bins=grid(world(mapId(s.config)))
+  const bins=worldGrid(world(mapId(s.config))).solids
   const right=cell(x+r),back=cell(z-r),front=cell(z+r)
   let highest=-Infinity
   for(let i=cell(x-r);i<=right;i++)for(let j=back;j<=front;j++){
-    const boxes=bins.get(i*1024+j)
+    const boxes=bins.get(cellKey(i,j))
     if(!boxes)continue
     for(const b of boxes){
       if(Math.abs(b.x-x)>r+b.w/2 || Math.abs(b.z-z)>r+b.d/2)continue

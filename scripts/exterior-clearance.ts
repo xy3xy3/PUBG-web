@@ -1,0 +1,77 @@
+/**
+ * Check for walkers wedged between a sloping bank and a raised floor.
+ * Run all building groups or select a few: node --import tsx scripts/exterior-clearance.ts Docks PaiNan
+ * This samples approaches, not room connectivity, roof landings or match avatars.
+ */
+import {createExplorer,placeExplorer,stepExplorer,type ExplorerState} from '../packages/game/src/explorer.js'
+import {exteriorCampHall,type CampHall} from '../packages/game/src/exteriorCampHall.js'
+import {exteriorCampOutworks} from '../packages/game/src/exteriorCampOutworks.js'
+import {exteriorPaiNan} from '../packages/game/src/exteriorPaiNan.js'
+import {exteriorParadise} from '../packages/game/src/exteriorParadise.js'
+import {exteriorRuins} from '../packages/game/src/exteriorRuins.js'
+import {exteriorDocks} from '../packages/game/src/exteriorDocks.js'
+import {exteriorCave} from '../packages/game/src/exteriorCave.js'
+import {exteriorSchool} from '../packages/game/src/exteriorSchool.js'
+
+type District={map:ExplorerState['map'];shells:()=>readonly CampHall[]}
+const districts:Record<string,District>={
+  Bootcamp:{map:'sanhok',shells:()=>[exteriorCampHall(),...exteriorCampOutworks()]},
+  PaiNan:{map:'sanhok',shells:exteriorPaiNan},
+  Paradise:{map:'sanhok',shells:()=>[exteriorParadise()]},
+  Ruins:{map:'sanhok',shells:()=>[exteriorRuins()]},
+  Docks:{map:'sanhok',shells:()=>[exteriorDocks()]},
+  Cave:{map:'sanhok',shells:()=>[exteriorCave()]},
+  School:{map:'br',shells:()=>[exteriorSchool()]},
+}
+const dt=1/15
+function canLeave(s:ExplorerState,yaw:number){
+  const attempt={...s,yaw}
+  for(let i=0;i<5;i++){
+    stepExplorer(attempt,{forward:1,fast:true},dt)
+    if(Math.hypot(attempt.x-s.x,attempt.z-s.z)>.01)return true
+  }
+  return false
+}
+
+function check({map,shells}:District){
+  let approaches=0,contacts=0,traps=0
+  const examples:object[]=[]
+  function approach(x:number,z:number,yaw:number,distance:number){
+    const s=createExplorer(map)
+    placeExplorer(s,x,z,0);s.yaw=yaw
+    approaches++
+    // At 15 Hz even the swimming sprint advances 30 cm per clear tick.
+    for(let i=0;i<Math.ceil(distance/.30)+20;i++){
+      const beforeX=s.x,beforeZ=s.z
+      stepExplorer(s,{forward:1,fast:true},dt)
+      if(Math.hypot(s.x-beforeX,s.z-beforeZ)>.001)continue
+      contacts++
+      // A wall stopping forward movement is expected. Count a trap only
+      // if *none* of eight independent exits works from the same contact.
+      for(let k=0;k<8;k++)if(canLeave(s,yaw+Math.PI+k*Math.PI/4))return
+      traps++
+      if(examples.length<3)examples.push({start:[x,z],yaw,at:[s.x,s.y,s.z]})
+      return
+    }
+  }
+  for(const hall of shells()){
+    const boxes=[...hall.walls,...hall.floors,...hall.stairs]
+    const west=Math.min(...boxes.map(b=>b.x-b.w/2))-2,east=Math.max(...boxes.map(b=>b.x+b.w/2))+2
+    const north=Math.min(...boxes.map(b=>b.z-b.d/2))-2,south=Math.max(...boxes.map(b=>b.z+b.d/2))+2
+    for(let x=west;x<east;x+=.5){
+      approach(x,north,Math.PI,south-north);approach(x,south,0,south-north)
+    }
+    for(let z=north;z<south;z+=.5){
+      approach(west,z,Math.PI/2,east-west);approach(east,z,-Math.PI/2,east-west)
+    }
+  }
+  return {approaches,contacts,traps,examples}
+}
+
+const names=process.argv.length>2?process.argv.slice(2):Object.keys(districts)
+for(const name of names){
+  if(!Object.hasOwn(districts,name))throw new Error('Choose: '+Object.keys(districts).join(', '))
+  const result=check(districts[name])
+  console.log(JSON.stringify({name,...result}))
+  if(!result.contacts||result.traps)process.exitCode=1
+}

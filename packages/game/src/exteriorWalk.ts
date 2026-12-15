@@ -6,6 +6,7 @@ import {exteriorHeight} from './exteriorElevation.js'
 import {exteriorPaiNan,exteriorPaiNanArea} from './exteriorPaiNan.js'
 import {exteriorParadise,exteriorParadiseArea,exteriorParadiseRoofHeight} from './exteriorParadise.js'
 import {exteriorRuins,exteriorRuinsArea} from './exteriorRuins.js'
+import {exteriorSchool,exteriorSchoolArea} from './exteriorSchool.js'
 import type {ExplorerState} from './explorer.js'
 
 type Hall=ReturnType<typeof exteriorCampHall>
@@ -21,6 +22,7 @@ type Site={hall:Hall;bounds:Footprint}
 let campSites:readonly Site[]|undefined,paiSites:readonly Site[]|undefined
 let resort:ReturnType<typeof exteriorParadise>|undefined,docks:ReturnType<typeof exteriorDocks>|undefined
 let cave:ReturnType<typeof exteriorCave>|undefined
+let school:ReturnType<typeof exteriorSchool>|undefined
 function camp(x:number,z:number){
   const hall=exteriorCampHall()
   if(Math.abs(x-hall.entry.x)>78||Math.abs(z-hall.entry.z)>130)return
@@ -36,6 +38,11 @@ function camp(x:number,z:number){
   return campSites
 }
 function nearby(map:ExplorerState['map'],x:number,z:number){
+  if(map==='br'){
+    if(!inside(exteriorSchoolArea,x,z,.55))return
+    school??=exteriorSchool()
+    return inside(school.bounds,x,z,.55)?school:undefined
+  }
   if(map!=='sanhok')return
   // One connected courtyard: both storeys and the stairs share a shell.
   // Keep the detailed plan lazy for walkers elsewhere on the island.
@@ -106,10 +113,14 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // Standing on a raised floor must leave headroom too, not just enough
   // space for the eye at the previous elevation.
   if(ceiling<Math.max(feet,top)+body-epsilon)return
-  // Banks rise under the cave boardwalk, dock slabs and stilt floors.
-  // Check the next terrain step before it wedges the walker overhead.
-  if(ceiling<Infinity&&(hall===cave||hall===docks||inside(exteriorPaiNanArea,x,z))&&
-    ceiling<exteriorHeight('sanhok',x,z)+body-epsilon)return
+  // Terrain can rise under a bridge, entrance canopy or stilt floor.
+  // Read the destination's grade, on the right island, before a step
+  // wedges the walker overhead.
+  if(ceiling<Infinity){
+    const map=hall===school?'br':
+      hall===cave||hall===docks||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
+    if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
+  }
   return {top,ceiling}
 }
 

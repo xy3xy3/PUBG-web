@@ -8,6 +8,7 @@ import {paradiseGeometry,paradiseSite} from './exteriorParadise.js'
 import {ruinsGeometry,ruinsSite} from './exteriorRuins.js'
 import {docksGeometry,docksSite} from './exteriorDocks.js'
 import {caveGeometry,caveSite} from './exteriorCave.js'
+import {schoolGeometry,schoolSite} from './exteriorSchool.js'
 import {QuarryPools} from './exteriorQuarry.js'
 import {IslandTrees} from './exteriorTrees.js'
 
@@ -44,7 +45,7 @@ export class ExteriorView{
     this.renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'})
     try{
       this.overview=new DistantIsland(map)
-      const site=map==='sanhok'?hallSite():undefined
+      const site=map==='sanhok'?hallSite():schoolSite()
       const town=map==='sanhok'?riverTownSite():undefined
       const resort=map==='sanhok'?paradiseSite():undefined
       const ruins=map==='sanhok'?ruinsSite():undefined
@@ -53,7 +54,8 @@ export class ExteriorView{
       this.cover=landCover(map,site,town,resort,ruins,docks,cave)
       this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,resort,docks,cave)
       const {dome,sea,land,common}=this.skin
-      if(site)this.hall=new FieldHall(site,common)
+      this.hall=map==='sanhok'?new FieldHall(site,common):new FieldHall(site,common,schoolGeometry,true,
+        {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       if(town)this.pai=new FieldHall(town,common)
       if(resort)this.resort=new FieldHall(resort,common,paradiseGeometry,true)
       if(ruins)this.ruins=new FieldHall(ruins,common,ruinsGeometry,true,

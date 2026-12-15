@@ -63,3 +63,5 @@ export * from './exteriorRuins.js'
 export * from './exteriorDocks.js'
 export * from './exteriorCave.js'
 export * from './explorer.js'
+
+export * from './exteriorSchool.js'

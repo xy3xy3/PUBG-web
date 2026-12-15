@@ -22,20 +22,33 @@ function paintChart(canvas:HTMLCanvasElement,map:BrMap){
   flat.width=flat.height=oldCoordinates
   const c=flat.getContext('2d')!
   const model=exteriorBlueprint[map],extent=model.extent
-  c.fillStyle='#102b36';c.fillRect(0,0,oldCoordinates,oldCoordinates)
+  // A small independent terrain raster keeps the chart tied to the actual
+  // heights without allocating a pixel for every metre of either island.
+  const samples=256,atlas=document.createElement('canvas')
+  atlas.width=atlas.height=samples
+  const terrain=atlas.getContext('2d')!,pix=terrain.createImageData(samples,samples)
+  const above=new Float32Array(samples),delta=extent/samples
+  for(let j=0;j<samples;j++){
+    let left=0
+    for(let i=0;i<samples;i++){
+      const y=exteriorHeight(map,(i+.5)*delta-extent/2,(j+.5)*delta-extent/2)
+      const ridge=clamp((j?y-above[i]:0)+(i?y-left:0),-13,13)*.82
+      above[i]=left=y
+      const k=(j*samples+i)*4,alt=clamp(y/128,0,1),shore=clamp((y+6)/6,0,1)
+      pix.data[k]=y<0?17+12*shore:(map==='br'?64:46)+60*alt+ridge
+      pix.data[k+1]=y<0?45+19*shore:(map==='br'?81:87)+52*alt+ridge
+      pix.data[k+2]=y<0?58+20*shore:54+32*alt+ridge
+      pix.data[k+3]=255
+    }
+  }
+  terrain.putImageData(pix,0,0)
+  c.drawImage(atlas,0,0,oldCoordinates,oldCoordinates)
   const path=(points:readonly (readonly [number,number])[],closed=false)=>{
     c.beginPath()
     points.forEach(([u,v],i)=>i?c.lineTo(u,v):c.moveTo(u,v))
     if(closed)c.closePath()
   }
-  c.fillStyle=map==='br'?'#536447':'#345e4a'
-  c.strokeStyle='#83b3a1';c.lineWidth=1
-  for(const island of model.land){path(island,true);c.fill();c.stroke()}
-  c.fillStyle='#173f4c';c.strokeStyle=c.fillStyle
-  for(const lake of model.lakes??[]){path(lake,true);c.fill()}
-  c.lineWidth=7;c.lineCap='round';c.lineJoin='round'
-  for(const river of model.channels){path(river);c.stroke()}
-  c.lineWidth=2;c.strokeStyle='#cead83'
+  c.lineCap='round';c.lineJoin='round';c.lineWidth=2;c.strokeStyle='#cead83'
   for(const road of exteriorHighways[map]){path(road);c.stroke()}
   c.strokeStyle='#ffe4af'
   for(const bridge of [...model.crossings,...(model.riverCrossings??[])]){path(bridge);c.stroke()}
@@ -117,7 +130,8 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
   let renderer:ExteriorView
   try { renderer=new ExteriorView(canvas,map) }
   catch(error){scene.remove();throw error}
-  const drawChart=paintChart(chartCanvas,map)
+  let chartPainter:ReturnType<typeof paintChart>|undefined
+  const drawChart=()=>{(chartPainter??=paintChart(chartCanvas,map))(state)}
   const stop=new AbortController(),signal=stop.signal
   const input=new Set<string>(),touchKeys=new Map<number,string>()
   let frame=0,previous=0,info=0,chartRefresh=0,jump=false,toggle=false,done=false
@@ -144,7 +158,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
     el('exteriorMap').setAttribute('aria-expanded',String(open))
     if(open){
       if(document.pointerLockElement===canvas)document.exitPointerLock?.()
-      drawChart(state)
+      drawChart()
       el('exteriorMapClose').focus()
     }else canvas.focus({preventScroll:true})
   }
@@ -249,7 +263,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
     }
     jump=toggle=false
     try{renderer.render(state,dt)}catch(error){console.error(error);exit();return}
-    if(!chart.hidden&&ms-chartRefresh>130){drawChart(state);chartRefresh=ms}
+    if(!chart.hidden&&ms-chartRefresh>130){drawChart();chartRefresh=ms}
     if(ms-info>180){
       const {tiles,triangles,pending,ready}=renderer.stats
       flight.setAttribute('aria-pressed',String(state.flying))

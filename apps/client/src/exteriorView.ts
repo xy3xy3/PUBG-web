@@ -14,6 +14,7 @@ import {airfieldGeometry,airfieldSite} from './exteriorAirfield.js'
 import {northBankGeometry,northBankSite} from './exteriorGeorgopolNorth.js'
 import {pochinkiGeometry,pochinkiSite} from './exteriorPochinki.js'
 import {campAlphaGeometry,campAlphaSite} from './exteriorCampAlpha.js'
+import {rozhokGeometry,rozhokSite} from './exteriorRozhok.js'
 import {QuarryPools} from './exteriorQuarry.js'
 import {IslandTrees} from './exteriorTrees.js'
 
@@ -37,6 +38,7 @@ export class ExteriorView{
   private readonly north?:FieldHall
   private readonly alpha?:FieldHall
   private readonly pochinki?:FieldHall
+  private readonly rozhok?:FieldHall
   private readonly ruins?:FieldHall
   private readonly docks?:FieldHall
   private readonly cave?:FieldHall
@@ -59,10 +61,11 @@ export class ExteriorView{
       const north=map==='br'?northBankSite():undefined
       const pochinki=map==='br'?pochinkiSite():undefined
       const alpha=map==='sanhok'?campAlphaSite():undefined
+      const rozhok=map==='br'?rozhokSite():undefined
       const ruins=map==='sanhok'?ruinsSite():undefined
       const docks=map==='sanhok'?docksSite():undefined
       const cave=map==='sanhok'?caveSite():undefined
-      this.cover=landCover(map,site,town,grounds,ruins,docks,cave,north,pochinki,alpha)
+      this.cover=landCover(map,site,town,grounds,ruins,docks,cave,north,pochinki,alpha,rozhok)
       this.skin=islandSkin(map,this.cover.mask,this.overview.depth,site,town,grounds,docks,cave,north,pochinki)
       const {dome,sea,land,common}=this.skin
       this.hall=map==='sanhok'?new FieldHall(site,common):new FieldHall(site,common,schoolGeometry,true,
@@ -75,6 +78,8 @@ export class ExteriorView{
       if(north)this.north=new FieldHall(north,common,northBankGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       if(pochinki)this.pochinki=new FieldHall(pochinki,common,pochinkiGeometry,true,
+        {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
+      if(rozhok)this.rozhok=new FieldHall(rozhok,common,rozhokGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
       if(alpha)this.alpha=new FieldHall(alpha,common,campAlphaGeometry,true,
         {base:land.uniforms.stone.value,detail:land.uniforms.grit.value})
@@ -166,6 +171,7 @@ export class ExteriorView{
     this.north?.update(this.scene,camera.position)
     this.alpha?.update(this.scene,camera.position)
     this.pochinki?.update(this.scene,camera.position)
+    this.rozhok?.update(this.scene,camera.position)
     this.ruins?.update(this.scene,camera.position)
     this.docks?.update(this.scene,camera.position)
     this.cave?.update(this.scene,camera.position)
@@ -192,6 +198,7 @@ export class ExteriorView{
     this.north?.dispose()
     this.alpha?.dispose()
     this.pochinki?.dispose()
+    this.rozhok?.dispose()
     this.ruins?.dispose()
     this.docks?.dispose()
     this.cave?.dispose()

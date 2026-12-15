@@ -68,7 +68,7 @@ and buildings are separate from that ground.
 These are names in the project, **not** completed surveys. Choose an original
 route at each site after checking its surroundings. Smaller settlements follow
 the larger districts. Once both sides of Georgopol are verified, continue
-with Shelter, then Tambang. These are priorities, not claims
+with Tambang, then Ferry Pier. These are priorities, not claims
 of completed reference surveys.
 
 | Sanhok | Erangel |
@@ -82,7 +82,7 @@ of completed reference surveys.
 | [x] [Sahmee](exterior-sahmee.md) | [x] [Hospital](exterior-hospital.md) |
 | [x] [Tat Mok](exterior-tat-mok.md) | [x] [Mylta](exterior-mylta.md) |
 | [x] [Lakawi](exterior-lakawi.md) | [x] [Prison](exterior-prison.md) |
-| [ ] Tambang | [ ] Shelter |
+| [ ] Tambang | [x] [Shelter](exterior-shelter.md) |
 | [ ] Na Kham | [ ] Ferry Pier |
 | [ ] Ban Tai | [ ] Ruins |
 | | [ ] Quarry |

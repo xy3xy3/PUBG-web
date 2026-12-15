@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaFocus,exteriorCampAlphaArrival,exteriorCampBravoFocus,exteriorCampBravoArrival,exteriorCampCharlieFocus,exteriorCampCharlieArrival,exteriorKhaoFocus,exteriorKhaoArrival,exteriorMongnaiFocus,exteriorMongnaiArrival,exteriorKampongFocus,exteriorKampongArrival,exteriorSahmeeFocus,exteriorSahmeeArrival,exteriorTatMokFocus,exteriorTatMokArrival,exteriorLakawiFocus,exteriorLakawiArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinki,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorYasnayaFocus,exteriorYasnayaArrival,exteriorMyltaPowerFocus,exteriorMyltaPowerArrival,exteriorMyltaFocus,exteriorMyltaArrival,exteriorNovorepnoyeFocus,exteriorNovorepnoyeArrival,exteriorPrimorskFocus,exteriorPrimorskArrival,exteriorHospitalFocus,exteriorHospitalArrival,exteriorPrisonFocus,exteriorPrisonArrival,exteriorQuarryWater,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorCampAlphaFocus,exteriorCampAlphaArrival,exteriorCampBravoFocus,exteriorCampBravoArrival,exteriorCampCharlieFocus,exteriorCampCharlieArrival,exteriorKhaoFocus,exteriorKhaoArrival,exteriorMongnaiFocus,exteriorMongnaiArrival,exteriorKampongFocus,exteriorKampongArrival,exteriorSahmeeFocus,exteriorSahmeeArrival,exteriorTatMokFocus,exteriorTatMokArrival,exteriorLakawiFocus,exteriorLakawiArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorGeorgopolNorthArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorPochinki,exteriorPochinkiArrival,exteriorRozhokArrival,exteriorYasnayaFocus,exteriorYasnayaArrival,exteriorMyltaPowerFocus,exteriorMyltaPowerArrival,exteriorMyltaFocus,exteriorMyltaArrival,exteriorNovorepnoyeFocus,exteriorNovorepnoyeArrival,exteriorPrimorskFocus,exteriorPrimorskArrival,exteriorHospitalFocus,exteriorHospitalArrival,exteriorPrisonFocus,exteriorPrisonArrival,exteriorShelterFocus,exteriorShelterArrival,exteriorQuarryWater,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -44,6 +44,7 @@ const walkDestinations={
     {id:'primorsk',title:'Walk Primorsk',arrival:exteriorPrimorskArrival},
     {id:'hospital',title:'Walk the Hospital',arrival:exteriorHospitalArrival},
     {id:'prison',title:'Walk the Prison',arrival:exteriorPrisonArrival},
+    {id:'shelter',title:'Walk the Shelter hillside',arrival:exteriorShelterArrival},
   ],
 } as const
 const keys=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','Space','ControlLeft','ControlRight'])
@@ -279,7 +280,8 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
           :mark.name==='Novorepnoye'?exteriorNovorepnoyeFocus
           :mark.name==='Primorsk'?exteriorPrimorskFocus
           :mark.name==='Hospital'?exteriorHospitalFocus
-          :mark.name==='Prison'?exteriorPrisonFocus:undefined
+          :mark.name==='Prison'?exteriorPrisonFocus
+          :mark.name==='Shelter'?exteriorShelterFocus:undefined
         :mark.name==='Camp Alpha'?exteriorCampAlphaFocus
         :mark.name==='Camp Bravo'?exteriorCampBravoFocus
         :mark.name==='Camp Charlie'?exteriorCampCharlieFocus

@@ -52,6 +52,7 @@ Choose **Walk Novorepnoye** for the [hillside freight hall, service shed and car
 Choose **Walk Primorsk** for the [two-tone hillside house, terrace and workshop](exterior-primorsk.md).
 Choose **Walk the Hospital** for the [main block, covered link and low wing](exterior-hospital.md).
 Choose **Walk the Prison** for the [original terrace pavilion and activity court](exterior-prison.md).
+Choose **Walk the Shelter hillside** for the [open trail hut and daylight overlook](exterior-shelter.md).
 Choose **Walk Mylta** for the [two-storey street house, covered gallery and cottage](exterior-mylta.md).
 Choose **Walk the Sosnovka Airfield** for the [south-island apron, high bay and service roof stair](exterior-airfield.md).
 See the [landmark queue](exterior-landmark-queue.md) for remaining sites.

@@ -18,7 +18,7 @@ site. They describe this project's walks, not routes in the reference videos.
 - [x] Sanhok / Bootcamp — [training hall and outbuildings](exterior-camp-hall.md)
 - [x] Sanhok / Pai Nan — [river village](exterior-pai-nan.md)
 - [x] Sanhok / Quarry — [two pits and the road between them](exterior-quarry.md)
-- [x] Sanhok / Paradise Resort — [courtyard and gallery](exterior-paradise-resort.md)
+- [x] Sanhok / Paradise Resort — [courtyard and gallery](exterior-paradise-resort.md) and [east pavilion roofs](exterior-paradise-resort.md#east-pavilion-roofs)
 - [x] Sanhok / Ruins — [covered stone arcade and upper terrace](exterior-ruins.md)
 - [x] Sanhok / Docks — [three warehouses, two piers and open water](exterior-docks.md)
 - [x] Sanhok / Cave — [rock roof, sunken passage and inland pool](exterior-cave.md)

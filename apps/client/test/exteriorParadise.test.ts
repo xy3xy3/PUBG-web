@@ -59,6 +59,31 @@ test('terracotta roofs agree with flight landings and archways remain open at bo
   g.dispose();mesh.material.dispose();plaster.dispose();wood.dispose();site.uniforms.sunHeight.value.dispose()
 })
 
+test('the layered tile finish stays on the three actual eastern caps at both draw distances',()=>{
+  const site=paradiseSite(),tex=new T.Texture(),{mesh,shell}=paradiseGeometry(site,light,tex)
+  const g=mesh.geometry,{position,surface,datum}=g.attributes
+  const names=['east-deep-pavilion','east-court-return','east-outside-return']
+  const east=exteriorParadise().parts.filter(p=>names.includes(p.id))
+  assert.equal(east.length,3)
+  const areas=new Map<string,number>()
+  for(let i=0;i<g.index!.count;i+=3){
+    const ids=[0,1,2].map(k=>g.index!.getX(i+k))
+    if(!ids.some(k=>surface.getX(k)===10))continue
+    assert.ok(i<shell&&ids.every(k=>surface.getX(k)===10))
+    const [a,b,c]=ids.map(k=>new T.Vector3().fromBufferAttribute(position,k))
+    const part=east.find(({roof:r})=>[a,b,c].every(v=>
+      Math.abs(v.x-r.x)<=r.w/2+.001&&Math.abs(v.z-r.z)<=r.d/2+.001))
+    assert.ok(part)
+    const roof=part.roof,eave=roof.y+roof.h/2
+    assert.ok(ids.every(k=>Math.abs(datum.getX(k)-eave)<.001))
+    for(const v of [a,b,c])assert.ok(Math.abs(v.y-exteriorParadiseRoofHeight(roof,v.x,v.z))<.001)
+    const area=Math.abs((b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z))/2
+    areas.set(part.id,(areas.get(part.id)??0)+area)
+  }
+  for(const {id,roof} of east)assert.ok(Math.abs((areas.get(id)??0)-roof.w*roof.d)<.01,id)
+  g.dispose();mesh.material.dispose();tex.dispose();site.uniforms.sunHeight.value.dispose()
+})
+
 test('the optical inner basin is bounded to its exact model, with native ground below and a dry stone rim',()=>{
   const site=paradiseSite(),tex=new T.Texture(),{mesh,shell}=paradiseGeometry(site,light,tex)
   const g=mesh.geometry,c=exteriorParadiseCourt().basin,ray=new T.Raycaster()

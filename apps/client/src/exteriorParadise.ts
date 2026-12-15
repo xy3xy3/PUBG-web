@@ -156,6 +156,21 @@ function resortMaterial(site:HallSite,light:Sun,plaster:T.Texture,wood:T.Texture
           float moss=smoothstep(.075,.276,damp+.39*grit+.35*stain+.38*max(n.z,0.));
           paint=mix(paint,paint*vec3(.48,.67,.53),.61*moss);
           paint*=.69+.31*smoothstep(.044,.121,blade.y);
+          if(finish>9.5){
+            // On the eastern gables only, datum is the true eave height.
+            // Paint the overlap on the cap: no second plane to flicker or
+            // contradict a landing. Soften the narrow joinery at distance.
+            float h=wallP.y,px=max(.012,.62*fwidth(h));
+            float skirt=1.-smoothstep(.66-px,.66+px,h);
+            float weather=smoothstep(.10,.26,damp+.34*grit+.28*stain);
+            paint*=mix(vec3(1.),mix(vec3(1.27,.83,.72),vec3(.71,.88,.63),weather),skirt);
+            float shadow=1.-smoothstep(.05,.27+px,abs(h-.59));
+            float trim=1.-smoothstep(.025,.076+px,abs(h-.715));
+            float lip=1.-smoothstep(.063,.121+px,h);
+            float visible=1.-smoothstep(.09,.42,px);
+            paint*=1.-.63*shadow*visible;
+            paint=mix(paint,vec3(.082,.043,.022),.82*visible*max(lip,trim));
+          }
           if(finish>8.5){
             // Contrast at the physical end of a steep gabled cap. The
             // pattern stays on the existing roof surface, not a false lip.
@@ -271,7 +286,9 @@ export function paradiseGeometry(site:HallSite,light:Sun,plaster:T.Texture,wood=
             const pos=g.attributes.position,uv=g.attributes.uv
             for(let j=0;j<pos.count;j++)uv.setX(j,crown.a>0?2*pos.getX(j)/b.w:2*pos.getZ(j)/b.d)
           }
-          mesh(g,shade[2],b.x,b.y+b.h*.5,b.z,1,1,1,p.cap==='gable'?9:3,base)
+          const east=p.id==='east-deep-pavilion'||p.id==='east-court-return'||p.id==='east-outside-return'
+          const eave=b.y+b.h*.5
+          mesh(g,shade[2],b.x,eave,b.z,1,1,1,east?10:p.cap==='gable'?9:3,east?eave:base)
           g.dispose()
         }
       }

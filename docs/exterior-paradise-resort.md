@@ -22,6 +22,19 @@ A muted grey-green surface suggests a shallow reflecting bed within the low
 stone rim. It is **a visual surface over a solid bed**: the site uses normal
 dry movement, not the map's swimming or water-depth mechanics.
 
+## East pavilion roofs
+
+From the west side of the courtyard, look east across the stone figure.
+The tall pavilion and its two shorter wings have two bands of red tile
+with a dark timber edge. Compare them with the simpler roof above the
+north entrance.
+
+The [2018 pavilion view](https://static.inven.co.kr/column/2018/10/26/news/i15468278613.jpg)
+shows overlapping red eaves with dark undersides. Here the bands and
+shadow sit on the existing roof faces. Their spacing is original, not a
+measurement of the roof profile. The finish adds no overhang, and
+the roof still supports the same landings.
+
 ## Why the layout changed
 
 The first version was a 54 × 43 m rectangular courtyard foundation about

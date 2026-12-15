@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorHighways,exteriorAnchors,mapNames,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorHighways,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {t} from './i18n.js'
@@ -62,6 +62,7 @@ function paintChart(canvas:HTMLCanvasElement,map:BrMap){
 export function launchExterior(map:BrMap,returnHome:()=>void){
   const state=createExplorer(map)
   const title=t(mapNames[map])
+  const landmarks=exteriorAnchors(map)
   const scene=document.createElement('section')
   scene.id='exteriorExplorer'
   scene.className='exteriorExplorer'
@@ -95,7 +96,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
       <section role="dialog" aria-label="${t('Map')}">
         <div class="extChartHeader"><div><strong>${esc(title)}</strong><p>${t('Choose a point on the map or select a landmark.')}</p></div><button type="button" id="exteriorMapClose" aria-label="${t('Close')}">${icon('X')}</button></div>
         <canvas id="exteriorChartCanvas" aria-label="${t('Map')}"></canvas>
-        <label>${t('Landmark')} <select id="exteriorLandmarks"><option value="">${t('Choose a landmark')}</option>${exteriorAnchors(map).map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}</select></label>
+        <label>${t('Landmark')} <select id="exteriorLandmarks"><option value="">${t('Choose a landmark')}</option>${landmarks.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}</select></label>
       </section>
     </div>
   `
@@ -154,12 +155,15 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
   el<HTMLSelectElement>('exteriorLandmarks').addEventListener('change',e=>{
     const select=e.currentTarget as HTMLSelectElement
     if(!select.value)return
-    const mark=exteriorAnchors(map)[Number(select.value)]
-    if(mark)travel(mark.east,mark.south)
+    const mark=landmarks[Number(select.value)]
+    if(mark){
+      const dry=dryExteriorAnchor(mark,(x,z)=>exteriorHeight(map,x,z))
+      travel(dry?.east??mark.east,dry?.south??mark.south)
+    }
     select.value=''
   },{signal})
   const key=(e:KeyboardEvent,down:boolean)=>{
-    if(e.ctrlKey&&e.code!=='ControlLeft'&&e.code!=='ControlRight'&&e.code!=='Space'||e.metaKey||e.altKey)return
+    if((e.ctrlKey&&!keys.has(e.code))||e.metaKey||e.altKey)return
     if(down&&e.code==='Escape'){
       e.preventDefault()
       if(!chart.hidden)mapOpen(false)
@@ -216,6 +220,7 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
     if(key==='Space')jump=true
   },{signal})
   canvas.addEventListener('contextmenu',e=>e.preventDefault(),{signal})
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();exit()},{signal})
   const has=(...list:string[])=>list.some(k=>input.has(k)||[...touchKeys.values()].includes(k))
   function tick(ms:number){
     if(done)return

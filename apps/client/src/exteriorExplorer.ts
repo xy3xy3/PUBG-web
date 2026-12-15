@@ -1,4 +1,4 @@
-import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorAirfieldArrival,exteriorQuarryWater,
+import {createExplorer,stepExplorer,placeExplorer,exteriorBlueprint,exteriorAnchors,exteriorHeight,dryExteriorAnchor,mapNames,exteriorCampHall,exteriorPaiNanArrival,exteriorQuarryArrival,exteriorParadise,exteriorParadiseArrival,exteriorRuinsArrival,exteriorDocksArrival,exteriorCaveArrival,exteriorSchoolArrival,exteriorGeorgopolArrival,exteriorAirfield,exteriorAirfieldArrival,exteriorQuarryWater,
   type BrMap,type ExplorerInput,type ExplorerState} from '@rift/game'
 import {ExteriorView} from './exteriorView.js'
 import {exteriorChartNetwork} from './exteriorChartNetwork.js'
@@ -250,7 +250,9 @@ export function launchExterior(map:BrMap,returnHome:()=>void){
     if(mark){
       const dry=dryExteriorAnchor(mark,(x,z)=>exteriorHeight(map,x,z))
       travel(dry?.east??mark.east,dry?.south??mark.south)
-      const focus=map!=='sanhok'?undefined:mark.name==='Bootcamp'?exteriorCampHall().entry
+      // The airfield buildings sit west of the dry marker, behind the default heading.
+      const focus=map==='br'?(mark.name==='Sosnovka Military Base'?exteriorAirfield().bounds:undefined)
+        :mark.name==='Bootcamp'?exteriorCampHall().entry
         :mark.name==='Paradise Resort'?exteriorParadise().centre:undefined
       if(focus){
         state.yaw=Math.atan2(focus.x-state.x,state.z-focus.z)

@@ -1,5 +1,6 @@
 import {exteriorNetwork} from './exteriorElevation.js'
 import {exteriorBootcampActiveRoads} from './exteriorBootcampRoads.js'
+import {exteriorParadiseActiveRoads} from './exteriorParadiseRoads.js'
 import type {ExteriorBridge,ExteriorMap} from './exteriorInfrastructure.js'
 import {exteriorPaiNanWalkCrossings,paiNanLegacyBridgeId} from './exteriorPaiNanProfile.js'
 
@@ -10,11 +11,12 @@ export {exteriorActiveDeckHeight} from './exteriorElevation.js'
 /** Dry carriageways and their approaches. Bridge decks are separate so
  * renderers never project a duplicate road onto the bottom of a river. */
 export function exteriorRoads(map:ExteriorMap){return exteriorNetwork(map).roads}
-/** Exploration rendering and charting use the local Bootcamp replacement.
+/** Exploration rendering and charting use the same local replacements.
  * The originally authored network is still available independently. */
 export function exteriorActiveRoads(map:ExteriorMap){
   const n=exteriorNetwork(map)
-  return map==='sanhok'?exteriorBootcampActiveRoads(n.roads,n.height):n.roads
+  if(map!=='sanhok')return n.roads
+  return exteriorParadiseActiveRoads(n.roads,exteriorBootcampActiveRoads(n.roads,n.height),n.height)
 }
 export function exteriorBridges(map:ExteriorMap){return exteriorNetwork(map).bridges}
 let activeSanhok:readonly ExteriorBridge[]|undefined

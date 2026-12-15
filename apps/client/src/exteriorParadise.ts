@@ -1,14 +1,14 @@
 import * as T from 'three'
-import {exteriorParadise,exteriorParadiseRoofShape,type CampHallBox} from '@rift/game'
+import {exteriorParadise,exteriorParadiseCourt,exteriorParadiseLayout,exteriorParadiseRoofShape,type CampHallBox,type ParadiseFinish} from '@rift/game'
 import {hallBounds,hallShadow,surveySite,type HallSite} from './exteriorHall.js'
 import {hippedRoof} from './exteriorHip.js'
 import {Batch,random,taper} from './scene/geometry.js'
+import {capShadow,paintParadise,paradiseFilm,surfaceBound,type ParadiseSurface} from './exteriorParadiseTone.js'
 
 type Box=Omit<CampHallBox,'kind'>
 type Sun={density:T.IUniform<number>,fogTint:T.IUniform<T.Color>}
 
-const planter=(b:CampHallBox)=>b.kind==='sill'&&Math.min(b.w,b.d)>.8
-const palmHeight=(b:Box)=>Math.min(b.w,b.d)>2?3.97+.89*Math.sin(b.x*3.14+b.z):.48
+const palmHeight=(b:Box)=>Math.min(b.w,b.d)>1.46?2.91+.48*Math.sin(b.x*3.14+b.z):.49
 // Thin opaque samples suffice for dappled tree shadows at atlas resolution.
 // They do not introduce extra terrain draws, lights or walker obstacles.
 function palmShade(b:Box){
@@ -26,13 +26,39 @@ function palmShade(b:Box){
   return samples
 }
 
-/** The gallery, openings and treads are the walker's solids. Keep this
- * independent from the river houses and from the match map. */
+/** Reuse the existing Garden atlas. Stone stays on native terraces;
+ * physical ramps, indoor openings and roof contact are shared with the walk. */
 export function paradiseSite(model=exteriorParadise()){
-  const footprint=hallBounds(model)
-  const court=model.floors.find(b=>b.kind==='foundation')!
-  const paving=[court,...model.stairs.filter(b=>b.high<=model.base)]
-  return surveySite([{model,finish:'timber'}],paving,[footprint],false,model.walls.filter(planter).flatMap(palmShade))
+  const court=exteriorParadiseCourt(),layout=exteriorParadiseLayout()
+  const parts=model.parts,sections=[...parts.map(model=>({model,finish:'timber' as const})),{model:court,finish:'plaster' as const}]
+  const shadow=[...parts.flatMap(p=>capShadow(p.roof,exteriorParadiseRoofShape(p.roof))),
+    ...court.features.filter(f=>f.id.startsWith('court-bed')).flatMap(p=>palmShade(p.box))]
+  const swatch=(tone:ParadiseSurface['tone'],uv:readonly (readonly [number,number])[]):ParadiseSurface=>({
+    tone,outline:uv.map(([u,v])=>({x:layout.centre.x+u,z:layout.centre.z+v})),
+  })
+  // Paving breaks and worn segmented edging are on the existing terrain.
+  // Avoid treating the mapped yard and raised houses as one ground slab.
+  const edge=[
+    swatch('stone-end',[[-77,-22],[-62,-22.4],[-61,-20.5],[-70,-19.5],[-77,-20.2]]),
+    swatch('stone-end',[[-74,17.9],[-64.7,18.2],[-62.9,20.4],[-67.4,21.2],[-75.2,20.3]]),
+    swatch('stone-end',[[-48.9,-29.8],[-32.3,-30.7],[-33.2,-28.3],[-46.2,-28.0]]),
+    swatch('stone-end',[[21,-40.5],[29.5,-40.3],[31.4,-37.2],[21.6,-38.55]]),
+    swatch('stone-end',[[56.9,10.4],[66,10.1],[69.8,12.4],[67.5,13.65],[56,12.05]]),
+    swatch('stone-end',[[-28.1,44.8],[-19.2,44.9],[-18.1,46.55],[-21.1,47.24],[-28.6,46.55]]),
+    swatch('stone-end',[[11.3,72.7],[18.45,72.2],[22.45,73.58],[22.0,75.2],[12,74.6]]),
+    swatch('turf',[[-50.6,-25.3],[-46.1,-24.7],[-44.6,-19.7],[-46.9,-16.3],[-51.4,-16.0]]),
+    swatch('turf',[[-83.5,3.1],[-79.1,3.9],[-75.6,7.8],[-78.3,13.2],[-85.1,14.2]]),
+    swatch('turf',[[-30.8,18.85],[-23.2,18.7],[-19.8,21.0],[-21.7,22.35],[-28.6,23.3],[-31.42,21.24]]),
+    swatch('turf',[[25.1,20.3],[32.3,20.1],[34.8,22.4],[32.2,25.4],[29.8,24.4],[27.1,24.6],[23.2,22]]),
+    swatch('turf',[[74.9,-28.0],[78.1,-27],[78.4,-19.8],[75.5,-19.1],[72.6,-23.2]]),
+    swatch('turf',[[-29.1,62.7],[-24.2,63.7],[-23.6,70.6],[-26.5,72.4],[-30.3,70.0]]),
+  ]
+  const patches=[...layout.paving,...edge]
+  const clearings=[...parts.map(hallBounds),...layout.courtyard.terraces,...court.features.map(f=>f.box)]
+  const site=surveySite(sections,patches.map(surfaceBound),clearings,true,shadow,0,undefined,640)
+  paintParadise(site,patches)
+  site.uniforms.courtyard.value.set(layout.centre.x,layout.centre.z,layout.bounds.w*.5,layout.bounds.d*.5)
+  return {...site,bounds:layout.bounds,grade:model.base,rise:model.upper-model.base,resortParts:parts,resortCourt:court,paradiseSurface:true as const}
 }
 
 // A curved blade with its own folded centre vein. It needs a reverse face
@@ -65,18 +91,18 @@ function resortMaterial(site:HallSite,light:Sun,plaster:T.Texture,wood:T.Texture
     uniforms:{...site.uniforms,plaster:{value:plaster},wood:{value:wood},density:light.density,
       fogTint:light.fogTint,grade:{value:site.grade},rise:{value:site.rise}},
     vertexShader:`
-      attribute float surface;
+      attribute float surface,datum;
       varying vec3 world,face,tint;
       varying vec2 blade;
-      varying float finish;
+      varying float finish,levelDatum;
       void main(){
-        world=position;face=normal;tint=color;blade=uv;finish=surface;
+        world=position;face=normal;tint=color;blade=uv;finish=surface;levelDatum=datum;
         gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
       }`,
     fragmentShader:hallShadow+`
       varying vec3 world,face,tint;
       varying vec2 blade;
-      varying float finish;
+      varying float finish,levelDatum;
       uniform sampler2D plaster,wood;
       uniform float density,grade,rise;
       uniform vec3 fogTint;
@@ -87,7 +113,7 @@ function resortMaterial(site:HallSite,light:Sun,plaster:T.Texture,wood:T.Texture
       void main(){
         vec3 n=normalize(face),delta=cameraPosition-world;
         vec2 floorP=world.xz-courtyard.xy;
-        vec2 wallP=vec2(world.x+world.z,world.y-grade);
+        vec2 wallP=vec2(world.x+world.z,world.y-levelDatum);
         vec2 p=abs(n.y)>.5?floorP:wallP;
         float grit=texture2D(plaster,p*.31).g-.205;
         float stain=texture2D(plaster,p*.066).r-.23;
@@ -119,15 +145,26 @@ function resortMaterial(site:HallSite,light:Sun,plaster:T.Texture,wood:T.Texture
             paint*=mix(vec3(1.),border,scale*rim);
             paint*=1.-.34*seams(tile);
           }
-        }else if(finish<3.5){
+        }else if(finish<3.5||finish>8.5){
           // Longitudinal half rounds and short, overlapping rows follow
           // the orientation of the actual tilted roof planes.
           vec2 uv=vec2(abs(n.x)>.01?floorP.y:floorP.x,world.y)*vec2(4.4,5.);
           float curl=.5+.5*cos(uv.x*6.2831853);
-          float shade=.88+.19*curl-.26*(1.-smoothstep(.02,.16,fract(uv.y)));
-          paint*=mix(1.,shade,1.-smoothstep(.13,.72,length(fwidth(uv))));
-          // The ridge is painted, not an extra box above the landing surface.
-          paint*=.65+.35*smoothstep(.05,.10,blade.y);
+          float shade=.83+.22*curl-.23*(1.-smoothstep(.018,.16,fract(uv.y)));
+          paint*=mix(1.,shade,1.-smoothstep(.10,.70,length(fwidth(uv))));
+          float damp=texture2D(plaster,floorP*.104+vec2(.18,.69)).g;
+          float moss=smoothstep(.075,.276,damp+.39*grit+.35*stain+.38*max(n.z,0.));
+          paint=mix(paint,paint*vec3(.48,.67,.53),.61*moss);
+          paint*=.69+.31*smoothstep(.044,.121,blade.y);
+          if(finish>8.5){
+            // Contrast at the physical end of a steep gabled cap. The
+            // pattern stays on the existing roof surface, not a false lip.
+            float span=abs(blade.x),pixel=fwidth(span);
+            float edge=smoothstep(.935-pixel,.975+pixel,span);
+            float lining=(1.-smoothstep(.010,.021+pixel,abs(span-.931)))*(1.-smoothstep(.027,.084,pixel));
+            paint=mix(paint,vec3(.158,.122,.087),.46*edge);
+            paint=mix(paint,vec3(.296,.230,.163),.68*lining);
+          }
         }else if(finish<4.5){
           float level=mod(wallP.y+.004,rise);
           float foot=1.-smoothstep(.50,.53,level+grit*.12);
@@ -138,119 +175,178 @@ function resortMaterial(site:HallSite,light:Sun,plaster:T.Texture,wood:T.Texture
           float visible=1.-smoothstep(.01,.065,fwidth(blade.y));
           if(vein<abs(blade.x)*.34*visible)discard;
           paint*=.58+.64*blade.y+.28*vein*visible;
+        }else if(finish>7.5){
+          float rough=texture2D(plaster,p*.58+vec2(.19,.31)).g;
+          float lichen=smoothstep(.103,.246,.57*rough+.67*stain+.12);
+          paint=mix(paint,paint*vec3(.62,.70,.57),.48*lichen);
+          paint*=.74+1.34*rough;
         }
         float shade=inShade(world,n);
         float sun=max(0.,dot(n,normalize(vec3(-.74,1.,-.47))));
         vec3 ambient=mix(vec3(.31,.254,.216),vec3(.56,.625,.675),.5+.5*n.y);
         vec3 lit=paint*(ambient*(1.-.40*shade)+sun*vec3(1.13,1.04,.89)*(1.-shade));
-        if(finish>5.5)lit=vec3(1.,.78,.50);
+        if(finish>5.5&&finish<6.5)lit=vec3(1.,.78,.50);
+        if(finish>6.5&&finish<7.5){
+          // An opaque still ornamental basin: static colors only.
+          float sheen=pow(1.-clamp(dot(normalize(delta),n),0.,1.),2.7);
+          float silt=smoothstep(.08,.25,texture2D(wood,floorP*.159+.31).r+.43*grit);
+          vec3 deep=mix(vec3(.065,.081,.069),vec3(.128,.140,.116),silt);
+          lit=mix(deep,vec3(.268,.311,.296),.49*sheen)*(1.-.26*shade);
+        }
         gl_FragColor=vec4(mix(fogTint,lit,exp(-dot(delta,delta)*density*density)),1.);
         #include <colorspace_fragment>
       }`
   })
 }
 
-/** One indexed draw. The far prefix keeps the actual entrances, roof
- * silhouette and garden. Omit small joinery, lamps and low plants at range. */
+const palette:Record<ParadiseFinish,readonly [number,number,number,number]>={
+  'pale-stone':[0xb6b09a,0xb7a98d,0x996d4f,0x604533],
+  'red-tile':[0xa7a297,0x9e9b84,0x994e38,0x62432e],
+  timber:[0x917961,0x9c8f75,0x845640,0x684f36],
+  'dark-stone':[0x9c9e8f,0x858879,0x905c45,0x6a5541],
+}
+
+/** A single indexed draw. Actual roof/walker geometry and the small stone
+ * court figure survive the far cutoff; lanterns and fine joinery do not. */
 export function paradiseGeometry(site:HallSite,light:Sun,plaster:T.Texture,wood=plaster){
-  const batch=new Batch(),surface:number[]=[],rng=random(9188)
+  const s=site as ReturnType<typeof paradiseSite>
+  const batch=new Batch(),surface:number[]=[],datum:number[]=[],rng=random(9188)
   let count=0
-  function mark(finish:number,indices:number){
+  function mark(finish:number,indices:number,grade:number){
     count+=indices
-    while(surface.length<batch.vertexCount)surface.push(finish)
+    while(surface.length<batch.vertexCount){surface.push(finish);datum.push(grade)}
   }
-  function box(b:Box,tint:number,finish=0){
+  function box(b:Box,tint:number,finish=0,grade=site.grade){
     batch.box(tint,b.x,b.y,b.z,b.w,b.h,b.d)
-    mark(finish,36)
+    mark(finish,36,grade)
   }
-  const {walls,floors}=site.hall,steps=site.sections[0].steps
-  const palm=frond(4),fern=frond(2),bulb=new T.SphereGeometry(.5,6,4)
-  function foliage(x:number,y:number,z:number,length:number,leaves:number){
+  function mesh(g:T.BufferGeometry,tint:number,x:number,y:number,z:number,w:number,h:number,d:number,
+    finish:number,grade:number,rx=0,ry=0,rz=0){
+    batch.part(g,tint,x,y,z,w,h,d,rx,ry,rz)
+    mark(finish,g.index?.count??g.attributes.position.count,grade)
+  }
+  const palm=frond(4),fern=frond(2),body=new T.IcosahedronGeometry(.5,1)
+  const head=new T.IcosahedronGeometry(.5,0),leg=new T.CylinderGeometry(.39,.50,1,6)
+  function foliage(x:number,y:number,z:number,length:number,leaves:number,grade:number){
     const leaf=length>1.5?palm:fern
     for(let i=0;i<leaves;i++){
-      const scale=length*(.58+rng()*.53)
-      const tilt=.36-i/leaves*1.31
-      batch.part(leaf,[0x385a36,0x526e35,0x4e6937,0x425d34][i%4],x,y,z,
-        scale,scale,scale,tilt,i*2.4+rng()*.28,rng()*.65-.3)
-      mark(5,leaf.index!.count)
+      const scale=length*(.58+rng()*.53),tilt=.36-i/leaves*1.31
+      mesh(leaf,[0x385a36,0x526e35,0x4e6937,0x425d34][i%4],x,y,z,scale,scale,scale,5,grade,
+        tilt,i*2.4+rng()*.28,rng()*.65-.3)
     }
   }
-  for(const b of floors){
-    if(b.kind==='foundation')box(b,0xb7a788,2)
-    else if(b.kind==='floor')box(b,0x997354,1)
-    else if(b.kind==='roof'){
-      box(b,0x68412b,1)
-      const g=hippedRoof(b,exteriorParadiseRoofShape(b))
-      batch.part(g,0x944431,b.x,b.y+b.h/2,b.z)
-      mark(3,g.attributes.position.count)
-      g.dispose()
+  function sculpture(b:CampHallBox){
+    const {x,z,w,h,d}=b,base=b.y-b.h*.5
+    const primitive=(g:T.BufferGeometry,c:number,u:number,v:number,k:number,a:number,e:number,f:number,angle=0)=>
+      mesh(g,c,x+u*w,base+v*h,z+k*d,a*w,e*h,f*d,8,base,0,0,angle)
+    // Original stylized elephant silhouette, cut from muted weathered
+    // stone. Keep the figure inside its shared decorative envelope.
+    box({...b,h:.13,y:base+.065},0x97947d,8,base)
+    primitive(body,0xadb2a5,-.135,.734,0,.578,.49,.697)
+    for(const u of [-.30,.10])for(const v of [-.25,.25])
+      primitive(leg,0x818b7c,u,.306,v,.118,.515,.178,u>0?-.05:.065)
+    primitive(head,0xa4ad9d,.225,.711,0,.381,.497,.516)
+    for(const v of [-.30,.30]){
+      primitive(body,0x9ba593,.15,.689,v,.234,.467,.235,-.19)
+      primitive(head,0x718274,.193,.679,v*1.19,.144,.310,.102,-.15)
+      primitive(head,0x4d6253,.348,.758,v*.60,.027,.056,.033)
+    }
+    const points=[[.329,.698],[.438,.552],[.461,.327],[.468,.180],[.494,.220]] as const
+    for(let i=1;i<points.length;i++){
+      const [u,y]=points[i-1],[v,t]=points[i],dx=(v-u)*w,dy=(t-y)*h,breadth=Math.max(.105,w*(.186-.032*i))
+      mesh(leg,0xa2ac9b,x+.5*(u+v)*w,base+.5*(y+t)*h,z,breadth,Math.hypot(dx,dy)+.05,breadth*1.1,8,base,0,0,-Math.atan2(dx,dy))
     }
   }
-  for(const b of walls){
-    if(planter(b)){
-      box(b,0x907c62)
-      const tall=Math.min(b.w,b.d)>2
-      const y=b.y+b.h/2,h=palmHeight(b)
-      batch.part(taper,0x796249,b.x,y+h/2,b.z,.32,h,.32,0,rng())
-      mark(1,taper.index!.count)
-      foliage(b.x,y+h,b.z,tall?2.64:1.14,14)
-    }else if(b.kind==='rail'){
-      // Keep the rail's full blocking outline, with open slats below the cap.
-      const across=b.w>b.d,length=across?b.w:b.d
-      const n=Math.ceil(length/.61)
-      for(const sign of [-1,1])box({...b,y:b.y+sign*(b.h/2-.07),h:.14},0x63432e,1)
-      for(let i=0;i<n;i++){
-        const offset=((i+.5)/n-.5)*length
-        box({x:b.x+(across?offset:0),z:b.z+(across?0:offset),y:b.y,
-          w:across?.10:b.w*.72,h:b.h-.28,d:across?b.d*.72:.10},0x865736,1)
-      }
-    }else if(b.kind==='column'||b.kind==='lintel')box(b,0x744528,1)
-    else box(b,b.kind==='partition'?0xb59a72:0xd2c29d,4)
-  }
-  for(const step of steps){
-    const timber=step.y+step.h/2>site.grade
-    box(step,timber?0x936b48:0xb6a88e,timber?1:0)
-  }
-  const shell=count
-  for(const b of walls){
-    const top=b.y+b.h/2,bottom=b.y-b.h/2
-    if(b.kind==='column'){
-      // Layered stone plinth, timber capital and a thin brass collar.
-      for(const [offset,height,lip,tint] of [[.23,.46,.10,0x756851],[.49,.10,.15,0xa89268],
-        [.57,.06,.035,0xb8914b],[b.h-.15,.30,.13,0x59321f]]){
-        box({...b,y:bottom+offset,w:b.w+lip,d:b.d+lip,h:height},tint)
-      }
-    }
-    if(planter(b)){
-      box({...b,y:top-.05,h:.13,w:b.w+.1,d:b.d+.1},0xc4a376)
-      box({...b,y:top+.018,h:.025,w:b.w-.19,d:b.d-.19},0x635a32)
-      for(let i=0;i<3;i++){
-        const angle=2.4*i+.3
-        foliage(b.x+Math.cos(angle)*b.w*.27,top,b.z+Math.sin(angle)*b.d*.27,.80,6)
-      }
-    }else if(b.kind==='sill'){
-      const x=b.w>b.d
-      box({...b,y:top-.044,h:.092,w:b.w+(x?0:.08),d:b.d+(x?.08:0)},0x684329,1)
-    }else if(b.kind==='lintel'){
-      const across=b.w>b.d,length=across?b.w:b.d
-      box({...b,y:bottom+.064,h:.128,w:b.w+(across?0:.09),d:b.d+(across?.09:0)},0x55341e,1)
-      if(b.h<.5){
-        // Only along the elevated canopy beams, never in door openings.
-        const n=Math.ceil(length/8)
-        for(let i=0;i<n;i++){
-          const offset=((i+.5)/n-.5)*length
-          const x=b.x+(across?offset:0),z=b.z+(across?0:offset)
-          if(walls.some(p=>p.kind==='column'&&Math.abs(p.x-x)<.56&&Math.abs(p.z-z)<.56))continue
-          box({x,z,y:bottom-.102,w:.048,h:.21,d:.048},0x583c28)
-          batch.part(bulb,0xffe9b8,x,bottom-.315,z,.30,.34,.30)
-          mark(6,bulb.index!.count)
+  for(let i=0;i<s.resortParts.length;i++){
+    const p=s.resortParts[i],shade=palette[p.finish],{base}=p
+    for(const b of p.floors){
+      if(b.kind==='foundation'){box(b,shade[1],2,base);continue}
+      if(b.kind==='floor'){box(b,p.gallery?0x8b7154:shade[1],p.gallery?1:2,base);continue}
+      if(b.kind==='roof'){
+        const crown=exteriorParadiseRoofShape(b)
+        box(b,b===p.roof&&crown.h>0?shade[3]:shade[1],b===p.roof&&crown.h>0?1:2,base)
+        if(crown.h>0){
+          const g=hippedRoof(b,crown,crown.a>0)
+          if(p.cap==='gable'){
+            const pos=g.attributes.position,uv=g.attributes.uv
+            for(let j=0;j<pos.count;j++)uv.setX(j,crown.a>0?2*pos.getX(j)/b.w:2*pos.getZ(j)/b.d)
+          }
+          mesh(g,shade[2],b.x,b.y+b.h*.5,b.z,1,1,1,p.cap==='gable'?9:3,base)
+          g.dispose()
         }
       }
     }
+    for(const b of p.walls){
+      if(b.kind==='rail'){
+        const along=b.w>b.d,length=along?b.w:b.d,n=Math.ceil(length/1.19)
+        const stone=!p.gallery
+        const color=stone?shade[1]:shade[3],material=stone?0:1
+        for(const side of [-1,1])box({...b,y:b.y+side*(b.h/2-.077),h:.154},color,material,base)
+        for(let j=0;j<n;j++){
+          const u=((j+.5)/n-.5)*length
+          box({x:b.x+(along?u:0),z:b.z+(along?0:u),y:b.y,w:along?.115:b.w*.81,
+            d:along?b.d*.81:.115,h:b.h-.302},color,material,base)
+        }
+      }else if(b.kind==='column'){
+        const timber=b.y+b.h*.5>base+.31&&p.finish!=='pale-stone'&&p.finish!=='dark-stone'
+        box(b,timber?shade[3]:shade[1],timber?1:0,base)
+      }else if(b.kind==='lintel')box(b,shade[p.finish==='pale-stone'?1:3],p.finish==='pale-stone'?0:1,base)
+      else box(b,b.kind==='partition'?shade[1]:shade[0],p.finish==='timber'?1:4,base)
+    }
+    for(const b of s.sections[i].steps)box(b,b.y+b.h*.5>base+.16&&p.gallery?0x8d6c4b:shade[1],
+      b.y+b.h*.5>base+.16&&p.gallery?1:0,base)
   }
-  palm.dispose();fern.dispose();bulb.dispose()
-  const mesh=batch.mesh(resortMaterial(site,light,plaster,wood))
-  mesh.geometry.setAttribute('surface',new T.Uint8BufferAttribute(surface,1))
-  mesh.geometry.computeBoundingSphere()
-  return {mesh,shell}
+  const court=s.resortCourt
+  const figures=new Map(court.features.map(f=>[f.box,f]))
+  for(const b of [...court.floors,...court.walls]){
+    const f=figures.get(b)
+    if(f?.id==='plinth-ornament'){sculpture(b);continue}
+    box(b,f?.id==='raised-court-plinth'?0xb5ac94:f?.id.startsWith('court-bed')?0xa2977d:0xaca48e,0,b.y-b.h*.5)
+    if(f?.id.startsWith('court-bed')){
+      const y=b.y+b.h*.5,h=palmHeight(b)
+      mesh(taper,0x7f7056,b.x,y+h*.5,b.z,.30,h,.30,1,y,0,rng())
+      foliage(b.x,y+h,b.z,2.47,11,y)
+    }
+  }
+  if(court.basin){
+    const pool=paradiseFilm(court.basin.interior,court.basin.water)
+    mesh(pool,0x768d75,0,0,0,1,1,1,7,court.basin.bed);pool.dispose()
+  }
+  const shell=count
+  for(const p of s.resortParts){
+    const tone=palette[p.finish],{base}=p,r=p.roof,shape=exteriorParadiseRoofShape(r)
+    for(const b of p.walls){
+      if(b.kind==='column'&&b.y-b.h*.5>=base-.04){
+        const lower=b.y-b.h*.5,high=b.y+b.h*.5
+        box({...b,y:lower+.19,h:.38,w:b.w+.13,d:b.d+.13},tone[1],0,base)
+        box({...b,y:high-.14,h:.28,w:b.w+.075,d:b.d+.075},tone[3],1,base)
+      }else if(b.kind==='lintel'&&Math.max(b.w,b.d)<5.4){
+        const x=b.w>b.d,y=b.y-b.h*.5
+        box({...b,y:y+.051,h:.103,w:b.w+(x?0:.064),d:b.d+(x?.064:0)},tone[3],1,base)
+      }
+    }
+    if(shape.h>0){
+      // A thin attached fascia sits below the shared roof-edge plane.
+      // Long ridge outlines remain geometry, not a standable raised decal.
+      const y=r.y+r.h*.5-.085
+      for(const q of [-1,1]){
+        box({...r,x:r.x+q*(r.w*.5-.048),w:.109,y,h:.158},tone[1],0,base)
+        box({...r,z:r.z+q*(r.d*.5-.048),d:.109,y,h:.158},tone[1],0,base)
+      }
+    }
+  }
+  for(const {id,box:b} of court.features){
+    if(!id.startsWith('court-bed'))continue
+    const y=b.y+b.h*.5
+    for(let j=0;j<3;j++){
+      const theta=2.4*j+.3
+      foliage(b.x+Math.cos(theta)*b.w*.20,y,b.z+Math.sin(theta)*b.d*.25,.65,5,y)
+    }
+  }
+  for(const g of [palm,fern,body,head,leg])g.dispose()
+  const view=batch.mesh(resortMaterial(site,light,plaster,wood))
+  view.geometry.setAttribute('surface',new T.Uint8BufferAttribute(surface,1))
+  view.geometry.setAttribute('datum',new T.Float32BufferAttribute(datum,1))
+  view.geometry.computeBoundingSphere()
+  return {mesh:view,shell}
 }

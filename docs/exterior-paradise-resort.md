@@ -1,42 +1,100 @@
-# Paradise Resort: a courtyard with two gallery routes
+# Paradise Resort: terraced grounds and a west gallery
 
-Open **Full-size exploration → Sanhok → Map** (M on desktop) and choose
-**Walk Paradise Resort**. This starts on the ground north of the entrance.
-Picking the name in the landmark list instead starts an aerial visit.
-The site belongs to the [4 km local survey](full-size-exploration.md), not
-the smaller competitive or sandbox map.
+Open **Full-size exploration → Sanhok → Map** (`M` on desktop) and choose
+**Walk Paradise Resort** to start on foot north of the entrance. The
+ordinary Paradise Resort marker still starts an aerial visit. This is an
+original site on the [4 km exploration map](full-size-exploration.md).
+It does not replace the resort in the smaller match or sandbox map.
 
 ## Try the walk
 
-1. Go up the broad steps through the columned entrance. Continue straight
-   across the planted courtyard to the south exit to see the lower route.
-2. For the upper loop, take the stairs in the west wing. At the top, follow
-   the covered gallery around the south end to the east wing. Go past the
-   stairwell and turn back to descend. Both flights start at opposite ends.
-3. Return through the court or try the west passage to the garden. The walk
-   should work in reverse, without jumping, flying or reselecting the site.
+1. Follow the north forecourt through the pavilion to the central square.
+   Walk around the stone rim rather than cutting through the central feature.
+2. Head west to the long gallery. One staircase reaches the upper walkway
+   and the other brings you down. The eastern pavilion and the two southern
+   guesthouses are separate buildings, not extensions of that walkway.
+3. Continue between the southern guesthouses to the lower approach, or turn
+   back toward the north and northwest road contacts. None of these walks
+   requires a jump, flight or an aerial restart.
 
-The [site model](../packages/game/src/exteriorParadise.ts) puts the building
-on a dry bench southwest of the existing district marker, leaving the road
-fork clear. Its raised foundation follows the change in ground level with
-three sets of approach steps. The north entrance, open court, rooms, stair
-directions and gallery connections are original design decisions. The
-walker and renderer use the same walls, floors and stair openings.
+The centre has an original elephant-like stone figure on a raised plinth.
+A muted grey-green surface suggests a shallow reflecting bed within the low
+stone rim. It is **a visual surface over a solid bed**: the site uses normal
+dry movement, not the map's swimming or water-depth mechanics.
 
-## What informed the design
+## Why the layout changed
 
-The video observations below are **sampled timeline previews**, not
-continuous walk-throughs. The [official island overview](https://www.pubg.com/en/game-info/maps/sanhok)
-identifies the area. The [33.1 overview](https://wstatic-prod-boc.krafton.com/common/news/20241203/Gv4qUnTM.jpg)
-shows an inland cluster of roofs by roads, not a floor plan.
+The first version was a 54 × 43 m rectangular courtyard foundation about
+98.5 m southwest of the landmark marker, with two symmetrical side wings
+and four roof caps. The revised site centres on the landmark, opens the
+gardens and steps across naturally different levels. The north approach
+narrows, a west gallery and a taller cross-shaped east pavilion enclose
+different sides, and the two south guesthouse roofs have a real gap.
+The northwest lodge remains detached. The farther southeast roof seen on
+the reference stands above a steep slope in this project, so it is not
+included; the hillside is not levelled to force it in.
 
-| Source | What is visible | Limit |
-| --- | --- | --- |
-| [김블루, 00:20–00:25](https://www.youtube.com/watch?v=s5vlReUUyT0&t=20s) and [01:00–01:10](https://www.youtube.com/watch?v=s5vlReUUyT0&t=60s), April 2026, 5 s intervals | Pale paving with a warm border, column bases and a raised timber walkway looking down on broad-leaf planting. | Overlays partly cover the first view. The opening does not identify a main gate or its direction. |
-| [Same recording, 01:45](https://www.youtube.com/watch?v=s5vlReUUyT0&t=105s) and [02:00](https://www.youtube.com/watch?v=s5vlReUUyT0&t=120s) | Tile pattern, planters and wall lights; a paved edge and a low planter beside a grassy slope. | The transition between these views is not a measured path or evidence of a particular stair. |
-| [Kozmik Karınca, 00:10](https://www.youtube.com/watch?v=CVT5ZBBHyC8&t=10s) and [01:05–01:20](https://www.youtube.com/watch?v=CVT5ZBBHyC8&t=65s), Steam, July 2019, 5 s intervals | Several pitched roofs, shaded passages and dark timber interiors. | An older view, not a current layout or a reliable roof colour sample. |
-| [Official Xbox One feature, 00:16–00:24](https://www.youtube.com/watch?v=xDlpkKKkXoQ&t=16s), September 2018, 1 s intervals | High reddish-brown roofs, paved grounds with low edges, wide stone steps and deep eaves. | Early console footage supports the visual language only, not present-day PC measurements. |
+The source hardscape spans roughly 160 × 177 m in the north-up raster,
+using Sanhok's nominal 4 km width. That is an estimate of an irregular
+visual envelope, not an original floor plan, survey or target for a single
+platform. The recreated centre, roof silhouettes and spacing are original
+geometry. The [site model](../packages/game/src/exteriorParadise.ts) is the
+shared source for the renderer and walker.
 
-No source meshes, textures or video frames are packaged. The walkable
-gallery is not a claim that the roof is accessible on foot. See the
-[landmark queue](exterior-landmark-queue.md) for the remaining surveys.
+### Roads and terrain
+
+In the old approach, two active roads crossed the space shown as resort
+grounds on the reference. The explorer now takes a 456.8 m northern detour
+and a 141.7 m west-to-south connection, both 9 m wide, around the compound.
+The junctions use the existing outer approach positions and elevations. The
+new road profile is bounded to nearby dry ground; bridges, coastline, the
+rest of the network and compact matches are unchanged.
+The roads still follow this project's terrain, not the exact pavement path
+pictured in the source map.
+
+## Reference views and version limits
+
+| Source | What it supports |
+| --- | --- |
+| [31.2 publisher map, 2024-10-28](https://github.com/pubg/api-assets/blob/32b13b51128b8d8909ae5e77f3b833e01230b24d/Assets/Maps/Sanhok_Main_No_Text_High_Res.png) and [33.1 publisher map, 2024-12-03](https://wstatic-prod-boc.krafton.com/common/news/20241203/UNB2B57j.jpg) | The wide west side, projecting east mass and paired south roofs sit around a central landmark. The northern and eastern public roads are distinct from the near-building dirt paths. These maps do not establish elevations or interior rooms. |
+| [PUBG.PLUS map](https://pubg.plus/en/map), nine public tiles at zoom 5 | Tiles x=18–20, y=9–11 cover the same north-up window of the publisher image. This is a separate viewer that corroborates the framing, not an independent survey, a date for the underlying game art or permission to reuse it. |
+| [Inven PC aerial, 2018-10-26](https://static.inven.co.kr/column/2018/10/26/news/i14604734948.jpg), [central court close-up](https://static.inven.co.kr/column/2018/10/26/news/i15417569778.jpg) and [dated feature](https://www.inven.co.kr/webzine/news/?news=209402) | Terraced paths and green pockets frame an elephant-like statue, stone plinth and visible grey-green water with distinct raised planting. The reflecting bed is inspired by this historical view, not a measurement of its depth or a claim about today's PC build. |
+| [2018 east pavilion](https://static.inven.co.kr/column/2018/10/26/news/i15468278613.jpg) and [stone terrace](https://static.inven.co.kr/column/2018/10/26/news/i15419671266.jpg) | The deep eaves, steep layered reddish roofs and stone upper terrace differ from the simpler western buildings. These are visual references, not verified entrances or stairs. |
+| [Kimblue PC at 00:25](https://youtu.be/s5vlReUUyT0?t=25), [01:05](https://youtu.be/s5vlReUUyT0?t=65) and [02:00](https://youtu.be/s5vlReUUyT0?t=120), published 2026-04-29 | Warm patterned paving, dark timber columns and a raised **indoor** landing contrast with pale paving and sloping grass outside. The clips do not establish a direct upper link to the outdoor courtyard or the modern pool state. |
+
+The [17.1 restoration](https://pubg.com/en/news/1715), [18.1 separate mode
+variant](https://pubg.com/en/news/1742) and [33.1 island
+update](https://pubg.com/en/news/7988) are different contexts. Do not
+combine them as one precise plan. No map tiles, screenshots, textures,
+meshes or video frames from the references are packaged in the project.
+
+## Traversal and rendering checks
+
+These figures come from simulated explorer movement on the combined
+geometry and road model, not from the reference game or a browser FPS test.
+
+| Route | Measured length | Simulated result |
+| --- | ---: | --- |
+| Short north road contact to the chart entry | 36.2 m | 28/28, both directions |
+| Northwest road contact to the chart entry | 72.7 m | 28/28, both directions |
+| Retained southern road tie to the lower plaza | 102.6 m | 28/28, both directions |
+| Dry loop outside the courtyard rim | 92.6 m | 28/28, both directions |
+| Chart entry through the north pavilion and both west gallery stairs | 195.2 m one way | 28/28, both directions |
+| Both local road sections, including near-edge tracks | 456.8 m and 141.7 m | 168/168, 495,970 simulated movement steps |
+
+The movement checks used ordinary walking and running at 15–120 Hz. The
+separate approach sweep made 3,696 approaches to walls, floors, stairs and
+court fixtures. All 3,101 contacts allowed retreat. Closed foundations reach
+the natural grade so a walker cannot enter an underfloor pocket; open
+colonnades retain their intended headroom.
+
+Rendered and interactive browser checks are separate: compare the wide
+north-up view, the north opening, the central sculpture, the east
+pavilion, the west gallery, and the two separate south roofs. Verify
+the walk on desktop and narrow touch layouts using the normal controls.
+
+The entire district is still one distance-culled indexed draw batch. Worn
+stone and turf breaks share the existing garden material and a site-local
+640 × 640 two-channel atlas (800 KiB); there is no added global pass or
+reflection simulation. The rendered model uses 18,482 near and 14,486 far
+triangles. These are measured draw/asset properties, not a mobile FPS claim.

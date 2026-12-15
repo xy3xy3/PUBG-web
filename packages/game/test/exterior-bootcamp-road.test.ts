@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {exteriorAnchors} from '../src/exteriorAnchors.js'
-import {exteriorBootcampRoadArea,exteriorBootcampRoadSections} from '../src/exteriorBootcampRoads.js'
+import {exteriorBootcampActiveRoads,exteriorBootcampRoadArea,exteriorBootcampRoadSections} from '../src/exteriorBootcampRoads.js'
 import {exteriorHeight,exteriorNetwork} from '../src/exteriorElevation.js'
 import {exteriorActiveBridges,exteriorActiveRoads,exteriorBridges,exteriorRoads} from '../src/exteriorRoads.js'
 import {createExplorer,placeExplorer,stepExplorer} from '../src/explorer.js'
@@ -20,7 +20,12 @@ const xy=(p:P)=>p.x+','+p.z
 
 test('Bootcamp: nearby active approaches have exact joins while original roads and the long west bridge stay unchanged',()=>{
   const changed=new Set(['sanhok-route-3','sanhok-route-16','sanhok-route-18','sanhok-span-4-out'])
-  for(const road of exteriorRoads(map))if(!changed.has(road.id))assert.equal(active.find(p=>p.id===road.id),road)
+  const bootcamp=exteriorBootcampActiveRoads(base.roads,base.height)
+  // Scope the old-network comparison to this overlay; another district
+  // can replace its own local alignment in the composed chart.
+  for(const road of exteriorRoads(map))if(!changed.has(road.id))assert.equal(bootcamp.find(p=>p.id===road.id),road)
+  // A subsequent district still must reuse each Bootcamp replacement.
+  for(const road of bootcamp)if(!base.roads.includes(road))assert.equal(active.find(p=>p.id===road.id),road)
   assert.equal(exteriorActiveRoads('br'),exteriorRoads('br'))
   assert.equal(orig('sanhok-route-16').points.length,2)
   const bridge=exteriorBridges(map).find(b=>b.id==='sanhok-span-4')!

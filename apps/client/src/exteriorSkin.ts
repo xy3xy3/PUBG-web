@@ -6,6 +6,7 @@ import {hallShadow,hallTreeOverlap,type HallSite} from './exteriorHall.js'
 import type {Island} from './exteriorGrid.js'
 import {isLocalRiver,paiNanShadow} from './exteriorRiverTown.js'
 import {bootcampYardTint} from './exteriorBootcampArt.js'
+import {paradiseGroundTint} from './exteriorParadiseTone.js'
 
 export type Copse=Array<{x:number,y:number,z:number,h:number,angle:number}>
 
@@ -409,8 +410,9 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
         ${resort?`
           vec2 gardenUV=(xz-sunOriginGarden.xz)/sunSizeGarden;
           if(all(greaterThan(gardenUV,vec2(0.)))&&all(lessThan(gardenUV,vec2(1.)))){
+            ${'paradiseSurface' in resort?paradiseGroundTint:`
             float verge=smoothstep(.12,.91,texture2D(sunHeightGarden,gardenUV).g+change*.68);
-            lit=mix(lit,grain*vec3(.99,.93,.73),.77*verge*(1.-road));
+            lit=mix(lit,grain*vec3(.99,.93,.73),.77*verge*(1.-road));`}
             lit*=1.-.57*inShadeGarden(world,n);
           }`:''}
         ${cave?`

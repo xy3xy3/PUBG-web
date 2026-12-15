@@ -38,7 +38,7 @@ export function hallTreads(s:Flight):Box[]{
 // Orthographic depth from the same fixed NW sun as the island. Rasterize
 // axis-aligned solids only once. A local 8-bit texture avoids a shadow pass
 // over every page of the island and works through the actual window holes.
-export function hallSun(boxes:Box[],paving:readonly Slot[]=[],receiverFloor=Infinity,projection:readonly [number,number]=[.74,.47]){
+export function hallSun(boxes:Box[],paving:readonly Slot[]=[],receiverFloor=Infinity,projection:readonly [number,number]=[.74,.47],atlasLimit=768){
   const [sunX,sunZ]=projection
   const bottom=Math.min(receiverFloor,...boxes.map(b=>b.y-b.h/2))-1
   const span=Math.max(...boxes.map(b=>b.y+b.h/2))-bottom+1
@@ -47,7 +47,7 @@ export function hallSun(boxes:Box[],paving:readonly Slot[]=[],receiverFloor=Infi
   const size=Math.max(...region.map(b=>Math.max(b.x+b.w/2-u,b.z+b.d/2-v)))+span+4
 // Match the old ~20cm penumbra when the outbuildings extend the chart.
   // Bound the texture on low-memory mobile browsers.
-  const n=Math.min(768,Math.max(384,Math.ceil(size/.23)))
+  const n=Math.min(atlasLimit,Math.max(384,Math.ceil(size/.23)))
   const step=size/n,depth=new Uint8Array(n*n*2)
   for(const {x,y,z,w,h,d} of boxes){
     const lo=y-bottom-h/2,hi=lo+h
@@ -112,10 +112,10 @@ const unite=(sites:readonly Slot[]):Slot=>{
 /** Build one local geometry batch and atlas without sharing paint choices,
  * reference levels or clearance rectangles between distant districts. */
 export function surveySite(parts:readonly Section[],paved:readonly Slot[],cleared:readonly Slot[],river=false,
-  shade:readonly Box[]=[],receiverFloor?:number,projection?:readonly [number,number]){
+  shade:readonly Box[]=[],receiverFloor?:number,projection?:readonly [number,number],atlasLimit=768){
   const sections=parts.map(s=>({...s,bounds:hallBounds(s.model),steps:s.model.stairs.flatMap(hallTreads)}))
   const bounds=river?unite(sections.map(s=>s.bounds)):sections[0].bounds
-  const sun=hallSun([...sections.flatMap(({model,steps})=>[...model.walls,...model.floors,...steps]),...shade],paved,receiverFloor,projection)
+  const sun=hallSun([...sections.flatMap(({model,steps})=>[...model.walls,...model.floors,...steps]),...shade],paved,receiverFloor,projection,atlasLimit)
   const {x,z,w,d}=bounds
   const uniforms={sunHeight:{value:sun.tex},sunOrigin:{value:sun.origin},sunSize:{value:sun.size},
     sunSpan:{value:sun.span},sunStep:{value:sun.step},courtyard:{value:new T.Vector4(x,z,w/2,d/2)}}

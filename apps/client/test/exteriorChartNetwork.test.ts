@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {exteriorBlueprint,exteriorActiveBridges,exteriorActiveRoads} from '@rift/game'
+import {exteriorAnchors,exteriorBlueprint,exteriorActiveBridges,exteriorActiveRoads,exteriorRoads} from '@rift/game'
 import {exteriorChartNetwork} from '../src/exteriorChartNetwork.js'
+import {landCover} from '../src/exteriorSkin.js'
 
 for(const map of ['br','sanhok'] as const){
   test(map+': chart highlights just the metric deck and keeps every dry approach a road',()=>{
@@ -34,3 +35,23 @@ for(const map of ['br','sanhok'] as const){
     }
   })
 }
+
+test('Paradise: the north chart road and 3D road atlas agree, with no paint at the retired fork',()=>{
+  const map='sanhok',c=exteriorAnchors(map).find(p=>p.name==='Paradise Resort')!
+  const roads=exteriorActiveRoads(map),i=roads.findIndex(r=>r.id==='sanhok-route-4')
+  const old=exteriorRoads(map).find(r=>r.id==='sanhok-route-4')!.points[1]
+  const near=roads[i].points.find(p=>Math.hypot(p.x-c.east-15,p.z-c.south+136)<7)!
+  assert.ok(near)
+  const width=768,scale=width/exteriorBlueprint[map].extent
+  const project=(p:typeof old)=>[width*.5+p.x*scale,width*.5+p.z*scale]
+  const chart=exteriorChartNetwork(map,width).roads[i]
+  assert.ok(chart.some(q=>q.every((value,index)=>Math.abs(value-project(near)[index])<1e-8)))
+  assert.ok(chart.every(q=>q.some((value,index)=>Math.abs(value-project(old)[index])>1)))
+  const {mask}=landCover(map)
+  try{
+    const {data,width:n}=mask.image as {data:Uint8Array;width:number},k=n/exteriorBlueprint[map].extent
+    const red=(p:typeof old)=>data[2*(Math.floor(p.z*k+n/2)*n+Math.floor(p.x*k+n/2))]
+    assert.ok(red(near)>100,'new active chart road is missing from the 3D atlas')
+    assert.equal(red(old),0,'retired road is still painted through the courtyard')
+  }finally{mask.dispose()}
+})

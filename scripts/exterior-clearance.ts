@@ -8,7 +8,7 @@ import {exteriorBootcampCoreParts,type CampHall} from '../packages/game/src/exte
 import {exteriorCampOutworks} from '../packages/game/src/exteriorCampOutworks.js'
 import {exteriorPaiNan} from '../packages/game/src/exteriorPaiNan.js'
 import {paiNanFrame,paiNanToWorld} from '../packages/game/src/exteriorPaiNanFrame.js'
-import {exteriorParadise} from '../packages/game/src/exteriorParadise.js'
+import {exteriorParadiseParts,exteriorParadiseCourt} from '../packages/game/src/exteriorParadise.js'
 import {exteriorRuins} from '../packages/game/src/exteriorRuins.js'
 import {exteriorDocks} from '../packages/game/src/exteriorDocks.js'
 import {exteriorCave} from '../packages/game/src/exteriorCave.js'
@@ -37,7 +37,7 @@ type District={map:ExplorerState['map'];shells:()=>readonly CampHall[];frame?:{t
 const districts:Record<string,District>={
   Bootcamp:{map:'sanhok',shells:()=>[...exteriorBootcampCoreParts(),...exteriorCampOutworks()]},
   PaiNan:{map:'sanhok',shells:exteriorPaiNan,frame:{toWorld:paiNanToWorld,yaw:paiNanFrame.yaw}},
-  Paradise:{map:'sanhok',shells:()=>[exteriorParadise()]},
+  Paradise:{map:'sanhok',shells:()=>[...exteriorParadiseParts(),exteriorParadiseCourt()]},
   Ruins:{map:'sanhok',shells:()=>[exteriorRuins()]},
   Docks:{map:'sanhok',shells:()=>[exteriorDocks()]},
   Cave:{map:'sanhok',shells:()=>[exteriorCave()]},

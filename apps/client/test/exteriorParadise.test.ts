@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {exteriorParadise,exteriorParadiseRoofHeight} from '@rift/game'
+import {exteriorBlueprint,exteriorParadise,exteriorParadiseCourt,exteriorParadiseLayout,exteriorParadiseRoofHeight,exteriorTile,exteriorTileSize as side} from '@rift/game'
 import {FieldHall,hallSite,hallTreeOverlap} from '../src/exteriorHall.js'
-import {landCover,treeWidth} from '../src/exteriorSkin.js'
+import {islandSkin,landCover,treeWidth} from '../src/exteriorSkin.js'
+import {makeTerrainPage,pageHeight} from '../src/exteriorGrid.js'
 import {riverTownSite} from '../src/exteriorRiverTown.js'
 import {paradiseGeometry,paradiseSite} from '../src/exteriorParadise.js'
 
@@ -11,12 +12,17 @@ const light={density:{value:.001},fogTint:{value:new T.Color()}}
 test('terracotta roofs agree with flight landings and archways remain open at both LODs',()=>{
   const site=paradiseSite(),plaster=new T.Texture(),wood=new T.Texture()
   const {mesh,shell}=paradiseGeometry(site,light,plaster,wood)
-  const g=mesh.geometry,ray=new T.Raycaster(),{floors,walls}=exteriorParadise()
+  const g=mesh.geometry,ray=new T.Raycaster(),{floors,parts}=exteriorParadise()
   assert.ok(g.attributes.position.array.every(Number.isFinite))
-  assert.equal(g.attributes.position.count,g.attributes.surface.count)
+  for(const a of Object.values(g.attributes)){
+    assert.equal(a.count,g.attributes.position.count)
+    assert.ok(a.array.every(Number.isFinite))
+  }
+  assert.equal(exteriorParadise().parts.length,13)
+  assert.ok(shell/3<17500)
   assert.ok(g.index!.count>shell&&g.index!.count/3<22000)
   assert.equal(g.groups.length,0)
-  assert.ok(site.uniforms.sunHeight.value.image.width<=768)
+  assert.ok(site.uniforms.sunHeight.value.image.width<=640)
   for(const range of [Infinity,shell]){
     g.setDrawRange(0,range)
     for(const b of floors.filter(b=>b.kind==='roof')){
@@ -28,14 +34,87 @@ test('terracotta roofs agree with flight landings and archways remain open at bo
         assert.ok(hit&&Math.abs(hit.point.y-exteriorParadiseRoofHeight(b,x,z))<.001,JSON.stringify({b,u,v}))
       }
     }
-    for(const b of walls.filter(b=>b.kind==='lintel'&&b.h>.5)){
-      const dir=b.w>b.d?new T.Vector3(0,0,1):new T.Vector3(1,0,0)
-      ray.set(new T.Vector3(b.x,b.y-b.h/2-.53,b.z).addScaledVector(dir,-.38),dir)
-      ray.far=.76
-      assert.equal(ray.intersectObject(mesh).length,0,JSON.stringify(b))
+    for(const part of parts)for(const door of part.doors){
+      const dir=new T.Vector3(door.inside.x-door.entry.x,0,door.inside.z-door.entry.z).normalize()
+      const origin=new T.Vector3(door.entry.x,part.base+1.42,door.entry.z)
+      const length=Math.hypot(door.inside.x-door.entry.x,door.inside.z-door.entry.z)
+      const side=new T.Vector3(-dir.z,0,dir.x)
+      for(const off of [-.21,0,.21]){
+        ray.set(origin.clone().addScaledVector(side,off*door.width),dir)
+        ray.far=length
+        assert.equal(ray.intersectObject(mesh).length,0,JSON.stringify({part:part.id,door,off}))
+      }
     }
+    // The lower east return keeps the wall where two pavilion wings meet.
+    // A backed decorative high recess is not a passable doorway.
+    const east=parts.find(p=>p.id==='east-deep-pavilion')!,joins=parts.find(p=>p.id==='east-court-return')!
+    const seam=joins.roof.x+joins.roof.w*.5
+    const recess=east.walls.find(b=>b.kind==='lintel'&&b.h>2&&Math.abs(b.x-seam-.125)<.03
+      &&b.z>joins.roof.z-joins.roof.d*.5+.7&&b.z<joins.roof.z+joins.roof.d*.5-.7)
+    assert.ok(recess)
+    ray.set(new T.Vector3(recess.x-.38,recess.y-recess.h*.5-.53,recess.z),new T.Vector3(1,0,0))
+    ray.far=.76
+    assert.ok(ray.intersectObject(mesh).length>0,'the shared party wall is solid')
   }
   g.dispose();mesh.material.dispose();plaster.dispose();wood.dispose();site.uniforms.sunHeight.value.dispose()
+})
+
+test('the optical inner basin is bounded to its exact model, with native ground below and a dry stone rim',()=>{
+  const site=paradiseSite(),tex=new T.Texture(),{mesh,shell}=paradiseGeometry(site,light,tex)
+  const g=mesh.geometry,c=exteriorParadiseCourt().basin,ray=new T.Raycaster()
+  const first=c.interior[0],last=c.interior[2],tiles=new Map<string,{t:ReturnType<typeof exteriorTile>;g:T.BufferGeometry}>()
+  assert.ok(c.water>c.bed&&c.water<c.crest)
+  const isFilm=(h:T.Intersection)=>h.face!==undefined&&h.face!==null&&g.attributes.surface.getX(h.face.a)===7
+  for(const draw of [shell,Infinity]){
+    g.setDrawRange(0,draw)
+    for(let u=0;u<=10;u++)for(let v=0;v<=9;v++){
+      const x=first.x+(last.x-first.x)*(.019+.962*u/10),z=first.z+(last.z-first.z)*(.019+.962*v/9)
+      const i=Math.floor(10+x/side),j=Math.floor(10+z/side),key=i+':'+j
+      if(!tiles.has(key)){const t=exteriorTile('sanhok',i,j,0);tiles.set(key,{t,g:makeTerrainPage(t,'sanhok')})}
+      const {t,g:terrain}=tiles.get(key)!
+      assert.ok(pageHeight(t,terrain,x,z)<c.water-.01)
+      ray.set(new T.Vector3(x,c.water+.024,z),new T.Vector3(0,-1,0));ray.far=.041
+      const hit=ray.intersectObject(mesh).find(isFilm)
+      assert.ok(hit&&Math.abs(hit.point.y-c.water)<.001)
+    }
+  }
+  for(const rim of c.rims){
+    const y=rim.y+rim.h*.5
+    ray.set(new T.Vector3(rim.x,y+.01,rim.z),new T.Vector3(0,-1,0));ray.far=.03
+    assert.ok(ray.intersectObject(mesh).some(h=>Math.abs(h.point.y-c.crest)<.001&&!isFilm(h)))
+  }
+  ray.set(new T.Vector3(first.x-.48,c.water+.025,(first.z+last.z)*.5),new T.Vector3(0,-1,0));ray.far=.055
+  assert.ok(!ray.intersectObject(mesh).some(isFilm))
+  for(const {g} of tiles.values())g.dispose()
+  g.dispose();mesh.material.dispose();tex.dispose();site.uniforms.sunHeight.value.dispose()
+})
+
+test('native court and outer pads use distinct tones while the active road atlas and global sea stay unchanged',t=>{
+  t.mock.method(T.TextureLoader.prototype,'load',()=>new T.Texture())
+  const site=paradiseSite(),layout=exteriorParadiseLayout(),map='sanhok'
+  const mapCover=landCover(map),after=landCover(map,site),depth=new T.DataTexture()
+  const old=islandSkin(map,mapCover.mask,depth),newer=islandSkin(map,mapCover.mask,depth,undefined,undefined,site)
+  assert.equal(old.sea.material.fragmentShader,newer.sea.material.fragmentShader)
+  for(let k=0;k<mapCover.mask.image.data.length;k+=2)assert.equal(mapCover.mask.image.data[k],after.mask.image.data[k])
+  const {sunHeight,sunOrigin,sunStep}=site.uniforms,{width:n,data}=sunHeight.value.image
+  function g(u:number,v:number){
+    const x=layout.centre.x+u,z=layout.centre.z+v
+    const i=Math.floor((x-sunOrigin.value.x)/sunStep.value),j=Math.floor((z-sunOrigin.value.z)/sunStep.value)
+    assert.ok(i>=0&&j>=0&&i<n&&j<n)
+    return data[2*(j*n+i)+1]
+  }
+  assert.ok(g(9,8)>145&&g(9,8)<180&&g(-42,-8)>222)
+  assert.ok(g(-65,-110)>=73&&g(-84,-70)<28)
+  const {width:coverN,data:cover}=mapCover.mask.image,scale=coverN/exteriorBlueprint[map].extent
+  const col=(value:number)=>Math.floor(value*scale+coverN/2)
+  for(const b of exteriorParadise().parts){
+    const r=b.roof
+    for(const u of [-.33,0,.33])for(const v of [-.33,0,.33]){
+      const x=col(r.x+u*r.w),z=col(r.z+v*r.d)
+      assert.ok(cover[2*(z*coverN+x)]<95,'retired road must not paint beneath '+b.id)
+    }
+  }
+  old.dispose();newer.dispose();mapCover.mask.dispose();after.mask.dispose();depth.dispose();site.uniforms.sunHeight.value.dispose()
 })
 
 test('the garden removes only encroaching tropical trees, preserving the two other districts',()=>{

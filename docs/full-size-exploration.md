@@ -31,6 +31,7 @@ the [resort compound](exterior-paradise-resort.md), at the foot of the
 north steps. Follow the courtyard and stairs onto its covered gallery.
 Under **More on foot**, choose **Walk the Ruins** for the [two-level stone court](exterior-ruins.md).
 Choose **Walk the Docks** for the [harbour sheds, pier and swim exit](exterior-docks.md).
+Choose **Walk the Cave** for the [covered walk and local pool](exterior-cave.md).
 See the [landmark queue](exterior-landmark-queue.md) for remaining sites.
 Buildings are original, reference-based geometry. Other landmark interiors are not implemented. This mode is still
 separate from regular battle royale;

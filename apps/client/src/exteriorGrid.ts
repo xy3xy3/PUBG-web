@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {exteriorBlueprint,exteriorTile,exteriorTileSize as side} from '@rift/game'
+import {exteriorBlueprint,exteriorCavePool,exteriorHeight,exteriorTile,exteriorTileSize as side} from '@rift/game'
 
 export type Island=keyof typeof exteriorBlueprint
 export type Detail=0|1|2
@@ -97,10 +97,25 @@ export class DistantIsland{
   dispose(){this.depth.dispose();this.geometry.dispose()}
 }
 
-export function makeTerrainPage(tile:Samples){
+// This basin lies wholly inside one page. Only the two closest LODs need
+// sub-metre depth to meet the swimmer at the shallow ends. Keep the source
+// page layout and external shared edges intact for the ordinary stitcher.
+function basinPatch(tile:Samples){
+  const {origin,delta,stride}=tile
+  if(delta>6.25)return
+  const snap=(v:number)=>Math.round(v/12.5)*12.5-12.5
+  const x=snap(exteriorCavePool.x),z=snap(exteriorCavePool.z)
+  const col=(x-origin.x)/delta,row=(z-origin.z)/delta,span=25/delta
+  if(col<1||row<1||col+span>=stride-1||row+span>=stride-1)return
+  return {origin:{x,z},delta:25/64,stride:65,col,row,span,start:stride*stride}
+}
+
+export function makeTerrainPage(tile:Samples,map?:Island){
   const {origin,stride,delta,heights}=tile,n=stride-1
-  const pos=new Float32Array(stride*stride*3)
-  const index=new Uint16Array(n*n*6)
+  const inset=map==='sanhok'?basinPatch(tile):undefined
+  const extras=inset?inset.stride**2:0
+  const pos=new Float32Array((stride*stride+extras)*3)
+  const index=new Uint16Array((n*n+(inset?(inset.stride-1)**2-inset.span**2:0))*6)
   for(let z=0;z<stride;z++)for(let x=0;x<stride;x++){
     const i=z*stride+x
     pos[i*3]=origin.x+x*delta
@@ -109,6 +124,26 @@ export function makeTerrainPage(tile:Samples){
   }
   indices(index,0,stride,n)
   const geometry=new T.BufferGeometry()
+  if(inset){
+    const {col,row,span,start,delta:step,origin:o,stride:m}=inset
+    let cursor=0
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      if(j>=row&&j<row+span&&i>=col&&i<col+span)continue
+      const source=6*(j*n+i)
+      if(source!==cursor)index.copyWithin(cursor,source,source+6)
+      cursor+=6
+    }
+    for(let j=0;j<m;j++)for(let i=0;i<m;i++){
+      const k=(start+j*m+i)*3,x=o.x+i*step,z=o.z+j*step
+      // Extra rim vertices lie on the exact original segment, not on a
+      // newly sampled curve: no cracks against unrefined adjacent cells.
+      const rim=i===0||j===0||i===m-1||j===m-1
+      pos[k]=x;pos[k+2]=z
+      pos[k+1]=rim?gridHeight(tile,pos,0,x,z):exteriorHeight('sanhok',x,z)
+    }
+    indices(index,cursor,m,m-1,start)
+    geometry.userData.basin=inset
+  }
   geometry.setIndex(new T.BufferAttribute(index,1))
   geometry.setAttribute('position',new T.BufferAttribute(pos,3))
   geometry.computeVertexNormals()
@@ -139,13 +174,20 @@ export function stitchPage(geometry:T.BufferGeometry,tile:Samples,lod:Detail,nei
 // Return the actual rendered triangle, not a bilinear approximation or a
 // bridge deck. This only guards the visual near plane on sharp cut banks.
 export function pageHeight(tile:Samples,geometry:T.BufferGeometry,x:number,z:number){
-  const {stride,origin,delta}=tile
+  const p=geometry.userData.basin as ReturnType<typeof basinPatch>
+  const pos=geometry.getAttribute('position').array
+  if(p&&x>=p.origin.x&&z>=p.origin.z&&x<=p.origin.x+25&&z<=p.origin.z+25)
+    return gridHeight(p,pos,p.start,x,z)
+  return gridHeight(tile,pos,0,x,z)
+}
+
+function gridHeight({stride,origin,delta}:Pick<Samples,'stride'|'origin'|'delta'>,pos:ArrayLike<number>,
+  start:number,x:number,z:number){
   const u=Math.max(0,Math.min(stride-1,(x-origin.x)/delta))
   const v=Math.max(0,Math.min(stride-1,(z-origin.z)/delta))
   const i=Math.min(stride-2,Math.floor(u)),j=Math.min(stride-2,Math.floor(v))
-  const pos=geometry.getAttribute('position'),p=j*stride+i
-  const a=u-i,b=v-j
-  const east=pos.getY(p+1),south=pos.getY(p+stride)
-  return a+b<=1?pos.getY(p)*(1-a-b)+east*a+south*b
-    :pos.getY(p+stride+1)*(a+b-1)+east*(1-b)+south*(1-a)
+  const p=(start+j*stride+i)*3+1,a=u-i,b=v-j
+  const east=pos[p+3],south=pos[p+stride*3]
+  return a+b<=1?pos[p]*(1-a-b)+east*a+south*b
+    :pos[p+3*(stride+1)]*(a+b-1)+east*(1-b)+south*(1-a)
 }

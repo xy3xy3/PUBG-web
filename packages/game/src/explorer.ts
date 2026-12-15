@@ -1,6 +1,7 @@
 import type {BrMap} from './types.js'
 import {settleBuilding,walkBuilding} from './exteriorWalk.js'
 import {exteriorBlueprint} from './exteriorBlueprint.js'
+import {exteriorCaveWater} from './exteriorCave.js'
 import {exteriorHeight,exteriorQuarryAccess,exteriorQuarryPonds,exteriorQuarryWater,exteriorSurface} from './exteriorElevation.js'
 
 // This is an offline survey camera, never a match Player or a network packet.
@@ -18,9 +19,10 @@ export type ExplorerInput={
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 const axis=(v=0)=>Number.isFinite(v)?clamp(v,-1,1):0
 const eye=1.65,waterEye=.65,ceiling=1200,stepHeight=.45
-// A flooded inland excavation has its own water plane. Keep the global
-// ocean at zero and use the same shoreline query as the visible pool.
-const waterLevel=(map:BrMap,x:number,z:number)=>exteriorQuarryWater(map,x,z)??0
+// Both inland pools have local water planes. Keep sea level at zero and
+// use the same footprint as the visible water, including under the boards.
+const waterLevel=(map:BrMap,x:number,z:number)=>map==='sanhok'
+  ?exteriorCaveWater(x,z)??exteriorQuarryWater(map,x,z)??0:0
 
 // Start looking across a channel, not at a flat patch of the grid origin.
 // Keep the crossing close to the horizontal centre even in a portrait view.

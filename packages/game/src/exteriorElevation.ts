@@ -1,6 +1,7 @@
 import {buildExteriorNetwork} from './exteriorInfrastructure.js'
 import {exteriorBlueprint,type OverviewPoint} from './exteriorBlueprint.js'
 
+import {exteriorCaveProfile,inExteriorCave} from './exteriorCaveProfile.js'
 import {exteriorQuarryPondLevel,exteriorQuarryProfile,inExteriorQuarry} from './exteriorQuarryProfile.js'
 export {exteriorQuarryAccess,exteriorQuarryBounds,exteriorQuarryPonds,exteriorQuarryRockMask} from './exteriorQuarryProfile.js'
 
@@ -139,8 +140,11 @@ export function exteriorNetwork(map:Island){
 /** Continuous ground and riverbed, including road cuts but never a raised deck. */
 export function exteriorHeight(map:Island,x:number,z:number){
   const network=exteriorNetwork(map),ground=network.height(x,z)
-  return map==='sanhok'&&inExteriorQuarry(x,z)
-    ?exteriorQuarryProfile(x,z,ground,network.roadDistance(x,z)) : ground
+  if(map==='sanhok'){
+    if(inExteriorQuarry(x,z))return exteriorQuarryProfile(x,z,ground,network.roadDistance(x,z))
+    if(inExteriorCave(x,z))return exteriorCaveProfile(x,z,ground,network.roadDistance(x,z))
+  }
+  return ground
 }
 
 /** Inland water uses its own level and never changes the sea height or

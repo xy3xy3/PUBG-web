@@ -1,5 +1,6 @@
 import {exteriorCampHall} from './exteriorCampHall.js'
 import {exteriorCampOutworks} from './exteriorCampOutworks.js'
+import {exteriorCave,exteriorCaveArea} from './exteriorCave.js'
 import {exteriorDocks,exteriorDocksArea} from './exteriorDocks.js'
 import {exteriorHeight} from './exteriorElevation.js'
 import {exteriorPaiNan,exteriorPaiNanArea} from './exteriorPaiNan.js'
@@ -19,6 +20,7 @@ const inside=(p:Footprint,x:number,z:number,r=0)=>
 type Site={hall:Hall;bounds:Footprint}
 let campSites:readonly Site[]|undefined,paiSites:readonly Site[]|undefined
 let resort:ReturnType<typeof exteriorParadise>|undefined,docks:ReturnType<typeof exteriorDocks>|undefined
+let cave:ReturnType<typeof exteriorCave>|undefined
 function camp(x:number,z:number){
   const hall=exteriorCampHall()
   if(Math.abs(x-hall.entry.x)>78||Math.abs(z-hall.entry.z)>130)return
@@ -48,6 +50,10 @@ function nearby(map:ExplorerState['map'],x:number,z:number){
   if(inside(exteriorDocksArea,x,z,.55)){
     docks??=exteriorDocks()
     return inside(docks.bounds,x,z,.55)?docks:undefined
+  }
+  if(inside(exteriorCaveArea,x,z,.55)){
+    cave??=exteriorCave()
+    return inside(cave.bounds,x,z,.55)?cave:undefined
   }
   const sites=inside(exteriorPaiNanArea,x,z)?(paiSites??=exteriorPaiNan().map(hall=>({hall,bounds:hall.bounds}))):camp(x,z)
   if(!sites)return
@@ -100,9 +106,9 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // Standing on a raised floor must leave headroom too, not just enough
   // space for the eye at the previous elevation.
   if(ceiling<Math.max(feet,top)+body-epsilon)return
-  // Banks rise under elevated dock slabs and riverside stilt floors.
+  // Banks rise under the cave boardwalk, dock slabs and stilt floors.
   // Check the next terrain step before it wedges the walker overhead.
-  if(ceiling<Infinity&&(hall===docks||inside(exteriorPaiNanArea,x,z))&&
+  if(ceiling<Infinity&&(hall===cave||hall===docks||inside(exteriorPaiNanArea,x,z))&&
     ceiling<exteriorHeight('sanhok',x,z)+body-epsilon)return
   return {top,ceiling}
 }

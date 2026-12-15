@@ -158,7 +158,7 @@ const district=(s:string,id:string)=>s.replace(/\b(sunHeight|sunOrigin|sunSize|s
 const localSun=(site:HallSite|undefined,id:string)=>site?
   Object.fromEntries(Object.entries(site.uniforms).map(([key,value])=>[district(key,id),value])):{}
 
-export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,docks?:HallSite){
+export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,docks?:HallSite,cave?:HallSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -185,12 +185,13 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   if(quarry)assets.add(quarry.mask)
   const stoneCut:Record<string,T.IUniform>=quarry?{quarryMask:{value:quarry.mask},quarryRect:{value:quarry.rect}}:{}
   const land=new T.ShaderMaterial({
-    uniforms:{...common,...site?.uniforms,...localSun(town,'River'),...localSun(resort,'Garden'),...stoneCut,
+    uniforms:{...common,...site?.uniforms,...localSun(town,'River'),...localSun(resort,'Garden'),
+      ...localSun(cave,'Cave'),...stoneCut,
       mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
       grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')},
     vertexShader,
     fragmentShader:haze+(site?hallShadow:'')+(town?district(hallShadow,'River'):'')+
-      (resort?district(hallShadow,'Garden'):'')+`
+      (resort?district(hallShadow,'Garden'):'')+(cave?district(hallShadow,'Cave'):'')+`
       uniform sampler2D mask,turf,grit,stone;
       ${quarry?'uniform sampler2D quarryMask; uniform vec4 quarryRect;':''}
       void main(){
@@ -268,6 +269,18 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             float verge=smoothstep(.12,.91,texture2D(sunHeightGarden,gardenUV).g+change*.68);
             lit=mix(lit,grain*vec3(.99,.93,.73),.77*verge*(1.-road));
             lit*=1.-.57*inShadeGarden(world,n);
+          }`:''}
+        ${cave?`
+          vec2 caveUV=(xz-sunOriginCave.xz)/sunSizeCave;
+          if(all(greaterThan(caveUV,vec2(0.)))&&all(lessThan(caveUV,vec2(1.)))){
+            float exposure=texture2D(sunHeightCave,caveUV).g;
+            float bank=smoothstep(.06,.92,exposure+change*.55);
+            float shadow=inShadeCave(world,n);
+            float reach=1.-smoothstep(510.,600.,length(cameraPosition-vec3(courtyardCave.x,10.,courtyardCave.y)));
+            float sun=max(dot(n,normalize(vec3(-.74,1.,-.47))),0.);
+            vec3 floorColor=mix(grain*vec3(1.23,1.07,.86),vec3(.069,.057,.049)+rock.g*.85,cliff);
+            floorColor*=mix(vec3(.27,.35,.39),vec3(.5,.54,.52)+sun,smoothstep(.1,.96,1.-shadow*reach));
+            lit=mix(lit,floorColor,bank*(1.-smoothstep(.17,.45,road)));
           }`:''}
         gl_FragColor=vec4(air(lit),1.);
         `+finish+`

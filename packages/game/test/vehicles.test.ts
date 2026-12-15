@@ -5,6 +5,8 @@ import {clear, overlapsCar} from '../src/collision.js'
 import {ride} from '../src/movement.js'
 
 const dt=1/30
+// The first island now has a longer road shoulder before the eastern beach.
+const eastBeach={x:359,z:0,yaw:Math.PI/2}
 function arena() {
   const s=createGame({mode:'training',seed:3,bots:false,difficulty:'normal',teamSize:1},[{id:'p',name:'Pilot',team:0}])
   const c=s.cars[0],p=s.players[0]
@@ -116,7 +118,7 @@ test('an unoccupied car accelerates down a slope unless parked',()=>{
     s.time=0
     s.phase='playing'
     const p=s.players[0],c=s.cars[0]
-    Object.assign(c,{x:354,z:0,y:ground('br',354,0),yaw:Math.PI/2,speed:1})
+    Object.assign(c,{...eastBeach,y:ground('br',eastBeach.x,eastBeach.z),speed:1})
     ride(s,p,c,0)
     advance(s,1,{moveZ:1})
     assert.ok(c.pitch!<-.3)
@@ -303,7 +305,7 @@ test('a coastal slope pitches the vehicle, floods in deep water and permits a re
   s.time=0
   s.phase='playing'
   const p=s.players[0],c=s.cars[0]
-  Object.assign(c,{x:354,z:0,y:ground('br',354,0),yaw:Math.PI/2})
+  Object.assign(c,{...eastBeach,y:ground('br',eastBeach.x,eastBeach.z)})
   ride(s,p,c,0)
   advance(s,15,{moveZ:1})
   assert.ok(c.pitch!<-.3 && Math.abs(c.roll!)>.01)

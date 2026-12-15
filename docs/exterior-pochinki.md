@@ -69,9 +69,15 @@ shows grass strips and short concrete walls beside a paved lane.
 shows a low terrace wall and a separate yard. These are ten-second
 preview samples, not a continuous route through a single building.
 
+[chocoTaco, 2 July 2026, 13:50–14:50](https://www.youtube.com/watch?v=mhyTNxi0K2E&t=830s)
+shows worn thresholds and short steps, railings on stone bases, vines
+and the transition from grass to path. The [15:30–15:50 views](https://www.youtube.com/watch?v=mhyTNxi0K2E&t=930s)
+are of a church, with pointed arches, timber benches and a chequered
+floor. These are not residential interiors. The [17:20–17:30 map](https://www.youtube.com/watch?v=mhyTNxi0K2E&t=1040s)
+confirms Pochinki but does not establish a route to the roof or basement.
+
 The [PC 14.1 notes](https://pubg.com/en/news/1714) document a change to
 the church and surrounding terrain. The [accompanying image](https://wstatic-prod-boc.krafton.com/pubg-legacy/2021/09/6.pochinki-1024x576.jpg)
-shows the low roofs and taller buildings behind the tower. It is an
-older view, not a second source for the current interior. The walk here
-uses original plots and paths. It does not include the church or copy
-any map image, model or floor plan.
+shows the low roofs and taller buildings behind the tower. It is a
+historical exterior view. The walk here uses original plots and paths.
+It does not include the church or copy any map image, model or floor plan.

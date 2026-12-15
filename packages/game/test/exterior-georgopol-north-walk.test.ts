@@ -81,7 +81,7 @@ test('Georgopol north: flight lands on the shared roof slopes rather than the sl
 })
 
 test('Georgopol north: each residence can be crossed from its front door to its rear door and back',()=>{
-  assert.equal(site.houses.length,4)
+  assert.deepEqual(site.houses.map(h=>h.id),['brick-porch','court-flats','short-stoop','garden-house','lantern-flats'])
   for(const house of site.houses){
     const [front,rear]=house.doors
     assert.ok(front&&rear)
@@ -90,6 +90,55 @@ test('Georgopol north: each residence can be crossed from its front door to its 
       to(front.inside,house.base);to(rear.inside,house.base);to(rear.entry,grade(rear.entry))
       to(rear.inside,house.base);to(front.inside,house.base);to(front.entry,grade(front.entry))
     }
+  }
+})
+
+test('Georgopol north: two grass lanes and the old apartment lead through the garden to the rear block',()=>{
+  const front=site.houses.find(h=>h.id==='court-flats')!,rear=site.houses.find(h=>h.id==='lantern-flats')!
+  // Meet the same garden from both street gaps and the existing back steps.
+  const garden=at(70,-191),gate=rear.doors[0]
+  for(const fps of [15,30,60,90,120])for(const fast of [false,true]){
+    const {to}=walk(site.entry,fps,fast)
+    for(const p of [at(61,-155.6),at(61,-191),garden,gate.entry])to(p,grade(p))
+    to(gate.inside,rear.base)
+    to(rear.doors[1].inside,rear.base)
+    to(rear.doors[1].entry,grade(rear.doors[1].entry))
+    to(rear.doors[1].inside,rear.base)
+    to(gate.inside,rear.base)
+    for(const p of [gate.entry,garden,at(85,-191),at(85,-155.6),at(70,-155.6),front.doors[0].entry])to(p,grade(p))
+    to(front.doors[0].inside,front.base)
+    to(front.doors[1].inside,front.base)
+    for(const p of [front.doors[1].entry,garden,gate.entry])to(p,grade(p))
+    to(gate.inside,rear.base)
+  }
+})
+
+test('Georgopol north: the rear stair reaches both side rooms and the guarded garden balcony',()=>{
+  const h=site.houses.find(h=>h.id==='lantern-flats')
+  assert.ok(h&&h.upper!==undefined)
+  const up=h.upper,door=h.doors[0],bottom=at(74.5,-209.5),top=at(74.5,-200.49),balcony=at(70,-195.75)
+  const rail=h.walls.find(b=>b.kind==='rail'&&Math.abs(b.x-balcony.x)<b.w/2&&b.z>balcony.z)
+  assert.ok(rail)
+  for(const fps of [15,30,60,90,120])for(const fast of [false,true]){
+    const {s,to}=walk(door.entry,fps,fast)
+    const rooms=(level:number)=>{
+      const loop=[at(70,-203),at(66.34,-203),at(66.34,-208),at(70,-208),at(70,-209.5),
+        at(76.55,-209.5),at(76.55,-206.8),at(78.55,-206.8),at(78.55,-199)]
+      for(const p of loop)to(p,level)
+      for(const p of loop.slice(0,-1).reverse())to(p,level)
+    }
+    to(door.inside,h.base)
+    rooms(h.base)
+    to(at(70,-209.5),h.base);to(bottom,h.base);to(top,up);to(at(70,-200.49),up)
+    rooms(up)
+    to(balcony,up)
+    s.yaw=Math.PI
+    for(let i=0;i<fps;i++)stepExplorer(s,{forward:1,fast:true},1/fps)
+    const stop=rail.z-rail.d/2-.30
+    assert.ok(s.z>stop-.125-1e-6&&s.z<=stop)
+    near(s.y-eye,up,'garden balcony is supported')
+    to(at(70,-200.49),up);to(top,up);to(bottom,h.base);to(at(70,-209.5),h.base)
+    to(door.inside,h.base);to(door.entry,grade(door.entry))
   }
 })
 

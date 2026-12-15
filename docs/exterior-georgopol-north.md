@@ -6,7 +6,7 @@ west end of the street, facing east. The aerial marker is still over
 the channel. The [freight yard](exterior-georgopol.md) has a separate
 walking entrance on the south bank.
 
-## A walk through all four homes
+## The original four-home circuit
 
 1. Walk east. The three homes on your left are a brick house with a
    porch, a flat-roofed apartment building and a smaller grey house.
@@ -24,6 +24,22 @@ walking entrance on the south bank.
 Visiting the rear steps, balcony and river slope brings this circuit to
 roughly 400 m. No jump or flight is required. In flight, you can land on
 the three pitched roofs or the flat roof of the apartment building.
+
+## The rear row
+
+One original flat-roof apartment building sits behind the existing
+street, with a grassy courtyard left open between the rows. The four
+front-row homes stay in place: moving them would also move their steps,
+rear exits and established walking circuit. This is an extra stop on the
+exploration map, not a new road or a change to the ordinary match.
+
+To check the connection, walk behind the front row on one side, cross
+the grass at the back and return to the street on the other side. The
+route uses both side passages and keeps the old rear doors clear. On
+the project grid relative to the Georgopol marker, the side passages
+are near x=61 and x=85 and cross by the courtyard near z=−191. The
+new building occupies x=64–80 and z=−211 to −197. These are project
+coordinates, not measurements from PUBG.
 
 ## Across the river
 
@@ -57,6 +73,18 @@ The [official overview](https://www.pubg.com/en/game-info/maps/erangel)
 and [00:00–00:08 flyover](https://wstatic-prod.pubg.com/web/live/main_8054603/videos/video-spot2.7ea9e2b.mp4)
 show short residential streets, groups of pitched roofs and a green
 river edge. They do not show the inside of the homes.
+The [north-up map shown on the same official page](https://wstatic-prod.pubg.com/web/live/main_8054603/img/e22200f.webp)
+corroborates the bands of streets and buildings on the north side of
+the channel. At that scale it cannot resolve a courtyard or individual
+openings; the three-second flyover frame is a closer exterior reference.
+
+The [official 26.1 notes](https://www.pubg.com/en/news/6717) report that
+some buildings in Georgopol were relocated and that the surrounding
+landscape changed. They do not identify each moved building or publish
+a measured north-bank layout. The flyover supports staggered low and
+taller flat roofs with grass between them; it does not identify this
+particular rear building. Our rear row keeps the old routes and uses
+an original footprint instead of assuming those relocations apply here.
 
 [안내메시지, July 2026, 04:15](https://www.youtube.com/watch?v=wOdvKD-xnc8&t=255s)
 shows the riverside road and bridge. At

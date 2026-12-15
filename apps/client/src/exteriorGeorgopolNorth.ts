@@ -3,7 +3,7 @@ import {exteriorGeorgopolNorth,type CampHallBox,type NorthResidence} from '@rift
 import {hallShadow,surveySite,type HallSite} from './exteriorHall.js'
 import {hippedRoof} from './exteriorHip.js'
 import {dockRail} from './exteriorDocks.js'
-import {Batch} from './scene/geometry.js'
+import {Batch,quad} from './scene/geometry.js'
 
 type Box=Omit<CampHallBox,'kind'>
 type Sun={density:T.IUniform<number>,fogTint:T.IUniform<T.Color>}
@@ -14,6 +14,10 @@ const paints={
   'grey-plaster':  {wall:0xadb5ad,roof:0x7d4d40,trim:0x404643,shutter:0x694a38},
   'ochre-plaster': {wall:0xce9c64,roof:0x434e55,trim:0xf2ddb2,shutter:0x4e6163},
 }
+
+// Pale concrete instead of the neighbouring cottage's terracotta hip.
+const lantern={...paints['grey-plaster'],wall:0xbcbebc,roof:0x787977,trim:0x526766}
+const palette=(h:NorthResidence)=>h.id==='lantern-flats'?lantern:paints[h.finish]
 
 // The depth chart accepts boxes. Stack narrowing bands just for the
 // pitched shadows, not as visible or collidable roof geometry.
@@ -28,7 +32,13 @@ function ridgeShade(house:NorthResidence):Box[]{
 
 export function northBankSite(north=exteriorGeorgopolNorth()){
   const parts=north.houses.map(h=>({model:{...h,walls:h.walls.flatMap(dockRail)},finish:'plaster' as const}))
-  const site=surveySite(parts,north.paving,north.clearings,true,north.houses.flatMap(ridgeShade),0)
+  const site=surveySite(parts,north.paving,north.clearings,true,north.houses.flatMap(ridgeShade),0,undefined,512)
+  // Keep the street's plaster and tile coordinates fixed as the chart
+  // grows northward. The shadow projection uses its own enlarged bounds.
+  const front=north.houses.filter(h=>h.id!=='lantern-flats')
+  const near=Math.min(...front.map(h=>h.bounds.z-h.bounds.d/2))
+  const far=Math.max(...front.map(h=>h.bounds.z+h.bounds.d/2))
+  site.uniforms.courtyard.value.y=(near+far)/2
   return {...site,street:north.street}
 }
 
@@ -114,7 +124,30 @@ export function northBankGeometry(site:HallSite,light:Sun,stone:T.Texture,grit=s
     mark(finish,36)
   }
   for(const [i,{model,steps}] of site.sections.entries()){
-    const house=homes[i],paint=paints[house.finish]
+    const house=homes[i],paint=palette(house)
+    const solids=[...model.walls,...model.floors]
+    // Only omit a wall face if another box touches its plane and covers
+    // the entire face. Partial contacts at reveals and slab edges stay.
+    function panel(b:Box,color:number,finish:number){
+      const {x,y,z,w,h,d}=b,eps=1e-7
+      let west=false,east=false,top=false,bottom=false,north=false,south=false
+      for(const a of solids){
+        if(a===b)continue
+        const dx=2*Math.abs(x-a.x),dy=2*Math.abs(y-a.y),dz=2*Math.abs(z-a.z)
+        const fullX=dx+w<=a.w+eps,fullY=dy+h<=a.h+eps,fullZ=dz+d<=a.d+eps
+        if(fullX&&fullY&&Math.abs(dz-d-a.d)<eps){if(a.z>z)south=true;else north=true}
+        if(fullY&&fullZ&&Math.abs(dx-w-a.w)<eps){if(a.x>x)east=true;else west=true}
+        if(fullX&&fullZ&&Math.abs(dy-h-a.h)<eps){if(a.y>y)top=true;else bottom=true}
+      }
+      const q=Math.PI/2,start=batch.vertexCount
+      if(!south)batch.part(quad,color,x,y,z+d/2,w,h)
+      if(!north)batch.part(quad,color,x,y,z-d/2,w,h,1,0,Math.PI)
+      if(!east)batch.part(quad,color,x+w/2,y,z,d,h,1,0,q)
+      if(!west)batch.part(quad,color,x-w/2,y,z,d,h,1,0,-q)
+      if(!top)batch.part(quad,color,x,y+h/2,z,w,d,1,-q)
+      if(!bottom)batch.part(quad,color,x,y-h/2,z,w,d,1,q)
+      mark(finish,(batch.vertexCount-start)/4*6)
+    }
     level=house.base
     for(const b of model.floors){
       if(b.kind==='roof'){
@@ -134,13 +167,13 @@ export function northBankGeometry(site:HallSite,light:Sun,stone:T.Texture,grit=s
       if(b.kind==='rail')box(b,metal)
       else if(b.kind==='column')box(b,paint.trim)
       else if(b.kind==='sill'&&Math.min(b.w,b.d)>.5)box(b,0x74533f,4)
-      else if(Math.min(b.d,b.w)<.20)box(b,0xc6b8a4,1)
-      else box(b,paint.wall,house.finish==='red-brick'?2:1)
+      else if(Math.min(b.d,b.w)<.20)panel(b,0xc6b8a4,1)
+      else panel(b,paint.wall,house.finish==='red-brick'?2:1)
     }
   }
   const shell=count
   for(const [i,{model}] of site.sections.entries()){
-    const {base,upper,roof,finish,pitch}=homes[i],paint=paints[finish]
+    const {base,upper,roof,pitch}=homes[i],paint=palette(homes[i])
     level=base
     // A narrow fascia sits against the existing eave, not atop the roof.
     box({...roof,d:roof.d+.08,w:roof.w+.08,y:roof.y+.031,h:.102},paint.trim)

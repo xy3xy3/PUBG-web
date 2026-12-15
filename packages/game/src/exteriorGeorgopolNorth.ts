@@ -23,13 +23,13 @@ const centre={x:marker.east,z:marker.south}
 const at=(x:number,z:number):Point=>({x:x+centre.x,z:z+centre.z})
 const rect=(l:number,r:number,n:number,s:number):Bounds=>({...at((l+r)/2,(n+s)/2),w:r-l,d:s-n})
 const ground=(x:number,z:number)=>{const p=at(x,z);return exteriorHeight('br',p.x,p.z)}
-export const exteriorGeorgopolNorthArea:Bounds=rect(35,119,-187,-132)
+export const exteriorGeorgopolNorthArea:Bounds=rect(35,119,-217,-132)
 
 type Plan=Readonly<{
   id:string;finish:NorthResidence['finish'];l:number;r:number;n:number;s:number;
   north:number;south:number;peak?:number;ridge?:number;height:number
 }>
-// Four original plots at different setbacks and grades. The north lane
+// Two rows of original plots at different setbacks and grades. The north lane
 // is left at its surveyed slope. Neither the old road, west bridge,
 // riverside grass nor the separate south freight yard is modified.
 const plans:readonly Plan[]=[
@@ -41,11 +41,13 @@ const plans:readonly Plan[]=[
     peak:1.29,ridge:.40,height:3.14},
   {id:'garden-house',finish:'ochre-plaster',l:64.4,r:79.1,n:-146,s:-136.65,north:70.8,south:71.2,
     peak:1.75,ridge:.82,height:3.04},
+  {id:'lantern-flats',finish:'grey-plaster',l:64,r:80,n:-211,s:-197,north:69.55,south:70,
+    height:3.22},
 ]
 
 function buildResidence(p:Plan):NorthResidence{
   const {l,r,n,s}=p,w=r-l,d=s-n,flat=p.peak===undefined
-  const lmid=(l+r)/2,nmid=(n+s)/2
+  const rear=p.id==='lantern-flats'
   const walls:CampHallBox[]=[],floors:CampHallBox[]=[],stairs:CampHallStair[]=[],doors:Door[]=[]
   let lo=Infinity,hi=-Infinity
   for(let i=0;i<=24;i++)for(let j=0;j<=24;j++){
@@ -90,23 +92,27 @@ function buildResidence(p:Plan):NorthResidence{
   outside('south',p.south,port,flat?1.10:.86)
   outside('north',p.north,port,p.id==='garden-house'?1.10:.81)
   const window=flat?1.03:.94
-  function openings(m:number,y:number):Opening[]{
-    const door:Opening=[m,port+(y===base?0:-.18)]
+  function openings(side:Side,y:number):Opening[]{
+    const m=p[side],door:Opening=y===base?[m,port]:[m,port-.18,window,2.33]
+    // The rear east room has its own narrow bay clear of the partition.
+    if(rear){
+      const east:Opening=[r-1.6,1.9,window]
+      return side==='south'?[[l+2.15,2.4,window],door,east]:[door,east]
+    }
     return [...[l+w*.23,l+w*.75].filter(q=>Math.abs(q-m)>port/2+1.20+.45)
-      .map(q=>[q,2.40,window] as Opening),door]
-      .sort((a,b)=>a[0]-b[0]).map(o=>y===base||o!==door?o:[o[0],o[1],window,2.33])
+      .map(q=>[q,2.40,window] as Opening),door].sort((a,b)=>a[0]-b[0])
   }
   for(const y of flat?[base,upper]:[base]){
     const top=(y===base&&flat?upper:cap)-slab
-    face('x',n+side/2,l,r,y,top,openings(p.north,y))
-    face('x',s-side/2,l,r,y,top,openings(p.south,y))
+    face('x',n+side/2,l,r,y,top,openings('north',y))
+    face('x',s-side/2,l,r,y,top,openings('south',y))
     for(const i of [l+side/2,r-side/2])
-      face('z',i,n+side,s-side,y,top,[[n+d*.26,2.25,.98],[n+d*.74,2.37,.98]])
+      face('z',i,n+side,s-side,y,top,rear?[[n+d*.68,2.86,.98]]:[[n+d*.26,2.25,.98],[n+d*.74,2.37,.98]])
   }
   if(flat){
     // The stair and the bridge around its opening connect both rooms and
     // the main balcony. The south end has a clear turning landing.
-    const x=74.5,hw=1.37,a=-173.5,b=-166.2
+    const x=l+10.5,hw=1.37,a=n+2.5,b=s-4.2
     solid('floor',l,x-hw,n,s,upper-slab,upper)
     solid('floor',x+hw,r,n,s,upper-slab,upper)
     solid('floor',x-hw,x+hw,n,a,upper-slab,upper)
@@ -116,6 +122,13 @@ function buildResidence(p:Plan):NorthResidence{
     face('x',a-.09,x-hw-.16,x+hw+.16,upper,upper+.88,[],'rail',.15)
     for(const y of [base,upper]){
       const top=(y===base?upper:cap)-slab
+      if(rear){
+        // A screened west alcove and a narrow east room off the back
+        // landing, leaving the full south room open to the courtyard.
+        face('x',n+6.35,l+side,l+4.37,y,top,[[l+2.34,1.78]],'partition',.16)
+        face('z',r-2.9,n+side,s-side,y,top,[[n+4.2,2.3]],'partition',.16)
+        continue
+      }
       face('z',67.88,n+.29,-172.8,y,top,[],'partition',.16)
       face('z',68.25,-170.35,s-.27,y,top,[[-166.0,2.33]],'partition',.16)
       face('z',77.1,n+.29,s-.27,y,top,[[-173.4,2.06],[-164.5,2.25]],'partition',.16)
@@ -129,11 +142,13 @@ function buildResidence(p:Plan):NorthResidence{
       if(b.kind==='sill'&&Math.abs(b.x-at(doorX,0).x)<1e-6&&
           Math.abs(b.z-at(0,s-side/2).z)<1e-6&&b.y>upper)walls.splice(k,1)
     }
-    const porch=rect(65.05,73.05,s,s+2.60)
-    solid('floor',65.05,73.05,s,s+2.60,upper-slab,upper)
-    face('x',s+2.48,65.09,73.01,upper,upper+1.00,[],'rail',.13)
-    for(const x of [65.13,72.97]){
-      face('z',x,s+.02,s+2.48,upper,upper+1.00,[],'rail',.13)
+    const [west,east,depth]=rear?[67.5,72.5,2.35]:[65.05,73.05,2.60]
+    const porch=rect(west,east,s,s+depth)
+    const rail=rear?2.23:2.48
+    solid('floor',west,east,s,s+depth,upper-slab,upper)
+    face('x',s+rail,rear?67.54:65.09,rear?72.46:73.01,upper,upper+1.00,[],'rail',.13)
+    for(const x of rear?[67.58,72.42]:[65.13,72.97]){
+      face('z',x,s+.02,s+rail,upper,upper+1.00,[],'rail',.13)
       const z=porch.z-centre.z+.62
       solid('column',x-.15,x+.15,z-.16,z+.16,ground(x,z)-.10,upper-slab)
     }
@@ -167,10 +182,13 @@ function buildResidence(p:Plan):NorthResidence{
 function buildDistrict():GeorgopolNorth{
   const houses=plans.map(buildResidence),street=rect(38,113,-158.5,-152),entry=at(38,-155.6)
   const paving=[street,rect(47,53,-163.3,-157.2),rect(66,72.6,-164,-157.4),rect(93,99,-163,-157.4),
-    rect(67.4,74.6,-152.8,-145.8),rect(64,77,-136.67,-132.9)]
-  const clearings=[...houses.map(h=>h.bounds),...paving]
+    rect(67.4,74.6,-152.8,-145.8),rect(64,77,-136.67,-132.9),rect(67.5,72.5,-197,-193.2)]
+  // Reserve only narrow grass paths and the small shared garden. Do
+  // not paint or flatten a second road across the grade behind the homes.
+  const clearings=[...houses.map(h=>h.bounds),...paving,rect(59.5,62.5,-192,-158),
+    rect(83,87,-192,-158),rect(60,86,-194,-188),rect(68,71,-188,-179)]
   const waypoints=[entry,at(50.5,-155.6),at(70,-155.6),at(96,-155.6),at(108,-155.6),at(108,-148.4),at(72,-148.4)]
-  return {centre,bounds:rect(40,106.5,-183,-131),street,houses,paving,clearings,entry,waypoints,
+  return {centre,bounds:rect(40,106.5,-215,-131),street,houses,paving,clearings,entry,waypoints,
     walls:houses.flatMap(h=>h.walls),floors:houses.flatMap(h=>h.floors),stairs:houses.flatMap(h=>h.stairs)}
 }
 

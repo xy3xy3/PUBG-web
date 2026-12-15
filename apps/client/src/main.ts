@@ -7,6 +7,7 @@ import '@fontsource/barlow/latin-600.css'
 import './style.css'
 import {startPilot} from './pilot.js'
 import './game.css'
+import './exteriorExplorer.css'
 import './inventoryMobile.css'
 import './fieldHud.css'
 import './touchHud.css'
@@ -50,6 +51,8 @@ let renderer:Renderer|undefined,state:State|undefined
 let view='home', playerId='', online=false, previous=0, carry=0, inventoryVersion=''
 let observer=new Observer()
 let sandbox:SandboxControls|undefined
+let disposeExterior:(()=>void)|undefined
+let exteriorLoading:AbortController|undefined
 const botView=new BotView()
 let animation=0, lastBoard=0, reported=false, observing=false
 let creating=false,creatingHosted=false
@@ -412,9 +415,51 @@ function openHosted(code?:string){
   if(code)net.joinHosted(profile.name,code,deploymentKit())
   else net.host(profile.name,{...matchConfig(),bots:profile.bots},deploymentKit())
 }
+function returnExterior(){
+  exteriorLoading?.abort()
+  exteriorLoading=undefined
+  const dispose=disposeExterior
+  disposeExterior=undefined
+  dispose?.()
+  el('home').hidden=false
+  resume()
+}
+function chooseExterior(){
+  if(state||net.room||net.hosted||net.state||view==='exterior'||view==='exteriorLoading')return
+  panel('exteriorPicker')
+  modal('Full-size exploration',`<p>${t('Local preview: terrain, roads and bridges. Not a match.')}</p>
+    <div class="extPicker">
+      <button type="button" data-do="exteriorMap:br" data-map="br">${t('Erangel')} <small>8 × 8 km</small></button>
+      <button type="button" data-do="exteriorMap:sanhok" data-map="sanhok">${t('Sanhok')} <small>4 × 4 km</small></button>
+    </div>`)
+}
+async function enterExterior(map:'br'|'sanhok'){
+  if(view!=='exteriorPicker'||state||net.room||net.hosted||net.state)return
+  const ticket=exteriorLoading=new AbortController()
+  panel('exteriorLoading')
+  modal('Full-size exploration',`<p role="status">${t('Loading terrain…')}</p>`)
+  try {
+    const {launchExterior}=await import('./exteriorExplorer.js')
+    // Give the loading UI a frame before the first terrain bake when a
+    // browser must fall back to doing it on the main thread.
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))
+    if(ticket.signal.aborted||exteriorLoading!==ticket||state||net.room||net.hosted||net.state)return
+    disposeExterior=launchExterior(map,returnExterior)
+    exteriorLoading=undefined
+    el('home').hidden=true
+    hide()
+    setView('exterior')
+  }catch(error){
+    if(ticket.signal.aborted)return
+    console.error(error)
+    returnExterior()
+    toast('Map preview unavailable')
+  }
+}
 function invitation(){
   const code=peerInviteCode(location.hash)||inviteCode(location.hash)
   if(!code||state||net.room||net.hosted)return
+  if(view==='exterior'||view==='exteriorLoading')returnExterior()
   history.replaceState(null,'',location.pathname+location.search)
   browse(code)
 }
@@ -429,6 +474,7 @@ net.onChange=()=>{
     if(online&&!net.room&&!net.state)leave()
     return
   }
+  if((net.state||net.room)&&(view==='exterior'||view==='exteriorLoading'))returnExterior()
   if(net.state){start(net.state,net.id);return}
   if(net.room){
     setView('party')
@@ -444,7 +490,9 @@ document.addEventListener('click',e=>{
   switch(act){
     case 'audio':profile.muted=!profile.muted;lobby();break
     case 'fullscreen':void toggleFullscreen();break
-    case 'play':case 'close':resume();break
+    case 'play':case 'close':if(view==='exteriorLoading'||view==='exterior')returnExterior();else resume();break
+    case 'exterior':chooseExterior();break
+    case 'exteriorMap':if(arg==='br'||arg==='sanhok')void enterExterior(arg);break
     case 'leave':leave();break
     case 'settings':panel('settings');settingsAction(act,arg,n,b);break
     case 'name':editProfile();break
@@ -600,6 +648,8 @@ controls.ui=k=>{
   if(k==='inventory')refreshInventory(state,me())
 }
 function route(e:Event,code:string,down:boolean){
+  if(view==='exterior')return
+  if(view==='exteriorLoading'){if(down&&code==='Escape'){e.preventDefault();returnExterior()}return}
   const modified=e instanceof KeyboardEvent||e instanceof MouseEvent?chord(code,e.ctrlKey,e.altKey,e.shiftKey):code
   if(view==='settings'&&!(e instanceof MouseEvent&&e.target instanceof Element&&e.target.closest('[data-unbind]'))&&capture(code,modified,down)){e.preventDefault();return}
   if(!state){

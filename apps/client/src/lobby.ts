@@ -123,6 +123,7 @@ export function lobby(){
         <span id="dropSize">${t(size)}</span> <b></b> ${icon(p.online?'Globe':'Bot',18)} ${t(!p.online?'Local AI':p.bots?'Online + AI':'Online')}${roster}</div>
       <div class="mode-list">${Object.entries(modes).map(([id,m])=>`<button data-do="mode:${id}" aria-pressed="${id===mode}" class="mode ${id}">${icon(m.icon,32)}<strong>${m.title}</strong></button>`).join('')}
         <button data-do="sandbox" class="mode sandboxEntry">${icon('SlidersHorizontal',32)}<strong>${t('Sandbox')}</strong></button>
+        <button data-do="exterior" class="mode sandboxEntry">${icon('MapPin',32)}<strong>${t('Full-size exploration')}</strong></button>
       </div>
       ${mode==='br'?dropPicker(true):''}
       <div class="launch"><button class="primary" data-do="deploy">${t(p.online?'Find match':'Deploy')} ${icon('ChevronsRight',30)}</button>

@@ -1,0 +1,48 @@
+.exteriorExplorer {
+  position:fixed;
+  inset:0;
+  z-index:30;
+  background:#12282b;
+  color:#faefda;
+  overflow:hidden;
+  font-family:Barlow,system-ui,sans-serif;
+  isolation:isolate;
+}
+.exteriorExplorer [hidden]{display:none!important}
+#exteriorCanvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+.exteriorExplorer header{position:absolute;inset:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) auto max(14px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:start;gap:10px;pointer-events:none}
+.exteriorExplorer header>div{border:1px solid #bfd8c046;background:#101b1de6;padding:8px 12px;border-radius:5px;text-shadow:0 1px 2px #000}
+.exteriorExplorer h1{font-size:clamp(17px,2.8vw,26px);margin:2px 0 0;font-weight:700;letter-spacing:.02em}
+.exteriorExplorer h1 span{font-size:.65em;color:#e9c594;white-space:nowrap;margin-left:.2em}
+.extTopTools{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;padding:6px!important}
+.exteriorExplorer button,.exteriorExplorer select{font:inherit;border:1px solid #c2d3c659;border-radius:4px;padding:.45rem .65rem;background:#243538;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:.35rem}
+.exteriorExplorer button:hover,.exteriorExplorer button:focus-visible{background:#526b61;outline:2px solid #f6d391;outline-offset:1px}
+.exteriorExplorer button[aria-pressed=true]{background:#405b51;border-color:#ecce91}
+.extStatus,.extHint{position:absolute;pointer-events:none;color:#f5eedb;background:#101b1de8;padding:7px 10px;border-radius:4px;font-size:13px;text-shadow:0 1px 2px #000}
+.extStatus{left:max(14px,env(safe-area-inset-left));bottom:max(13px,env(safe-area-inset-bottom))}
+.extHint{right:max(14px,env(safe-area-inset-right));bottom:max(13px,env(safe-area-inset-bottom));margin:0}
+.extTouch{display:none}
+.extChart{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;padding:12px;background:#091417e9}
+.extChart section{display:flex;flex-direction:column;gap:8px;background:#14262b;border:1px solid #9aad9b;border-radius:5px;padding:10px;max-width:100%;max-height:100%;overflow:auto}
+.extChartHeader{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.extChartHeader p{margin:2px 0 0;font-size:.85em}
+#exteriorChartCanvas{width:min(86vw,72vh,780px);height:auto;max-width:100%;aspect-ratio:1;cursor:crosshair;align-self:center}
+.extChart label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.extChart select{max-width:78%}
+.extPicker{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.extPicker button{min-height:76px;display:grid;place-content:center;gap:6px;font:inherit;color:inherit}
+.extPicker small{color:#e1b87f}
+@media (pointer:coarse){
+  .extTouch{position:absolute;inset:auto max(14px,env(safe-area-inset-right)) calc(max(13px,env(safe-area-inset-bottom)) + 34px) max(14px,env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+  .extHint{display:none}
+  .extDpad,.extElevate{display:grid;gap:5px;pointer-events:auto}
+  .extDpad{grid-template-columns:repeat(3,43px)}
+  .extDpad button:first-child{grid-column:2}
+  .extDpad button:nth-child(2){grid-column:1}
+  .extTouch button{width:43px;height:43px;background:#14252bdc;touch-action:none;user-select:none}
+}
+@media(max-width:520px){
+  .exteriorExplorer header{flex-wrap:wrap}
+  .extTopTools button{font-size:.8rem}
+  .extTopTools button svg{width:16px}
+}

@@ -1,5 +1,6 @@
 import type {BrMap,Point,Vec,State,Player,Input} from './types.js'
 import {ground} from './world.js'
+import {islandScale} from './islandScale.js'
 import {floor} from './collision.js'
 import {clamp} from './events.js'
 
@@ -137,15 +138,15 @@ export function steerFlight(s:State,p:Player,i:Input,dt:number,manual:boolean) {
 
 export function flightPlan(seed:number,map:BrMap='br'):Flight{
   const initial=(seed*.61803398875%1)*2*Math.PI
-  const offset=Math.sin(seed*2.713)*50
-  const duration=18
+  const {halfLength,offset:maxOffset,duration}=islandScale(map).flight
+  const offset=Math.sin(seed*2.713)*maxOffset
   // A flight is generated once per match. Keep both ends over the selected
   // island so even automatic late ejections start above land.
   for(let attempt=0;attempt<12;attempt++){
     const yaw=initial+attempt*Math.PI/6
     const x=Math.sin(yaw),z=-Math.cos(yaw)
     const point=(d:number)=>({x:d*x-z*offset,z:d*z+x*offset})
-    const start=point(-326),end=point(326)
+    const start=point(-halfLength),end=point(halfLength)
     if(ground(map,start.x,start.z)>1&&ground(map,end.x,end.z)>1)return {start,end,yaw,duration}
   }
   // Skeld's west endpoint is submerged in Monsoon's tidal branch.

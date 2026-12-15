@@ -32,12 +32,13 @@ import {useBoostTime} from './boost.js'
 import {terrainHeight} from './terrain.js'
 import {updateTactics} from './tactics.js'
 
-import {BLUE_ZONE_CLOSE_TIME,zonePlan,zoneDamage} from './zone.js'
+import {islandScale} from './islandScale.js'
+import {zonePlan,zoneDamage} from './zone.js'
 export {zonePlan} from './zone.js'
 
 export const SCORE_LIMIT=30
 export const pointsToWin=(config:Config)=>isDuel(config)?5:SCORE_LIMIT
-export const timeLimit=(mode:Mode)=>mode==='br'?BLUE_ZONE_CLOSE_TIME:isArena(mode)?240:0
+export const timeLimit=(mode:Mode,map?:Config['brMap'])=>mode==='br'?islandScale(map).close:isArena(mode)?240:0
 const aliases=['Vesper','Omen','Delta','Wisp','Atlas','Crux','Rook','Comet','Polaris','Fable','Sol','Mercury','Halo','Reef','Juno','Apex','Echo','Janus','Quartz','Mira','Aster','Zephyr','Nova','Arrow']
 const primary=Object.keys(guns).filter(isStarter)
 const catalog=Object.keys(guns).filter(id=>guns[id].mag&&guns[id].category!=='Utility'&&!guns[id].supplyOnly)
@@ -148,7 +149,7 @@ export function createGame(config:Config,humans:Human[]):State {
   const flight=flightPlan(config.seed,br?config.brMap:undefined)
   const s:State={
     matchId:globalThis.crypto?.randomUUID?.() ?? MathUtils.generateUUID(),
-    config,time:training?0:-3,remaining:timeLimit(mode),phase:training?'playing':'countdown',winner:null,
+    config,time:training?0:-3,remaining:timeLimit(mode,config.brMap),phase:training?'playing':'countdown',winner:null,
     players:[],scores:mode==='ffa'?Array(ARENA_CAPACITY).fill(0):[0,0],zone:{x:0,z:0,radius:map.radius},loot:[],cars:[],doors:{},
     projectiles:[],areas:[],events:[],flight,plane:aircraftAt(flight,0),markers:{},tactics:{}
   }
@@ -279,7 +280,7 @@ function dropPoint(s:State,mark:number){
     return {x,z,y:100}
   }
   // The final street is always dry and inside every announced circle.
-  const {x,z}=zonePlan(s.config.seed,BLUE_ZONE_CLOSE_TIME,s.config.brMap).current
+  const {x,z}=zonePlan(s.config.seed,islandScale(s.config.brMap).close,s.config.brMap).current
   return {x,z,y:100}
 }
 
@@ -288,7 +289,7 @@ function island(s:State,dt:number) {
   if(elapsed<s.flight.duration+1)s.plane=aircraftAt(s.flight,elapsed)
   const plan=zonePlan(s.config.seed,elapsed,s.config.brMap)
   s.zone=plan.current
-  const drops=[60,135,200]
+  const {drops}=islandScale(s.config.brMap)
   for(const mark of drops) if (elapsed>=mark && elapsed-dt<mark) {
     const point=dropPoint(s,mark)
     const id='drop'+mark
@@ -426,7 +427,7 @@ export function step(s:State,inputs:Record<string,Input>,dt:number) {
   }
   const { mode }=s.config
   const sandbox=isSandboxSession(s)
-  s.remaining=sandbox?0:Math.max(0,timeLimit(mode)-s.time)
+  s.remaining=sandbox?0:Math.max(0,timeLimit(mode,s.config.brMap)-s.time)
   const blueDps=mode==='br'&&!sandbox?island(s,dt):0
   remember(s)
   const trainingTeam=mode==='training'?s.players.filter(p=>p.team===1):[]

@@ -1,4 +1,5 @@
 import PF from 'pathfinding'
+import {islandScale} from './islandScale.js'
 import {findCover,type CoverPlan} from './botCover.js'
 import {botSkill,botSkillBase,type BotSkill} from './botSkill.js'
 import {aircraftAt, closestPass, landingHeight} from './flight.js'
@@ -536,8 +537,9 @@ const districts=new WeakMap<State,Point[]>()
 function approaches(s:State){
   const cached=districts.get(s)
   if(cached)return cached
+  const {reach}=islandScale(s.config.brMap).flight
   const entrances=architecture(mapId(s.config)).map(b=>({x:b.x,z:b.z+b.front*(b.d/2+2.5)}))
-    .filter(a=>horizontal(a,aircraftAt(s.flight,closestPass(s.flight,a)))<238)
+    .filter(a=>horizontal(a,aircraftAt(s.flight,closestPass(s.flight,a)))<reach)
   const result:Point[]=[]
   if(!entrances.length)return world(mapId(s.config)).places
   let index=Math.abs(Math.floor(s.config.seed))%entrances.length

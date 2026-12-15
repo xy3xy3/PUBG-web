@@ -19,6 +19,7 @@ export {erangelBridges} from './erangelTerrain.js'
 import {additionalSites,buildNewDistricts} from './erangelPlaces.js'
 import {indoorRange} from './indoorRange.js'
 import {buildDuelHall} from './duelHall.js'
+import {islandScale} from './islandScale.js'
 import type {MapId, World, Point, Box} from './types.js'
 
 // Level pads blend into ridges over 24 m. Both rendering and collision sample this height field.
@@ -262,7 +263,7 @@ export function world(mode:MapId):World {
   const ready=cache.get(mode)
   if (ready) return ready
   const island=mode==='br'||mode==='sanhok'
-  const radius=island ? 450 : mode==='training' ? 240 : 60
+  const radius=island ? islandScale(mode).radius : mode==='training' ? 240 : 60
   const map:World={radius,boxes:[],loot:[],spawns:[],vehicles:[],places:[]}
   const {boxes,spawns,loot,vehicles}=map
   const buildings:Building[]=[]

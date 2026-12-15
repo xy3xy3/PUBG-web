@@ -1,28 +1,19 @@
 import {clamp} from './events.js'
 import type {BrMap} from './types.js'
 import {world} from './world.js'
+import {islandScale} from './islandScale.js'
 
-// Compact island rules; PUBG 42.1 is the pacing/exposure reference, not a literal timing port.
-export const BLUE_ZONE_REVEAL_TIME=16
-export const BLUE_ZONE_PHASES:ReadonlyArray<Readonly<{radius:number;wait:number;shrink:number;dps:number}>>=[
-  {radius:300,wait:41,shrink:47,dps:.75},
-  {radius:205,wait:14,shrink:17,dps:1.25},
-  {radius:138,wait:14,shrink:17,dps:2.5},
-  {radius:90,wait:14,shrink:18,dps:4},
-  {radius:57,wait:14,shrink:13,dps:6},
-  {radius:33,wait:11,shrink:10,dps:8},
-  {radius:17,wait:7,shrink:11,dps:11},
-  {radius:7,wait:5,shrink:10,dps:15},
-  {radius:0,wait:5,shrink:16,dps:18},
-]
-const ends=BLUE_ZONE_PHASES.reduce<number[]>((all,p)=>[...all,(all.at(-1)??BLUE_ZONE_REVEAL_TIME)+p.wait+p.shrink],[])
-export const BLUE_ZONE_CLOSE_TIME=ends.at(-1)!
-const INITIAL_RADIUS=450, FINAL_DPS=24
+// Preserve the original default-layout exports for replay and HUD clients.
+const primary=islandScale()
+export const BLUE_ZONE_REVEAL_TIME=primary.reveal
+export const BLUE_ZONE_PHASES=primary.phases
+export const BLUE_ZONE_CLOSE_TIME=primary.close
+const FINAL_DPS=24
 // These stretches of the graded north/south and east/west roads complement
 // the open crossroads on every town pad. No terrain/solid scans in the HUD.
 const lanes=[{x:-150,z:0},{x:150,z:0},{x:0,z:-184},{x:0,z:150}]
 const STREET_RADIUS=57
-function zoneRoute(seed:number,map:BrMap){
+function zoneRoute(seed:number,map:BrMap,initial:number){
   const towns=world(map).places
   const monsoon=map==='sanhok'
   let n=Math.imul(seed^0x2746b5c3,0x9e3779b1)
@@ -41,7 +32,7 @@ function zoneRoute(seed:number,map:BrMap){
     // The final street shifts by <= hypot(24,1.5) over the last 57 m.
     // Even intermediate circles thus stay nested.
     if(radius>STREET_RADIUS){
-      const t=(INITIAL_RADIUS-radius)/(INITIAL_RADIUS-STREET_RADIUS)
+      const t=(initial-radius)/(initial-STREET_RADIUS)
       // Stay on the east bank or turn north via a bridge. The longest
       // two-leg route is 380 m, inside the 393 m shrink budget.
       if(town?.name==='Drift'||town?.name==='Haven'||town?.name==='North Array'){
@@ -58,25 +49,26 @@ function zoneRoute(seed:number,map:BrMap){
   }
 }
 export function zonePlan(seed:number,time:number,map:BrMap='br'){
+  const {radius:initial,ends,phases,reveal}=islandScale(map)
   const clamped=Math.max(0,time)
   const second=Math.round(clamped)
   // Match server accumulator ticks to exact authored second boundaries.
   const elapsed=Math.abs(clamped-second)<1e-8?second:clamped
   const found=ends.findIndex(end=>elapsed<end)
-  const phase=found<0?BLUE_ZONE_PHASES.length:found
-  if(elapsed<BLUE_ZONE_REVEAL_TIME){
-    const current={x:0,z:0,radius:INITIAL_RADIUS}
+  const phase=found<0?phases.length:found
+  if(elapsed<reveal){
+    const current={x:0,z:0,radius:initial}
     return {phase,closing:false,done:false,pending:true,current,next:current,
-      seconds:Math.ceil(BLUE_ZONE_REVEAL_TIME-elapsed),dps:BLUE_ZONE_PHASES[0].dps}
+      seconds:Math.ceil(reveal-elapsed),dps:phases[0].dps}
   }
-  const circle=zoneRoute(seed,map)
-  const p=BLUE_ZONE_PHASES[phase]
+  const circle=zoneRoute(seed,map,initial)
+  const p=phases[phase]
   if(!p){
     const final=circle(0)
     return {phase,closing:false,done:true,current:final,next:final,seconds:0,dps:FINAL_DPS}
   }
-  const age=elapsed-(ends[phase-1]??BLUE_ZONE_REVEAL_TIME)
-  const start=BLUE_ZONE_PHASES[phase-1]?.radius??INITIAL_RADIUS
+  const age=elapsed-(ends[phase-1]??reveal)
+  const start=phases[phase-1]?.radius??initial
   const closing=age>=p.wait
   const radius=start+(p.radius-start)*clamp((age-p.wait)/p.shrink,0,1)
   return {phase,closing,done:false,current:circle(radius),next:circle(p.radius),

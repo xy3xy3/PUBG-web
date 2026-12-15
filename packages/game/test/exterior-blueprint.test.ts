@@ -24,5 +24,13 @@ test('exterior working maps preserve PC metre extents, with separately authored 
       if(model.land.filter(poly=>inside([x,z],poly)).length>1)overlaps++
     }
     assert.equal(overlaps,0)
+    const island=(p:OverviewPoint)=>model.land.findIndex(poly=>inside(p,poly))
+    for(const [a,b] of model.crossings){
+      assert.ok(island(a)>=0&&island(b)>=0,'both approaches need land')
+      assert.notEqual(island(a),island(b),'a crossing joins separate banks')
+      assert.ok(Array.from({length:20},(_,i)=>
+        island([a[0]+(b[0]-a[0])*i/20,a[1]+(b[1]-a[1])*i/20])).includes(-1),
+      'a crossing should span water, not a continuous fill dam')
+    }
   }
 })

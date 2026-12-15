@@ -19,7 +19,7 @@ const erangel:Exterior={
   ],
   crossings:[
     [[292,489],[363,575]],
-    [[519,473],[518,566]],
+    [[519,457],[518,566]],
   ],
 }
 const sanhok:Exterior={

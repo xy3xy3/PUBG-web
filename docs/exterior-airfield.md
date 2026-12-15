@@ -61,6 +61,18 @@ seconds, respectively. They establish the contrast between open ground,
 low rooms and a tall hall. They do not establish an aircraft hangar,
 a marked runway, or a continuous route through the buildings.
 
+## Service roof
+
+At the top of the outside stairs, turn east and look down across the
+railed roof. The [June 2026 PC previews at 01:30–01:40](https://www.youtube.com/watch?v=-20JSBglXrI&t=90s)
+show a weathered roof with a vent. They do not establish where a vent
+would fit on this building, so the walk remains clear.
+
+The five-by-four panel pattern and dark runoff along the edges are
+original design choices. They reuse the stone and grit textures on the
+top of the slab. The stair landing, ceiling and concrete apron keep their
+previous finishes. There are no new surfaces or changes to footing.
+
 ## Airfield materials
 
 - [Whitewing681, former Tarama airport (2011), 00:09–00:17](https://www.youtube.com/watch?v=O7g64f6gkvE&t=9s)

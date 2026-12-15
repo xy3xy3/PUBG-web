@@ -39,7 +39,7 @@ site. They describe this project's walks, not routes in the reference videos.
 | Site | What still needs checking | First route to exercise |
 | --- | --- | --- |
 | [x] Erangel / Georgopol south | The [freight-yard references](exterior-georgopol.md) show one broad warehouse, a loading platform and mixed open/closed containers; use the existing bridge. | Dry landing → warehouse → cargo aisles and open box → yard. |
-| [x] Erangel / Sosnovka airfield grounds | The [Sosnovka footage and walking notes](exterior-airfield.md) distinguish the visible high bay and low buildings from an exact airfield plan. | Open ground → apron → high bay → service roof and back, without a new runway. |
+| [x] Erangel / Sosnovka airfield grounds | The [service roof](exterior-airfield.md#service-roof) now shows weathering distinct from the apron. The PC previews do not establish a vent position or an exact building plan. | Open ground → apron → high bay → outside stairs → service roof and back, without a new runway. |
 | [x] Erangel / Georgopol north | The [north-bank walking route and PC footage](exterior-georgopol-north.md) document the sloped street, four original homes and one rear-row apartment behind an open court. | Street → west lane → rear court and apartment balcony → east lane back; the original bridge still leads to the freight yard. |
 
 ## Ground checks before placing entrances

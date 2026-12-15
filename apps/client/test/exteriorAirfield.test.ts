@@ -48,6 +48,27 @@ test('both airfield LODs keep hangar and workshop routes open, the stepped roof 
   g.dispose();mesh.material.dispose();stone.dispose();grit.dispose();site.uniforms.sunHeight.value.dispose()
 })
 
+test('only the exposed service roof carries the runoff finish in both LODs',()=>{
+  const site=airfieldSite(),stone=new T.Texture()
+  const {mesh,shell}=airfieldGeometry(site,light,stone)
+  const {position,normal,surface}=mesh.geometry.attributes
+  const {service,floors}=exteriorAirfield()
+  const deck=floors.find(b=>b.kind==='roof'&&Math.abs(b.y+b.h/2-service.roof)<.001)!
+  assert.deepEqual(mesh.material.uniforms.roofDeck.value.toArray(),[deck.x,deck.z,deck.w/2,deck.d/2])
+  const marked=[]
+  for(let i=0;i<surface.count;i++)if(surface.getX(i)===6){
+    marked.push(i)
+    assert.equal(normal.getY(i),1)
+    assert.ok(Math.abs(position.getY(i)-service.roof)<.001)
+    assert.ok(Math.abs(Math.abs(position.getX(i)-deck.x)-deck.w/2)<.001)
+    assert.ok(Math.abs(Math.abs(position.getZ(i)-deck.z)-deck.d/2)<.001)
+  }
+  assert.equal(marked.length,4)
+  const far=new Set(mesh.geometry.index!.array.subarray(0,shell))
+  assert.ok(marked.every(i=>far.has(i)))
+  mesh.geometry.dispose();mesh.material.dispose();stone.dispose();site.uniforms.sunHeight.value.dispose()
+})
+
 test('airfield reuses the garden chart and the ground materials; leaving evicts its geometry',t=>{
   let loaded=0,freed=0
   t.mock.method(T.TextureLoader.prototype,'load',()=>{

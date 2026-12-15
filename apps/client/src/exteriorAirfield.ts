@@ -12,13 +12,14 @@ export function airfieldSite(site=exteriorAirfield()){
   return surveySite([{model,finish:'plaster'}],site.paving,site.clearings,false,[],0)
 }
 
-function airfieldMaterial(site:HallSite,light:Light,stone:T.Texture,grit:T.Texture){
+function airfieldMaterial(site:HallSite,light:Light,stone:T.Texture,grit:T.Texture,roofDeck:T.Vector4){
   const {apron,service}=exteriorAirfield()
   return new T.ShaderMaterial({
     vertexColors:true,
     uniforms:{...site.uniforms,stone:{value:stone},grit:{value:grit},fogTint:light.fogTint,
       density:light.density,apron:{value:new T.Vector3(apron.x,apron.level,apron.z)},
-      pad:{value:new T.Vector2(apron.w/2,apron.d/2)},office:{value:service.level}},
+      pad:{value:new T.Vector2(apron.w/2,apron.d/2)},office:{value:service.level},
+      roofDeck:{value:roofDeck}},
     vertexShader:`
       attribute float surface;
       varying float finish;
@@ -34,6 +35,7 @@ function airfieldMaterial(site:HallSite,light:Light,stone:T.Texture,grit:T.Textu
       uniform float density,office;
       uniform vec3 fogTint,apron;
       uniform vec2 pad;
+      uniform vec4 roofDeck;
       float seams(vec2 p,float width){
         vec2 q=abs(.5-fract(p+.5));
         float pixel=length(fwidth(p));
@@ -78,6 +80,18 @@ function airfieldMaterial(site:HallSite,light:Light,stone:T.Texture,grit:T.Textu
           float band=(uv.x+uv.y)*2.1;
           float keep=1.-smoothstep(.11,.60,fwidth(band));
           paint*=mix(.57,.076+.924*smoothstep(-.1,.1,sin(band*6.283)),keep);
+        }else if(finish>5.5){
+          // Paint on the walkable surface itself; the separate stair landing
+          // stays clean. Let the existing grit break up the dark runoff edge.
+          vec2 p=world.xz-roofDeck.xy;
+          vec2 rim=roofDeck.zw-abs(p);
+          float stain=smoothstep(.064,.196,stoneValue+.57*grain);
+          float damp=1.-smoothstep(.12,1.10,min(rim.x,rim.y)+.68*stain);
+          vec2 slabs=(p+roofDeck.zw)*vec2(5.,4.)/(2.*roofDeck.zw);
+          float joint=seams(slabs-.5,.006);
+          paint=mix(paint*vec3(.72,.78,.80),paint*vec3(1.17,1.12,1.01),stain);
+          paint*=1.-.38*joint;
+          paint*=mix(vec3(1.),vec3(.46,.53,.48),damp);
         }
         float shade=inShade(world,n);
         float sun=max(0.,dot(n,normalize(vec3(-.74,1.,-.47))));
@@ -91,6 +105,7 @@ function airfieldMaterial(site:HallSite,light:Light,stone:T.Texture,grit:T.Textu
 
 export function airfieldGeometry(site:HallSite,light:Light,stone:T.Texture,grit=stone){
   const {service,hangar}=exteriorAirfield(),{walls,floors}=site.hall
+  const roofDeck=new T.Vector4()
   const batch=new Batch(),surface:number[]=[],iron=0x344443,cream=0xd1cabc,ochre=0xeabd51
   const office=(b:Box)=>b.z>=service.z-service.d/2-.55
   const worktop=(b:CampHallBox)=>b.kind==='sill'&&Math.min(b.w,b.d)>.5
@@ -100,8 +115,15 @@ export function airfieldGeometry(site:HallSite,light:Light,stone:T.Texture,grit=
     while(surface.length<batch.vertexCount)surface.push(finish)
   }
   for(const b of floors){
-    if(office(b))add(b,b.kind==='foundation'?0xaaa593:0x85847c,0)
-    else if(b.kind==='roof')add(b,0x859092,2)
+    if(office(b)){
+      const start=batch.vertexCount
+      add(b,b.kind==='foundation'?0xaaa593:0x85847c,0)
+      if(b.kind==='roof'){
+        roofDeck.set(b.x,b.z,b.w/2,b.d/2)
+        const normal=cube.attributes.normal
+        for(let i=0;i<normal.count;i++)if(normal.getY(i)>.5)surface[start+i]=6
+      }
+    }else if(b.kind==='roof')add(b,0x859092,2)
     else add(b,0xa7a59a,0)
   }
   for(const b of walls){
@@ -158,7 +180,7 @@ export function airfieldGeometry(site:HallSite,light:Light,stone:T.Texture,grit=
   for(const b of site.sections[0].steps){
     if(b.h>.1)add({...b,h:.046,y:b.y+b.h/2-.037,w:b.w+.01,d:b.d+.01},0xd7ad52)
   }
-  const mesh=batch.mesh(airfieldMaterial(site,light,stone,grit))
+  const mesh=batch.mesh(airfieldMaterial(site,light,stone,grit,roofDeck))
   mesh.geometry.setAttribute('surface',new T.Uint8BufferAttribute(surface,1))
   mesh.geometry.computeBoundingSphere()
   return {mesh,shell}

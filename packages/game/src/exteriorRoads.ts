@@ -15,4 +15,3 @@ export function exteriorDeckHeight(map:ExteriorMap,x:number,z:number){
 export function exteriorRoadDistance(map:ExteriorMap,x:number,z:number){
   return exteriorNetwork(map).roadDistance(x,z)
 }
-

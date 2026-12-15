@@ -16,7 +16,7 @@ const block=64
 const key=(ix:number,iz:number)=>ix+iz*256
 const cell=(x:number,z:number)=>key(floor(x/block),floor(z/block))
 
-type Station={x:number;z:number;h:number;minimum:number}
+type Station={x:number;z:number;h:number;minimum:number;verge:number}
 type Line={a:Station;b:Station;dx:number;dz:number;inv:number;half:number}
 type Link={a:Station;b:Station;limit:number}
 function distance2(line:Line,x:number,z:number){
@@ -74,11 +74,11 @@ export function buildExteriorNetwork(map:ExteriorMap,bed:Height) {
   // Include neighbouring branches in the same grade envelope. Simply
   // smoothing each road independently produces steps at forks and bends.
   const cells=new Map<number,Station[]>(),links:Link[]=[]
-  const lines=new Map<number,Line[]>()
+  const pieces:Line[]=[],lines=new Map<number,Line[]>()
   const maxSlope=.113,reach=64
   function station(x:number,z:number,pin?:number){
     const ix=floor(x/block),iz=floor(z/block)
-    const node={x,z,h:pin??max(1,bed(x,z)),minimum:pin??0}
+    const node={x,z,h:pin??max(1,bed(x,z)),minimum:pin??0,verge:0}
     for(let i=ix-1;i<=ix+1;i++)for(let j=iz-1;j<=iz+1;j++){
       const group=cells.get(key(i,j))
       if(!group)continue
@@ -102,14 +102,7 @@ export function buildExteriorNetwork(map:ExteriorMap,bed:Height) {
       for(let i=1;i<=count;i++){
         const next=station(p.x+(q.x-p.x)*i/count,p.z+(q.z-p.z)*i/count)
         const dx=next.x-prev.x,dz=next.z-prev.z
-        const line={a:prev,b:next,dx,dz,inv:1/(dx*dx+dz*dz),half:road.width/2}
-        for(let u=floor((min(prev.x,next.x)-reach)/block);u<=floor((max(prev.x,next.x)+reach)/block);u++){
-          for(let v=floor((min(prev.z,next.z)-reach)/block);v<=floor((max(prev.z,next.z)+reach)/block);v++){
-            let set=lines.get(key(u,v))
-            if(!set)lines.set(key(u,v),set=[])
-            set.push(line)
-          }
-        }
+        pieces.push({a:prev,b:next,dx,dz,inv:1/(dx*dx+dz*dz),half:road.width/2})
         prev=next
       }
     }
@@ -127,7 +120,24 @@ export function buildExteriorNetwork(map:ExteriorMap,bed:Height) {
     }
     if(!changed)break
   }
-  for(const group of cells.values())for(const n of group)n.h=max(n.minimum,n.h)
+  // A deep cutting needs a wider side slope than a gravel shoulder.
+  // Precompute its radius once, not as a function of the query elevation:
+  // a height-dependent width can fold the surface back on itself.
+  for(const group of cells.values())for(const n of group){
+    n.h=max(n.minimum,n.h)
+    n.verge=min(188,23+abs(n.h-bed(n.x,n.z))*1.85)
+  }
+  for(const line of pieces){
+    const {a,b,half}=line
+    const r=max(reach,half+max(a.verge,b.verge))
+    for(let u=floor((min(a.x,b.x)-r)/block);u<=floor((max(a.x,b.x)+r)/block);u++){
+      for(let v=floor((min(a.z,b.z)-r)/block);v<=floor((max(a.z,b.z)+r)/block);v++){
+        let set=lines.get(key(u,v))
+        if(!set)lines.set(key(u,v),set=[])
+        set.push(line)
+      }
+    }
+  }
 
   function deck(x:number,z:number){
     for(const b of bridges){
@@ -157,12 +167,13 @@ export function buildExteriorNetwork(map:ExteriorMap,bed:Height) {
       const u=x-line.a.x,v=z-line.a.z
       const t=max(0,min(1,(line.dx*u+line.dz*v)*line.inv))
       const d2=(u-line.dx*t)**2+(v-line.dz*t)**2
-      if(d2>=reach*reach)continue
-      const level=line.a.h+t*(line.b.h-line.a.h)
-      const margin=min(reach-line.half,16+abs(level-base)*1.75)
+      const margin=line.a.verge+t*(line.b.verge-line.a.verge)
       if(d2>=(line.half+margin)**2)continue
       const w=smooth(1+(line.half-sqrt(d2))/margin)
-      const importance=w/(.0001+d2)
+      // Preserve the crossfall at an abutment by attenuating stations
+      // further down the ramp. Otherwise the shoulders dip at a flat deck.
+      const level=line.a.h+t*(line.b.h-line.a.h)
+      const d=.01+d2,importance=w/(d*d*d)
       weights+=importance
       levels+=importance*level
       blend=max(blend,w)
@@ -171,4 +182,3 @@ export function buildExteriorNetwork(map:ExteriorMap,bed:Height) {
   }
   return {roads,bridges,deck,roadDistance,height}
 }
-

@@ -19,17 +19,19 @@ smooth the riverbed to bring the two sites together.
   a wide freight hall has high windows; at
   [03:20](https://www.youtube.com/watch?v=6dFGKrI8N64&t=200s) steps connect
   to the platform. [04:10–04:20](https://www.youtube.com/watch?v=6dFGKrI8N64&t=250s)
-  shows a walk through an open container.
+  shows an interior and the opening of a cargo container.
 
-These are sampled PC frames, not a continuous survey or an exact floor plan.
-[Update 26.1](https://pubg.com/en/news/6717) also moved buildings and changed
+These are ten-second PC preview samples, not a continuous survey or a floor plan.
+[Update 26.1](https://pubg.com/en-asia/news/6717) also moved buildings and changed
 the terrain at Georgopol, so old and new footage cannot establish a single
 precise layout. No scale, crate count, or hidden room is inferred. The north
 bank is not a duplicate freight yard and is outside this initial phase.
 
 ## Terrain and first walking loop
 
-The old named mark lies in the river. On Erangel, pick **More on foot →
+The marker sits over a riverbed 14.16 m below sea level. The walking
+entrance is 45.5 m east and 81 m south of the marker, not at the automatic
+dry point used for aerial visits. On Erangel, pick **More on foot →
 Walk Georgopol Freight Yard** to start on dry land in front of the warehouse.
 The existing bridge remains usable from the north bank. Walk up from the
 approach to the loading platform and through the wide northern door; take
@@ -37,10 +39,27 @@ the east doorway and steps to the cargo aisles, or the south exit to loop
 back outside. The sand-colored box nearest the southeast corner has a real
 opening. Follow the landing in front of its open door to step inside.
 
-The brick room is 33 × 15 m, with a two-level platform (9.62 and 11.56 m)
-and four cargo boxes in two rows. The main aisle is 8.2 m wide. The
-spacing within each row differs: 2.37 m on the west side, 1.36 m on
-the east side. The original island
-surface, public roads and bridge footprints are unchanged. The north-town
-reconstruction remains a separate queue item. No source textures or
-extracted assets are included.
+The [yard geometry](../packages/game/src/exteriorGeorgopol.ts) uses three
+levels. The loading apron is 9.62 m above sea level, the container yard
+11.03 m and the 33 × 15 m warehouse floor 11.56 m. The 8.2 m main aisle
+separates two pairs of containers. The gap within each pair differs:
+2.37 m on the west side, 1.36 m on the east. Behind the open container
+there is about 2.86 m between its lip and the inside of the railing.
+
+The [walking tests](../packages/game/test/exterior-georgopol-walk.test.ts)
+start on the north approach, cross the existing 188 m western bridge and
+return from the warehouse. They check the roof landing, backing away from
+a sealed container and turning into the open one from different offsets.
+The island surface, roads and bridge footprints are unchanged. A walk
+across the bridge does not mean the north town is complete.
+
+## Industrial materials
+
+[Wiślane Quay](https://www.portgdansk.pl/en/about-port/terminals-and-quays/wislane-quay/)
+shows the contrast between pale warehouse roofs and open paving.
+[Przemysłowe Quay](https://www.portgdansk.pl/en/about-port/terminals-and-quays/przemyslowe-quay/)
+shows the hard waterline and a covered loading edge. In
+[HHLA's Hamburg restoration film, 00:40–00:46](https://www.youtube.com/watch?v=NznT4S__BfM&t=40s),
+one-second samples show tall bright windows against dark brick and
+exposed framing. These are material references, not the source of the
+plan or dimensions. No extracted geometry or images are included.

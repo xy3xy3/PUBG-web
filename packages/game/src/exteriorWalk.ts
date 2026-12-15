@@ -5,6 +5,7 @@ import {exteriorCave,exteriorCaveArea} from './exteriorCave.js'
 import {exteriorDocks,exteriorDocksArea} from './exteriorDocks.js'
 import {exteriorHeight} from './exteriorElevation.js'
 import {exteriorGeorgopol,exteriorGeorgopolArea} from './exteriorGeorgopol.js'
+import {exteriorGeorgopolNorth,exteriorGeorgopolNorthArea,exteriorGeorgopolNorthRoofHeight} from './exteriorGeorgopolNorth.js'
 import {exteriorPaiNan,exteriorPaiNanArea} from './exteriorPaiNan.js'
 import {exteriorParadise,exteriorParadiseArea,exteriorParadiseRoofHeight} from './exteriorParadise.js'
 import {exteriorRuins,exteriorRuinsArea} from './exteriorRuins.js'
@@ -26,6 +27,7 @@ let resort:ReturnType<typeof exteriorParadise>|undefined,docks:ReturnType<typeof
 let cave:ReturnType<typeof exteriorCave>|undefined
 let school:ReturnType<typeof exteriorSchool>|undefined
 let harbor:ReturnType<typeof exteriorGeorgopol>|undefined
+let northbank:ReturnType<typeof exteriorGeorgopolNorth>|undefined
 let airfield:ReturnType<typeof exteriorAirfield>|undefined
 function camp(x:number,z:number){
   const hall=exteriorCampHall()
@@ -43,6 +45,10 @@ function camp(x:number,z:number){
 }
 function nearby(map:ExplorerState['map'],x:number,z:number){
   if(map==='br'){
+    if(inside(exteriorGeorgopolNorthArea,x,z,.55)){
+      northbank??=exteriorGeorgopolNorth()
+      return inside(northbank.bounds,x,z,.55)?northbank:undefined
+    }
     if(inside(exteriorAirfieldArea,x,z,.55)){
       airfield??=exteriorAirfield()
       return inside(airfield.bounds,x,z,.55)?airfield:undefined
@@ -98,7 +104,11 @@ function ramp(b:Stair,x:number,z:number){
 // A pitched cap changes only the outside support. Keep the flat underside
 // of the ceiling for anyone in the room below it.
 function boxTop(hall:Hall,b:Hall['floors'][number],x:number,z:number){
-  return b.kind==='roof'&&hall===resort?exteriorParadiseRoofHeight(b,x,z):b.y+b.h*.5
+  const flat=b.y+b.h*.5
+  if(b.kind!=='roof')return flat
+  if(hall===resort)return exteriorParadiseRoofHeight(b,x,z)
+  if(hall===northbank)return exteriorGeorgopolNorthRoofHeight(b,x,z)??flat
+  return flat
 }
 
 function room(hall:Hall,x:number,z:number,feet:number,step:number){
@@ -129,7 +139,7 @@ function room(hall:Hall,x:number,z:number,feet:number,step:number){
   // Read the destination's grade, on the right island, before a step
   // wedges the walker overhead.
   if(ceiling<Infinity){
-    const map=hall===school||hall===harbor||hall===airfield?'br':
+    const map=hall===school||hall===harbor||hall===airfield||hall===northbank?'br':
       hall===cave||hall===docks||inside(exteriorPaiNanArea,x,z)?'sanhok':undefined
     if(map&&ceiling<exteriorHeight(map,x,z)+body-epsilon)return
   }

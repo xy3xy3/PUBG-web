@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {exteriorParadise,exteriorParadiseRoofShape,type CampHallBox} from '@rift/game'
 import {hallBounds,hallShadow,surveySite,type HallSite} from './exteriorHall.js'
+import {hippedRoof} from './exteriorHip.js'
 import {Batch,random,taper} from './scene/geometry.js'
 
 type Box=Omit<CampHallBox,'kind'>
@@ -32,22 +33,6 @@ export function paradiseSite(model=exteriorParadise()){
   const court=model.floors.find(b=>b.kind==='foundation')!
   const paving=[court,...model.stairs.filter(b=>b.high<=model.base)]
   return surveySite([{model,finish:'timber'}],paving,[footprint],false,model.walls.filter(planter).flatMap(palmShade))
-}
-
-// A four-plane terracotta cap on top of a closed, inaccessible ceiling.
-// The long slope follows the longer side of each individual pavilion.
-function hip(b:Box){
-  const w=b.w/2,d=b.d/2
-  const {h,a,c}=exteriorParadiseRoofShape(b)
-  const n=[-w,0,-d],e=[w,0,-d],s=[w,0,d],l=[-w,0,d]
-  const p=[-a,h,-c],q=[a,h,c]
-  const faces=w>=d?[n,p,q,n,q,e,e,q,s,s,q,p,s,p,l,l,p,n]:
-    [n,p,e,e,p,q,e,q,s,s,q,l,l,q,p,l,p,n]
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(faces.flat(),3))
-  g.setAttribute('uv',new T.Float32BufferAttribute(faces.flatMap(v=>[0,h-v[1]]),2))
-  g.computeVertexNormals()
-  return g
 }
 
 // A curved blade with its own folded centre vein. It needs a reverse face
@@ -195,7 +180,7 @@ export function paradiseGeometry(site:HallSite,light:Sun,plaster:T.Texture,wood=
     else if(b.kind==='floor')box(b,0x997354,1)
     else if(b.kind==='roof'){
       box(b,0x68412b,1)
-      const g=hip(b)
+      const g=hippedRoof(b,exteriorParadiseRoofShape(b))
       batch.part(g,0x944431,b.x,b.y+b.h/2,b.z)
       mark(3,g.attributes.position.count)
       g.dispose()

@@ -158,7 +158,9 @@ const district=(s:string,id:string)=>s.replace(/\b(sunHeight|sunOrigin|sunSize|s
 const localSun=(site:HallSite|undefined,id:string)=>site?
   Object.fromEntries(Object.entries(site.uniforms).map(([key,value])=>[district(key,id),value])):{}
 
-export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,docks?:HallSite,cave?:HallSite){
+type StreetSite=HallSite&{street:{x:number,z:number,w:number,d:number}}
+export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallSite,town?:HallSite,resort?:HallSite,
+  docks?:HallSite,cave?:HallSite,north?:StreetSite){
   const loader=new T.TextureLoader()
   const assets=new Set<T.Texture>()
   const load=(name:string)=>{
@@ -184,14 +186,18 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
   const quarry=map==='sanhok'?quarrySurface():undefined
   if(quarry)assets.add(quarry.mask)
   const stoneCut:Record<string,T.IUniform>=quarry?{quarryMask:{value:quarry.mask},quarryRect:{value:quarry.rect}}:{}
+  const street=north?.street
+  const lane:Record<string,T.IUniform>=street?
+    {northLane:{value:new T.Vector4(street.x,street.z,street.w*.5,street.d*.5)}}:{}
   const land=new T.ShaderMaterial({
     uniforms:{...common,...site?.uniforms,...localSun(town,'River'),...localSun(resort,'Garden'),
-      ...localSun(cave,'Cave'),...stoneCut,
+      ...localSun(cave,'Cave'),...localSun(north,'North'),...lane,...stoneCut,
       mask:{value:mask},turf:load('aerial_grass_rock_diff_1k'),
       grit:load('gravelly_sand_diff_1k'),stone:load('rocky_terrain_02_diff_1k')},
     vertexShader,
     fragmentShader:haze+(site?hallShadow:'')+(town?district(hallShadow,'River'):'')+
-      (resort?district(hallShadow,'Garden'):'')+(cave?district(hallShadow,'Cave'):'')+`
+      (resort?district(hallShadow,'Garden'):'')+(cave?district(hallShadow,'Cave'):'')+
+      (north?district(hallShadow,'North')+'uniform vec4 northLane;':'')+`
       uniform sampler2D mask,turf,grit,stone;
       ${quarry?'uniform sampler2D quarryMask; uniform vec4 quarryRect;':''}
       void main(){
@@ -281,6 +287,25 @@ export function islandSkin(map:Island,mask:T.Texture,depth:T.Texture,site?:HallS
             vec3 floorColor=mix(grain*vec3(1.23,1.07,.86),vec3(.069,.057,.049)+rock.g*.85,cliff);
             floorColor*=mix(vec3(.27,.35,.39),vec3(.5,.54,.52)+sun,smoothstep(.1,.96,1.-shadow*reach));
             lit=mix(lit,floorColor,bank*(1.-smoothstep(.17,.45,road)));
+          }`:''}
+        ${north?`
+          vec2 northUV=(xz-sunOriginNorth.xz)/sunSizeNorth;
+          if(all(greaterThan(northUV,vec2(0.)))&&all(lessThan(northUV,vec2(1.)))){
+            // A local strip of worn paving follows the real terrain at all
+            // LODs. No floating rectangles on slopes or edits to other roads.
+            vec2 offset=abs(xz-northLane.xy);
+            float dirt=smoothstep(.13,.94,texture2D(sunHeightNorth,northUV).g+.37*change);
+            vec3 path=grain*vec3(1.12,.98,.81)*(.66+.41*growth);
+            vec2 edge=offset-northLane.zw;
+            float paving=1.-smoothstep(-.33,.23,edge.y+.34*change);
+            paving*=1.-smoothstep(-5.8,-.06,edge.x+change*2.2);
+            float shoulder=smoothstep(-.49,-.29,edge.y);
+            float track=1.-smoothstep(.24,.53,abs(offset.y-.94));
+            vec3 gritLane=vec3(.125,.112,.095)*(.64+2.1*grain.r)*(.96+shoulder*.43-.12*track);
+            lit=mix(lit,path,dirt*(1.-.48*road));
+            lit=mix(lit,gritLane,paving);
+            float reach=1.-smoothstep(510.,600.,length(cameraPosition-vec3(courtyardNorth.x,11.,courtyardNorth.y)));
+            lit*=1.-.56*reach*inShadeNorth(world,n);
           }`:''}
         gl_FragColor=vec4(air(lit),1.);
         `+finish+`

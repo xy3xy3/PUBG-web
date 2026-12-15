@@ -3,10 +3,10 @@
 Georgopol is two different districts separated by the river. The
 [official Erangel overview](https://www.pubg.com/en/game-info/maps/erangel)
 shows the denser street blocks on the north bank and more open industrial
-footprints to the south. Use the existing local bridge: do not add one or
-smooth the riverbed to bring the two sites together.
+footprints to the south. The existing western bridge connects the
+[residential street](exterior-georgopol-north.md) to this freight yard.
 
-## PC video evidence
+## South-bank PC video evidence
 
 - [GameBones (2025), 00:30](https://www.youtube.com/watch?v=ESHjyolTw9A&t=30s):
   the banks, bridge, and southern freight boxes. At
@@ -24,13 +24,12 @@ smooth the riverbed to bring the two sites together.
 These are ten-second PC preview samples, not a continuous survey or a floor plan.
 [Update 26.1](https://pubg.com/en-asia/news/6717) also moved buildings and changed
 the terrain at Georgopol, so old and new footage cannot establish a single
-precise layout. No scale, crate count, or hidden room is inferred. The north
-bank is not a duplicate freight yard and is outside this initial phase.
+precise layout. No scale, crate count, or hidden room is inferred.
 
-## Terrain and first walking loop
+## South-bank walking loop
 
 The marker sits over a riverbed 14.16 m below sea level. The walking
-entrance is 45.5 m east and 81 m south of the marker, not at the automatic
+entrance for the south bank is 45.5 m east and 81 m south of the marker, not at the automatic
 dry point used for aerial visits. On Erangel, pick **More on foot →
 Walk Georgopol Freight Yard** to start on dry land in front of the warehouse.
 The existing bridge remains usable from the north bank. Walk up from the
@@ -50,8 +49,7 @@ The [walking tests](../packages/game/test/exterior-georgopol-walk.test.ts)
 start on the north approach, cross the existing 188 m western bridge and
 return from the warehouse. They check the roof landing, backing away from
 a sealed container and turning into the open one from different offsets.
-The island surface, roads and bridge footprints are unchanged. A walk
-across the bridge does not mean the north town is complete.
+The island surface, roads and bridge footprints are unchanged.
 
 ## Industrial materials
 

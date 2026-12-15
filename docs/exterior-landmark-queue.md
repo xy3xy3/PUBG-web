@@ -30,7 +30,7 @@ site. They describe this project's walks, not routes in the reference videos.
 | --- | --- | --- |
 | [x] Erangel / Georgopol south | The [freight-yard references](exterior-georgopol.md) show one broad warehouse, a loading platform and mixed open/closed containers; use the existing bridge. | Dry landing → warehouse → cargo aisles and open box → yard. |
 | [x] Erangel / Sosnovka airfield grounds | The [Sosnovka footage and walking notes](exterior-airfield.md) distinguish the visible high bay and low buildings from an exact airfield plan. | Open ground → apron → high bay → service roof and back, without a new runway. |
-| [ ] Erangel / Georgopol north | The [official Erangel overview](https://www.pubg.com/en/game-info/maps/erangel) shows dense street blocks across the river. Check street and building footage before modeling. | Bridge approach → residential street → walkable building, then back to the river. |
+| [x] Erangel / Georgopol north | The [north-bank walking route and PC footage](exterior-georgopol-north.md) document the sloped street, three differently sized hipped roofs and an apartment balcony. | Street → front and rear doors → apartment balcony → return; the original bridge still leads to the freight yard. |
 
 ## Ground checks before placing entrances
 

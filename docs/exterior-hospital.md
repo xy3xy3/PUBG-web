@@ -4,7 +4,7 @@ From [Full-size exploration](full-size-exploration.md), choose Erangel
 and open the map. Select **More on foot → Walk the Hospital**. The regular
 **Hospital** label remains an aerial view.
 
-## Three walks
+## Walks
 
 **North to south through the main hall, about 102 m return.**
 Walk under the north canopy, cross the first doorway and take the
@@ -22,6 +22,13 @@ into the main hall, then turn east through the covered link. The
 floor slopes down into the lower wing. Go out of the wing's south
 door, turn west and follow the paved court back to the main south
 door. Walk through the main hall and return to the north approach.
+
+**East-wing upper floor.** From the main hall, take the original
+covered link into the east wing. Inside the wing, turn toward the south
+door and then east to the foot of the stair. The stair climbs back north
+to the second floor, 3.76 m above the wing's ground floor. Return via the
+same stair. The old covered link stays at its original level and is not
+an upper crossing.
 
 ## Existing access
 
@@ -50,6 +57,17 @@ shows a warmer exterior palette on an earlier visible form. The
 [PC Update 21.1 notes](https://pubg.com/en/news/1721) describe a
 separate addition below the landmark. Its [before-and-after panel](https://wstatic-prod-boc.krafton.com/pubg-legacy/2022/11/Before-after-image-of-new-building-in-Erangel-1-1024x576.jpg)
 shows that neighbouring site, not a floor plan for the main building.
+
+The [PC UGC catalog, 10003](https://github.com/dokerrrrr/pugcthreejs/blob/feb73a573a252ffefa1b386964ec3141d5f21356/catalog/placement_profile.json#L118)
+and its [mesh manifest](https://github.com/PlzDntKilMeh/pugc-editor/blob/3bd69a10c3ad9ebe8f9aa44964a36784b7bce29b/dump/bp-mesh/10003.json)
+identify separate main and side building shells and stairs within the same
+asset. The [10004 catalog model](https://github.com/PlzDntKilMeh/pugc-editor/blob/3bd69a10c3ad9ebe8f9aa44964a36784b7bce29b/dump/bp-mesh/10004.json)
+is a separate low building, not the attached wing. [TheHollywoodBob's August 10, 2026 PC view at 00:10](https://youtu.be/OzjG6RwFbFo?t=10)
+shows flat-roof volumes around the courtyard. The [01:10 roof view](https://youtu.be/OzjG6RwFbFo?t=70)
+shows an elevated railed span opposite a multi-storey facade, but does
+not establish its orientation or how it relates to this project's covered
+link. The new floor and stair here are original, with the old link and
+ground access retained.
 
 The references identify materials and broad building forms only.
 The silhouettes, interior layout and walking connections here are

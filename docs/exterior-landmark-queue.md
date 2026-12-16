@@ -80,7 +80,7 @@ of completed reference surveys.
 | [x] [Khao](exterior-khao.md) | [x] [Mylta Power](exterior-mylta-power.md) |
 | [x] [Mongnai](exterior-mongnai.md) | [x] [Novorepnoye](exterior-novorepnoye.md) |
 | [x] [Kampong](exterior-kampong.md) | [x] [Primorsk](exterior-primorsk.md) |
-| [x] [Sahmee](exterior-sahmee.md) | [x] [Hospital](exterior-hospital.md) |
+| [x] [Sahmee](exterior-sahmee.md) | [x] [Hospital and its east-wing upper floor](exterior-hospital.md) |
 | [x] [Tat Mok](exterior-tat-mok.md) | [x] [Mylta](exterior-mylta.md) |
 | [x] [Lakawi](exterior-lakawi.md) | [x] [Prison](exterior-prison.md) |
 | [x] [Tambang](exterior-tambang.md) | [x] [Shelter](exterior-shelter.md) |

@@ -147,6 +147,45 @@ test('Hospital: walking the main stair reaches the upper floor and can descend a
   }
 })
 
+test('Hospital: the wing stair rises from the old through-route and returns without a flight toggle',()=>{
+  assert.ok(wing.upper!==undefined)
+  near(wing.upper,wing.base+3.76,'old wing cap becomes the landing')
+  for(const fps of rates)for(const fast of [false,true])for(const offset of [-.4,0,.4]){
+    const {to}=walker(arrival,fps,fast),x=-84+offset
+    to(at(-126,-100.2),main.base);to(at(-87,-100.2),wing.base)
+    to(at(-87,-96.1),wing.base);to(at(x,-96.1),wing.base)
+    to(at(x,-102.525),(wing.base+wing.upper)/2)
+    to(at(x,-108.45),wing.upper);to(at(-87,-108.45),wing.upper)
+    to(at(x,-108.45),wing.upper);to(at(x,-96.1),wing.base)
+    to(at(-87,-96.1),wing.base);to(at(-87,-100.2),wing.base)
+    to(at(-126,-100.2),main.base);to(arrival)
+  }
+})
+
+test('Hospital: the low connector roof meets a closed upper wing and the ground door remains open',()=>{
+  const r=connector.roof,cap=wing.base+3.54
+  near(r.y+r.h/2,cap,'connector stays at the old eave')
+  for(const z of [-100.7,-100.2,-99.7]){
+    const s=createExplorer('br')
+    // Clear the projecting roof and the walker radius when landing either side.
+    for(const [x,y] of [[-98.3,wing.roof.y+wing.roof.h/2],[-99.8,cap]]){
+      const p=at(x,z)
+      placeExplorer(s,p.x,p.z,45)
+      stepExplorer(s,{toggleFlight:true},1/30)
+      for(let i=0;i<90;i++)stepExplorer(s,{},1/20)
+      assert.ok(s.grounded&&!s.flying)
+      near(s.y-eye,y,'roof height at '+local(p))
+    }
+    s.yaw=Math.PI/2
+    for(let i=0;i<30;i++)stepExplorer(s,{forward:1},1/30)
+    assert.ok(s.grounded&&!s.flying)
+    near(s.y-eye,cap,'still on the link roof')
+    assert.ok(s.x>=centre.x-99.46&&s.x<=centre.x-99.30+1e-6,'no upper passage through the wall')
+    const {to}=walker(arrival,30,false)
+    to(at(-126,z),main.base);to(at(-99,z),wing.base);to(at(-97,z),wing.base)
+  }
+})
+
 test('Hospital: physical roofs support flight-to-walk in Erangel only',()=>{
   for(const {roof} of [main,wing,connector]){
     for(const p of [roof,{x:roof.x+.20*roof.w,z:roof.z+.20*roof.d}]){

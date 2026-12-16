@@ -47,6 +47,19 @@ test('Hospital stairs, roofs, main wing openings and court edging retain visible
     }
     const r=town.connector.roof,top=r.y+r.h*.5
     assert.ok(cast(r.x,top+.14,r.z,0,-1,0,.22).some(hit=>Math.abs(hit.point.y-top)<.004),'connector cap')
+    const wing=town.buildings[1],join=r.x+r.w/2
+    assert.ok(wing.upper!==undefined)
+    for(const z of [r.z-.7,r.z-.2,r.z+.3]){
+      // The old 28 cm eave is now the upper floor lip. Sample either
+      // side of its edge and inside the wall, not just the roof centres.
+      for(const [x,y] of [[join-.36,top],[join-.18,wing.upper],[join+.65,wing.upper]]){
+        const hit=cast(x,wing.upper+.3,z,0,-1,0,.7)[0]
+        assert.ok(hit&&Math.abs(hit.point.y-y)<.003,'support at the wing seam')
+      }
+      assert.equal(cast(join-1,wing.base+1.6,z,1,0,0,2).length,0,'original ground opening')
+      const face=cast(join-1,wing.upper+1.6,z,1,0,0,2)[0]
+      assert.ok(face&&Math.abs(face.point.x-join)<.003,'no upper opening into the wing')
+    }
     for(const b of town.edging){
       const y=b.y+b.h*.5,hit=cast(b.x,y+.14,b.z,0,-1,0,.23)[0]
       assert.ok(hit&&Math.abs(hit.point.y-y)<.004,'visible shared rim')

@@ -74,9 +74,12 @@ function buildSite():HospitalSite{
       entry:g.doors[0].entry,stairs:g.stairs,floors:g.floors,walls:g.walls}
   })()
 
+  // The low link meets the underside of the wing's original overhang.
+  // Keep that datum independent of the new upper-storey roof.
+  const linkHeight=3.54
   const wing=(():HospitalBuilding=>{
     const g=builder(),l=-99,r=-77,n=-110,s=-94
-    const base=g.foundation(l,r,n,s),cap=base+3.76,ceil=cap-.22
+    const base=g.foundation(l,r,n,s),ceil=base+linkHeight,upper=ceil+.22,cap=upper+3.34
     g.approach('north',n,-87,3.06,base)
     g.approach('south',s,-87,2.82,base)
     g.face('x',n+.12,l,r,base,ceil,[[-95.25,2.91,1.25],[-87,3.06],[-81.22,3.30,1.23]])
@@ -88,18 +91,34 @@ function buildSite():HospitalSite{
     g.face('z',-91.22,n+.24,s-.24,base,ceil,[[-106.27,2.37],[-100.2,3.55]],'partition',.19)
     g.solid('sill',-97.77,-94.43,-109.23,-107.49,base,base+.67)
     g.solid('sill',-81.98,-77.59,-98.91,-96.71,base,base+.61)
-    const roof=g.solid('roof',l-.28,r+.29,n-.26,s+.27,ceil,cap)!
+    // Convert the old cap to a continuous floor around the stairwell.
+    // The flight is east of the through-hall and opens onto a north landing.
+    const left=-85.2,right=-82.8,head=-107.15,foot=-97.9
+    for(const [x,X,z,Z] of [[l-.28,left,n-.26,s+.27],[right,r+.29,n-.26,s+.27],
+      [left,right,n-.26,head],[left,right,foot,s+.27]])
+      g.solid('floor',x,X,z,Z,ceil,upper)
+    g.run(left,right,head,foot,base,upper,'-z')
+    for(const x of [left-.08,right+.08])
+      g.face('z',x,head,foot,upper,upper+.98,[],'rail',.16)
+    g.face('x',foot+.08,left-.16,right+.16,upper,upper+.98,[],'rail',.16)
+
+    const top=cap-.22
+    g.face('x',n+.12,l,r,upper,top,[[-95.25,2.91,1.15],[-87,3.06,1.15],[-81.22,3.30,1.15]])
+    g.face('x',s-.12,l,r,upper,top,[[-94.70,3.11,1.15],[-87,2.82,1.15],[-80.75,3.39,1.15]])
+    // No upper exit onto the link roof: keep a solid bay over its doorway.
+    g.face('z',l+.12,n+.24,s-.24,upper,top,[[-106.23,2.64,1.20],[-96.07,2.40,1.29]])
+    g.face('z',r-.12,n+.24,s-.24,upper,top,[[-106.01,3.01,1.17],[-100.08,3.34,1.26]])
+    g.face('z',-91.22,-106.8,s-.24,upper,top,[[-100.2,3.55]],'partition',.19)
+    const roof=g.solid('roof',l-.28,r+.29,n-.26,s+.27,top,cap)!
     for(const z of [n-.133,s+.133])g.face('x',z,l-.15,r+.15,cap,cap+.27,[],'sill',.14)
     for(const x of [l-.08,r+.08])g.face('z',x,n-.063,s+.063,cap,cap+.27,[],'sill',.14)
-    return {id:'side-wing',finish:'pale-wing',base,bounds:rect(l,r,n,s),roof,doors:g.doors,
+    return {id:'side-wing',finish:'pale-wing',base,upper,bounds:rect(l,r,n,s),roof,doors:g.doors,
       entry:g.doors[0].entry,stairs:g.stairs,floors:g.floors,walls:g.walls}
   })()
 
   const connector=(():HospitalConnector=>{
     const g=builder(),l=-105,r=-99,n=-102.85,s=-97.15
-    // Meet the underside of the wing's eave instead of letting two flat
-    // roof slabs occupy the same volume at the sheltered seam.
-    const top=wing.roof.y-wing.roof.h*.5,slab=.19
+    const top=wing.base+linkHeight,slab=.19
     g.run(l,r,n+.43,s-.43,wing.base,main.base,'-x')
     for(const z of [n+.28,s-.28]){
       const lo=Math.min(ground(l,z),ground(r,z),ground((l+r)/2,z))-.13

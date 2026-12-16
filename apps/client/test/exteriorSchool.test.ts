@@ -26,7 +26,8 @@ test('two batched School districts use every exact roof tier and real, open door
     for(const limit of [Infinity,view.shell]){
       g.setDrawRange(0,limit)
       for(const p of s.schoolParts){
-        for(const b of p.roofPieces){
+        const caps=p.entryCanopy?[...p.roofPieces,p.entryCanopy]:p.roofPieces
+        for(const b of caps){
           const top=b.y+b.h*.5
           const hit=at(view.mesh,b.x,top+.42,b.z,0,-1,0,.54)[0]
           assert.ok(hit&&Math.abs(hit.point.y-top)<1e-4,p.id+' '+JSON.stringify({b,hit:hit?.point.y}))

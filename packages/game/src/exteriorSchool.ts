@@ -22,6 +22,7 @@ export type SchoolPart=CampHall&Readonly<{
   id:string;group:District;bounds:Bounds;base:number;roof:CampHallBox;roofPieces:readonly CampHallBox[]
   finish:Finish;doors:readonly Door[]
   gallery?:Readonly<{y:number;stairs:readonly CampHallStair[];landings:readonly Point[]}>
+  entryCanopy?:CampHallBox
   basin?:SchoolBasin
   spectatorTreads?:readonly CampHallBox[]
   poolGallery?:Readonly<{deck:CampHallBox;stair:CampHallStair;rails:readonly CampHallBox[];foot:Point;landing:Point}>
@@ -165,7 +166,15 @@ function shell(p:Plan):SchoolPart{
   const base=high+.135,upper=p.upper?base+p.wall:undefined
   const top=(upper??base)+(p.upper??p.wall),slab=.245
   foundation(g,l,r,n,s,base,low)
-  for(const [side,mid,width] of p.doors)approach(g,side,rectEdges(ext)[side],mid,width,base)
+  let entryCanopy:CampHallBox|undefined
+  for(const [side,mid,width] of p.doors){
+    approach(g,side,rectEdges(ext)[side],mid,width,base)
+    if(p.id==='teaching-block'&&side==='north'){
+      // The cantilever sits above the lintel, not on the four upper roof bays.
+      const span=width*.5+.95
+      entryCanopy=g.solid('roof',mid-span,mid+span,n-2.6,n,base+2.88,base+3.10)
+    }
+  }
   for(const side of sides)face(g,ext,side,base,(upper??top)-slab,p.doors)
   const roofPieces:CampHallBox[]=[]
   const roof=(l:number,r:number,n:number,s:number,cap=top)=>{
@@ -212,7 +221,7 @@ function shell(p:Plan):SchoolPart{
     ? Array.from({length:3},(_,i)=>g.solid('floor',-103-.625*(i+1),-103-.625*i,-62,-52,base,base+.16*(i+1))!)
     :undefined
   return {id:p.id,group:p.group,finish:p.finish,base,roof:roofPieces[0],roofPieces,bounds:bounds(g),walls:g.walls,
-    floors:g.floors,stairs:g.stairs,doors:g.doors,entry:g.doors[0].entry,gallery,spectatorTreads}
+    floors:g.floors,stairs:g.stairs,doors:g.doors,entry:g.doors[0].entry,gallery,spectatorTreads,entryCanopy}
 }
 
 function poolAnnex():SchoolPart{

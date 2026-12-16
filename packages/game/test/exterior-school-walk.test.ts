@@ -68,6 +68,24 @@ test('School: keep the original Erangel pin and admit the north walk through the
   near(walkBuilding(onGround(p),p.x,p.z,eye,.45)!.floor,main.base+eye)
 })
 
+test('School: the north canopy supports landings without blocking the ramp beneath it',()=>{
+  const c=main.entryCanopy!,door=main.doors[0]
+  assert.equal(parts.filter(p=>p.entryCanopy).length,1)
+  assert.equal(door.side,'north')
+  near(c.x,door.inside.x)
+  near(c.z+c.d/2,main.roof.z-main.roof.d/2)
+  assert.ok(c.w>door.width&&c.d>2&&c.y-c.h/2>main.base+2.71)
+  for(const hz of rates){
+    const s=onGround(door.entry)
+    follow(s,c,hz,true)
+    assert.ok(s.y-eye<=main.base+.002)
+    follow(s,door.inside,hz,true,main.base)
+    follow(s,door.entry,hz,false)
+    placeExplorer(s,c.x,c.z,38);drop(s,hz)
+    near(s.y-eye,c.y+c.h/2)
+  }
+})
+
 test('School: all actual teaching, empty annex, and apartment doors admit offset return walks',()=>{
   assert.equal(parts.filter(p=>p.group==='apartments').length,6)
   for(const part of parts)for(const door of part.doors){

@@ -70,6 +70,17 @@ The landscape changes are limited to original scenic structures and local
 surface finishes. No reference images, map tiles or extracted meshes are
 included.
 
+## North entrance canopy
+
+The [UGC catalog entry 10036](https://github.com/dokerrrrr/pugcthreejs/blob/feb73a573a252ffefa1b386964ec3141d5f21356/catalog/placement_profile.json#L151)
+identifies `BP_Baltic_Unique_MainSchool_ModHouse`. Its [preview](https://github.com/PlzDntKilMeh/pugc-editor/blob/3bd69a10c3ad9ebe8f9aa44964a36784b7bce29b/dump/TslGame/Content/Assets/Mod/Thumbnail/T_BP_Baltic_Unique_MainSchool_ModHouse.webp)
+shows two flat projections above entrances. The [2025 PC aerial view](https://youtu.be/hp5alHmR2_0?t=70)
+helps distinguish the teaching block from the pool but does not establish
+which doorway corresponds to either projection. We chose one cantilever
+over the existing north approach. Its 2.6 m projection and 2.88 m clearance
+above the threshold are design choices, not measurements of the PC map.
+The same slab casts shade, supports a landing and leaves the ramp open below.
+
 ## West wing gym
 
 An [archived 2017 PC screenshot of the School gym](https://static.inven.co.kr/column/2017/11/02/news/i15153934908.jpg) shows a marked timber court and a stepped spectator edge. The exploration map interprets these as an authored small court and three shallow, walkable rows of one stepped bank inside the existing west wing. This is a layout choice for the web map, not a claim about the original gym's exact orientation, measurements, or the current PC version. The north and south doors, roof, and all exterior approaches retain their previous positions and levels. The dry pool is a separate building and is unchanged.

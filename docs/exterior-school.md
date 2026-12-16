@@ -70,6 +70,22 @@ The landscape changes are limited to original scenic structures and local
 surface finishes. No reference images, map tiles or extracted meshes are
 included.
 
+## Teaching-block rooftop outline
+
+The [2025 PC view at 01:08](https://youtu.be/hp5alHmR2_0?t=68) and its
+[high-resolution thumbnail](https://i.ytimg.com/vi/hp5alHmR2_0/maxresdefault.jpg)
+show two separate pale volumes rising slightly above the broad school
+roof. Both the [2025 courtyard view at 00:18](https://youtu.be/hp5alHmR2_0?t=18)
+and this [2017 PC rooftop photograph](https://static.inven.co.kr/column/2017/11/02/news/i15143520540.jpg)
+show thin, dark railing along the roof edge. The [UGC model 10036](https://github.com/dokerrrrr/pugcthreejs/blob/feb73a573a252ffefa1b386964ec3141d5f21356/catalog/placement_profile.json#L151)
+confirms the main-school building family, not the provenance or precise
+measurements of either rooftop feature.
+
+The web roof keeps its existing tiers and gains two authored capped blocks
+and a low, barred section on the courtyard-facing edge. The blocks are not
+rooms or new roof stairs. Dimensions and orientation are project choices.
+No source assets, campus routes or nearby buildings were changed.
+
 ## North entrance canopy
 
 The [UGC catalog entry 10036](https://github.com/dokerrrrr/pugcthreejs/blob/feb73a573a252ffefa1b386964ec3141d5f21356/catalog/placement_profile.json#L151)

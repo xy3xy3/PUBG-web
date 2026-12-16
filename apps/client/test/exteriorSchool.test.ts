@@ -175,3 +175,26 @@ test('School pool gallery renders the same floor, steps and open guard at both r
   }
   release(s,v);stone.dispose()
 })
+
+test('School: rooftop blocks and open guards match their collision bounds in both LODs',()=>{
+  const s=schoolSite(),stone=new T.Texture(),v=schoolGeometry(s,light,stone)
+  const p=s.schoolParts.find(p=>p.id==='teaching-block')!,{blocks,rails}=p.rooftop!
+  for(const limit of [v.shell,Infinity]){
+    v.mesh.geometry.setDrawRange(0,limit)
+    for(const {cap,body} of blocks){
+      const y=cap.y+cap.h*.5,z=body.z+body.d*.5
+      const roof=at(v.mesh,cap.x,y+.1,cap.z,0,-1,0,.15)[0]
+      assert.ok(roof&&Math.abs(roof.point.y-y)<1e-4)
+      const side=at(v.mesh,body.x,body.y,z+.2,0,0,-1,.3)[0]
+      assert.ok(side&&Math.abs(side.point.z-z)<1e-4)
+    }
+    for(const rail of rails){
+      // Between two posts: see the handrail but not an opaque wall underneath.
+      const x=rail.x-rail.w*.5+.44,z=rail.z-rail.d*.5
+      const edge=at(v.mesh,x,rail.y+rail.h*.5-.05,z-.2,0,0,1,.35)[0]
+      assert.ok(edge&&Math.abs(edge.point.z-z)<1e-4)
+      assert.equal(at(v.mesh,x,rail.y,z-.2,0,0,1,.35).length,0)
+    }
+  }
+  release(s,v);stone.dispose()
+})

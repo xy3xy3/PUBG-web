@@ -217,3 +217,34 @@ test('School pool: one walkable upper gallery, protected window edge and clear l
     follow(s,north.entry,hz,fast)
   }
 })
+
+test('School: roof service blocks are solid and the split guard leaves a path to the lower bay',()=>{
+  const {blocks,rails}=main.rooftop!,top=main.roof.y+main.roof.h*.5,low=main.roofPieces.at(-1)!
+  assert.equal(blocks.length,2);assert.equal(rails.length,2)
+  for(const hz of [15,60,120])for(const fast of [false,true]){
+    const s=createExplorer('br')
+    for(const {body,cap} of blocks){
+      near(body.y-body.h*.5,top)
+      near(cap.y-cap.h*.5,body.y+body.h*.5)
+      placeExplorer(s,cap.x,cap.z,38);drop(s,hz)
+      near(s.y-eye,cap.y+cap.h*.5)
+      placeExplorer(s,body.x,layout.centre.z-58,38);drop(s,hz)
+      near(s.y-eye,top)
+      assert.ok(!go(s,body,hz,fast),'walked through a rooftop block')
+      assert.ok(s.z>body.z+body.d*.5)
+      near(s.y-eye,top)
+    }
+    const start=at(-86,-71.6),gap=at(-63.35,-52)
+    placeExplorer(s,start.x,start.z,38);drop(s,hz)
+    for(const p of [at(-48,-71.6),at(-48,-58),at(-63.35,-58),gap])follow(s,p,hz,fast,top)
+    for(const rail of rails){
+      const approach={x:rail.x,z:gap.z}
+      follow(s,approach,hz,fast,top)
+      assert.ok(!go(s,{x:rail.x,z:low.z},hz,fast),'crossed a roof guard')
+      assert.ok(s.z<rail.z)
+      follow(s,approach,hz,fast,top)
+      follow(s,gap,hz,fast,top)
+    }
+    follow(s,low,hz,fast,low.y+low.h*.5)
+  }
+})

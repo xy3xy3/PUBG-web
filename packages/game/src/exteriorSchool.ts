@@ -23,6 +23,10 @@ export type SchoolPart=CampHall&Readonly<{
   finish:Finish;doors:readonly Door[]
   gallery?:Readonly<{y:number;stairs:readonly CampHallStair[];landings:readonly Point[]}>
   entryCanopy?:CampHallBox
+  rooftop?:Readonly<{
+    blocks:readonly Readonly<{body:CampHallBox;cap:CampHallBox}>[]
+    rails:readonly CampHallBox[]
+  }>
   basin?:SchoolBasin
   spectatorTreads?:readonly CampHallBox[]
   poolGallery?:Readonly<{deck:CampHallBox;stair:CampHallStair;rails:readonly CampHallBox[];foot:Point;landing:Point}>
@@ -181,7 +185,7 @@ function shell(p:Plan):SchoolPart{
     const b=g.solid('roof',l,r,n,s,cap-slab,cap)
     if(b)roofPieces.push(b)
   }
-  let gallery:SchoolPart['gallery']
+  let gallery:SchoolPart['gallery'],rooftop:SchoolPart['rooftop']
   if(upper){
     const steps=p.steps??[],z=[l,...steps.flatMap(q=>[q.l,q.r]),r]
     for(let i=1;i<z.length;i++){
@@ -214,6 +218,20 @@ function shell(p:Plan):SchoolPart{
     g.solid('wall',a,a+.19,c,s,drop,top-slab)
     g.solid('wall',b-.19,b,c,s,drop,top-slab)
     g.solid('wall',a+.19,b-.19,c,c+.19,drop,top-slab)
+
+    // Shallow solid forms, not another storey. Inset the darker lids to
+    // leave a pale rim and keep both clear of the walk along the north edge.
+    const block=(x:number,z:number)=>{
+      const w=3.8,d=8,rim=.16,y=top+1.85
+      const body=g.solid('wall',x,x+w,z,z+d,top,y)!
+      const cap=g.solid('roof',x+rim,x+w-rim,z+rim,z+d-rim,y,y+.09)!
+      return {body,cap}
+    }
+    // Keep a central passage to the lowered courtyard bay.
+    const mid=(a+b)/2
+    const guard=(start:number,end:number)=>g.solid('rail',start,end,c-.25,c-.155,top,top+.84)!
+    rooftop={blocks:[block(-77.2,-69),block(-54.2,-68.7)],
+      rails:[guard(a+.4,mid-1.65),guard(mid+1.65,b-.4)]}
   }else roof(l,r,n,s)
   // An authored spectator bank inside the existing side hall. Keep
   // the door swing, outside profile, and through-floor level unchanged.
@@ -221,7 +239,7 @@ function shell(p:Plan):SchoolPart{
     ? Array.from({length:3},(_,i)=>g.solid('floor',-103-.625*(i+1),-103-.625*i,-62,-52,base,base+.16*(i+1))!)
     :undefined
   return {id:p.id,group:p.group,finish:p.finish,base,roof:roofPieces[0],roofPieces,bounds:bounds(g),walls:g.walls,
-    floors:g.floors,stairs:g.stairs,doors:g.doors,entry:g.doors[0].entry,gallery,spectatorTreads,entryCanopy}
+    floors:g.floors,stairs:g.stairs,doors:g.doors,entry:g.doors[0].entry,gallery,spectatorTreads,entryCanopy,rooftop}
 }
 
 function poolAnnex():SchoolPart{

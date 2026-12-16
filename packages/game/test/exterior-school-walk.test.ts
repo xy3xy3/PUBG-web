@@ -157,3 +157,18 @@ test('School: all roof slabs including the lower setback support flight landing;
     placeExplorer(s,p.x,p.z,38);drop(s,60);near(s.y-eye,ground(p))
   }
 })
+
+test('School: the spectator rows are solid, step by step, while the side hall stays passable',()=>{
+  const p=parts.find(p=>p.id==='west-teaching-wing')!
+  const rows=p.spectatorTreads!
+  assert.equal(rows.length,3)
+  for(const hz of rates)for(const fast of [false,true]){
+    const start=at(-99.1,-57),state=onGround(start)
+    near(state.y-eye,p.base)
+    for(let i=0;i<rows.length;i++)follow(state,rows[i],hz,fast,p.base+.16*(i+1))
+    for(let i=rows.length-2;i>=0;i--)follow(state,rows[i],hz,fast,p.base+.16*(i+1))
+    follow(state,start,hz,fast,p.base)
+    follow(state,p.doors[2].inside,hz,fast,p.base)
+    follow(state,p.doors[2].entry,hz,fast)
+  }
+})

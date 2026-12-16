@@ -69,3 +69,7 @@ annex deck and basin, and separation from the same coordinates on Sanhok.
 The landscape changes are limited to original scenic structures and local
 surface finishes. No reference images, map tiles or extracted meshes are
 included.
+
+## West wing gym
+
+An [archived 2017 PC screenshot of the School gym](https://static.inven.co.kr/column/2017/11/02/news/i15153934908.jpg) shows a marked timber court and a stepped spectator edge. The exploration map interprets these as an authored small court and three shallow, walkable rows of one stepped bank inside the existing west wing. This is a layout choice for the web map, not a claim about the original gym's exact orientation, measurements, or the current PC version. The north and south doors, roof, and all exterior approaches retain their previous positions and levels. The dry pool is a separate building and is unchanged.

@@ -122,7 +122,7 @@ const paints={
   'soft-stucco':[0xb0a793,0x8e8b7d,0x9d9582,0x8d867a],
   'dark-brick':[0x81796a,0x6e7777,0x807762,0x716d63],
 } satisfies Record<SchoolPart['finish'],readonly number[]>
-const BasinFloor=5,BasinWall=6,Deck=7,BasinTread=8
+const BasinFloor=5,BasinWall=6,Deck=7,BasinTread=8,GymFloor=9
 function paletteMode(p:SchoolPart){
   const tone=p.basin?5:Object.keys(paints).indexOf(p.finish)
   // Use the same per-vertex byte for finish and a 5 cm quantization of
@@ -131,12 +131,22 @@ function paletteMode(p:SchoolPart){
   return tone+8*band
 }
 
+// Restrict the timber finish to the single full-width foundation of the
+// west hall. The door aprons and any stepped footings stay concrete.
+function gymSlab(p:SchoolPart,b:CampHallBox){
+  const r=p.roof
+  return p.id==='west-teaching-wing'&&b.kind==='foundation'&&Math.abs(b.y+b.h*.5-p.base)<.001&&
+    b.x===r.x&&b.z===r.z&&b.w===r.w&&b.d===r.d
+}
+
 function material(site:SchoolBatch,light:Sun,stone:T.Texture,grit:T.Texture){
   const b=site.schoolParts.find(p=>p.basin)?.basin
+  const gym=site.schoolParts.find(p=>p.id==='west-teaching-wing')?.roof
   const pool=b?extent(b.interior):{x:0,z:0,w:0,d:0}
   return new T.ShaderMaterial({
     vertexColors:true,
     uniforms:{...site.uniforms,...light,stone:{value:stone},grit:{value:grit},
+      courtCentre:{value:new T.Vector2((gym?.x??0)+.4,gym?.z??0)},
       basinRect:{value:new T.Vector4(pool.x,pool.z,pool.w*.5,pool.d*.5)},
       basinHeights:{value:new T.Vector2(b?.bed??0,b?.deck??0)}},
     vertexShader:`
@@ -152,7 +162,7 @@ function material(site:SchoolBatch,light:Sun,stone:T.Texture,grit:T.Texture){
       uniform float density;
       uniform vec3 fogTint;
       uniform vec4 basinRect;
-      uniform vec2 basinHeights;
+      uniform vec2 basinHeights,courtCentre;
       varying float finish,level,castStyle;
       varying vec3 world,face,tint;
       float seam(vec2 p,float w){
@@ -232,6 +242,28 @@ function material(site:SchoolBatch,light:Sun,stone:T.Texture,grit:T.Texture){
               pigment=mix(vec3(.195,.219,.215),vec3(.089,.108,.106),textureReach*max(beams,.57*slats));
             }
           }
+        }else if(finish>8.5){
+          if(n.y>.5){
+            // Painted practice half-court, offset from the stepped west edge.
+            // Reuse the masonry grain for worn varnish and flecks in the paint.
+            vec2 q=world.xz-courtCentre;
+            vec2 boards=q*vec2(5.4,.416);
+            float row=floor(boards.x);
+            boards.y+=fract(row*.38197);
+            float grain=.5+.5*cos(boards.x*6.283+noiseValue*1.8);
+            float age=smoothstep(.104,.293,coarseGrain*.85+granule.r*.6);
+            vec3 wood=mix(vec3(.192,.090,.049),vec3(.399,.217,.114),.68*noiseValue+.32*grain);
+            wood*=1.-.29*seam(boards,.043)-.19*age;
+            float x=abs(q.x),z=q.y+11.; // from north baseline towards midcourt
+            float boundary=abs(max(x-3.8,abs(z-6.5)-6.5));
+            float key=abs(max(x-1.66,abs(z-2.35)-2.35));
+            float ring=abs(length(vec2(x,z-4.7))-1.34);
+            float halfRing=max(z-13.,abs(length(vec2(x,z-13.))-1.44));
+            float stroke=min(min(key,boundary),min(ring,halfRing));
+            float aa=max(.004,length(fwidth(q))*.56);
+            float paintLine=(1.-smoothstep(.042-aa,.042+aa,stroke))*min(1.,.06/aa);
+            pigment=mix(wood,vec3(.777,.709,.536),paintLine*(.95-.42*age));
+          }
         }else if(finish>4.5){
           bool floorTile=finish<5.5,innerRim=finish<6.5;
           vec2 bedUV=world.xz-basinRect.xy;
@@ -286,7 +318,7 @@ export function schoolGeometry(site:HallSite,light:Sun,stone:T.Texture,grit=ston
     const [wall,roof,trim,floor]=paints[p.finish],mode=paletteMode(p),basin=p.basin
     const add=(b:Box,t:number,k=3)=>box(b,t,k,p.base,mode)
     for(const b of p.floors){
-      const kind=b.kind==='roof'?2:basin?.edge.includes(b)?BasinWall:
+      const kind=b.kind==='roof'?2:gymSlab(p,b)?GymFloor:basin?.edge.includes(b)?BasinWall:
         basin&&b.kind==='foundation'&&Math.abs(b.y+b.h*.5-basin.bed)<.001?BasinFloor:basin&&b.kind==='floor'?Deck:1
       add(b,b.kind==='roof'?roof:floor,kind)
     }

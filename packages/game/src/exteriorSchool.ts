@@ -23,6 +23,7 @@ export type SchoolPart=CampHall&Readonly<{
   finish:Finish;doors:readonly Door[]
   gallery?:Readonly<{y:number;stairs:readonly CampHallStair[];landings:readonly Point[]}>
   basin?:SchoolBasin
+  spectatorTreads?:readonly CampHallBox[]
 }>
 export type SchoolCampus=CampHall&Readonly<{
   centre:Point;bounds:Bounds;base:number;upper:number;parts:readonly SchoolPart[]
@@ -204,8 +205,13 @@ function shell(p:Plan):SchoolPart{
     g.solid('wall',b-.19,b,c,s,drop,top-slab)
     g.solid('wall',a+.19,b-.19,c,c+.19,drop,top-slab)
   }else roof(l,r,n,s)
+  // An authored spectator bank inside the existing side hall. Keep
+  // the door swing, outside profile, and through-floor level unchanged.
+  const spectatorTreads=p.id==='west-teaching-wing'
+    ? Array.from({length:3},(_,i)=>g.solid('floor',-103-.625*(i+1),-103-.625*i,-62,-52,base,base+.16*(i+1))!)
+    :undefined
   return {id:p.id,group:p.group,finish:p.finish,base,roof:roofPieces[0],roofPieces,bounds:bounds(g),walls:g.walls,
-    floors:g.floors,stairs:g.stairs,doors:g.doors,entry:g.doors[0].entry,gallery}
+    floors:g.floors,stairs:g.stairs,doors:g.doors,entry:g.doors[0].entry,gallery,spectatorTreads}
 }
 
 function poolAnnex():SchoolPart{

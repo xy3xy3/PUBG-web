@@ -127,3 +127,26 @@ test('School materials reuse the existing local atlas and preserve the active ro
   plain.mask.dispose();withSchool.mask.dispose();skin.dispose();usual.dispose();mask.dispose();depth.dispose()
   assert.equal(freed,n)
 })
+
+test('School gym spectator rows have matching top surfaces in both render ranges',()=>{
+  const s=schoolSite(),stone=new T.Texture(),v=schoolGeometry(s,light,stone)
+  const wing=s.schoolParts.find(p=>p.id==='west-teaching-wing')!,rows=wing.spectatorTreads!
+  const {centre}=exteriorSchoolLayout()
+  assert.equal(rows.length,3)
+  for(const limit of [v.shell,Infinity]){
+    v.mesh.geometry.setDrawRange(0,limit)
+    for(const row of rows){
+      const top=row.y+row.h*.5
+      const hit=at(v.mesh,row.x,top+.06,row.z,0,-1,0,.09)[0]
+      assert.ok(hit&&Math.abs(hit.point.y-top)<1e-4)
+    }
+    const floor=at(v.mesh,centre.x-98.8,wing.base+.12,centre.z-57,0,-1,0,.2)[0]
+    assert.ok(floor?.face&&Math.abs(floor.point.y-wing.base)<1e-4)
+    assert.equal(v.mesh.geometry.attributes.surface.getX(floor.face.a),9)
+    const top=wing.roof.y+wing.roof.h*.5
+    const roof=at(v.mesh,wing.roof.x,top+.08,wing.roof.z,0,-1,0,.12)[0]
+    assert.ok(roof?.face)
+    assert.equal(v.mesh.geometry.attributes.surface.getX(roof.face.a),2)
+  }
+  release(s,v);stone.dispose()
+})

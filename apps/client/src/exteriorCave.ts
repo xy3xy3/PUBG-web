@@ -167,7 +167,7 @@ export function caveGeometry(site:HallSite,light:Light,stone:T.Texture,grit=ston
   const shell=indices
   const chip=new T.DodecahedronGeometry(.5)
   for(const b of floors){
-    if(b.kind!=='roof'||b.h<.6)continue
+    if(b.kind!=='roof'||b.h<.6||b.w<1.7||b.d<1.7)continue
     const low=b.y-b.h/2
     for(let i=0;i<b.w*b.d*.21;i++){
       const x=b.x+(rng()-.5)*(b.w-1.52),z=b.z+(rng()-.5)*(b.d-1.48)

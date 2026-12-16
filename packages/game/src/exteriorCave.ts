@@ -46,6 +46,12 @@ function buildCave():CaveWalk{
   ledge(-16.6,-7.3,24.4,26.95,12.88,13.78)
   ledge(-5.0,9.15,-6.4,.95,12.52,13.83)
 
+  // Uneven inward shelves rather than a square cut-out. These are
+  // additions to the shared roof, so the view and landing agree.
+  rock('roof',-7.5,-5.5,11.96,14.55,13.02,14.20)
+  rock('roof',-5.5,-4.35,12.27,14.13,13.32,14.07)
+  rock('roof',7.02,9.15,4.84,7.33,12.95,14.04)
+
   // The covered turns have irregular side piers. The lower near edges
   // read like split rock and are solid even at the mouth or in water.
   const outcrops=[

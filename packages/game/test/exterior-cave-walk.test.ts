@@ -96,3 +96,17 @@ test('Cave: leave flight above an actual roof and fall all the way to the pool t
     }
   }
 })
+
+test('Cave: offset skylight shelves support landings but leave the shaft and bridge open',()=>{
+  for(const [x,z,top] of [
+    [-4.77,13.04,14.07],[-3.93,13.04,null],
+    [7.45,5.85,14.04],[5.95,5.85,null],[0,7,null],[0,10,10.38],
+  ] as const){
+    const s=placed(x,z,45)
+    stepExplorer(s,{toggleFlight:true},1/30)
+    for(let i=0;i<90;i++)stepExplorer(s,{},1/20)
+    assert.ok(!s.flying)
+    assert.equal(s.grounded,top!==null,'grounded at '+[x,z])
+    near(s.y,top===null?float:top+eye,'landing at '+[x,z])
+  }
+})

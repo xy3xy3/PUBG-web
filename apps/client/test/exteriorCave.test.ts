@@ -36,3 +36,23 @@ test('the Cave lip contrasts with the inward face without repainting the passage
   }
   g.dispose();mesh.material.dispose();tex.dispose();site.uniforms.sunHeight.value.dispose()
 })
+
+
+test('both Cave draw ranges expose the same offset roof shelves and the uncovered shaft',()=>{
+  const site=caveSite(),tex=new T.Texture(),{centre}=exteriorCave()
+  const {mesh,shell}=caveGeometry(site,{density:{value:.001},fogTint:{value:new T.Color()}},tex)
+  const g=mesh.geometry,{surface}=g.attributes
+  for(const count of [shell,Infinity]){
+    g.setDrawRange(0,count)
+    for(const [x,z,top] of [
+      [-4.55,13.04,14.07],[-4.08,13.04,null],[-4.55,14.40,null],
+      [7.25,5.85,14.04],[6.80,5.85,null],[0,7,null],[0,10,null],
+    ] as const){
+      const hit=new T.Raycaster(new T.Vector3(centre.x+x,45,centre.z+z),new T.Vector3(0,-1,0))
+        .intersectObject(mesh).find(i=>i.face&&i.face.normal.y>.999&&surface.getX(i.face.a)===0&&i.point.y>13.5)
+      if(top===null)assert.equal(hit,undefined,'visible shaft at '+[x,z])
+      else assert.ok(hit&&Math.abs(hit.point.y-top)<.001,'visible shelf at '+[x,z])
+    }
+  }
+  g.dispose();mesh.material.dispose();tex.dispose();site.uniforms.sunHeight.value.dispose()
+})

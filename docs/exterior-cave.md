@@ -77,3 +77,7 @@ about materials and contrast, not a present-day survey.
   that either real site inspired a particular game map.
 
 No source images, video frames or game geometry are bundled.
+
+## Offset skylight shelves
+
+The [official Cave flyover near 00:05](https://wstatic-prod.pubg.com/web/live/main_8054603/videos/video-spot4.c2e2322.mp4#t=5) shows uneven projections on the sides and a broad open center. Three small authored shelves use the same roof geometry for rendering and standing; the example does not establish exact dimensions, orientation, or whether the source ledges are standable. The existing bridge, water, approach and ordinary battle royale are unchanged.

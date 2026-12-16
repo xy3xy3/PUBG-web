@@ -218,6 +218,12 @@ function material(site:SchoolBatch,light:Sun,stone:T.Texture,grit:T.Texture){
             float flake=smoothstep(.197,.306,granule.r*.48+.66*coarseGrain);
             pigment=mix(plaster,oldPaint,upperPaint*(.91-.37*flake));
             pigment*=1.-.34*smoothstep(.165,.306,streak);
+          }else if(annex&&abs(n.y)<.45){
+            // Light muted green for the detached hall, not the teaching
+            // block's masonry. Concrete remains visible at the plinth.
+            vec3 mint=mix(vec3(.227,.290,.231),vec3(.437,.490,.382),noiseValue);
+            vec3 plinth=mix(vec3(.177,.172,.153),vec3(.276,.279,.231),noiseValue);
+            pigment=mix(plinth,mint,smoothstep(.49,.72,height))*(1.-.24*damp);
           }
         }else if(finish<1.5){
           if(n.y>.5)pigment*=.91-.25*seam(groundUV*vec2(1.33,1.33),.027);

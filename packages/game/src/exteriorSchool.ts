@@ -24,6 +24,7 @@ export type SchoolPart=CampHall&Readonly<{
   gallery?:Readonly<{y:number;stairs:readonly CampHallStair[];landings:readonly Point[]}>
   basin?:SchoolBasin
   spectatorTreads?:readonly CampHallBox[]
+  poolGallery?:Readonly<{deck:CampHallBox;stair:CampHallStair;rails:readonly CampHallBox[];foot:Point;landing:Point}>
 }>
 export type SchoolCampus=CampHall&Readonly<{
   centre:Point;bounds:Bounds;base:number;upper:number;parts:readonly SchoolPart[]
@@ -240,10 +241,34 @@ function poolAnnex():SchoolPart{
   rail(a-.14,a,c,d);rail(b,b+.14,c,d)
   rail(a,ax-nW*.5,c-.14,c);rail(ax+nW*.5,b,c-.14,c)
   rail(a,bx-sW*.5,d,d+.14);rail(bx+sW*.5,b,d,d+.14)
+  // Inset on the side without an exterior door. Keep the old pool
+  // deck and its two descending flights separate from this upper walk.
+  const gl=-103.55,gr=-100.35,gn=-19.5,gs=-7,sl=-101.98,sn=-27
+  const level=deck+2.60
+  g.run(sl,gr,sn,gn,deck,level,'z')
+  const galleryStair=g.stairs.at(-1)!
+  const galleryDeck=g.solid('floor',gl,gr,gn,gs,level-.245,level)!
+  const guards:CampHallBox[]=[]
+  const guard=(l:number,r:number,n:number,s:number,y:number)=>{
+    guards.push(g.solid('rail',l,r,n,s,y,y+1.18)!)
+  }
+  guard(gl,gl+.095,gn,gs,level)
+  guard(gr-.095,gr,gn,gs,level)
+  guard(gl,gr,gs-.095,gs,level)
+  guard(gl,sl+.095,gn,gn+.095,level)
+  const count=5
+  for(let i=0;i<count;i++){
+    const a=sn+(gn-sn)*i/count,b=sn+(gn-sn)*(i+1)/count
+    const y=deck+(level-deck)*i/count
+    guard(sl,sl+.095,a,b,y)
+    guard(gr-.095,gr,a,b,y)
+  }
+  const gallery={deck:galleryDeck,stair:galleryStair,rails:guards,
+    foot:at((sl+gr)/2,sn-1.12),landing:at((sl+gr)/2,gn+1.18)}
   const roof=g.solid('roof',l,r,n,s,cap-slab,cap)!
   return {id:'dry-basin-annex',group:'annex',base:deck,roof,roofPieces:[roof],bounds:bounds(g),finish:'dark-brick',
     walls:g.walls,floors:g.floors,stairs:g.stairs,doors:g.doors,entry:g.doors[0].entry,
-    basin:{outline:outline(l,r,n,s),interior:outline(a,b,c,d),bed,deck,edge:edges,rails,steps,landings,entries}}
+    poolGallery:gallery,basin:{outline:outline(l,r,n,s),interior:outline(a,b,c,d),bed,deck,edge:edges,rails,steps,landings,entries}}
 }
 let schoolParts:readonly SchoolPart[]|undefined
 export function exteriorSchoolParts(){return schoolParts??=[...plans.map(shell),poolAnnex()]}
@@ -261,3 +286,5 @@ export function exteriorSchool():SchoolCampus{
   }
   return school
 }
+
+export function exteriorSchoolPoolArrival(){return {...exteriorSchool().annex.entry,yaw:Math.PI}}

@@ -22,7 +22,7 @@ site. They describe this project's walks, not routes in the reference videos.
 - [x] Sanhok / Ruins — [covered stone arcade and upper terrace](exterior-ruins.md)
 - [x] Sanhok / Docks — [three warehouses, two piers and open water](exterior-docks.md)
 - [x] Sanhok / Cave — [rock roof, sunken passage and inland pool](exterior-cave.md) and [weathered skylight rim](exterior-cave.md#skylight-rim), with [uneven roof edges](exterior-cave.md#offset-skylight-shelves)
-- [x] Erangel / School — [western campus, drained pool annex and eastern apartments](exterior-school.md), with [a west-wing gym](exterior-school.md#west-wing-gym)
+- [x] Erangel / School — [western campus, drained pool annex and eastern apartments](exterior-school.md), with [a west-wing gym](exterior-school.md#west-wing-gym) and [an upper pool gallery](exterior-school.md#upper-pool-gallery)
 
 - [x] Erangel / Pochinki — [north street, two south courts and eight homes](exterior-pochinki.md)
 

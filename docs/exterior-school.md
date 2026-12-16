@@ -73,3 +73,11 @@ included.
 ## West wing gym
 
 An [archived 2017 PC screenshot of the School gym](https://static.inven.co.kr/column/2017/11/02/news/i15153934908.jpg) shows a marked timber court and a stepped spectator edge. The exploration map interprets these as an authored small court and three shallow, walkable rows of one stepped bank inside the existing west wing. This is a layout choice for the web map, not a claim about the original gym's exact orientation, measurements, or the current PC version. The north and south doors, roof, and all exterior approaches retain their previous positions and levels. The dry pool is a separate building and is unchanged.
+
+## Upper pool gallery
+
+The public [PUGC placement catalog](https://github.com/dokerrrrr/pugcthreejs/blob/feb73a573a252ffefa1b386964ec3141d5f21356/catalog/placement_profile.json#L151-L152) identifies school 10036 and detached pool 10037 as two separate models. The [relevant pool thumbnail](https://github.com/PlzDntKilMeh/pugc-editor/blob/3bd69a10c3ad9ebe8f9aa44964a36784b7bce29b/dump/TslGame/Content/Assets/Mod/Thumbnail/T_BP_Baltic_Unique_SwimmingPool_ModHouse.webp) is a light green box with a high window band wrapping the visible corner; it informed the exterior paint and corroborates the detached volume. The thumbnail proves neither a position on Erangel nor interior geometry. No upstream mesh or texture is imported.
+
+The elevated walkway is instead based on what is visible in [PC footage at 2:08–2:14](https://youtu.be/hp5alHmR2_0?t=128) and [the historical pool interior](https://static.inven.co.kr/column/2017/11/02/news/i15163377076.jpg). The web scene adds one inset gallery with rails and its own stair. The footage does not establish an exact connection, orientation, or dimensions, so those are authored. The existing building envelope, dry pool, both descent flights, and lower routes remain intact.
+
+Select **Walk the School pool** in **More on foot** to start outside the north door. Enter, turn toward the windows on your left, and take the separate rising flight. The nearby routes down to the empty pool are unchanged.

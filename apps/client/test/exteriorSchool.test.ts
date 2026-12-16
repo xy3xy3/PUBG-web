@@ -150,3 +150,27 @@ test('School gym spectator rows have matching top surfaces in both render ranges
   }
   release(s,v);stone.dispose()
 })
+
+test('School pool gallery renders the same floor, steps and open guard at both ranges',()=>{
+  const s=schoolSite(),stone=new T.Texture(),v=schoolGeometry(s,light,stone)
+  const p=s.schoolParts.find(p=>p.poolGallery)!,gallery=p.poolGallery!,b=gallery.deck
+  const level=b.y+b.h*.5
+  const section=s.sections.find(s=>s.model===p)!
+  for(const limit of [v.shell,Infinity]){
+    v.mesh.geometry.setDrawRange(0,limit)
+    const up=at(v.mesh,b.x,level+.12,b.z,0,-1,0,.22)[0]
+    assert.ok(up&&Math.abs(up.point.y-level)<1e-4)
+    const below=at(v.mesh,b.x,p.base+.14,b.z,0,-1,0,.22)[0]
+    assert.ok(below&&Math.abs(below.point.y-p.base)<1e-4)
+    const tread=section.steps.find(t=>
+      Math.abs(t.x-gallery.stair.x)<.001&&Math.abs(t.z-gallery.stair.z)<.31)!
+    const y=tread.y+tread.h*.5
+    assert.ok(at(v.mesh,tread.x,y+.01,tread.z,0,-1,0,.02)[0])
+    for(const q of gallery.rails.slice(0,2)){
+      const top=q.y+q.h*.5,dx=Math.sign(q.x-b.x)
+      const rails=at(v.mesh,b.x,top-.053,b.z,dx,0,0,b.w*.5+.024)
+      assert.ok(rails.some(r=>Math.abs(r.point.x-q.x)<.06),'missing elevated side railing')
+    }
+  }
+  release(s,v);stone.dispose()
+})

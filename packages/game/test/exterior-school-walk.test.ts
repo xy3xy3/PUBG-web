@@ -172,3 +172,30 @@ test('School: the spectator rows are solid, step by step, while the side hall st
     follow(state,p.doors[2].entry,hz,fast)
   }
 })
+
+test('School pool: one walkable upper gallery, protected window edge and clear lower deck',()=>{
+  const q=annex.poolGallery!,top=q.deck.y+q.deck.h/2
+  const north=annex.doors[0],mid=at(-101.16,-13.85),lower=at(-102.68,-15.30)
+  assert.ok(q.deck.y-q.deck.h/2-basin.deck>2.3)
+  for(const hz of rates)for(const fast of [false,true]){
+    const s=onGround(north.entry)
+    follow(s,north.inside,hz,fast,basin.deck)
+    for(const p of [at(-101.16,-29.32),q.foot])follow(s,p,hz,fast,basin.deck)
+    follow(s,q.landing,hz,fast,top)
+    follow(s,mid,hz,fast,top)
+    // The upper bank faces real high-window holes; neither side is an exit.
+    assert.ok(!go(s,at(-98.8,-13.85),hz,fast),'window-side guard leaked')
+    near(s.y-eye,top)
+    follow(s,mid,hz,fast,top)
+    assert.ok(!go(s,at(-102.98-1.8,-13.85),hz,fast),'pool-side guard leaked')
+    near(s.y-eye,top)
+    for(const [p,y] of [[mid,top],[q.landing,top],[q.foot,basin.deck],[at(-102.68,-28.95),basin.deck],[lower,basin.deck]] as const)
+      follow(s,p,hz,fast,y)
+    assert.ok(!go(s,at(-104.7,-15.30),hz,fast),'old lower pool guard leaked')
+    near(s.y-eye,basin.deck)
+    follow(s,lower,hz,fast,basin.deck)
+    follow(s,at(-102.68,-29.32),hz,fast,basin.deck)
+    follow(s,north.inside,hz,fast,basin.deck)
+    follow(s,north.entry,hz,fast)
+  }
+})
